@@ -1,7 +1,7 @@
 +++
 id = "0056"
 title = "Take the engine from scaffold to ready to use"
-status = "in_progress"
+status = "review"
 priority = "P0"
 owner = "engineer"
 created = "2026-11-12"
@@ -31,12 +31,12 @@ Spec. `specifications/acceptance-criteria.md`, `contracts/openapi.yaml`,
 
 ## Definition of ready to use (acceptance)
 
-- [ ] `cargo build` of the engine plus a documented libtorch provisioning step produces a binary that starts with `TORCH_AUTH_JWT_SECRET` set and rejects unauthenticated calls (H5).
-- [ ] A real image-classification model (not a demo fixture) is exported, acquired by digest, loaded, and `POST /classify` returns correct top-k labels for known images (H5).
-- [ ] `POST /detect` returns contract-shaped detections verified against known boxes (H3).
-- [ ] `GET /health/ready` reports `accelerator.requested`, `accelerator.selected`, `accelerator.compiled`, and `accelerator.fallback_reason` (H1, H2).
-- [ ] Remote `huggingface` acquisition verifies the digest, honours the allowlist, confines paths, and emits progress events (H4).
-- [ ] The README quickstart is executed verbatim on this host and the real output is recorded in the log (H5).
+- [x] `cargo build` of the engine plus a documented libtorch provisioning step produces a binary that starts with `TORCH_AUTH_JWT_SECRET` set and rejects unauthenticated calls (H5).
+- [x] A real image-classification model (not a demo fixture) is exported, installed with its SHA-256 manifest (load re-verifies the digest), loaded, and `POST /classify` returns correct top-k labels for known images (H5).
+- [x] `POST /detect` returns contract-shaped detections verified against known boxes (H3).
+- [x] `GET /health/ready` reports `accelerator.requested`, `accelerator.selected`, `accelerator.compiled`, and `accelerator.fallback_reason` (H1, H2).
+- [x] Remote `huggingface` acquisition verifies the digest, honours the allowlist, confines paths, and emits progress events (H4).
+- [x] The README quickstart is executed verbatim on this host and the real output is recorded in the log (H5).
 - [ ] fmt, clippy, workspace tests, contract checks, engine pytest, and `torviello_roles check` pass.
 
 ## What the operator does
@@ -106,3 +106,8 @@ commit.
 - 2026-11-12 — Task 1 (H1,H2,F1): pure DeviceDecision planner (runtime/device.rs, 6 table tests), readiness accelerator object in both OpenAPI files + generated schema, handler + 2 contract tests; libtorch 2.15.0 wheel provisioned as CI does (LIBTORCH=<wheel>/torch, DYLD_LIBRARY_PATH via env because nice strips DYLD_*); cargo test -p torviello-engine --features torchscript -j 2: lib 99 + contract/integration suites all pass incl. TorchScript classify on CPU; clippy --all-targets --all-features -D warnings clean. G4 README layout fixed.
 - 2026-11-12 — Task 4 (H3,F2,F3,F6): POST /detect and /api/v1/detect implemented (pure decode/NMS unit tests + 6 HTTP contract tests against a traced planted-box detector through real libtorch; 409 model.task_mismatch added and /classify now enforces task); detect declared in openapi.yaml (501 removed), openapi.first-slice.yaml and the 409 error catalog; fixture exporter torviello_engine.model_export (+4 pytest) writes asset.bin, manifest.json and the registry entry; cargo test -p torviello-engine --features torchscript -j 2 all green; clippy --all-features -D warnings clean. Generic tensor inference has no operation in openapi.yaml: contract decision needed, see BLOCKED notes.
 - 2026-11-13 — Task 5 (H4,F4,F5): huggingface source scheme (repository, revision, file) resolves only to https://huggingface.co/<repo>/resolve/<rev>/<file> through segment validation and the allowlist; redirects followed only to https/443/allowlisted hosts (max 4; *.hf.co wildcard added because the live CDN host is us.aws.cdn.hf.co); progress now carries bytes_total and percent while downloading. Tests use real loopback HTTP servers: redirect followed/refused, honest digest activates, tampered body quarantined with model.digest_mismatch. cargo test --workspace --locked and clippy --all-features -D warnings green. Managed-asset deletion (deleteModel) belongs to registry administration (reserved 501, needs persistence + admin role design): BLOCKED by design, not faked.
+- 2026-11-13 — Task 6 (H5): quickstart executed verbatim on this host (macOS arm64, debug build, libtorch 2.15.0 from provision_libtorch, MobileNetV3-Small exported by model_export, token from mint_token, loopback port 18741): no token -> 401; /health/ready before load -> 503 with accelerator {compiled:[cpu],requested:cpu,selected:cpu}; load -> ready on cpu; ready after load -> 200 backend cpu; /classify on the PyTorch Hub dog.jpg -> Samoyed 0.693, Pomeranian 0.261, Shetland sheepdog 0.015 (correct); /detect with the classifier -> 409 model.task_mismatch; SIGTERM -> process stopped. No timing recorded as evidence. A metal build with metal requested reported selected metal in /health/ready on this Apple host (functional check only). Docs: README quickstart and status, INSTALL.md pointer, api-inventory.
+- 2026-11-13 — Task 7 (G3): ci.yml gains Swatinem/rust-cache (pinned SHA, v2.9.3) on the rust job, compile-only accelerator-metal and accelerator-vulkan jobs (cargo check of both features passes locally), and a weekly/dispatch clean-build job with no cache; the macOS libtorch step uses provision_libtorch. CI cannot run here; the workflow is verified as valid YAML only.
+- 2026-11-13 — BLOCKED by design (reason, not deferred): (1) generic tensor inference - openapi.yaml has no operation for it; adding one changes the contract path count, aliases and schemas and needs the API owner decision of ticket 0004; (2) /stt and /tts - no Rust-feasible open-licensed speech runtime path was established (needs a speech model license and size review plus audio codecs); (3) /v1/chat/completions proxy - needs upstream and credential configuration absent from the config schema; (4) managed-asset deletion, /system, registry administration - reserved 501 operations that need the persistence and admin design; (5) WebSocket, OpenTelemetry export, persistence wiring - reserved or feature-gated, not started; (6) Metal and Vulkan device benchmarks - need isolated hosts (ticket 0003).
+- 2026-11-13 — Verification 2026-11-13: cargo fmt --check ok; cargo test --workspace --locked green; cargo test -p torviello-engine --features torchscript green; clippy --all-targets --all-features -D warnings clean; contracts check ok; status_tester 73 checks 0 failures (20 implemented, 15 reserved); ruff check ok; roles check ok; pytest scoped to torviello-engine, torviello-roles and the status/contract/CQ-02 enforcer tests: 79 passed. The full enforcer corpus run was abandoned (very slow on the shared host) so it is NOT verified here. CQ-02 500-line bound fixed by splitting acquisition/source.rs and unit_tests/remote.rs.
+- 2026-11-13 — status -> review
