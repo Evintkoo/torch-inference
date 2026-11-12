@@ -16,6 +16,7 @@ dependency.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import sys
@@ -175,7 +176,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     exporter = export_detector_fixture if args.kind == "detector-fixture" else export_classifier
-    sys.stdout.write(exporter(args.out))
+    # Library chatter (weight download progress) must not pollute the TOML on stdout.
+    with contextlib.redirect_stdout(sys.stderr):
+        entry = exporter(args.out)
+    sys.stdout.write(entry)
     return 0
 
 
