@@ -81,6 +81,76 @@ not resolve, and the 1440/390 screenshots show rhythm defects. Deltas:
 - **Defect (≤767px):** audience-card copy sat over the brightest parts of
   the photography; the phone scrim darkens the text region.
 
+## Amendment — 2026-11-12, fourth round (owner direction, GOV-07.05)
+
+Owner authority (recorded on ticket 0052): "the design still not met" and "the
+landing page still not working intentionally so please redo". The page is
+redesigned around one idea, **the path of a request**: an inference engine is
+a pipeline (request, admission, model, result), so the page is composed as
+that pipeline and every section answers one question a visitor asks of an
+engine. Decision recorded: this amendment **supersedes LP-02, LP-03, LP-05,
+LP-07, LP-09 (section order, reveal), LP-10 and the AC rows that test them**;
+LP-01, LP-04, LP-06, LP-08, LP-11, LP-12, BC-04, BC-06 and AC-BC-7 are carried
+unchanged. Brand tokens (midnight navy, Torviello orange, signal teal, Inter,
+JetBrains Mono) and the logo are unchanged. Every fact on the page is drawn
+from the engine contract (`torviello-engine/contracts/openapi.yaml`) or the
+engine README; nothing is invented.
+
+- **LP-02 (superseded) — Hero, the request path.** Asymmetric: a left-aligned
+  display h1 "Built to infer." (one h1, no brand-name line, the final period
+  is the only accent), a right-hand column with the approved-fact body copy,
+  the Get Started primary and View on GitHub ghost actions and a two-item
+  trust list (MIT licensed; Runs on your machine). Beneath, full width, the
+  **request path**: an ordered list of four stages — Request, Admission,
+  Model, Result — each with a one-line fact from the contract (loopback
+  `127.0.0.1:8000`; bearer token required; single-flight load and
+  reference-aware unload; result envelope or RFC 9457 problem document). The
+  path is labeled as the contract's path, not a transcript. A single signal
+  dot travels the path under `prefers-reduced-motion: no-preference`; with
+  reduced motion the path is static and complete. Vertical below 1024px,
+  horizontal from 1024px. No decorative artwork, no rail of icon chips.
+- **LP-10 (superseded) — Documented session as proof.** Directly under the
+  hero. A window with the documented engine session (the only verified
+  transcript, labeled "Documented engine session") beside an annotated field
+  list of the startup event (event, version, correlation_id, message) taken
+  from that same event. Heading "A real session."
+- **LP-03 (superseded) — Capability ledger (`#product`).** The four equal
+  glass cards are replaced by a ledger: one row per engine route group with
+  the HTTP route in mono, a plain-language purpose, and a status — Implemented
+  (runs in today's non-production scaffold: catalog, acquisition, load
+  lifecycle, classify, health, metrics) or In the contract (speech synthesis,
+  speech transcription, detection, assistant proxy). A legend defines both
+  statuses and a link opens the OpenAPI contract. No performance claims.
+- **LP-13 (new) — Guarantees.** A section "Local by default." stating four
+  contract facts as large typographic statements with their evidence in mono:
+  loopback bind, authentication on and not disableable in the shipped
+  configuration, RFC 9457 failures, no account or control plane.
+- **LP-05 (superseded) — Audiences.** Three audience rows (builders, AI teams,
+  real-world AI) as a typographic list, one action each with the M4
+  destinations unchanged; no photography on the page (the media unit's photos
+  stay available but unused). Anchor `#use-cases` is kept.
+- **LP-04 (restyled, requirement unchanged).** The pending-benchmark band
+  renders each slot as an empty measurement scale; values stay em-dash,
+  pending, digit-free.
+- **LP-07 (superseded) — Closing.** The orange gradient band is replaced by a
+  midnight closing section with a hairline orange rule; same copy, inverse
+  primary and ghost actions.
+- **LP-09 (superseded):** section order is nav → hero → session → capability
+  ledger (`#product`) → guarantees → proof → audiences (`#use-cases`) →
+  terminal band → closing → footer. One h1, no h3. The scroll-reveal
+  fade-in is retired (it was a generic template effect); the only
+  non-user-triggered motion is the request-path signal dot, behind
+  `prefers-reduced-motion: no-preference`.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AC-LP-10 | the hero | read | one h1; the path lists Request, Admission, Model, Result in order with a fact each; both actions keep their destinations; no icon-chip rail, no artwork |
+| AC-LP-11 | the session band | read | the documented session and its four startup-event fields render; no illustrative label |
+| AC-LP-12 | the ledger | read | every row has route, purpose and status; Implemented and In the contract rows both present; legend and contract link present; no digits-as-metrics |
+| AC-LP-13 | the guarantees | read | four statements with mono evidence |
+| AC-LP-14 | the audiences | read | exactly three rows, destinations as before, no images |
+| AC-LP-15 | any width 320…1536 | rendered | 0px overflow, one h1, path signal animation declared only behind no-preference |
+
 ## Use cases
 
 - UC-LP-1 — A first-time visitor lands on the page, reads a one-line promise
