@@ -12,6 +12,7 @@
     content: {
       tagline: string;
       legal: string;
+      credits: string;
       columns: readonly FooterColumn[];
     };
   }
@@ -39,6 +40,7 @@
     </nav>
   </div>
   <div class="tv-container tv-footer__mega" aria-hidden="true">torviello</div>
+  <p class="tv-container tv-footer__credits">{content.credits}</p>
   <div class="tv-container tv-footer__bottom">
     <p class="tv-footer__copyright">© {year} Torviello</p>
     <p class="tv-footer__legal">{content.legal}</p>
@@ -46,6 +48,14 @@
 </footer>
 
 <style>
+  .tv-footer__credits {
+    margin-top: 0;
+    margin-bottom: var(--tv-space-4);
+    color: var(--tv-text-muted);
+    font-size: var(--tv-size-label);
+    line-height: 1.6;
+  }
+
   .tv-footer {
     padding: var(--tv-space-16) 0 var(--tv-space-6);
     overflow: hidden;

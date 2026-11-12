@@ -33,6 +33,7 @@
     proofMetrics,
     sessionFields,
   } from "../content/landing";
+  import { guaranteesPhoto, ledgerPhoto, proofPhoto } from "../content/images";
   import { links } from "../content/site";
 </script>
 
@@ -44,9 +45,9 @@
   {#snippet children()}
     <HeroPanel content={hero} stages={pathStages} />
     <SessionBand session={engineSession} fields={sessionFields} docs={docsAction} />
-    <CapabilityLedger rows={ledgerRows} contract={contractAction} />
-    <Guarantees items={guarantees} />
-    <ProofBand metrics={proofMetrics} />
+    <CapabilityLedger rows={ledgerRows} contract={contractAction} picture={ledgerPhoto} />
+    <Guarantees items={guarantees} picture={guaranteesPhoto} />
+    <ProofBand metrics={proofMetrics} picture={proofPhoto} />
     <AudienceList rows={audiences} />
     <InstallBand content={installBand} />
     <CtaBand content={cta} />

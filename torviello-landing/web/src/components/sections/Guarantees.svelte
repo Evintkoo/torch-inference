@@ -2,13 +2,17 @@
 <!-- Ticket 0052 (LP-13): four contract facts as large statements, each with
      its evidence. -->
 <script lang="ts">
-  import type { Guarantee } from "../../content/types";
+  import type { Guarantee, Picture as PictureData } from "../../content/types";
+  import Picture from "../ui/Picture.svelte";
 
-  let { items }: { items: readonly Guarantee[] } = $props();
+  let { items, picture }: { items: readonly Guarantee[]; picture: PictureData } = $props();
 </script>
 
 <section class="tv-guarantees" aria-labelledby="tv-guarantees-title">
   <h2 class="tv-section__title" id="tv-guarantees-title">Local by default.</h2>
+  <figure class="tv-guarantees__visual">
+    <Picture {picture} sizes="(min-width: 1200px) 1200px, 100vw" />
+  </figure>
   <dl class="tv-guarantees__list">
     {#each items as item (item.statement)}
       <div class="tv-guarantees__item">
@@ -20,6 +24,17 @@
 </section>
 
 <style>
+
+  /* LP-16: a graded licensed photograph in a reserved aspect-ratio slot */
+  .tv-guarantees__visual {
+    aspect-ratio: 2 / 1;
+    margin: var(--tv-space-8) 0 0;
+    overflow: hidden;
+    border: 1px solid var(--tv-border-panel);
+    border-radius: var(--tv-radius-card);
+    background: var(--tv-surface-canvas);
+  }
+
   .tv-guarantees__list {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -47,6 +62,12 @@
     color: var(--tv-text-muted);
     font-size: 15px;
     line-height: 1.55;
+  }
+
+  @media (min-width: 768px) {
+    .tv-guarantees__visual {
+      aspect-ratio: 3 / 1;
+    }
   }
 
   @media (min-width: 640px) {

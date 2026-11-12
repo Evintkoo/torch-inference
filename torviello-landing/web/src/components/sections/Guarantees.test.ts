@@ -12,8 +12,16 @@ const items = [
   { statement: "No account required.", evidence: "No control plane." },
 ];
 
+const picture = {
+  src: "/lic.jpg",
+  width: 800,
+  height: 1000,
+  alt: "A rack of servers with ordered cabling in cool light",
+  sources: [{ type: "image/webp", srcset: "/lic-sm.webp 400w, /lic.webp 800w" }],
+} as const;
+
 test("the section heads itself and renders each statement with its evidence", () => {
-  const html = render(Guarantees, { props: { items } }).html;
+  const html = render(Guarantees, { props: { items, picture } }).html;
   expect(html).toContain(">Local by default.</h2>");
   expect(html.match(/class="tv-guarantees__item"/g)).toHaveLength(4);
   for (const item of items) {
@@ -23,7 +31,17 @@ test("the section heads itself and renders each statement with its evidence", ()
 });
 
 test("statements are a description list so each term pairs with its evidence", () => {
-  const html = render(Guarantees, { props: { items } }).html;
+  const html = render(Guarantees, { props: { items, picture } }).html;
   expect(html).toContain('<dl class="tv-guarantees__list"');
   expect(html).not.toContain("<h3");
+});
+
+test("the guarantees carry one lazy, sized, described photo above the statements (LP-16)", () => {
+  const html = render(Guarantees, { props: { items, picture } }).html;
+  const img = html.match(/<img [^>]*>/)?.[0] ?? "";
+  expect(html.match(/<img /g)).toHaveLength(1);
+  expect(img).toContain('loading="lazy"');
+  expect(img).toContain('width="800"');
+  expect(img).toContain('alt="A rack of servers with ordered cabling in cool light"');
+  expect(html.indexOf("<img ")).toBeLessThan(html.indexOf("tv-guarantees__list"));
 });

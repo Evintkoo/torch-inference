@@ -160,6 +160,8 @@ export const cta = {
 export const footer = {
   tagline: "The execution layer for AI.",
   legal: "MIT licensed",
+  credits:
+    "Image credits: photographs by Pierre Blaché, Derrick Coetzee, Syced and Werner Ziegelwanger, released under CC0 1.0 via Wikimedia Commons; graded to the brand palette.",
   columns: [
     {
       title: "Product",
@@ -184,4 +186,4 @@ export const footer = {
       ],
     },
   ],
-} as const satisfies { tagline: string; legal: string; columns: readonly FooterColumn[] };
+} as const satisfies { tagline: string; legal: string; credits: string; columns: readonly FooterColumn[] };

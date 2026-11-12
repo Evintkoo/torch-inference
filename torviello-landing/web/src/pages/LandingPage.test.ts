@@ -211,7 +211,7 @@ test("every outbound link targets the public repository (LP-11)", () => {
 
 test("every image has intrinsic size and meaningful alt text, and only the hero visual is eager (LP-15)", () => {
   const imgs = html.match(/<img [^>]*>/g) ?? [];
-  expect(imgs.length).toBeGreaterThanOrEqual(5);
+  expect(imgs).toHaveLength(8);
   for (const img of imgs) {
     expect(img).toMatch(/ width="\d+"/);
     expect(img).toMatch(/ height="\d+"/);
@@ -231,4 +231,16 @@ test("the hero carries a real visual above the request path and the closing band
   expect(hero.indexOf('class="tv-hero__visual"')).toBeLessThan(hero.indexOf('class="tv-path"'));
   const cta = html.slice(html.indexOf('class="tv-cta"'), html.indexOf('class="tv-footer"'));
   expect(cta).toContain("<img ");
+});
+
+test("licensed photography fills the hero, the ledger, the guarantees, the proof band and the close (LP-16)", () => {
+  const between = (a: string, b: string) => html.slice(html.indexOf(a), html.indexOf(b));
+  expect(between('class="tv-hero"', 'class="tv-session"').match(/<img /g)).toHaveLength(1);
+  expect(between('id="product"', 'class="tv-guarantees"').match(/<img /g)).toHaveLength(1);
+  expect(between('class="tv-guarantees"', 'class="tv-proof"').match(/<img /g)).toHaveLength(1);
+  expect(between('class="tv-proof"', 'id="use-cases"').match(/<img /g)).toHaveLength(1);
+  expect(between('class="tv-cta"', 'class="tv-footer"').match(/<img /g)).toHaveLength(1);
+  // the licensed photos ship webp sources and no hand-drawn svg stands in for them
+  expect(html).not.toMatch(/<img [^>]*src="[^"]*\.svg/);
+  expect(html.match(/<source type="image\/webp"/g)?.length).toBeGreaterThanOrEqual(8);
 });

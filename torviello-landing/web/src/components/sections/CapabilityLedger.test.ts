@@ -10,8 +10,16 @@ const rows = [
   { route: "POST /tts", purpose: "Text to speech, with a streaming variant.", status: "specified" },
 ];
 const contractHref = "https://github.com/Evintkoo/torch-inference/blob/main/torviello-engine/contracts/openapi.yaml";
+const picture = {
+  src: "/lic.jpg",
+  width: 800,
+  height: 1000,
+  alt: "A rack of servers with ordered cabling in cool light",
+  sources: [{ type: "image/webp", srcset: "/lic-sm.webp 400w, /lic.webp 800w" }],
+} as const;
 const props = {
   rows,
+  picture,
   contract: { label: "Read the contract", href: contractHref, icon: "book-open", external: true },
 } as const;
 
@@ -43,4 +51,15 @@ test("a legend defines both statuses and the contract link is a safe external", 
 test("the ledger claims no performance figures", () => {
   const html = render(CapabilityLedger, { props }).html;
   expect(html).not.toMatch(/\d+\s?(ms|%|x|rps|req)/i);
+});
+
+test("the ledger carries one lazy, sized, described photo beside its heading (LP-16)", () => {
+  const html = render(CapabilityLedger, { props }).html;
+  const img = html.match(/<img [^>]*>/)?.[0] ?? "";
+  expect(html.match(/<img /g)).toHaveLength(1);
+  expect(img).toContain('loading="lazy"');
+  expect(img).toContain('width="800"');
+  expect(img).toContain('height="1000"');
+  expect(img).toContain('alt="A rack of servers with ordered cabling in cool light"');
+  expect(html.indexOf("<img ")).toBeLessThan(html.indexOf("tv-ledger__rows"));
 });

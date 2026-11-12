@@ -57,3 +57,12 @@ test("an oversized decorative wordmark sits above the legal bar", () => {
   expect(html).toContain("© 2026 Torviello");
   expect(html).toContain("MIT licensed");
 });
+
+test("the footer names the image authors and their license (LP-16)", () => {
+  const html = render(SiteFooter, { props: { content: footer } }).html;
+  expect(html).toContain("Image credits");
+  for (const author of ["Pierre Blaché", "Derrick Coetzee", "Syced", "Werner Ziegelwanger"]) {
+    expect(html).toContain(author);
+  }
+  expect(html).toContain("CC0");
+});

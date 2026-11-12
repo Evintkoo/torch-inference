@@ -196,6 +196,31 @@ requirement is unchanged.
   visuals; imagery lives in `torviello-media/assets/landing` with provenance in
   its README and is imported through the `@torviello/media` alias.
 
+Owner direction (recorded on ticket 0055): "kenapa ga pake free dan opensource
+images yang license-nya aman dipakai" — the hand-drawn plates are thin and the
+middle sections carry no imagery. **LP-16 supersedes LP-15(a) and (c) only**
+(the hero and closing visuals become licensed photographs); LP-15(b), (d),
+(e) and (f) stand.
+
+- **LP-16 (new) — Licensed photography.** (a) Real photographs replace the
+  hand-drawn hero plates and the closing image, and three more fill the middle:
+  one beside the ledger, one over the guarantees, one over the proof band. All
+  are server-room, silicon, circuitry or light-path subjects, graded once to the
+  brand duotone (midnight to orange) so they read as one set. (b) Every file
+  under `torviello-media/assets/landing` has an entry in
+  `provenance.json` carrying source URL, author, license id and license URL,
+  retrieval date, original dimensions and the processing applied; the only
+  license ids allowed for third-party files are `CC0-1.0`, `Unsplash`, `Pexels`
+  and `Pixabay`, and the unit's own files use `LicenseRef-project-original`.
+  Creative-Commons attribution/share-alike/non-commercial/no-derivatives
+  licenses, editorial-only files, recognizable people and third-party marks are
+  not allowed. (c) Each license is verified on the individual file page, not
+  assumed from the site. (d) The footer carries an "Image credits" line
+  naming the authors, although CC0 requires none. (e) Only the hero photograph
+  is eager; every other image is lazy with `width`, `height` and a reserved
+  aspect-ratio slot; photos ship as webp at two widths with a jpg fallback.
+  (f) No fabricated screenshots or benchmark visuals.
+
 ## Use cases
 
 - UC-LP-1 — A first-time visitor lands on the page, reads a one-line promise
@@ -318,6 +343,7 @@ requirement is unchanged.
 | LP-09 | `bun run typecheck`, `bun run build`, visual QA overflow probe at 8 widths with screenshots | automatic + manual review |
 | LP-14 | `content/landing.test.ts`, `lib/link.test.ts`, one test per component; build (scoped-style warnings), byte-near-identical screenshots at 8 widths against the pre-refactor baseline | automatic + manual review |
 | LP-15 | `Picture.test.ts`, `HeroPanel.test.ts`, `AudienceList.test.ts`, `CtaBand.test.ts`, `LandingPage.test.ts` (sizes, alt, lazy/eager); visual QA overflow at 8 widths with viewed screenshots | automatic + manual review |
+| LP-16 | `torviello-media/tests/unit/landing-provenance.test.ts` (manifest covers every file, allowed license ids, https URLs, dimensions, dates), `Picture.test.ts`, `HeroPanel.test.ts`, `CapabilityLedger.test.ts`, `Guarantees.test.ts`, `ProofBand.test.ts`, `CtaBand.test.ts`, `SiteFooter.test.ts`, `LandingPage.test.ts` (one eager image, lazy rest, sizes, alt, credits); visual QA at 8 widths with viewed screenshots | automatic + manual review |
 | Repo health | `uv run --locked pytest …`, `uv run ruff check .` (5 pre-existing only), `torviello_roles check` | automatic |
 
 Screenshots archive as evaluation evidence under

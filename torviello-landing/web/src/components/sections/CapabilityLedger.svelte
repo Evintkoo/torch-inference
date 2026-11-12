@@ -4,15 +4,20 @@
      the non-production scaffold; specified means it is in the OpenAPI
      contract only. No performance claims. -->
 <script lang="ts">
-  import type { Action, LedgerRow } from "../../content/types";
+  import type { Action, LedgerRow, Picture as PictureData } from "../../content/types";
   import Button from "../ui/Button.svelte";
+  import Picture from "../ui/Picture.svelte";
 
   const statusText = {
     implemented: "Implemented",
     specified: "In the contract",
   } as const satisfies Record<LedgerRow["status"], string>;
 
-  let { rows, contract }: { rows: readonly LedgerRow[]; contract: Action } = $props();
+  let {
+    rows,
+    contract,
+    picture,
+  }: { rows: readonly LedgerRow[]; contract: Action; picture: PictureData } = $props();
 </script>
 
 <section id="product" class="tv-ledger" aria-labelledby="tv-ledger-title">
@@ -23,6 +28,9 @@
       in the contract are specified in the OpenAPI document and not yet built.
     </p>
     <Button variant="ghost" {...contract} />
+    <figure class="tv-ledger__visual">
+      <Picture {picture} sizes="(min-width: 1024px) 380px, 100vw" />
+    </figure>
   </div>
   <ul class="tv-ledger__rows">
     {#each rows as row (row.route)}
@@ -47,6 +55,16 @@
     max-width: 40ch;
     color: var(--tv-text-muted);
     line-height: 1.65;
+  }
+
+  /* LP-16: a graded licensed photograph in a reserved aspect-ratio slot */
+  .tv-ledger__visual {
+    aspect-ratio: 16 / 9;
+    margin: var(--tv-space-8) 0 0;
+    overflow: hidden;
+    border: 1px solid var(--tv-border-panel);
+    border-radius: var(--tv-radius-card);
+    background: var(--tv-surface-canvas);
   }
 
   .tv-ledger__rows {
@@ -125,6 +143,10 @@
     .tv-ledger {
       grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
       gap: var(--tv-space-16);
+    }
+
+    .tv-ledger__visual {
+      aspect-ratio: 4 / 5;
     }
 
     .tv-ledger__head {

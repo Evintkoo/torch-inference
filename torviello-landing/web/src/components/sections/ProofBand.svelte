@@ -4,13 +4,17 @@
      data-pending until a real benchmark run publishes, and the footnote says
      so. ED rule: no claimed performance numbers. -->
 <script lang="ts">
-  import type { ProofMetric } from "../../content/types";
+  import type { Picture as PictureData, ProofMetric } from "../../content/types";
+  import Picture from "../ui/Picture.svelte";
 
-  let { metrics }: { metrics: readonly ProofMetric[] } = $props();
+  let { metrics, picture }: { metrics: readonly ProofMetric[]; picture: PictureData } = $props();
 </script>
 
 <section class="tv-proof" aria-labelledby="tv-proof-title">
   <h2 class="tv-section__title" id="tv-proof-title">Numbers, not claims.</h2>
+  <figure class="tv-proof__visual">
+    <Picture {picture} sizes="(min-width: 1200px) 1200px, 100vw" />
+  </figure>
   <dl class="tv-proof__grid">
     {#each metrics as metric (metric.label)}
       <div class="tv-proof__slot">
@@ -27,6 +31,17 @@
 </section>
 
 <style>
+
+  /* LP-16: a graded licensed photograph in a reserved aspect-ratio slot */
+  .tv-proof__visual {
+    aspect-ratio: 2 / 1;
+    margin: var(--tv-space-8) 0 0;
+    overflow: hidden;
+    border: 1px solid var(--tv-border-panel);
+    border-radius: var(--tv-radius-card);
+    background: var(--tv-surface-canvas);
+  }
+
   .tv-proof__grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -92,6 +107,11 @@
   }
 
   @media (min-width: 768px) {
+    .tv-proof__visual {
+      aspect-ratio: 3 / 1;
+    }
+
+
     .tv-proof__grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: var(--tv-space-6);
