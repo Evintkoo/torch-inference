@@ -4,6 +4,7 @@
 <script lang="ts">
   import type { Audience } from "../../content/types";
   import Button from "../ui/Button.svelte";
+  import Picture from "../ui/Picture.svelte";
 
   let { rows }: { rows: readonly Audience[] } = $props();
 </script>
@@ -13,8 +14,11 @@
   <ul class="tv-audiences__list">
     {#each rows as row (row.name)}
       <li class="tv-audience">
-        <p class="tv-audience__name">{row.name}</p>
+        <figure class="tv-audience__photo">
+          <Picture picture={row.picture} sizes="(min-width: 900px) 224px, 100vw" />
+        </figure>
         <div class="tv-audience__text">
+          <p class="tv-audience__name">{row.name}</p>
           <p class="tv-audience__statement">{row.statement}</p>
           <p class="tv-audience__body">{row.body}</p>
         </div>
@@ -41,8 +45,19 @@
     border-bottom: 1px solid var(--tv-border-panel);
   }
 
-  .tv-audience__name {
+  /* LP-15: a fixed-ratio slot, so the photo never shifts the row; the text
+     sits beside it, never over it, so no scrim is needed */
+  .tv-audience__photo {
+    aspect-ratio: 16 / 9;
     margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--tv-border-panel);
+    border-radius: var(--tv-radius-panel);
+    background: var(--tv-surface-canvas);
+  }
+
+  .tv-audience__name {
+    margin: 0 0 var(--tv-space-3);
     color: var(--tv-action-primary);
     font-size: var(--tv-size-label);
   }
@@ -75,9 +90,13 @@
 
   @media (min-width: 900px) {
     .tv-audience {
-      grid-template-columns: minmax(0, 2fr) minmax(0, 6fr) 11.5rem;
+      grid-template-columns: 14rem minmax(0, 1fr) 11.5rem;
       gap: var(--tv-space-8);
       align-items: center;
+    }
+
+    .tv-audience__photo {
+      aspect-ratio: 4 / 3;
     }
   }
 </style>

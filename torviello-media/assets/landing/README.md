@@ -40,3 +40,31 @@ assets are evidence in the showcase-photography evaluation report at
 `torviello-landing/evaluations/reports/2026-10-25-landing-showcase-photos.md`
 and the re-composition report at
 `torviello-landing/evaluations/reports/2026-10-25-landing-recomposition.md`.
+
+## Ticket 0054 additions (2026-11-12)
+
+Imagery restored to the landing page (spec LP-15).
+
+- `builders-trim.jpg`, `teams-trim.jpg`, `city-trim.jpg` — the three photos
+  above with the board's dark right and bottom edge strips trimmed
+  (`magick X.jpg -crop (W-8)x(H-6)+0+0 +repage -strip -interlace Plane -quality 85`).
+- `builders.webp`, `teams.webp`, `city.webp` and `*-sm.webp` (half width) —
+  webp renditions of the trimmed photos (`-quality 80`), used as `srcset`
+  sources with the trimmed jpg as fallback.
+- `request-path.svg` (1600x686) — hero centerpiece: four glass plates in a
+  row with one orange line of light passing through each (the four stages of
+  the request path). Hand-authored SVG using only brand tokens (midnight,
+  Torviello orange, signal teal); contains no text, logo, screenshot or data.
+- `result-horizon.svg` (1600x533) — closing image: the orange line arriving
+  at a bright point on a dark horizon. Hand-authored SVG, same constraints.
+
+Provenance of the two SVGs: authored in this repository by the engineer
+agent (no third-party material, no model-generated pixels). The nano-banana
+generation was attempted first with the prompt "cinematic wide macro render, a
+single thin glowing orange light line travelling left to right through four
+evenly spaced translucent dark glass plates standing in a row like gates, deep
+midnight navy background, soft teal rim light, subtle fine grid floor, no
+text, no people" on `gemini-3.1-flash-image` and `gemini-2.5-flash-image`;
+both returned `429 RESOURCE_EXHAUSTED` (free-tier daily quota), so no
+generated file exists. Evidence:
+`torviello-landing/evaluations/reports/2026-11-12-landing-imagery/report.md`.

@@ -60,11 +60,25 @@ export interface ProofMetric {
   label: string;
 }
 
+/** A responsive image: a fallback file plus modern sources, with intrinsic size. */
+export interface Picture {
+  /** The fallback file; its size is `width` x `height`. */
+  src: string;
+  width: number;
+  height: number;
+  /** Meaningful alt text; empty only for purely decorative images. */
+  alt: string;
+  sources: readonly { type: string; srcset: string }[];
+  /** CSS object-position: the art-directed focal point of the crop. */
+  focus?: string;
+}
+
 export interface Audience {
   name: string;
   statement: string;
   body: string;
   action: Action;
+  picture: Picture;
 }
 
 export interface HeroContent {
@@ -74,6 +88,7 @@ export interface HeroContent {
   primary: Action;
   secondary: Action;
   trust: readonly string[];
+  picture: Picture;
 }
 
 export interface InstallExample {
@@ -91,6 +106,7 @@ export interface InstallBandContent {
 export interface CtaContent {
   heading: string;
   body: string;
+  picture: Picture;
   primary: Action;
   secondary: Action;
 }

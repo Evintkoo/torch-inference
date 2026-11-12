@@ -45,7 +45,8 @@ Public landing page and marketing site. Brand message: The execution layer for A
   `web/src/lib/` holds `link.ts` (the one owner of external-link attributes),
   `icons.ts` and `brand.ts` (re-exports from `torviello-design`).
   `web/src/components/` has three layers: `ui/` (primitives: Button, Icon,
-  Logo, NavLink, SectionLabel, TerminalLine, TerminalWindow, TerminalCard),
+  Logo, NavLink, SectionLabel, TerminalLine, TerminalWindow, TerminalCard,
+  Picture),
   `layout/` (LandingTemplate, NavBar, SiteFooter) and `sections/` (HeroPanel,
   RequestPath, SessionBand, CapabilityLedger, Guarantees, ProofBand,
   AudienceList, InstallBand, CtaBand). Every component has one test beside it
@@ -61,7 +62,10 @@ Public landing page and marketing site. Brand message: The execution layer for A
   documentation and is not rendered (ticket 0040). The only transcript
   presented as real behavior is the documented engine session; the pip/serve
   example keeps its visible ILLUSTRATIVE label; the proof band shows pending
-  states only. Webfonts (Inter, JetBrains Mono) load locally via fontsource.
+  states only. Imagery (spec LP-15, ticket 0054): a hero visual above the
+  request path, a photo slot per audience row and a closing image, all
+  imported from `torviello-media/assets/landing` through `Picture` (sized,
+  alt text, lazy except the hero). Webfonts (Inter, JetBrains Mono) load locally via fontsource.
 - `web/src/console/` — React inference-demo scaffold inherited from the engine
   scaffold. It is not landing scope and not part of the Svelte app: it is
   excluded from this unit's `bun test` and `tsc` and is tested by the

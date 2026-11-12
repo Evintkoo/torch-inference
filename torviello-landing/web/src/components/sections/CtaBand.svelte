@@ -5,11 +5,15 @@
 <script lang="ts">
   import type { CtaContent } from "../../content/types";
   import Button from "../ui/Button.svelte";
+  import Picture from "../ui/Picture.svelte";
 
   let { content }: { content: CtaContent } = $props();
 </script>
 
 <section class="tv-cta" aria-label="Get started">
+  <figure class="tv-cta__visual">
+    <Picture picture={content.picture} sizes="(min-width: 1200px) 1200px, 100vw" />
+  </figure>
   <div class="tv-cta__copy">
     <h2 class="tv-cta__heading">{content.heading}</h2>
     <p class="tv-cta__body">{content.body}</p>
@@ -38,6 +42,24 @@
     width: 96px;
     height: 3px;
     background: var(--tv-action-primary);
+  }
+
+  /* LP-15: the closing image spans both columns; the line it carries arrives
+     where the copy begins */
+  .tv-cta__visual {
+    grid-column: 1 / -1;
+    aspect-ratio: 16 / 9;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--tv-border-panel);
+    border-radius: var(--tv-radius-card);
+    background: var(--tv-surface-canvas);
+  }
+
+  @media (min-width: 768px) {
+    .tv-cta__visual {
+      aspect-ratio: 3 / 1;
+    }
   }
 
   .tv-cta__heading {

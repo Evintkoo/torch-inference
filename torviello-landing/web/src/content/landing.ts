@@ -3,6 +3,7 @@
 // from the engine contract or README; the only transcript presented as
 // verified is the documented engine session, and the pip/serve example keeps
 // its visible ILLUSTRATIVE label (LP-06, BC-06).
+import { builderPhoto, cityPhoto, closingVisual, heroVisual, teamPhoto } from "./images";
 import { links } from "./site";
 import type {
   Audience,
@@ -33,6 +34,7 @@ export const hero = {
   primary: { label: "Get Started", href: links.install, icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
   trust: ["MIT licensed", "Runs on your machine"],
+  picture: heroVisual,
 } as const satisfies HeroContent;
 
 // The four stages of the contract path (openapi.yaml + engine README).
@@ -118,18 +120,21 @@ export const audiences = [
     statement: "From idea to impact.",
     body: "The inference engine that moves with you, from notebooks to production.",
     action: { label: "Start building", href: links.install, icon: "arrow-right" },
+    picture: builderPhoto,
   },
   {
     name: "For AI teams",
     statement: "Build, deploy, scale together.",
     body: "A unified inference engine for researchers, engineers, and product teams.",
     action: { label: "Read the docs", href: links.docs, icon: "book-open", external: true },
+    picture: teamPhoto,
   },
   {
     name: "For real-world AI",
     statement: "Models in motion.",
     body: "Efficient, adaptable, and ready for production use cases.",
     action: { label: "See it on GitHub", href: links.repo, icon: "github", external: true },
+    picture: cityPhoto,
   },
 ] as const satisfies readonly Audience[];
 
@@ -147,6 +152,7 @@ export const installBand = {
 export const cta = {
   heading: "Start building today.",
   body: "From install to a running server, the docs walk you through every step.",
+  picture: closingVisual,
   primary: { label: "Get Started", href: links.install, icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
 } as const satisfies CtaContent;

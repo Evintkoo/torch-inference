@@ -3,20 +3,16 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
+import { audiences } from "../../content/landing";
 import AudienceList from "./AudienceList.svelte";
 
-const rows = [
-  { name: "For builders", statement: "From idea to impact.", body: "Notebooks to production.", action: { label: "Start building", href: "https://github.com/Evintkoo/torch-inference/blob/main/torviello-docs/docs/INSTALL.md", icon: "arrow-right" } },
-  { name: "For AI teams", statement: "Build, deploy, scale together.", body: "One engine.", action: { label: "Read the docs", href: "https://github.com/Evintkoo/torch-inference/tree/main/torviello-docs", icon: "book-open", external: true } },
-  { name: "For real-world AI", statement: "Models in motion.", body: "Ready for production.", action: { label: "See it on GitHub", href: "https://github.com/Evintkoo/torch-inference", icon: "github", external: true } },
-];
+const rows = audiences;
 
-test("the section is the use-cases anchor with exactly three rows and no images", () => {
+test("the section is the use-cases anchor with exactly three rows", () => {
   const html = render(AudienceList, { props: { rows } }).html;
   expect(html).toContain('id="use-cases"');
   expect(html).toContain(">Start where you are.</h2>");
   expect(html.match(/class="tv-audience"/g)).toHaveLength(3);
-  expect(html).not.toContain("<img");
   expect(html).not.toContain("<h3");
 });
 
@@ -35,4 +31,24 @@ test("external actions open safely and every action pairs an icon", () => {
   expect(actions).toHaveLength(3);
   for (const a of actions) expect(a).toContain('class="tv-icon"');
   expect(actions.filter((a) => a.includes('rel="noopener noreferrer"'))).toHaveLength(2);
+});
+
+test("each row has a photo slot with intrinsic size, meaningful alt text and lazy loading (LP-15)", () => {
+  const html = render(AudienceList, { props: { rows } }).html;
+  const imgs = html.match(/<img [^>]*>/g) ?? [];
+  expect(imgs).toHaveLength(3);
+  for (const [index, img] of imgs.entries()) {
+    const picture = rows[index]!.picture;
+    expect(img).toContain(`width="${picture.width}"`);
+    expect(img).toContain(`height="${picture.height}"`);
+    expect(img).toContain(`alt="${picture.alt}"`);
+    expect(img).toContain('loading="lazy"');
+    expect(picture.alt.length).toBeGreaterThan(20);
+  }
+  expect(html.match(/<source type="image\/webp"/g)).toHaveLength(3);
+});
+
+test("no scrim is drawn: the text never overlaps the photo (LP-15)", () => {
+  const html = render(AudienceList, { props: { rows } }).html;
+  expect(html).not.toContain("scrim");
 });

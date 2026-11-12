@@ -175,6 +175,27 @@ characterization baseline). LP-01…LP-13 and every AC row are unchanged.
   `prefers-reduced-motion: no-preference`. (f) One test file per component and
   per content/lib module.
 
+## Amendment — 2026-11-12, sixth round: imagery (owner direction, GOV-07.05)
+
+Owner authority (recorded on ticket 0054): "banyak image, kok ga ada image sama
+sekali" — the fourth-round redesign removed all imagery and the page reads as a
+text wall. Decision recorded: this amendment **supersedes the "no decorative
+artwork" clause of LP-02 and the "no photography" clause of LP-05**; every other
+requirement is unchanged.
+
+- **LP-15 (new) — Imagery.** (a) The hero carries one real visual centerpiece
+  between the promise and the request path: an illustration of the path itself
+  (a line of light passing through four stages). It is the only eager image
+  (`loading=eager`, `fetchpriority=high`). (b) Each audience row has a photo
+  slot beside its text. (c) The closing band carries one image above its copy.
+  (d) Every `<img>` has intrinsic `width` and `height`, a CSS aspect-ratio
+  slot (no layout shift), meaningful alt text, `loading=lazy` unless it is the
+  hero visual, and a focal point for its crop; photos ship as `<picture>` with
+  webp sources and a jpg fallback. (e) No scrim is drawn where text does not
+  overlap an image. (f) No fabricated product screenshots and no benchmark
+  visuals; imagery lives in `torviello-media/assets/landing` with provenance in
+  its README and is imported through the `@torviello/media` alias.
+
 ## Use cases
 
 - UC-LP-1 — A first-time visitor lands on the page, reads a one-line promise
@@ -296,6 +317,7 @@ characterization baseline). LP-01…LP-13 and every AC row are unchanged.
 | LP-12 | visual QA rail and title-gap probes at 8 widths (`web/scripts/visual-qa.ts`) | automatic + manual review |
 | LP-09 | `bun run typecheck`, `bun run build`, visual QA overflow probe at 8 widths with screenshots | automatic + manual review |
 | LP-14 | `content/landing.test.ts`, `lib/link.test.ts`, one test per component; build (scoped-style warnings), byte-near-identical screenshots at 8 widths against the pre-refactor baseline | automatic + manual review |
+| LP-15 | `Picture.test.ts`, `HeroPanel.test.ts`, `AudienceList.test.ts`, `CtaBand.test.ts`, `LandingPage.test.ts` (sizes, alt, lazy/eager); visual QA overflow at 8 widths with viewed screenshots | automatic + manual review |
 | Repo health | `uv run --locked pytest …`, `uv run ruff check .` (5 pre-existing only), `torviello_roles check` | automatic |
 
 Screenshots archive as evaluation evidence under

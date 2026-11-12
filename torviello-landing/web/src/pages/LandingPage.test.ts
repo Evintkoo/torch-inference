@@ -68,11 +68,11 @@ test("the proof band shows pending slots and claims no numbers (LP-04)", () => {
   expect(proof).toContain("No performance number is claimed until the first benchmark run publishes");
 });
 
-test("the audiences are three rows with no photography (LP-05)", () => {
+test("the audiences are three rows, each with its own photo slot (LP-05, LP-15)", () => {
   const rows = html.slice(html.indexOf('id="use-cases"'), html.indexOf('class="tv-terminal-band"'));
   expect(rows).toContain(">Start where you are.</h2>");
   expect(rows.match(/class="tv-audience"/g)).toHaveLength(3);
-  expect(html).not.toContain("<img");
+  expect(rows.match(/<img /g)).toHaveLength(3);
 });
 
 test("the terminal band pairs explanatory copy with the illustrative example (LP-06)", () => {
@@ -208,3 +208,27 @@ test("every outbound link targets the public repository (LP-11)", () => {
   expect(html).not.toContain('href="https://github.com/torviello"');
 });
 
+
+test("every image has intrinsic size and meaningful alt text, and only the hero visual is eager (LP-15)", () => {
+  const imgs = html.match(/<img [^>]*>/g) ?? [];
+  expect(imgs.length).toBeGreaterThanOrEqual(5);
+  for (const img of imgs) {
+    expect(img).toMatch(/ width="\d+"/);
+    expect(img).toMatch(/ height="\d+"/);
+    expect(img).toMatch(/ alt="[^"]{12,}"/);
+    expect(img).toMatch(/ src="[^"]+"/);
+  }
+  const eager = imgs.filter((img) => img.includes('loading="eager"'));
+  expect(eager).toHaveLength(1);
+  expect(eager[0]).toContain('fetchpriority="high"');
+  expect(html.indexOf(eager[0]!)).toBeLessThan(html.indexOf('class="tv-session"'));
+  expect(imgs.filter((img) => img.includes('loading="lazy"'))).toHaveLength(imgs.length - 1);
+});
+
+test("the hero carries a real visual above the request path and the closing band an image (LP-15)", () => {
+  const hero = html.slice(html.indexOf('class="tv-hero"'), html.indexOf('class="tv-session"'));
+  expect(hero.indexOf('class="tv-hero__visual"')).toBeGreaterThan(-1);
+  expect(hero.indexOf('class="tv-hero__visual"')).toBeLessThan(hero.indexOf('class="tv-path"'));
+  const cta = html.slice(html.indexOf('class="tv-cta"'), html.indexOf('class="tv-footer"'));
+  expect(cta).toContain("<img ");
+});

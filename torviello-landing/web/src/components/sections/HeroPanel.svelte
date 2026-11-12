@@ -6,6 +6,7 @@
 <script lang="ts">
   import type { HeroContent, PathStage } from "../../content/types";
   import Button from "../ui/Button.svelte";
+  import Picture from "../ui/Picture.svelte";
   import RequestPath from "./RequestPath.svelte";
 
   let { content, stages }: { content: HeroContent; stages: readonly PathStage[] } = $props();
@@ -28,6 +29,9 @@
       </ul>
     </div>
   </div>
+  <figure class="tv-hero__visual">
+    <Picture picture={content.picture} sizes="(min-width: 1200px) 1200px, 100vw" eager />
+  </figure>
   <RequestPath {stages} />
 </section>
 
@@ -92,6 +96,23 @@
   .tv-hero__trust li + li {
     padding-left: var(--tv-space-6);
     border-left: 1px solid var(--tv-border-panel-strong);
+  }
+
+  /* LP-15: the request path made visible — a real image, sized by its
+     aspect ratio so nothing shifts, fading into the canvas toward the path */
+  .tv-hero__visual {
+    aspect-ratio: 2 / 1;
+    margin: clamp(40px, 5vw, 72px) 0 0;
+    overflow: hidden;
+    border: 1px solid var(--tv-border-panel);
+    border-radius: var(--tv-radius-card);
+    background: var(--tv-surface-canvas);
+  }
+
+  @media (min-width: 768px) {
+    .tv-hero__visual {
+      aspect-ratio: 21 / 9;
+    }
   }
 
   @media (min-width: 1024px) {
