@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,6 +43,12 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Keyed on Cargo.lock and the toolchain; a failed run never saves.
+          # The weekly clean-build job below proves the cache cannot hide a
+          # clean-build failure.
+          shared-key: ${{ matrix.os }}
       # torch-sys 0.27 (tch 0.27, libtorch 2.15.0) looks up the PyPI wheel
       # torch-2.15.0-cp311-none-macosx_11_0_arm64.whl, but PyPI now tags the
       # wheel cp311-cp311-macosx_14_0_arm64, so the download fails on Apple
@@ -60,6 +69,51 @@ jobs:
       - run: cargo test --workspace --locked
       - run: cargo build --locked --no-default-features
       - run: cargo build --locked --features full
+
+  # Accelerator feature builds. Compile-only: hosted runners have no Metal or
+  # Vulkan device, so this proves the feature builds, not device behavior.
+  # Device evidence needs isolated self-hosted runners (ticket 0003, BLOCKED).
+  accelerator-build:
+    name: accelerator-${{ matrix.feature }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - feature: metal
+            os: macos-latest
+          - feature: vulkan
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: accelerator-${{ matrix.feature }}
+      # Same wheel workaround as the rust job; keep the two in step.
+      - name: Provision libtorch 2.15.0 (macOS arm64)
+        if: runner.os == 'macOS'
+        run: |
+          python3 torviello-engine/services/engine-py/torviello_engine/provision_libtorch.py --dest "$RUNNER_TEMP/libtorch-wheel" | tee "$RUNNER_TEMP/libtorch.env"
+          cat "$RUNNER_TEMP/libtorch.env" >> "$GITHUB_ENV"
+      - run: cargo build --locked --features ${{ matrix.feature }}
+
+  # Weekly and on demand: a build with no cache at all, so a cache can never
+  # hide a clean-build failure of the accelerator profiles.
+  clean-build:
+    name: clean-build
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - run: cargo build --locked --features vulkan
 
   coverage:
     name: coverage
