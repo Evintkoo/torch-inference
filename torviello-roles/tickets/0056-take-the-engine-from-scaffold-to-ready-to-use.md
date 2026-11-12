@@ -5,7 +5,7 @@ status = "in_progress"
 priority = "P0"
 owner = "engineer"
 created = "2026-11-12"
-updated = "2026-11-12"
+updated = "2026-11-13"
 requirements = ["ENG-005", "ENG-006", "ENG-007", "ENG-008", "ENG-010", "ENG-018"]
 controls = ["GOV-06", "GOV-07", "GOV-08", "GOV-09", "GOV-10", "GOV-13"]
 depends_on = ["0003"]
@@ -105,3 +105,4 @@ commit.
 - 2026-11-12 — created; plan written; libtorch 2.15.0 wheel provisioned in the session scratchpad as CI does
 - 2026-11-12 — Task 1 (H1,H2,F1): pure DeviceDecision planner (runtime/device.rs, 6 table tests), readiness accelerator object in both OpenAPI files + generated schema, handler + 2 contract tests; libtorch 2.15.0 wheel provisioned as CI does (LIBTORCH=<wheel>/torch, DYLD_LIBRARY_PATH via env because nice strips DYLD_*); cargo test -p torviello-engine --features torchscript -j 2: lib 99 + contract/integration suites all pass incl. TorchScript classify on CPU; clippy --all-targets --all-features -D warnings clean. G4 README layout fixed.
 - 2026-11-12 — Task 4 (H3,F2,F3,F6): POST /detect and /api/v1/detect implemented (pure decode/NMS unit tests + 6 HTTP contract tests against a traced planted-box detector through real libtorch; 409 model.task_mismatch added and /classify now enforces task); detect declared in openapi.yaml (501 removed), openapi.first-slice.yaml and the 409 error catalog; fixture exporter torviello_engine.model_export (+4 pytest) writes asset.bin, manifest.json and the registry entry; cargo test -p torviello-engine --features torchscript -j 2 all green; clippy --all-features -D warnings clean. Generic tensor inference has no operation in openapi.yaml: contract decision needed, see BLOCKED notes.
+- 2026-11-13 — Task 5 (H4,F4,F5): huggingface source scheme (repository, revision, file) resolves only to https://huggingface.co/<repo>/resolve/<rev>/<file> through segment validation and the allowlist; redirects followed only to https/443/allowlisted hosts (max 4; *.hf.co wildcard added because the live CDN host is us.aws.cdn.hf.co); progress now carries bytes_total and percent while downloading. Tests use real loopback HTTP servers: redirect followed/refused, honest digest activates, tampered body quarantined with model.digest_mismatch. cargo test --workspace --locked and clippy --all-features -D warnings green. Managed-asset deletion (deleteModel) belongs to registry administration (reserved 501, needs persistence + admin role design): BLOCKED by design, not faked.

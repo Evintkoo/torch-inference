@@ -4,7 +4,8 @@
 
 use super::{
     Acquisition, DownloadState, ExpectedDigest, JobRef, SourceRequest, download_to_staging,
-    expected_digest, progress_event, prune_terminal, validate_https,
+    expected_digest, host_allowed, huggingface_url, progress_event, prune_terminal,
+    redirect_target_allowed, validate_https,
 };
 use crate::asset::AssetStore;
 use crate::config::{Accelerators, AccessControl, AuthMode, Config};
@@ -249,3 +250,70 @@ fn states_have_wire_names_and_progress_events() {
 }
 
 mod download;
+
+#[test]
+fn huggingface_urls_are_built_from_validated_parts_only() {
+    assert_eq!(
+        huggingface_url("org/model", "main", "model.pt").expect("url"),
+        "https://huggingface.co/org/model/resolve/main/model.pt"
+    );
+    assert_eq!(
+        huggingface_url("model", "abc123", "weights/model.pt").expect("url"),
+        "https://huggingface.co/model/resolve/abc123/weights/model.pt"
+    );
+    for (repository, revision, file) in [
+        ("", "main", "model.pt"),
+        ("org/model", "", "model.pt"),
+        ("org/model", "main", ""),
+        ("../etc", "main", "model.pt"),
+        ("org/model/extra", "main", "model.pt"),
+        ("org//model", "main", "model.pt"),
+        ("org/model", "ma in", "model.pt"),
+        ("org/model", "main?x=1", "model.pt"),
+        ("org/model", "main", "../model.pt"),
+        ("org/model", "main", "/model.pt"),
+        ("org/model", "main", "a//b.pt"),
+        ("org/model", "main", "model.pt?download=true"),
+        ("org/model", "main", "a\\b.pt"),
+        ("org@evil/model", "main", "model.pt"),
+    ] {
+        assert!(
+            matches!(
+                huggingface_url(repository, revision, file),
+                Err(AppError::InvalidSource)
+            ),
+            "{repository} {revision} {file}"
+        );
+    }
+}
+
+#[test]
+fn allowlist_matches_exact_hosts_and_wildcard_subdomains_only() {
+    let allowlist = vec!["huggingface.co".to_owned(), "*.hf.co".to_owned()];
+    assert!(host_allowed("huggingface.co", &allowlist));
+    assert!(host_allowed("HUGGINGFACE.CO", &allowlist));
+    assert!(host_allowed("us.aws.cdn.hf.co", &allowlist));
+    assert!(
+        !host_allowed("hf.co", &allowlist),
+        "wildcard is subdomains only"
+    );
+    assert!(!host_allowed("evilhf.co", &allowlist));
+    assert!(!host_allowed("hf.co.evil.example", &allowlist));
+    assert!(!host_allowed("sub.huggingface.co", &allowlist));
+}
+
+#[test]
+fn redirect_targets_must_be_https_on_443_without_credentials_on_the_allowlist() {
+    let allowlist = vec!["huggingface.co".to_owned(), "*.hf.co".to_owned()];
+    let allowed =
+        |url: &str| redirect_target_allowed(&reqwest::Url::parse(url).expect("url"), &allowlist);
+    assert!(allowed("https://huggingface.co/api/resolve-cache/x"));
+    assert!(allowed(
+        "https://us.aws.cdn.hf.co/xet-bridge-us/abc?Expires=1"
+    ));
+    assert!(!allowed("http://huggingface.co/x"));
+    assert!(!allowed("https://huggingface.co:8443/x"));
+    assert!(!allowed("https://user@huggingface.co/x"));
+    assert!(!allowed("https://evil.example/x"));
+    assert!(!allowed("https://169.254.169.254/latest"));
+}

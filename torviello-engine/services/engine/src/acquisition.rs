@@ -47,7 +47,7 @@ impl Acquisition {
     ) -> AppResult<Self> {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_millis(config.download_timeout_ms))
-            .redirect(reqwest::redirect::Policy::none())
+            .redirect(redirect_policy(config.model_source_allowlist.clone(), true))
             .build()
             .map_err(|_| AppError::Internal)?;
         Ok(Self {
@@ -189,7 +189,15 @@ impl Acquisition {
                 validate_https(url, &self.allowlist)?;
                 Ok(Source::Https(url.clone()))
             }
-            SourceRequest::Huggingface { .. } => Err(AppError::InvalidSource),
+            SourceRequest::Huggingface {
+                repository,
+                revision,
+                file,
+            } => {
+                let url = huggingface_url(repository, revision, file)?;
+                validate_https(&url, &self.allowlist)?;
+                Ok(Source::Https(url))
+            }
         }
     }
 }
@@ -281,6 +289,8 @@ async fn download_to_staging(
     {
         return Err(AppError::ModelTooLarge);
     }
+    let total = response.content_length().unwrap_or(0);
+    job.write().await.bytes_total = total;
     let mut file = File::create(&staging).map_err(|_| AppError::Internal)?;
     let mut response = response;
     let mut written: u64 = 0;
@@ -297,6 +307,11 @@ async fn download_to_staging(
         file.write_all(&chunk).map_err(|_| AppError::Internal)?;
         let mut current = job.write().await;
         current.bytes_transferred = written;
+        if total > 0 {
+            #[allow(clippy::cast_precision_loss)]
+            let percent = written as f64 * 100.0 / total as f64;
+            current.percent = percent.min(100.0);
+        }
     }
     file.flush().map_err(|_| AppError::Internal)?;
     Ok(staging)
@@ -354,13 +369,85 @@ fn validate_https(url: &str, allowlist: &[String]) -> AppResult<()> {
         return Err(AppError::InvalidSource);
     }
     let host = parsed.host_str().ok_or(AppError::InvalidSource)?;
-    if !allowlist
-        .iter()
-        .any(|allowed| allowed.eq_ignore_ascii_case(host))
-    {
+    if !host_allowed(host, allowlist) {
         return Err(AppError::InvalidSource);
     }
     Ok(())
+}
+
+/// Exact host match, or `*.suffix` entries matching subdomains only.
+fn host_allowed(host: &str, allowlist: &[String]) -> bool {
+    let host = host.to_ascii_lowercase();
+    allowlist.iter().any(|allowed| {
+        let allowed = allowed.to_ascii_lowercase();
+        match allowed.strip_prefix("*.") {
+            Some(suffix) => host
+                .strip_suffix(suffix)
+                .is_some_and(|prefix| prefix.len() > 1 && prefix.ends_with('.')),
+            None => allowed == host,
+        }
+    })
+}
+
+const MAX_REDIRECTS: usize = 4;
+
+/// Same rule as a direct source: https, port 443, no credentials, allowlisted host.
+fn redirect_target_allowed(url: &reqwest::Url, allowlist: &[String]) -> bool {
+    url.scheme() == "https"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.port_or_known_default() == Some(443)
+        && url
+            .host_str()
+            .is_some_and(|host| host_allowed(host, allowlist))
+}
+
+/// Follow a bounded number of redirects, only to allowlisted targets. With
+/// `require_https` false only the host rule applies (loopback tests).
+fn redirect_policy(allowlist: Vec<String>, require_https: bool) -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(move |attempt| {
+        if attempt.previous().len() >= MAX_REDIRECTS {
+            return attempt.stop();
+        }
+        let allowed = if require_https {
+            redirect_target_allowed(attempt.url(), &allowlist)
+        } else {
+            attempt
+                .url()
+                .host_str()
+                .is_some_and(|host| host_allowed(host, &allowlist))
+        };
+        if allowed {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    })
+}
+
+fn is_segment(value: &str) -> bool {
+    !value.is_empty()
+        && value != "."
+        && value != ".."
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+}
+
+/// Build the only URL shape a Hugging Face source may take.
+fn huggingface_url(repository: &str, revision: &str, file: &str) -> AppResult<String> {
+    let repository_ok = {
+        let parts: Vec<&str> = repository.split('/').collect();
+        matches!(parts.len(), 1 | 2) && parts.iter().all(|part| is_segment(part))
+    };
+    let file_ok = file.split('/').all(is_segment);
+    if !repository_ok || !is_segment(revision) || !file_ok {
+        return Err(AppError::InvalidSource);
+    }
+    Ok(format!(
+        "https://huggingface.co/{repository}/resolve/{revision}/{file}"
+    ))
 }
 
 fn prune_terminal(jobs: &mut HashMap<String, JobRef>) {

@@ -12,6 +12,7 @@ download_timeout_ms = 300000
 model_source_allowlist = [
   "huggingface.co",
   "cdn-lfs.huggingface.co",
+  "*.hf.co",
   "models.torviello.local",
 ]
 host = "127.0.0.1"

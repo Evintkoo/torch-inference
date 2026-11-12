@@ -426,6 +426,7 @@ fn default_allowlist() -> Vec<String> {
     vec![
         "huggingface.co".to_owned(),
         "cdn-lfs.huggingface.co".to_owned(),
+        "*.hf.co".to_owned(),
         "models.torviello.local".to_owned(),
     ]
 }

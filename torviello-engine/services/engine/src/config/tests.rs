@@ -228,7 +228,7 @@ fn assembly_defaults_and_disabled_auth_are_checked() {
     assert_eq!(config.max_loaded_models, 2);
     assert_eq!(config.download_concurrency, 2);
     assert_eq!(config.download_timeout_ms, 300_000);
-    assert_eq!(config.model_source_allowlist.len(), 3);
+    assert_eq!(config.model_source_allowlist.len(), 4);
     assert_eq!(config.max_frame_bytes, 262_144);
     assert_eq!(config.shutdown_timeout_ms, 15_000);
     assert_eq!(config.max_size_bytes, 104_857_600);

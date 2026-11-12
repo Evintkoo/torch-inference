@@ -891,7 +891,8 @@ components:
           properties:
             scheme: { type: string, enum: [huggingface, https, local] }
             repository: { type: string }
-            revision: { type: string }
+            revision: { type: string, description: "Pinned branch, tag, or commit; required for huggingface." }
+            file: { type: string, description: "File path inside the repository; required for huggingface. The engine builds https://huggingface.co/<repository>/resolve/<revision>/<file>." }
             url: { type: string, format: uri }
             path: { type: string, description: Path relative to the configured model root. }
         expected_digest:

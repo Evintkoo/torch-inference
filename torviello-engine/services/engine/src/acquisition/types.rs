@@ -86,6 +86,8 @@ pub enum SourceRequest {
         repository: String,
         #[serde(default)]
         revision: String,
+        #[serde(default)]
+        file: String,
     },
 }
 

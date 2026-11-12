@@ -800,6 +800,10 @@ components:
               type: string
             revision:
               type: string
+              description: Pinned branch, tag, or commit; required for huggingface.
+            file:
+              type: string
+              description: File path inside the repository; required for huggingface.
             url:
               type: string
               format: uri
