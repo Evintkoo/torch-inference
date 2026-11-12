@@ -250,6 +250,7 @@ fn states_have_wire_names_and_progress_events() {
 }
 
 mod download;
+mod remote;
 
 #[test]
 fn huggingface_urls_are_built_from_validated_parts_only() {
