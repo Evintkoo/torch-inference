@@ -4,7 +4,6 @@
      ghost keeps the safe external GitHub link. -->
 <script lang="ts">
   import Icon from "../ui/Icon.svelte";
-  import { reveal } from "../../features/reveal/reveal";
 
   let {
     heading,
@@ -23,7 +22,7 @@
   } = $props();
 </script>
 
-<section class="tv-cta" aria-label="Get started" use:reveal>
+<section class="tv-cta" aria-label="Get started">
   <div class="tv-cta__copy">
     <h2 class="tv-cta__heading">{heading}</h2>
     <p class="tv-cta__body">{body}</p>

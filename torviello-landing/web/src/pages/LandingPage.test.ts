@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Torviello.
-// Landing redesign specification (LP-01…LP-09, AC-LP-1…9, ticket 0041).
+// Landing redesign specification (LP-01…LP-13, ticket 0041, amended by ticket 0052).
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
@@ -11,49 +11,29 @@ test("the nav renders once at the template level in a sticky wrapper (LP-01)", (
   expect(html).toContain('class="tv-topnav"');
   expect(html.match(/aria-label="Main"/g)).toHaveLength(1);
   // The hero renders no nested nav (AC-LP-1).
-  const hero = html.slice(html.indexOf('class="tv-hero"'), html.indexOf('class="tv-values"'));
+  const hero = html.slice(html.indexOf('class="tv-hero"'), html.indexOf('class="tv-session"'));
   expect(hero).not.toContain('aria-label="Main"');
 });
 
-test("the hero promises one line with the accent word and no brand-name line (LP-02)", () => {
+test("the hero promises one line with a full-stop accent and no brand-name line (LP-02)", () => {
   const h1 = html.slice(html.indexOf("<h1"), html.indexOf("</h1>"));
   expect(h1).toContain("Built to");
-  expect(h1).toContain('tv-hero__accent">infer.</em>');
+  expect(h1).toContain('class="tv-hero__stop"');
   expect(h1).not.toContain("Torviello");
   expect(html.match(/<h1/g)).toHaveLength(1);
-  expect(html).toContain(">AI-native inference engine</p>");
 });
 
-test("the hero carries the trust line under the actions (LP-02)", () => {
-  const hero = html.slice(html.indexOf('class="tv-hero"'), html.indexOf('class="tv-values"'));
-  expect(hero).toContain(">MIT licensed · Runs on your machine</p>");
+test("the hero carries the trust list and the request path, no artwork or icon rail (LP-02)", () => {
+  const hero = html.slice(html.indexOf('class="tv-hero"'), html.indexOf('class="tv-session"'));
+  expect(hero).toContain(">MIT licensed</li>");
+  expect(hero).toContain(">Runs on your machine</li>");
+  expect(hero.match(/class="tv-path__stage"/g)).toHaveLength(4);
+  expect(html).not.toContain("tv-artwork");
+  expect(html).not.toContain("tv-hero__rail");
 });
 
-test("the hero rail orders develop, deploy, infer in normal flow (LP-02)", () => {
-  const rail = html.slice(html.indexOf('class="tv-hero__rail"'), html.indexOf('class="tv-hero__actions"'));
-  expect(rail.indexOf(">DEVELOP</p>")).toBeGreaterThan(-1);
-  expect(rail.indexOf(">DEVELOP</p>")).toBeLessThan(rail.indexOf(">DEPLOY</p>"));
-  expect(rail.indexOf(">DEPLOY</p>")).toBeLessThan(rail.indexOf(">INFER</p>"));
-  // The board's absolutely-positioned flow artwork is gone (nothing can clip).
-  expect(html).not.toContain('class="tv-flow"');
-});
-
-test("the hero rail stage chips render real glyph data, not empty icons", () => {
-  const chips = html.match(/<span class="tv-hero__stage-icon"[^>]*>[\s\S]*?<\/span>/g) ?? [];
-  expect(chips).toHaveLength(3);
-  for (const chip of chips) {
-    expect(chip).toContain("<svg");
-  }
-});
-
-test("the hero leaves the engine session to its own band (LP-02, LP-10)", () => {
-  const hero = html.slice(html.indexOf('class="tv-hero"'), html.indexOf('id="product"'));
-  expect(hero).not.toContain("Documented engine session");
-  expect(hero).not.toContain("torviello-engine --help");
-  expect(hero).toContain('<svg class="tv-artwork"');
-  // The verified transcript lives in the session band between proof and
-  // use cases.
-  const session = html.slice(html.indexOf('class="tv-session"'), html.indexOf('id="use-cases"'));
+test("the verified session sits directly under the hero and is the only transcript (LP-10)", () => {
+  const session = html.slice(html.indexOf('class="tv-session"'), html.indexOf('id="product"'));
   expect(session).toContain(">A real session.</h2>");
   expect(session).toContain("Documented engine session");
   expect(session).toContain(">torviello-engine --help</span>");
@@ -61,12 +41,19 @@ test("the hero leaves the engine session to its own band (LP-02, LP-10)", () => 
   expect(session).not.toContain("Illustrative example");
 });
 
-test("the value section heads the four value props (LP-03)", () => {
-  const values = html.slice(html.indexOf('id="product"'), html.indexOf('class="tv-proof"'));
-  expect(values).toContain(">Why Torviello</h2>");
-  expect(values.match(/tv-feature-item"/g)).toHaveLength(4);
-  expect(values).toContain(">High Performance</h2>");
-  expect(values).toContain(">Built for Real Teams</h2>");
+test("the ledger heads the product section with implemented and specified rows (LP-03)", () => {
+  const ledger = html.slice(html.indexOf('id="product"'), html.indexOf('class="tv-guarantees"'));
+  expect(ledger).toContain(">What it serves.</h2>");
+  expect(ledger).toContain('data-status="implemented"');
+  expect(ledger).toContain('data-status="specified"');
+  expect(ledger).toContain(">POST /classify</code>");
+  expect(ledger).toContain(">Read the contract</a>");
+});
+
+test("the guarantees state four contract facts (LP-13)", () => {
+  const g = html.slice(html.indexOf('class="tv-guarantees"'), html.indexOf('class="tv-proof"'));
+  expect(g).toContain(">Local by default.</h2>");
+  expect(g.match(/class="tv-guarantees__item"/g)).toHaveLength(4);
 });
 
 test("the proof band shows pending slots and claims no numbers (LP-04)", () => {
@@ -74,7 +61,6 @@ test("the proof band shows pending slots and claims no numbers (LP-04)", () => {
   expect(proof).toContain(">Numbers, not claims.</h2>");
   expect(proof.match(/tv-proof__slot"/g)).toHaveLength(3);
   expect(proof.match(/tv-proof__value" data-pending/g)).toHaveLength(3);
-  // Placeholder values are em-dashes, never digits.
   const values = proof.match(/tv-proof__value" data-pending="true">([^<]*)</g) ?? [];
   expect(values).toHaveLength(3);
   for (const value of values) expect(value).toContain(">—<");
@@ -82,10 +68,11 @@ test("the proof band shows pending slots and claims no numbers (LP-04)", () => {
   expect(proof).toContain("No performance number is claimed until the first benchmark run publishes");
 });
 
-test("the use-cases row heads exactly three audience cards (LP-05)", () => {
-  const showcase = html.slice(html.indexOf('id="use-cases"'), html.indexOf('class="tv-cta"'));
-  expect(showcase).toContain(">Torviello for every stage.</h2>");
-  expect(showcase.match(/class="tv-audience-card /g)).toHaveLength(3);
+test("the audiences are three rows with no photography (LP-05)", () => {
+  const rows = html.slice(html.indexOf('id="use-cases"'), html.indexOf('class="tv-terminal-band"'));
+  expect(rows).toContain(">Start where you are.</h2>");
+  expect(rows.match(/class="tv-audience"/g)).toHaveLength(3);
+  expect(html).not.toContain("<img");
 });
 
 test("the terminal band pairs explanatory copy with the illustrative example (LP-06)", () => {
@@ -129,13 +116,14 @@ test("the footer renders brand, product, and community columns (LP-08)", () => {
   expect(footer).toContain("© 2026 Torviello");
 });
 
-test("the section order is nav, hero, values, proof, session, use cases, terminal, cta, footer (LP-09)", () => {
+test("the section order follows the request path (LP-09)", () => {
   const order = [
     html.indexOf('class="tv-topnav"'),
     html.indexOf('class="tv-hero"'),
-    html.indexOf('id="product"'),
-    html.indexOf('class="tv-proof"'),
     html.indexOf('class="tv-session"'),
+    html.indexOf('id="product"'),
+    html.indexOf('class="tv-guarantees"'),
+    html.indexOf('class="tv-proof"'),
     html.indexOf('id="use-cases"'),
     html.indexOf('class="tv-terminal-band"'),
     html.indexOf('class="tv-cta"'),
@@ -150,10 +138,11 @@ test("the section order is nav, hero, values, proof, session, use cases, termina
 test("the page keeps one h1, navigable h2 headings, and no h3 (LP-09)", () => {
   expect(html.match(/<h1/g)).toHaveLength(1);
   for (const heading of [
-    ">Why Torviello</h2>",
+    ">A real session.</h2>",
+    ">What it serves.</h2>",
+    ">Local by default.</h2>",
     ">Numbers, not claims.</h2>",
-    ">Torviello for every stage.</h2>",
-    ">From idea to impact.</h2>",
+    ">Start where you are.</h2>",
     ">Up and running in minutes.</h2>",
     ">Start building today.</h2>",
   ]) {
@@ -188,7 +177,7 @@ test("the audience actions keep the m4 destinations (carried from BC/0038)", () 
 
 test("every rendered action pairs an icon with its label per house rule 10", () => {
   const actions = html.match(/<a class="tv-button[^>]*>.*?<\/a>/gs) ?? [];
-  expect(actions.length).toBeGreaterThanOrEqual(8);
+  expect(actions.length).toBeGreaterThanOrEqual(7);
   for (const action of actions) {
     expect(action).toContain('class="tv-icon"');
     expect(action).toContain('aria-hidden="true"');
@@ -198,19 +187,6 @@ test("every rendered action pairs an icon with its label per house rule 10", () 
 test("the page offers a skip link to the main landmark (LP-09)", () => {
   expect(html).toContain('class="tv-skip-link" href="#main"');
   expect(html).toContain('<main class="tv-template__main" id="main">');
-});
-
-test("the page wires the three media-unit photos to the showcase cards (carried)", () => {
-  const photos = html.match(/<img class="tv-audience-card__photo"[^>]*>/g) ?? [];
-  expect(photos).toHaveLength(3);
-  expect(photos[0]).toMatch(/builders\.jpg/);
-  expect(photos[1]).toMatch(/teams\.jpg/);
-  expect(photos[2]).toMatch(/city\.jpg/);
-  for (const photo of photos) {
-    expect(photo).toContain('alt=""');
-    expect(photo).toContain('aria-hidden="true"');
-    expect(photo).toContain('loading="lazy"');
-  }
 });
 
 test("the design-standard brand sheet stays off the site (BC-04, carried)", () => {
@@ -232,13 +208,3 @@ test("every outbound link targets the public repository (LP-11)", () => {
   expect(html).not.toContain('href="https://github.com/torviello"');
 });
 
-// LP-02 (third amendment): three visually distinct rail glyphs — box and
-// package share three of four paths and read as a duplicate at chip size.
-test("the hero rail uses the sliders, package, zap glyphs in order (LP-02)", async () => {
-  const { icons } = await import("../lib/icons");
-  const chips = html.match(/<span class="tv-hero__stage-icon"[^>]*>[\s\S]*?<\/span>/g) ?? [];
-  expect(chips).toHaveLength(3);
-  const expected = [icons.sliders, icons.package, icons.zap];
-  chips.forEach((chip, index) => expect(chip).toContain(expected[index]));
-  for (const chip of chips) expect(chip).not.toContain(icons.box);
-});

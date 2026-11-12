@@ -1,80 +1,58 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- Landing redesign O4 (ticket 0041, second amendment, LP-02): the centered
-     hero. Badge chip, display promise, centered body, the inline
-     DEVELOP → DEPLOY → INFER rail, the actions with the factual trust line,
-     and the decorative aria-hidden inference artwork as the visual anchor.
-     The documented engine session lives in its own band (LP-10), not here. -->
+<!-- Landing redesign, fourth round (ticket 0052, LP-02): the asymmetric hero.
+     A left-aligned display promise, a right-hand column with the body copy,
+     the actions and the trust list, and beneath them the request path — the
+     page's one idea. -->
 <script lang="ts">
-  import SectionLabel from "../ui/SectionLabel.svelte";
   import Icon from "../ui/Icon.svelte";
-  import InferenceArtwork from "./InferenceArtwork.svelte";
-  import type { IconName } from "../../lib/icons";
-
-  interface FlowStage {
-    icon: IconName;
-    title: string;
-    caption: string;
-  }
+  import RequestPath from "./RequestPath.svelte";
 
   let {
-    eyebrow,
-    promiseLine,
-    accent,
+    lead,
+    finale,
     body,
     primaryLabel,
     primaryHref,
     ghostLabel,
     githubHref,
+    trust,
     stages,
   }: {
-    eyebrow: string;
-    promiseLine: string;
-    accent: string;
+    lead: string;
+    finale: string;
     body: string;
     primaryLabel: string;
     primaryHref: string;
     ghostLabel: string;
     githubHref: string;
-    stages: FlowStage[];
+    trust: string[];
+    stages: { name: string; fact: string; evidence: string }[];
   } = $props();
 </script>
 
 <section class="tv-hero">
-  <div class="tv-hero__copy">
-    <div class="tv-hero__badge">
-      <span class="tv-hero__badge-dot" aria-hidden="true"></span>
-      <SectionLabel label={eyebrow} accent />
-    </div>
+  <div class="tv-hero__top">
     <h1 class="tv-hero__heading">
-      <span class="tv-hero__line">{promiseLine} <em class="tv-hero__accent">{accent}</em></span>
+      <span class="tv-hero__line">{lead}</span>
+      <span class="tv-hero__line">{finale}<span class="tv-hero__stop">.</span></span>
     </h1>
-    <p class="tv-hero__body-copy">{body}</p>
-    <ol class="tv-hero__rail" aria-label="Develop, deploy, infer">
-      {#each stages as stage, index (stage.title)}
-        {#if index > 0}
-          <li class="tv-hero__rail-connector" aria-hidden="true"></li>
-        {/if}
-        <li class="tv-hero__stage">
-          <span class="tv-hero__stage-icon" aria-hidden="true"><Icon name={stage.icon} /></span>
-          <p class="tv-hero__stage-title">{stage.title}</p>
-          <p class="tv-hero__stage-caption">{stage.caption}</p>
-        </li>
-      {/each}
-    </ol>
-    <div class="tv-hero__actions">
-      <a class="tv-button tv-button--primary" href={primaryHref}>
-        <Icon name="arrow-right" />{primaryLabel}</a
-      >
-      <a
-        class="tv-button tv-button--ghost"
-        href={githubHref}
-        target="_blank"
-        rel="noopener noreferrer"><Icon name="github" />{ghostLabel}</a
-      >
+    <div class="tv-hero__aside">
+      <p class="tv-hero__body-copy">{body}</p>
+      <div class="tv-hero__actions">
+        <a class="tv-button tv-button--primary" href={primaryHref}>
+          <Icon name="arrow-right" />{primaryLabel}</a
+        >
+        <a
+          class="tv-button tv-button--ghost"
+          href={githubHref}
+          target="_blank"
+          rel="noopener noreferrer"><Icon name="github" />{ghostLabel}</a
+        >
+      </div>
+      <ul class="tv-hero__trust">
+        {#each trust as item (item)}<li>{item}</li>{/each}
+      </ul>
     </div>
-    <p class="tv-hero__trust">MIT licensed · Runs on your machine</p>
   </div>
-  <div class="tv-hero__visual">
-    <InferenceArtwork />
-  </div>
+  <RequestPath {stages} />
 </section>

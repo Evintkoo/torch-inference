@@ -4,12 +4,11 @@
      data-pending until a real benchmark run publishes, and the footnote says
      so. ED rule: no claimed performance numbers. -->
 <script lang="ts">
-  import { reveal } from "../../features/reveal/reveal";
 
   let { metrics }: { metrics: { label: string }[] } = $props();
 </script>
 
-<section class="tv-proof" aria-labelledby="tv-proof-title" use:reveal>
+<section class="tv-proof" aria-labelledby="tv-proof-title">
   <h2 class="tv-section__title" id="tv-proof-title">Numbers, not claims.</h2>
   <dl class="tv-proof__grid">
     {#each metrics as metric (metric.label)}

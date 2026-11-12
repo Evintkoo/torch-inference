@@ -13,7 +13,7 @@ Public landing page and marketing site. Brand message: The execution layer for A
 - `web/` — the landing web app: Svelte 5 components, Bun tooling, Vite build.
   `web/src/components/` holds the atomic UI layers (`ui/`, `sections/`,
   `organisms/`); `web/src/features/` holds behavior modules with their own
-  tests (`reveal/` scroll reveal, `copy-command/` clipboard copy).
+  tests (`copy-command/` clipboard copy).
 - `deploy/` — `deploy.ts` plus `remote-scripts.ts` (the runtime-built SSH
   command strings, GOV-13.03).
 - `deploy/` (detail) — deployment of the built site to the Oracle server: `deploy.ts`
@@ -42,13 +42,12 @@ Public landing page and marketing site. Brand message: The execution layer for A
   Stylesheets in `web/src/styles/` consume semantic `--tv-*` tokens only; a raw
   value where a token exists is a review finding.
 - Components: `web/src/components/ui/` — slice-one atoms (Button, NavLink,
-  SectionLabel, TerminalLine, Logo) and molecules (NavBar, GlassCard,
-  FeatureItem, AudienceCard), each with Bun server-render tests.
-- Page: `web/src/components/organisms/` (HeroPanel, ProofBand, CtaBand,
-  ShowcaseGrid, FeatureStrip), `web/src/components/sections/` (TerminalCard,
+  SectionLabel, TerminalLine, Logo) and molecules (NavBar), each with Bun server-render tests.
+- Page: `web/src/components/organisms/` (HeroPanel, RequestPath, SessionBand,
+  CapabilityLedger, Guarantees, ProofBand, AudienceList, CtaBand), `web/src/components/sections/` (TerminalCard,
   SiteFooter), `web/src/template/LandingTemplate.svelte`, and
-  `web/src/pages/LandingPage.svelte` assemble the conversion-focused product
-  page (ticket 0041, [`specifications/landing-redesign.md`](specifications/landing-redesign.md)):
+  `web/src/pages/LandingPage.svelte` assemble the request-path product
+  page (tickets 0041 and 0052, [`specifications/landing-redesign.md`](specifications/landing-redesign.md)):
   a sticky template-level nav, the unboxed hero with the documented engine
   session as its visual anchor, the value props as a headed section, the
   pending-benchmark proof band, the three-card audience row, the two-column

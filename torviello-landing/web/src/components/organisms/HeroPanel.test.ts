@@ -1,85 +1,86 @@
 // Copyright (c) 2026 Torviello.
-// Landing redesign (ticket 0041, second amendment): the centered hero —
-// badge chip, display promise, inline rail, actions, trust line, and the
-// decorative inference artwork as the visual anchor. The engine session
-// moved out of the hero to its own band (LP-02, LP-10).
+// Landing redesign, fourth round (ticket 0052, LP-02 superseded, AC-LP-10):
+// the asymmetric hero and its request path.
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
 import HeroPanel from "./HeroPanel.svelte";
 
+const stages = [
+  { name: "Request", fact: "A local HTTP call. The default bind is loopback.", evidence: "127.0.0.1:8000" },
+  { name: "Admission", fact: "A bearer token is required.", evidence: "Authorization: Bearer" },
+  { name: "Model", fact: "Loaded once, even under concurrent calls.", evidence: "POST /models/{modelId}/load" },
+  { name: "Result", fact: "One envelope, or a problem document.", evidence: "application/problem+json" },
+];
+
 const base = {
-  eyebrow: "AI-native inference engine",
-  promiseLine: "Built to",
-  accent: "infer.",
-  body: "An AI-native inference engine for the next generation of builders.",
+  lead: "Built to",
+  finale: "infer",
+  body: "An AI-native inference engine that runs on your machine.",
   primaryLabel: "Get Started",
   primaryHref: "https://github.com/Evintkoo/torch-inference/blob/main/torviello-docs/docs/INSTALL.md",
   ghostLabel: "View on GitHub",
-  githubHref: "https://github.com/torviello",
-  stages: [
-    { icon: "box", title: "DEVELOP", caption: "Experiment, iterate, and optimize." },
-    { icon: "package", title: "DEPLOY", caption: "Scale with confidence." },
-    { icon: "zap", title: "INFER", caption: "Real-world impact." },
-  ],
+  githubHref: "https://github.com/Evintkoo/torch-inference",
+  trust: ["MIT licensed", "Runs on your machine"],
+  stages,
 };
 
-test("the hero renders the badge chip above one display promise h1", () => {
+const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+
+test("the hero has exactly one h1 reading the promise, with only the full stop accented", () => {
   const html = render(HeroPanel, { props: base }).html;
   expect(html.match(/<h1/g)).toHaveLength(1);
-  const badgeAt = html.indexOf('class="tv-hero__badge"');
-  const h1At = html.indexOf("<h1");
-  expect(badgeAt).toBeGreaterThan(-1);
-  expect(badgeAt).toBeLessThan(h1At);
-  expect(html).toContain(">Built to");
-  expect(html).toContain('tv-hero__accent">infer.</em>');
-  expect(html).toContain(">AI-native inference engine</p>");
+  const h1 = html.slice(html.indexOf("<h1"), html.indexOf("</h1>"));
+  expect(text(h1)).toBe("Built to infer.");
+  expect(h1).toContain('class="tv-hero__stop"');
+  expect(h1).not.toContain("Torviello");
+  // The retired template parts are gone.
+  expect(html).not.toContain("tv-hero__badge");
+  expect(html).not.toContain("tv-hero__rail");
+  expect(html).not.toContain("tv-artwork");
 });
 
-test("the hero composes centered: copy, rail, actions, trust in one column", () => {
+test("copy and actions sit in their own column beside the display heading", () => {
   const html = render(HeroPanel, { props: base }).html;
   const order = [
-    html.indexOf('class="tv-hero__badge"'),
     html.indexOf("<h1"),
+    html.indexOf('class="tv-hero__aside"'),
     html.indexOf('class="tv-hero__body-copy"'),
-    html.indexOf('class="tv-hero__rail"'),
     html.indexOf('class="tv-hero__actions"'),
     html.indexOf('class="tv-hero__trust"'),
+    html.indexOf('class="tv-path"'),
   ];
   expect(order.every((position) => position > -1)).toBe(true);
-  for (let i = 1; i < order.length; i += 1) {
-    expect(order[i - 1]).toBeLessThan(order[i]!);
-  }
-  expect(html).toContain(">MIT licensed · Runs on your machine</p>");
+  for (let i = 1; i < order.length; i += 1) expect(order[i - 1]).toBeLessThan(order[i]!);
+  expect(html).toContain(">MIT licensed</li>");
+  expect(html).toContain(">Runs on your machine</li>");
 });
 
-test("the hero visual is the decorative artwork, not the engine session", () => {
+test("the request path lists the four stages in order with a fact and evidence each", () => {
   const html = render(HeroPanel, { props: base }).html;
-  expect(html).toContain('<svg class="tv-artwork"');
-  expect(html.match(/<svg class="tv-artwork"/g)).toHaveLength(1);
-  expect(html).toContain('aria-hidden="true"');
+  const path = html.slice(html.indexOf('class="tv-path"'));
+  expect(path.match(/class="tv-path__stage"/g)).toHaveLength(4);
+  const names = ["Request", "Admission", "Model", "Result"].map((n) => path.indexOf(`>${n}</p>`));
+  expect(names.every((p) => p > -1)).toBe(true);
+  for (let i = 1; i < names.length; i += 1) expect(names[i - 1]).toBeLessThan(names[i]!);
+  expect(path.match(/class="tv-path__evidence"/g)).toHaveLength(4);
+  expect(path).toContain("127.0.0.1:8000");
+  expect(path).toContain('<ol class="tv-path__stages"');
+});
+
+test("the path is labeled as the contract's path and its signal is decorative", () => {
+  const html = render(HeroPanel, { props: base }).html;
+  expect(html).toContain("as the engine contract specifies it");
+  expect(html).toContain('class="tv-path__signal" aria-hidden="true"');
   expect(html).not.toContain("Documented engine session");
-  expect(html).not.toContain("torviello-engine --help");
-  expect(html).not.toContain("Illustrative example");
 });
 
-test("the hero rail lists the three stages with glyph chips and connectors", () => {
+test("both actions keep destinations and pair an icon; the ghost is a safe external", () => {
   const html = render(HeroPanel, { props: base }).html;
-  const rail = html.slice(html.indexOf('class="tv-hero__rail"'), html.indexOf('class="tv-hero__actions"'));
-  expect(rail.indexOf(">DEVELOP</p>")).toBeLessThan(rail.indexOf(">DEPLOY</p>"));
-  expect(rail.indexOf(">DEPLOY</p>")).toBeLessThan(rail.indexOf(">INFER</p>"));
-  expect(rail.match(/tv-hero__stage-icon/g)).toHaveLength(3);
-  expect(rail.match(/tv-hero__rail-connector/g)).toHaveLength(2);
-});
-
-test("the hero keeps both actions with safe externals and no navigation", () => {
-  const html = render(HeroPanel, { props: base }).html;
-  expect(html).toContain(
-    'class="tv-button tv-button--primary" href="https://github.com/Evintkoo/torch-inference/blob/main/torviello-docs/docs/INSTALL.md"',
-  );
+  expect(html).toContain(`class="tv-button tv-button--primary" href="${base.primaryHref}"`);
   const ghost = html.slice(html.indexOf("tv-button--ghost"), html.indexOf(">View on GitHub</a>"));
   expect(ghost).toContain('target="_blank"');
   expect(ghost).toContain('rel="noopener noreferrer"');
+  expect(html.match(/class="tv-icon"/g)?.length).toBeGreaterThanOrEqual(2);
   expect(html).not.toContain('aria-label="Main"');
-  expect(html).not.toContain('class="tv-flow"');
 });
