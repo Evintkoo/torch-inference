@@ -72,15 +72,3 @@
   --tv-radius-card: 16px;
   --tv-radius-glass: 20px;
 }
-
-body {
-  background: var(--tv-surface-base);
-  color: var(--tv-text-primary);
-  font-family: var(--tv-font-sans);
-  font-size: var(--tv-size-body);
-}
-
-:focus-visible {
-  outline: 2px solid var(--tv-focus-ring);
-  outline-offset: 2px;
-}

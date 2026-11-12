@@ -13,17 +13,24 @@ const stages = [
   { name: "Result", fact: "One envelope, or a problem document.", evidence: "application/problem+json" },
 ];
 
-const base = {
+const content = {
   lead: "Built to",
   finale: "infer",
   body: "An AI-native inference engine that runs on your machine.",
-  primaryLabel: "Get Started",
-  primaryHref: "https://github.com/Evintkoo/torch-inference/blob/main/torviello-docs/docs/INSTALL.md",
-  ghostLabel: "View on GitHub",
-  githubHref: "https://github.com/Evintkoo/torch-inference",
+  primary: {
+    label: "Get Started",
+    href: "https://github.com/Evintkoo/torch-inference/blob/main/torviello-docs/docs/INSTALL.md",
+    icon: "arrow-right",
+  },
+  secondary: {
+    label: "View on GitHub",
+    href: "https://github.com/Evintkoo/torch-inference",
+    icon: "github",
+    external: true,
+  },
   trust: ["MIT licensed", "Runs on your machine"],
-  stages,
-};
+} as const;
+const base = { content, stages };
 
 const text = (html: string) => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
@@ -77,7 +84,7 @@ test("the path is labeled as the contract's path and its signal is decorative", 
 
 test("both actions keep destinations and pair an icon; the ghost is a safe external", () => {
   const html = render(HeroPanel, { props: base }).html;
-  expect(html).toContain(`class="tv-button tv-button--primary" href="${base.primaryHref}"`);
+  expect(html).toContain(`class="tv-button tv-button--primary" href="${content.primary.href}"`);
   const ghost = html.slice(html.indexOf("tv-button--ghost"), html.indexOf(">View on GitHub</a>"));
   expect(ghost).toContain('target="_blank"');
   expect(ghost).toContain('rel="noopener noreferrer"');

@@ -11,8 +11,7 @@ Public landing page and marketing site. Brand message: The execution layer for A
 - `tests/` — unit, contract, and integration tests.
 - `evaluations/` — plans, datasets, reports, and release decisions.
 - `web/` — the landing web app: Svelte 5 components, Bun tooling, Vite build.
-  `web/src/components/` holds the atomic UI layers (`ui/`, `sections/`,
-  `organisms/`); `web/src/features/` holds behavior modules with their own
+  `web/src/components/` holds `ui/`, `layout/` and `sections/`; `web/src/content/` holds the typed page content; `web/src/features/` holds behavior modules with their own
   tests (`copy-command/` clipboard copy).
 - `deploy/` — `deploy.ts` plus `remote-scripts.ts` (the runtime-built SSH
   command strings, GOV-13.03).
@@ -41,30 +40,33 @@ Public landing page and marketing site. Brand message: The execution layer for A
   via `@torviello/media/*` (GOV-12.07) — never copied into this unit.
   Stylesheets in `web/src/styles/` consume semantic `--tv-*` tokens only; a raw
   value where a token exists is a review finding.
-- Components: `web/src/components/ui/` — slice-one atoms (Button, NavLink,
-  SectionLabel, TerminalLine, Logo) and molecules (NavBar), each with Bun server-render tests.
-- Page: `web/src/components/organisms/` (HeroPanel, RequestPath, SessionBand,
-  CapabilityLedger, Guarantees, ProofBand, AudienceList, CtaBand), `web/src/components/sections/` (TerminalCard,
-  SiteFooter), `web/src/template/LandingTemplate.svelte`, and
-  `web/src/pages/LandingPage.svelte` assemble the request-path product
-  page (tickets 0041 and 0052, [`specifications/landing-redesign.md`](specifications/landing-redesign.md)):
-  a sticky template-level nav, the unboxed hero with the documented engine
-  session as its visual anchor, the value props as a headed section, the
-  pending-benchmark proof band, the three-card audience row, the two-column
-  illustrative terminal band, the closing CTA band, and the structured footer
-  (#product / #use-cases / #community anchors). The design-standard brand
-  sheet drawn on the board is internal design documentation and is not
-  rendered on the site (ticket 0040). The three audience cards carry the
-  showcase photography imported from `torviello-media/assets/landing` (sliced
-  from the approved reference board); the terminal band presents the board's
-  pip/serve example under a visible ILLUSTRATIVE label; the only transcript
-  presented as real behavior stays the documented engine session. The proof
-  band shows pending states only — no performance number is claimed until a
-  benchmark run publishes. Webfonts (Inter, JetBrains Mono) load locally via
-  fontsource.
+- Structure (spec LP-14): `web/src/content/` holds all copy and data as typed
+  readonly modules (`landing.ts`, `site.ts` for URLs, `types.ts`);
+  `web/src/lib/` holds `link.ts` (the one owner of external-link attributes),
+  `icons.ts` and `brand.ts` (re-exports from `torviello-design`).
+  `web/src/components/` has three layers: `ui/` (primitives: Button, Icon,
+  Logo, NavLink, SectionLabel, TerminalLine, TerminalWindow, TerminalCard),
+  `layout/` (LandingTemplate, NavBar, SiteFooter) and `sections/` (HeroPanel,
+  RequestPath, SessionBand, CapabilityLedger, Guarantees, ProofBand,
+  AudienceList, InstallBand, CtaBand). Every component has one test beside it
+  and its styles in a scoped `<style>` block; `web/src/styles/` keeps only
+  `tokens.css` and `base.css`. `web/src/pages/LandingPage.svelte` only
+  composes the sections from the content module (tickets 0041, 0052, 0053,
+  [`specifications/landing-redesign.md`](specifications/landing-redesign.md)):
+  a sticky template-level nav, the hero with the request path, the documented
+  engine session, the capability ledger, guarantees, the pending-benchmark
+  proof band, the audience rows, the illustrative install terminal, the
+  closing CTA band, and the structured footer (#product / #use-cases /
+  #community anchors). The design-standard brand sheet is internal design
+  documentation and is not rendered (ticket 0040). The only transcript
+  presented as real behavior is the documented engine session; the pip/serve
+  example keeps its visible ILLUSTRATIVE label; the proof band shows pending
+  states only. Webfonts (Inter, JetBrains Mono) load locally via fontsource.
 - `web/src/console/` — React inference-demo scaffold inherited from the engine
-  scaffold. It is not landing scope; relocation to a console unit awaits an
-  owner decision.
+  scaffold. It is not landing scope and not part of the Svelte app: it is
+  excluded from this unit's `bun test` and `tsc` and is tested by the
+  repository-root `npm test` (React is a root dependency). Relocation to a
+  console unit awaits an owner decision.
 
 ## Packaging
 
@@ -74,7 +76,7 @@ Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packagin
 
 From `web/`:
 
-- `bun test` — component suite (server-render semantics and class contracts).
+- `bun test src` (`bun run test`) — component suite (server-render semantics and class contracts); `src/console` is excluded (root `npm test`).
 
 From the unit root:
 

@@ -9,7 +9,11 @@ const rows = [
   { route: "POST /classify", purpose: "Image classification with ordered top-k results.", status: "implemented" },
   { route: "POST /tts", purpose: "Text to speech, with a streaming variant.", status: "specified" },
 ];
-const props = { rows, contractHref: "https://github.com/Evintkoo/torch-inference/blob/main/torviello-engine/contracts/openapi.yaml" };
+const contractHref = "https://github.com/Evintkoo/torch-inference/blob/main/torviello-engine/contracts/openapi.yaml";
+const props = {
+  rows,
+  contract: { label: "Read the contract", href: contractHref, icon: "book-open", external: true },
+} as const;
 
 test("the ledger is the product section with a heading and one row per route group", () => {
   const html = render(CapabilityLedger, { props }).html;
@@ -32,7 +36,7 @@ test("a legend defines both statuses and the contract link is a safe external", 
   expect(html).toContain("non-production scaffold");
   expect(html).toContain("not yet built");
   const link = html.slice(html.indexOf("tv-button--ghost"), html.indexOf(">Read the contract</a>"));
-  expect(link).toContain(props.contractHref);
+  expect(link).toContain(contractHref);
   expect(link).toContain('rel="noopener noreferrer"');
 });
 

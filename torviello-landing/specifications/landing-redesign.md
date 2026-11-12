@@ -151,6 +151,30 @@ engine README; nothing is invented.
 | AC-LP-14 | the audiences | read | exactly three rows, destinations as before, no images |
 | AC-LP-15 | any width 320…1536 | rendered | 0px overflow, one h1, path signal animation declared only behind no-preference |
 
+## Amendment — 2026-11-12, fifth round: code structure (owner direction, GOV-07.05)
+
+Owner authority (recorded on ticket 0053): "landing page componentnya kok masih
+ga best practices ya". This amendment is structural: it changes how the page
+is built and **not what it renders** (the 8-width screenshots are the
+characterization baseline). LP-01…LP-13 and every AC row are unchanged.
+
+- **LP-14 (new) — Structure.** (a) The page composes only; every string,
+  list and destination lives in `web/src/content/` as typed, readonly data
+  (`landing.ts` with `satisfies`, `site.ts` for URLs, `types.ts` for the
+  shared domain interfaces). (b) Components live in exactly three layers:
+  `components/ui/` (primitives and small composites that carry no page copy:
+  Button, Icon, Logo, NavLink, SectionLabel, TerminalLine, TerminalWindow,
+  TerminalCard), `components/layout/` (the shell: LandingTemplate, NavBar,
+  SiteFooter) and `components/sections/` (one landing section each). (c)
+  Components take typed `Props` interfaces built from the domain types, not
+  per-field strings; lists are keyed. (d) External-link attributes are written
+  once (`lib/link.ts`, used by Button, NavLink and the footer). (e) Component
+  styles are scoped `<style>` blocks beside the component; only tokens
+  (`styles/tokens.css`) and the document base plus the shared section heading
+  (`styles/base.css`) are global. Motion stays behind
+  `prefers-reduced-motion: no-preference`. (f) One test file per component and
+  per content/lib module.
+
 ## Use cases
 
 - UC-LP-1 — A first-time visitor lands on the page, reads a one-line promise
@@ -271,6 +295,7 @@ engine README; nothing is invented.
 | LP-11 | `LandingPage.test.ts` (every outbound href inside the public repository, no org or Discussions link), `SiteFooter.test.ts` (Issues, OpenAPI reference) | automatic |
 | LP-12 | visual QA rail and title-gap probes at 8 widths (`web/scripts/visual-qa.ts`) | automatic + manual review |
 | LP-09 | `bun run typecheck`, `bun run build`, visual QA overflow probe at 8 widths with screenshots | automatic + manual review |
+| LP-14 | `content/landing.test.ts`, `lib/link.test.ts`, one test per component; build (scoped-style warnings), byte-near-identical screenshots at 8 widths against the pre-refactor baseline | automatic + manual review |
 | Repo health | `uv run --locked pytest …`, `uv run ruff check .` (5 pre-existing only), `torviello_roles check` | automatic |
 
 Screenshots archive as evaluation evidence under

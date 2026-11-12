@@ -5,10 +5,11 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
+import { footer } from "../../content/landing";
 import SiteFooter from "./SiteFooter.svelte";
 
 test("the footer renders the brand block and all three link columns", () => {
-  const html = render(SiteFooter, { props: { id: "community" } }).html;
+  const html = render(SiteFooter, { props: { id: "community", content: footer } }).html;
   expect(html).toContain('id="community"');
   expect(html).toContain('href="#top" aria-label="Torviello home"');
   expect(html).toContain("The execution layer for AI.");
@@ -19,7 +20,7 @@ test("the footer renders the brand block and all three link columns", () => {
 });
 
 test("the columns link install, docs, reference, github, issues, contributing", () => {
-  const html = render(SiteFooter, { props: {} }).html;
+  const html = render(SiteFooter, { props: { content: footer } }).html;
   expect(html).toContain(">Install</a>");
   expect(html).toContain(">Docs</a>");
   expect(html).toContain(">Documentation</a>");
@@ -40,7 +41,7 @@ test("the columns link install, docs, reference, github, issues, contributing", 
 });
 
 test("API Reference resolves to the published OpenAPI contract (LP-11)", () => {
-  const html = render(SiteFooter, { props: {} }).html;
+  const html = render(SiteFooter, { props: { content: footer } }).html;
   const link = html.match(/<a class="tv-footer__link"[^>]*>API Reference<\/a>/)?.[0] ?? "";
   expect(link).toContain(
     'href="https://github.com/Evintkoo/torch-inference/blob/main/torviello-engine/contracts/openapi.yaml"',
@@ -48,7 +49,7 @@ test("API Reference resolves to the published OpenAPI contract (LP-11)", () => {
 });
 
 test("an oversized decorative wordmark sits above the legal bar", () => {
-  const html = render(SiteFooter, { props: {} }).html;
+  const html = render(SiteFooter, { props: { content: footer } }).html;
   const mega = html.indexOf('class="tv-container tv-footer__mega" aria-hidden="true"');
   const legal = html.indexOf("tv-footer__bottom");
   expect(mega).toBeGreaterThan(-1);

@@ -7,10 +7,7 @@ import "@fontsource/jetbrains-mono/400.css";
 import { mount } from "svelte";
 
 import "./styles/tokens.css";
-import "./styles/atoms.css";
-import "./styles/molecules.css";
-import "./styles/organisms.css";
-import "./styles/page.css";
+import "./styles/base.css";
 import faviconUrl from "@torviello/design/brand/favicon.svg?url";
 import App from "./App.svelte";
 

@@ -1,0 +1,181 @@
+// Copyright (c) 2026 Torviello.
+// All landing copy and section data (tickets 0041, 0052). Every fact comes
+// from the engine contract or README; the only transcript presented as
+// verified is the documented engine session, and the pip/serve example keeps
+// its visible ILLUSTRATIVE label (LP-06, BC-06).
+import { links } from "./site";
+import type {
+  Audience,
+  CtaContent,
+  EngineSession,
+  FooterColumn,
+  Guarantee,
+  HeroContent,
+  InstallBandContent,
+  LedgerRow,
+  NavItem,
+  PathStage,
+  ProofMetric,
+  SessionField,
+} from "./types";
+
+export const navItems = [
+  { label: "Product", href: "#product" },
+  { label: "Use Cases", href: "#use-cases" },
+  { label: "Docs", href: links.docs, external: true },
+  { label: "Community", href: "#community" },
+] as const satisfies readonly NavItem[];
+
+export const hero = {
+  lead: "Built to",
+  finale: "infer",
+  body: "Torviello is an AI-native inference engine that runs on your machine. Classify images today; speech, detection, and an assistant proxy are specified in the contract.",
+  primary: { label: "Get Started", href: links.install, icon: "arrow-right" },
+  secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
+  trust: ["MIT licensed", "Runs on your machine"],
+} as const satisfies HeroContent;
+
+// The four stages of the contract path (openapi.yaml + engine README).
+export const pathStages = [
+  {
+    name: "Request",
+    fact: "A local HTTP call. The default bind is loopback.",
+    evidence: "127.0.0.1:8000",
+  },
+  {
+    name: "Admission",
+    fact: "A bearer token is required. The engine owns admission and limits.",
+    evidence: "Authorization: Bearer",
+  },
+  {
+    name: "Model",
+    fact: "Initialized once, even under concurrent calls. Unload waits for work in flight.",
+    evidence: "POST /models/{modelId}/load",
+  },
+  {
+    name: "Result",
+    fact: "One result envelope on success, a problem document on failure.",
+    evidence: "application/problem+json",
+  },
+] as const satisfies readonly PathStage[];
+
+// The documented engine session — the only transcript presented as verified.
+export const engineSession = {
+  commands: ["torviello-engine --help", "TORCH_PORT=8000 torviello-engine"],
+  output: '{"event":"startup","version":"1.0.0","correlation_id":"…","message":"engine started"}',
+} as const satisfies EngineSession;
+
+export const sessionFields = [
+  { key: "event", value: "startup", note: "says what happened." },
+  { key: "version", value: "1.0.0", note: "is the engine version." },
+  { key: "correlation_id", value: "…", note: "is elided in the documentation." },
+  { key: "message", value: "engine started", note: "is the human-readable summary." },
+] as const satisfies readonly SessionField[];
+
+export const ledgerRows = [
+  { route: "GET /health · GET /metrics", purpose: "Readiness and metrics for whoever runs the engine.", status: "implemented" },
+  { route: "GET /models", purpose: "The validated model catalog.", status: "implemented" },
+  { route: "POST /models/{modelId}/download", purpose: "Local acquisition with digest verification and progress events.", status: "implemented" },
+  { route: "POST /models/{modelId}/load", purpose: "Load and unload with reference counting and a capacity policy.", status: "implemented" },
+  { route: "POST /classify", purpose: "Image classification with ordered top-k results.", status: "implemented" },
+  { route: "POST /detect", purpose: "Object detection.", status: "specified" },
+  { route: "POST /tts", purpose: "Speech synthesis, with a streaming variant.", status: "specified" },
+  { route: "POST /stt", purpose: "Speech transcription.", status: "specified" },
+  { route: "POST /v1/chat/completions", purpose: "An optional assistant proxy.", status: "specified" },
+] as const satisfies readonly LedgerRow[];
+
+export const contractAction = {
+  label: "Read the contract",
+  href: links.contract,
+  icon: "book-open",
+  external: true,
+} as const;
+
+export const docsAction = {
+  label: "Read the docs",
+  href: links.docs,
+  icon: "book-open",
+  external: true,
+} as const;
+
+export const guarantees = [
+  { statement: "Binds to loopback.", evidence: "127.0.0.1:8000 is the default local bind." },
+  { statement: "Authentication is on.", evidence: "The shipped configuration cannot disable it." },
+  { statement: "Failures name themselves.", evidence: "RFC 9457 problem documents with stable engine extensions." },
+  { statement: "No account required.", evidence: "No control plane and no outbound network once assets are prepared." },
+] as const satisfies readonly Guarantee[];
+
+// LP-04: labels only — the band renders pending states, no numbers.
+export const proofMetrics = [
+  { label: "p99 latency" },
+  { label: "Throughput" },
+  { label: "Cold start" },
+] as const satisfies readonly ProofMetric[];
+
+export const audiences = [
+  {
+    name: "For builders",
+    statement: "From idea to impact.",
+    body: "The inference engine that moves with you, from notebooks to production.",
+    action: { label: "Start building", href: links.install, icon: "arrow-right" },
+  },
+  {
+    name: "For AI teams",
+    statement: "Build, deploy, scale together.",
+    body: "A unified inference engine for researchers, engineers, and product teams.",
+    action: { label: "Read the docs", href: links.docs, icon: "book-open", external: true },
+  },
+  {
+    name: "For real-world AI",
+    statement: "Models in motion.",
+    body: "Efficient, adaptable, and ready for production use cases.",
+    action: { label: "See it on GitHub", href: links.repo, icon: "github", external: true },
+  },
+] as const satisfies readonly Audience[];
+
+// LP-06: the pip/serve example stays visibly ILLUSTRATIVE (BC-06 carried).
+export const installBand = {
+  heading: "Up and running in minutes.",
+  body: "Install the package, point it at a model, and serve. The docs walk through every step, from local experiments to production deployments.",
+  docs: docsAction,
+  example: {
+    commands: ["pip install torviello", "torviello serve --model my-model"],
+    steps: ["Loading model...", "Optimizing graph...", "Starting inference server...", "Ready."],
+  },
+} as const satisfies InstallBandContent;
+
+export const cta = {
+  heading: "Start building today.",
+  body: "From install to a running server, the docs walk you through every step.",
+  primary: { label: "Get Started", href: links.install, icon: "arrow-right" },
+  secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
+} as const satisfies CtaContent;
+
+export const footer = {
+  tagline: "The execution layer for AI.",
+  legal: "MIT licensed",
+  columns: [
+    {
+      title: "Product",
+      links: [
+        { label: "Install", href: links.install },
+        { label: "Docs", href: links.docs },
+      ],
+    },
+    {
+      title: "Resources",
+      links: [
+        { label: "Documentation", href: links.docs },
+        { label: "API Reference", href: links.contract },
+      ],
+    },
+    {
+      title: "Community",
+      links: [
+        { label: "GitHub", href: links.repo },
+        { label: "Issues", href: links.issues },
+        { label: "Contributing", href: links.repo },
+      ],
+    },
+  ],
+} as const satisfies { tagline: string; legal: string; columns: readonly FooterColumn[] };

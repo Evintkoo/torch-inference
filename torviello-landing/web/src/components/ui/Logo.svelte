@@ -12,3 +12,32 @@
   <span class="tv-logo__mark" aria-hidden="true">{@html logoMark}</span>
   <span class="tv-logo__wordmark">torviello</span>
 </a>
+
+<style>
+  /* A5 Logo lockup — mark + wordmark as the single home link */
+  .tv-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--tv-space-2);
+    min-height: 44px;
+    text-decoration: none;
+  }
+
+  .tv-logo__mark {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+  }
+
+  .tv-logo__mark :global(svg) {
+    width: 100%;
+    height: 100%;
+  }
+
+  .tv-logo__wordmark {
+    color: var(--tv-text-primary);
+    font-family: var(--tv-font-sans);
+    font-size: var(--tv-size-body);
+    font-weight: var(--tv-weight-semibold);
+  }
+</style>

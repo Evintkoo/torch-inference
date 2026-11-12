@@ -13,7 +13,11 @@ Bun.plugin({
   name: "svelte",
   setup(build) {
     build.onLoad({ filter: /\.svelte$/ }, (args) => {
-      const source = readFileSync(args.path, "utf8");
+      // The suites assert markup and class contracts, so the component's
+      // scoped <style> block is dropped before compiling: it would otherwise
+      // stamp a generated hash class onto every element. Styles are verified
+      // by the Vite build (unused-selector warnings) and the visual QA.
+      const source = readFileSync(args.path, "utf8").replace(/<style[\s\S]*?<\/style>\s*$/, "");
       const { js, warnings } = compile(source, {
         filename: args.path,
         generate,

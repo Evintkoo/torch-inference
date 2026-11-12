@@ -6,14 +6,17 @@ import { render } from "svelte/server";
 
 import CtaBand from "./CtaBand.svelte";
 
-const base = {
+const content = {
   heading: "Start building today.",
   body: "From install to a running server — the docs walk you through every step.",
-  primaryLabel: "Get Started",
-  primaryHref: "https://github.com/Evintkoo/torch-inference/blob/main/torviello-docs/docs/INSTALL.md",
-  ghostLabel: "View on GitHub",
-  githubHref: "https://github.com/torviello",
-};
+  primary: {
+    label: "Get Started",
+    href: "https://github.com/Evintkoo/torch-inference/blob/main/torviello-docs/docs/INSTALL.md",
+    icon: "arrow-right",
+  },
+  secondary: { label: "View on GitHub", href: "https://github.com/torviello", icon: "github", external: true },
+} as const;
+const base = { content };
 
 test("the CTA band renders its heading, supporting line, and both actions", () => {
   const html = render(CtaBand, { props: base }).html;

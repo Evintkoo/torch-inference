@@ -17,22 +17,29 @@ const fields = [
   { key: "message", value: "engine started", note: "A human-readable summary." },
 ];
 
+const docs = {
+  label: "Read the docs",
+  href: "https://github.com/Evintkoo/torch-inference/tree/main/torviello-docs",
+  icon: "book-open",
+  external: true,
+} as const;
+
 test("the band heads itself and labels the window as the documented session", () => {
-  const html = render(SessionBand, { props: { session, fields } }).html;
+  const html = render(SessionBand, { props: { session, fields, docs } }).html;
   expect(html).toContain(">A real session.</h2>");
   expect(html).toContain("Documented engine session");
   expect(html).not.toContain("Illustrative example");
 });
 
 test("the band shows the documented commands and the startup event", () => {
-  const html = render(SessionBand, { props: { session, fields } }).html;
+  const html = render(SessionBand, { props: { session, fields, docs } }).html;
   expect(html).toContain(">torviello-engine --help</span>");
   expect(html).toContain(">TORCH_PORT=8000 torviello-engine</span>");
   expect(html).toContain('"event":"startup"');
 });
 
 test("the four startup-event fields are annotated beside the window (copy column first), in event order", () => {
-  const html = render(SessionBand, { props: { session, fields } }).html;
+  const html = render(SessionBand, { props: { session, fields, docs } }).html;
   expect(html.match(/class="tv-session__field"/g)).toHaveLength(4);
   const keys = fields.map((f) => html.indexOf(`>${f.key}</dt>`));
   expect(keys.every((p) => p > -1)).toBe(true);
@@ -43,8 +50,9 @@ test("the four startup-event fields are annotated beside the window (copy column
 });
 
 test("the band points evaluating visitors at the docs with a safe external link", () => {
-  const html = render(SessionBand, { props: { session, fields } }).html;
-  const docs = html.slice(html.indexOf("tv-button--ghost"), html.indexOf(">Read the docs</a>"));
-  expect(docs).toContain('target="_blank"');
-  expect(docs).toContain('rel="noopener noreferrer"');
+  const html = render(SessionBand, { props: { session, fields, docs } }).html;
+  const link = html.slice(html.indexOf("tv-button--ghost"), html.indexOf(">Read the docs</a>"));
+  expect(link).toContain(`href="${docs.href}"`);
+  expect(link).toContain('target="_blank"');
+  expect(link).toContain('rel="noopener noreferrer"');
 });
