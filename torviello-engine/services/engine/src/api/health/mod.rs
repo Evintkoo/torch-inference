@@ -55,6 +55,7 @@ pub async fn readiness(State(state): State<AppState>) -> impl IntoResponse {
         "failed": failed,
         "backend": state.models.loaded_backend().unwrap_or_else(|| "none".to_owned()),
         "loaded_models": state.models.loaded_models(),
+        "accelerator": state.models.device_decision(),
         "request_id": correlation_id(),
     });
     let mut response = (status, Json(body)).into_response();

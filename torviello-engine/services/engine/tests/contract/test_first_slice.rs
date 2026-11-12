@@ -156,6 +156,51 @@ async fn readiness_is_blocked_without_a_loaded_model() {
 }
 
 #[tokio::test]
+async fn readiness_reports_the_accelerator_decision_without_a_loaded_model() {
+    let (_, body) = get("/health/ready").await;
+    assert_eq!(body["accelerator"]["requested"], "cpu");
+    assert_eq!(body["accelerator"]["selected"], "cpu");
+    assert!(
+        body["accelerator"]["compiled"]
+            .as_array()
+            .expect("compiled")
+            .iter()
+            .any(|item| item == "cpu")
+    );
+    assert!(body["accelerator"].get("fallback_reason").is_none());
+}
+
+#[cfg(not(any(feature = "metal", feature = "vulkan")))]
+#[tokio::test]
+async fn readiness_explains_an_accelerator_fallback_on_a_cpu_only_build() {
+    let mut cfg = config();
+    cfg.accelerators.metal = true;
+    let app = router(&build_state(cfg).expect("state"));
+    let response = app
+        .oneshot(
+            axum::http::Request::builder()
+                .uri("/health/ready")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+    assert_eq!(body["accelerator"]["requested"], "metal");
+    assert_eq!(body["accelerator"]["selected"], "cpu");
+    let reason = body["accelerator"]["fallback_reason"]
+        .as_str()
+        .expect("reason");
+    assert!(matches!(reason, "not_compiled" | "device_unavailable"));
+}
+
+#[tokio::test]
 async fn health_reports_degraded_until_inference_is_loaded() {
     let (status, body) = get("/health").await;
     assert_eq!(status, 200);

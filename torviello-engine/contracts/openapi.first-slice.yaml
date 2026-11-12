@@ -845,3 +845,39 @@ components:
         loaded_models:
           type: integer
           minimum: 0
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorDecision'
+    AcceleratorDecision:
+      type: object
+      description: Device chosen at startup, independent of any loaded model. A
+        fallback is explicit, never silent.
+      required:
+      - requested
+      - selected
+      - compiled
+      properties:
+        requested:
+          type: string
+          enum:
+          - cpu
+          - metal
+          - vulkan
+        selected:
+          type: string
+          enum:
+          - cpu
+          - metal
+          - vulkan
+        compiled:
+          type: array
+          items:
+            type: string
+            enum:
+            - cpu
+            - metal
+            - vulkan
+        fallback_reason:
+          type: string
+          enum:
+          - not_compiled
+          - device_unavailable

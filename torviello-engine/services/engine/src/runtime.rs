@@ -8,12 +8,14 @@ use std::time::Duration;
 use serde::Serialize;
 
 use crate::asset::{AssetStore, digest_file};
-use crate::config::{Accelerators, Config};
+use crate::config::Config;
 
 use crate::error::{AppError, AppResult};
 use crate::model::{ModelRecord, ModelRegistry};
+use device::{BackendSupport, DeviceDecision, DeviceSupport};
 use reference::LinearClassifier;
 
+pub mod device;
 mod reference;
 #[cfg(feature = "torchscript")]
 mod torchscript;
@@ -111,11 +113,11 @@ fn load_runtime(
     record: &ModelRecord,
     path: &Path,
     max_bytes: u64,
-    accelerators: &Accelerators,
+    decision: &DeviceDecision,
 ) -> AppResult<Arc<dyn Runtime>> {
     match record.format.as_str() {
         REFERENCE_FORMAT => Ok(Arc::new(LinearClassifier::load(path, max_bytes)?)),
-        TORCHSCRIPT_FORMAT => load_torchscript(record, path, max_bytes, accelerators),
+        TORCHSCRIPT_FORMAT => load_torchscript(record, path, max_bytes, decision),
         _ => Err(AppError::BackendUnavailable),
     }
 }
@@ -125,9 +127,9 @@ fn load_torchscript(
     record: &ModelRecord,
     path: &Path,
     max_bytes: u64,
-    accelerators: &Accelerators,
+    decision: &DeviceDecision,
 ) -> AppResult<Arc<dyn Runtime>> {
-    torchscript::load(record, path, max_bytes, accelerators)
+    torchscript::load(record, path, max_bytes, decision)
 }
 
 #[cfg(not(feature = "torchscript"))]
@@ -135,9 +137,43 @@ fn load_torchscript(
     _record: &ModelRecord,
     _path: &Path,
     _max_bytes: u64,
-    _accelerators: &Accelerators,
+    _decision: &DeviceDecision,
 ) -> AppResult<Arc<dyn Runtime>> {
     Err(AppError::BackendUnavailable)
+}
+
+/// Capability snapshot for the running binary and host.
+fn probe() -> DeviceSupport {
+    DeviceSupport {
+        metal: BackendSupport {
+            compiled: cfg!(all(feature = "metal", target_os = "macos")),
+            present: metal_present(),
+        },
+        vulkan: BackendSupport {
+            compiled: cfg!(feature = "vulkan"),
+            present: vulkan_present(),
+        },
+    }
+}
+
+#[cfg(all(feature = "metal", target_os = "macos"))]
+fn metal_present() -> bool {
+    tch::utils::has_mps()
+}
+
+#[cfg(not(all(feature = "metal", target_os = "macos")))]
+fn metal_present() -> bool {
+    false
+}
+
+#[cfg(feature = "vulkan")]
+fn vulkan_present() -> bool {
+    tch::utils::has_vulkan()
+}
+
+#[cfg(not(feature = "vulkan"))]
+fn vulkan_present() -> bool {
+    false
 }
 
 struct SlotInner {
@@ -247,12 +283,22 @@ pub struct ModelManager {
     registry: Arc<ModelRegistry>,
     max_loaded: usize,
     drain_timeout: Duration,
-    accelerators: Accelerators,
+    decision: DeviceDecision,
 }
 
 impl ModelManager {
     #[must_use]
     pub fn new(config: &Config, assets: Arc<AssetStore>, registry: Arc<ModelRegistry>) -> Self {
+        let decision = device::decide(&config.accelerators, probe());
+        if let Some(reason) = decision.fallback_reason {
+            tracing::warn!(
+                event = "accelerator_fallback",
+                requested = decision.requested,
+                selected = decision.selected,
+                reason,
+                "Requested accelerator unavailable; using the fallback device"
+            );
+        }
         let slots = registry
             .all()
             .iter()
@@ -264,8 +310,14 @@ impl ModelManager {
             registry,
             max_loaded: config.max_loaded_models,
             drain_timeout: Duration::from_millis(config.download_timeout_ms),
-            accelerators: config.accelerators.clone(),
+            decision,
         }
+    }
+
+    /// Device chosen at startup, with the reason when it is not the one asked for.
+    #[must_use]
+    pub fn device_decision(&self) -> &DeviceDecision {
+        &self.decision
     }
 
     fn slots(&self) -> MutexGuard<'_, HashMap<String, Arc<Slot>>> {
@@ -340,13 +392,13 @@ impl ModelManager {
             inner.error_code = None;
         }
         let max_bytes = self.assets.max_bytes();
-        let accelerators = self.accelerators.clone();
+        let decision = self.decision.clone();
         let loaded = tokio::task::spawn_blocking(move || -> AppResult<Arc<dyn Runtime>> {
             let (digest, _) = digest_file(&path)?;
             if digest != manifest.digest {
                 return Err(AppError::DigestMismatch);
             }
-            load_runtime(&record, &path, max_bytes, &accelerators)
+            load_runtime(&record, &path, max_bytes, &decision)
         })
         .await
         .map_err(|_| AppError::Internal)?;

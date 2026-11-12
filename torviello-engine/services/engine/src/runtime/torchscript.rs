@@ -3,11 +3,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use super::device::DeviceDecision;
 use super::{
     AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, Runtime, TORCHSCRIPT_FORMAT,
     TensorInput, TensorOutput,
 };
-use crate::config::Accelerators;
 
 const MAX_IMAGE_DIM: u32 = 4_096;
 
@@ -15,7 +15,7 @@ pub(super) fn load(
     record: &ModelRecord,
     path: &Path,
     max_bytes: u64,
-    accelerators: &Accelerators,
+    decision: &DeviceDecision,
 ) -> AppResult<Arc<dyn Runtime>> {
     let spec = ImageSpec {
         channels: record.input_channels,
@@ -27,7 +27,7 @@ pub(super) fn load(
         record.labels.clone(),
         spec,
         max_bytes,
-        accelerators,
+        decision,
     )?))
 }
 
@@ -38,29 +38,14 @@ pub(super) struct TorchScriptClassifier {
     device: tch::Device,
 }
 
-fn select_device(accelerators: &Accelerators) -> tch::Device {
-    #[cfg(all(feature = "metal", target_os = "macos"))]
-    if accelerators.metal && tch::utils::has_mps() {
-        return tch::Device::Mps;
+fn tch_device(decision: &DeviceDecision) -> tch::Device {
+    match decision.selected {
+        #[cfg(all(feature = "metal", target_os = "macos"))]
+        "metal" => tch::Device::Mps,
+        #[cfg(feature = "vulkan")]
+        "vulkan" => tch::Device::Vulkan,
+        _ => tch::Device::Cpu,
     }
-    #[cfg(feature = "vulkan")]
-    if accelerators.vulkan && tch::utils::has_vulkan() {
-        return tch::Device::Vulkan;
-    }
-    if accelerators.metal || accelerators.vulkan {
-        let requested = if accelerators.metal {
-            "metal"
-        } else {
-            "vulkan"
-        };
-        tracing::warn!(
-            event = "accelerator_fallback",
-            requested,
-            selected = "cpu",
-            "Requested accelerator unavailable; using CPU"
-        );
-    }
-    tch::Device::Cpu
 }
 
 impl TorchScriptClassifier {
@@ -69,7 +54,7 @@ impl TorchScriptClassifier {
         labels: Vec<String>,
         image_spec: ImageSpec,
         max_bytes: u64,
-        accelerators: &Accelerators,
+        decision: &DeviceDecision,
     ) -> AppResult<Self> {
         let metadata = std::fs::metadata(path).map_err(|_| AppError::ModelNotReady)?;
         if metadata.len() > max_bytes {
@@ -86,7 +71,7 @@ impl TorchScriptClassifier {
         {
             return Err(AppError::BackendUnavailable);
         }
-        let device = select_device(accelerators);
+        let device = tch_device(decision);
         let module =
             tch::CModule::load_on_device(path, device).map_err(|_| AppError::BackendUnavailable)?;
         Ok(Self {

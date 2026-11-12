@@ -28,6 +28,9 @@
     "loaded_models": {
       "type": "integer",
       "minimum": 0
+    },
+    "accelerator": {
+      "$ref": "AcceleratorDecision.schema.json"
     }
   }
 }

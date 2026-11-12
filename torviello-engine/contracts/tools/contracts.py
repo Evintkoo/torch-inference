@@ -58,6 +58,7 @@ COMPONENT_DOMAINS = {
     "HealthSnapshot": "health",
     "Liveness": "health",
     "Readiness": "health",
+    "AcceleratorDecision": "health",
     "ModelSummary": "catalog",
     "ModelDetail": "catalog",
     "ModelSlot": "models",

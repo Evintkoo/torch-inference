@@ -4,12 +4,16 @@ Core PyTorch inference runtime. Brand message: Inference built for AI-native sys
 
 ## Layout
 
+- `services/engine/` — the Rust engine (library, binary, and unit, contract, and integration tests under `services/engine/tests/`); this is the production implementation.
+- `services/engine-py/` — Python configuration and error helpers with their own tests.
+- `config/` — default configuration and the model registry.
+- `models/` — bundled demo model assets and manifests.
 - `domain/` — domain model, invariants, lifecycles, events, and ownership.
 - `specifications/` — use cases, requirement IDs, and acceptance criteria.
 - `contracts/` — machine-readable interfaces and event schemas.
-- `src/` — reserved production location; the current scaffold lives in `services/engine`.
-- `tests/` — reserved for engine tests; the current scaffold tests live in `services/engine/tests`.
+- `packaging/` and `containers/` — the packaging driver, installers, and container definitions.
 - `evaluations/` — plans, datasets, reports, and release decisions.
+- `src/` and `tests/` — reserved for a future split of the domain, application, and infrastructure layers; they hold no code today and the Rust sources and tests live under `services/engine`.
 
 ## Scope
 

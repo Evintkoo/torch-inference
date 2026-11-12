@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://torviello.local/contracts/schemas/health/AcceleratorDecision.schema.json",
+  "title": "AcceleratorDecision",
+  "type": "object",
+  "description": "Device chosen at startup, independent of any loaded model. A fallback is explicit, never silent.",
+  "required": [
+    "requested",
+    "selected",
+    "compiled"
+  ],
+  "properties": {
+    "requested": {
+      "type": "string",
+      "enum": [
+        "cpu",
+        "metal",
+        "vulkan"
+      ],
+      "description": "First accelerator enabled in configuration",
+      "or cpu.": null
+    },
+    "selected": {
+      "type": "string",
+      "enum": [
+        "cpu",
+        "metal",
+        "vulkan"
+      ],
+      "description": "Device the engine will load models on."
+    },
+    "compiled": {
+      "type": "array",
+      "description": "Backends compiled into this binary.",
+      "items": {
+        "type": "string",
+        "enum": [
+          "cpu",
+          "metal",
+          "vulkan"
+        ]
+      }
+    },
+    "fallback_reason": {
+      "type": "string",
+      "enum": [
+        "not_compiled",
+        "device_unavailable"
+      ],
+      "description": "Present only when selected differs from requested."
+    }
+  }
+}
