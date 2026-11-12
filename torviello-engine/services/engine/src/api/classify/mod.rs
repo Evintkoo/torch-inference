@@ -89,6 +89,7 @@ pub async fn classify(
     }
 
     let guard = state.models.acquire(&model_id)?;
+    guard.require_task(crate::runtime::TASK_CLASSIFICATION)?;
     let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
     let labels = guard.labels();
     let spec = guard.image_spec().ok_or(AppError::BackendUnavailable)?;
@@ -167,18 +168,26 @@ fn top_predictions(row: &[f32], labels: &[String], top_k: usize) -> Vec<Predicti
 }
 
 fn decode_and_normalize(bytes: &[u8], spec: ImageSpec) -> AppResult<Vec<f32>> {
+    normalize(&decode_image(bytes)?, spec)
+}
+
+/// Decode an image under the shared dimension and allocation limits.
+pub(crate) fn decode_image(bytes: &[u8]) -> AppResult<image::DynamicImage> {
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_DECODE_DIMENSION);
     limits.max_image_height = Some(MAX_DECODE_DIMENSION);
     limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
     let mut reader = ImageReader::new(Cursor::new(bytes));
     reader.limits(limits);
-    let image = reader
+    reader
         .with_guessed_format()
         .map_err(|_| AppError::InvalidInput)?
         .decode()
-        .map_err(|_| AppError::InvalidInput)?;
+        .map_err(|_| AppError::InvalidInput)
+}
 
+/// Resize to the model input and scale to `[0, 1]`, channel-first.
+pub(crate) fn normalize(image: &image::DynamicImage, spec: ImageSpec) -> AppResult<Vec<f32>> {
     let mut channels = Vec::with_capacity(spec.channels as usize);
     match spec.channels {
         1 => {

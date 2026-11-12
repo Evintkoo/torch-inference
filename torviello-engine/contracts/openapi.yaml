@@ -449,14 +449,13 @@ paths:
       tags: [Vision]
       operationId: detectObjects
       summary: Detect objects in an image.
-      description: Validates model family and size, applies confidence and IoU thresholds, and returns stable class and box fields.
+      description: Requires a ready detection model (409 model.task_mismatch for another task). Applies confidence and per-class IoU thresholds, then returns stable class and box fields in source-image pixels, ordered by confidence. The model returns [1, N, 5 + classes] rows of cx, cy, w, h, objectness, and class probabilities in model-input pixels.
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema: { $ref: "#/components/schemas/DetectRequest" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Detection result.
@@ -470,6 +469,8 @@ paths:
                       data: { $ref: "#/components/schemas/DetectionResult" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -689,11 +690,12 @@ paths:
       x-alias-of: /detect
       requestBody: { $ref: "#/paths/~1detect/post/requestBody" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200": { $ref: "#/paths/~1detect/post/responses/200" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "503": { $ref: "#/components/responses/Unavailable" }

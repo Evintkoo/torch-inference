@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use super::device::DeviceDecision;
 use super::{
-    AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, Runtime, TORCHSCRIPT_FORMAT,
-    TensorInput, TensorOutput,
+    AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, Runtime, TASK_CLASSIFICATION,
+    TASK_DETECTION, TORCHSCRIPT_FORMAT, TensorInput, TensorOutput,
 };
 
 const MAX_IMAGE_DIM: u32 = 4_096;
@@ -22,16 +22,32 @@ pub(super) fn load(
         height: record.input_height,
         width: record.input_width,
     };
-    Ok(Arc::new(TorchScriptClassifier::load(
+    let head = match record.task.as_str() {
+        TASK_CLASSIFICATION => Head::Classifier,
+        TASK_DETECTION => Head::Detector,
+        _ => return Err(AppError::BackendUnavailable),
+    };
+    Ok(Arc::new(TorchScriptModel::load(
         path,
         record.labels.clone(),
         spec,
+        head,
         max_bytes,
         decision,
     )?))
 }
 
-pub(super) struct TorchScriptClassifier {
+/// What the traced module returns. A classifier yields `[batch, classes]` logits
+/// that are softmaxed here; a detector yields `[batch, rows, 5 + classes]` raw
+/// rows that the detection route decodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Head {
+    Classifier,
+    Detector,
+}
+
+pub(super) struct TorchScriptModel {
+    head: Head,
     module: tch::CModule,
     labels: Vec<String>,
     image_spec: ImageSpec,
@@ -48,11 +64,12 @@ fn tch_device(decision: &DeviceDecision) -> tch::Device {
     }
 }
 
-impl TorchScriptClassifier {
+impl TorchScriptModel {
     fn load(
         path: &Path,
         labels: Vec<String>,
         image_spec: ImageSpec,
+        head: Head,
         max_bytes: u64,
         decision: &DeviceDecision,
     ) -> AppResult<Self> {
@@ -75,6 +92,7 @@ impl TorchScriptClassifier {
         let module =
             tch::CModule::load_on_device(path, device).map_err(|_| AppError::BackendUnavailable)?;
         Ok(Self {
+            head,
             module,
             labels,
             image_spec,
@@ -83,7 +101,7 @@ impl TorchScriptClassifier {
     }
 }
 
-impl Runtime for TorchScriptClassifier {
+impl Runtime for TorchScriptModel {
     fn backend(&self) -> &'static str {
         self.device()
     }
@@ -98,6 +116,13 @@ impl Runtime for TorchScriptClassifier {
 
     fn format(&self) -> &'static str {
         TORCHSCRIPT_FORMAT
+    }
+
+    fn task(&self) -> &'static str {
+        match self.head {
+            Head::Classifier => TASK_CLASSIFICATION,
+            Head::Detector => TASK_DETECTION,
+        }
     }
 
     fn labels(&self) -> &[String] {
@@ -127,14 +152,7 @@ impl Runtime for TorchScriptClassifier {
         let output =
             tch::no_grad(|| self.module.forward_ts(&[tensor])).map_err(|_| AppError::Internal)?;
         let shape = output.size();
-        if shape.len() != 2 {
-            return Err(AppError::Internal);
-        }
-        let rows = usize::try_from(shape[0]).map_err(|_| AppError::Internal)?;
-        let columns = usize::try_from(shape[1]).map_err(|_| AppError::Internal)?;
-        if columns != self.labels.len() {
-            return Err(AppError::Internal);
-        }
+        let (rows, columns) = self.output_dims(&shape)?;
         let data = Vec::<f32>::try_from(
             output
                 .to_kind(tch::Kind::Float)
@@ -147,11 +165,31 @@ impl Runtime for TorchScriptClassifier {
         {
             return Err(AppError::Internal);
         }
-        let probabilities = softmax_rows(&data, columns);
-        Ok(TensorOutput {
-            data: probabilities,
-            shape,
-        })
+        let data = match self.head {
+            Head::Classifier => softmax_rows(&data, columns),
+            Head::Detector => data,
+        };
+        Ok(TensorOutput { data, shape })
+    }
+}
+
+impl TorchScriptModel {
+    /// Validate the traced output shape against the head and return
+    /// (rows, columns) of the flattened data.
+    fn output_dims(&self, shape: &[i64]) -> AppResult<(usize, usize)> {
+        let dims = shape
+            .iter()
+            .map(|dim| usize::try_from(*dim).map_err(|_| AppError::Internal))
+            .collect::<AppResult<Vec<usize>>>()?;
+        match (self.head, dims.as_slice()) {
+            (Head::Classifier, [rows, columns]) if *columns == self.labels.len() => {
+                Ok((*rows, *columns))
+            }
+            (Head::Detector, [batch, boxes, width]) if *width == 5 + self.labels.len() => {
+                Ok((batch.checked_mul(*boxes).ok_or(AppError::Internal)?, *width))
+            }
+            _ => Err(AppError::Internal),
+        }
     }
 }
 

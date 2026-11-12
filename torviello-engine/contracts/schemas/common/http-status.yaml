@@ -750,6 +750,7 @@ assigned:
   error_codes:
   - model.digest_mismatch
   - model.not_ready
+  - model.task_mismatch
   - model.busy
   - model.capacity_exceeded
   - model.download_in_progress

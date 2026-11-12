@@ -24,6 +24,9 @@ mod torchscript;
 pub const REFERENCE_FORMAT: &str = "torviello-tensor-v1";
 /// `TorchScript` format executed through libtorch on CPU.
 pub const TORCHSCRIPT_FORMAT: &str = "torchscript";
+/// Task names the adapters serve.
+pub const TASK_CLASSIFICATION: &str = "classification";
+pub const TASK_DETECTION: &str = "detection";
 const MAX_INPUT_DIM: usize = 4_096;
 const MAX_CLASSES: usize = 1_024;
 const DRAIN_POLL_MS: u64 = 10;
@@ -99,6 +102,11 @@ pub trait Runtime: Send + Sync {
     }
 
     fn format(&self) -> &'static str;
+
+    /// Task the loaded model serves; routes refuse models of another task.
+    fn task(&self) -> &'static str {
+        "classification"
+    }
 
     fn labels(&self) -> &[String];
 
@@ -258,6 +266,20 @@ impl ModelGuard {
     #[must_use]
     pub fn labels(&self) -> &[String] {
         self.runtime.labels()
+    }
+
+    #[must_use]
+    pub fn task(&self) -> &'static str {
+        self.runtime.task()
+    }
+
+    /// Refuse the request when the loaded model serves another task.
+    pub fn require_task(&self, task: &str) -> AppResult<()> {
+        if self.runtime.task() == task {
+            Ok(())
+        } else {
+            Err(AppError::TaskMismatch)
+        }
     }
 
     #[must_use]

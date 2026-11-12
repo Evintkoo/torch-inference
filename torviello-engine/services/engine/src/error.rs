@@ -48,6 +48,8 @@ pub enum AppError {
     ModelNotFound,
     #[error("model asset is not ready")]
     ModelNotReady,
+    #[error("model task does not match the route")]
+    TaskMismatch,
     #[error("model is busy")]
     ModelBusy,
     #[error("model capacity exceeded")]
@@ -100,6 +102,7 @@ impl AppError {
             Self::Internal => 500,
             Self::DigestMismatch
             | Self::ModelNotReady
+            | Self::TaskMismatch
             | Self::ModelBusy
             | Self::CapacityExceeded
             | Self::DownloadInProgress => 409,
@@ -127,6 +130,7 @@ impl AppError {
             Self::DigestMismatch => "model.digest_mismatch",
             Self::ModelNotFound => "model.not_found",
             Self::ModelNotReady => "model.not_ready",
+            Self::TaskMismatch => "model.task_mismatch",
             Self::ModelBusy => "model.busy",
             Self::CapacityExceeded => "model.capacity_exceeded",
             Self::DownloadInProgress => "model.download_in_progress",
@@ -157,6 +161,7 @@ impl AppError {
             Self::DigestMismatch => "Model digest mismatch",
             Self::ModelNotFound => "Model not found",
             Self::ModelNotReady => "Model asset is not ready",
+            Self::TaskMismatch => "Model task does not match the route",
             Self::ModelBusy => "Model is busy",
             Self::CapacityExceeded => "Model capacity exceeded",
             Self::DownloadInProgress => "Download already in progress",
@@ -188,6 +193,7 @@ impl AppError {
             Self::Internal => "internal",
             Self::DigestMismatch
             | Self::ModelNotReady
+            | Self::TaskMismatch
             | Self::ModelBusy
             | Self::CapacityExceeded
             | Self::DownloadInProgress => "conflict",
@@ -215,6 +221,7 @@ impl AppError {
             Self::DigestMismatch => "https://torviello.local/problems/model-digest-mismatch",
             Self::ModelNotFound => "https://torviello.local/problems/model-not-found",
             Self::ModelNotReady => "https://torviello.local/problems/model-not-ready",
+            Self::TaskMismatch => "https://torviello.local/problems/model-task-mismatch",
             Self::ModelBusy => "https://torviello.local/problems/model-busy",
             Self::CapacityExceeded => "https://torviello.local/problems/model-capacity-exceeded",
             Self::DownloadInProgress => {
@@ -323,6 +330,7 @@ mod tests {
             AppError::ModelNotFound,
             AppError::ModelNotReady,
             AppError::ModelBusy,
+            AppError::TaskMismatch,
             AppError::CapacityExceeded,
             AppError::DownloadInProgress,
             AppError::BackendUnavailable,

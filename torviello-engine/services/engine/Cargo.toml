@@ -104,3 +104,7 @@ path = "tests/integration/test_logging.rs"
 [[test]]
 name = "metrics_contract"
 path = "tests/contract/test_metrics.rs"
+
+[[test]]
+name = "detect"
+path = "tests/contract/test_detect.rs"

@@ -312,6 +312,50 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /detect:
+    post:
+      tags:
+      - Vision
+      operationId: detectObjects
+      summary: Detect objects in one image with the loaded TorchScript detector.
+      description: Requires the `torchscript` build feature and a ready detection
+        model (409 `model.task_mismatch` for another task). Applies confidence and
+        per-class IoU thresholds and returns boxes in source-image pixels ordered
+        by confidence.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DetectRequest'
+      responses:
+        '200':
+          description: Detection result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/DetectionResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /metrics:
     get:
       tags:
@@ -440,6 +484,75 @@ components:
           type: string
         request_id:
           type: string
+    DetectRequest:
+      type: object
+      required:
+      - image
+      - model_id
+      properties:
+        image:
+          type: string
+          format: binary
+        model_id:
+          type: string
+        confidence_threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.25
+        iou_threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.45
+        max_detections:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 300
+    DetectionResult:
+      type: object
+      required:
+      - detections
+      properties:
+        detection_count:
+          type: integer
+          minimum: 0
+        detections:
+          type: array
+          items:
+            type: object
+            required:
+            - class_id
+            - label
+            - confidence
+            - box
+            properties:
+              class_id:
+                type: integer
+                minimum: 0
+              label:
+                type: string
+              confidence:
+                type: number
+                minimum: 0
+                maximum: 1
+              box:
+                type: object
+                required:
+                - x
+                - y
+                - width
+                - height
+                properties:
+                  x:
+                    type: number
+                  y:
+                    type: number
+                  width:
+                    type: number
+                  height:
+                    type: number
     ClassifyRequest:
       type: object
       required:
