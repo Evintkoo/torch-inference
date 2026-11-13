@@ -12,10 +12,11 @@ use crate::config::Config;
 
 use crate::error::{AppError, AppResult};
 use crate::model::{ModelRecord, ModelRegistry};
-use device::{BackendSupport, DeviceDecision, DeviceSupport};
+use device::DeviceDecision;
 use reference::LinearClassifier;
 
 pub mod device;
+mod probe;
 mod reference;
 #[cfg(feature = "torchscript")]
 mod torchscript;
@@ -27,6 +28,7 @@ pub const TORCHSCRIPT_FORMAT: &str = "torchscript";
 /// Task names the adapters serve.
 pub const TASK_CLASSIFICATION: &str = "classification";
 pub const TASK_DETECTION: &str = "detection";
+pub const TASK_TRANSCRIPTION: &str = "transcription";
 const MAX_INPUT_DIM: usize = 4_096;
 const MAX_CLASSES: usize = 1_024;
 const DRAIN_POLL_MS: u64 = 10;
@@ -114,6 +116,16 @@ pub trait Runtime: Send + Sync {
         None
     }
 
+    /// Sample rate in Hz for audio models.
+    fn sample_rate(&self) -> Option<u32> {
+        None
+    }
+
+    /// Language an audio model transcribes.
+    fn language(&self) -> Option<&str> {
+        None
+    }
+
     fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput>;
 }
 
@@ -148,40 +160,6 @@ fn load_torchscript(
     _decision: &DeviceDecision,
 ) -> AppResult<Arc<dyn Runtime>> {
     Err(AppError::BackendUnavailable)
-}
-
-/// Capability snapshot for the running binary and host.
-fn probe() -> DeviceSupport {
-    DeviceSupport {
-        metal: BackendSupport {
-            compiled: cfg!(all(feature = "metal", target_os = "macos")),
-            present: metal_present(),
-        },
-        vulkan: BackendSupport {
-            compiled: cfg!(feature = "vulkan"),
-            present: vulkan_present(),
-        },
-    }
-}
-
-#[cfg(all(feature = "metal", target_os = "macos"))]
-fn metal_present() -> bool {
-    tch::utils::has_mps()
-}
-
-#[cfg(not(all(feature = "metal", target_os = "macos")))]
-fn metal_present() -> bool {
-    false
-}
-
-#[cfg(feature = "vulkan")]
-fn vulkan_present() -> bool {
-    tch::utils::has_vulkan()
-}
-
-#[cfg(not(feature = "vulkan"))]
-fn vulkan_present() -> bool {
-    false
 }
 
 struct SlotInner {
@@ -287,6 +265,16 @@ impl ModelGuard {
         self.runtime.image_spec()
     }
 
+    #[must_use]
+    pub fn sample_rate(&self) -> Option<u32> {
+        self.runtime.sample_rate()
+    }
+
+    #[must_use]
+    pub fn language(&self) -> Option<&str> {
+        self.runtime.language()
+    }
+
     pub fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput> {
         self.runtime.infer(input)
     }
@@ -311,7 +299,7 @@ pub struct ModelManager {
 impl ModelManager {
     #[must_use]
     pub fn new(config: &Config, assets: Arc<AssetStore>, registry: Arc<ModelRegistry>) -> Self {
-        let decision = device::decide(&config.accelerators, probe());
+        let decision = device::decide(&config.accelerators, probe::probe());
         if let Some(reason) = decision.fallback_reason {
             tracing::warn!(
                 event = "accelerator_fallback",

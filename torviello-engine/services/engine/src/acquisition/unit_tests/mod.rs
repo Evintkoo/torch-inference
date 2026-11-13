@@ -70,6 +70,8 @@ fn record(id: &str, digest: &str) -> ModelRecord {
         input_channels: 3,
         input_height: 32,
         input_width: 32,
+        sample_rate: 16_000,
+        language: None,
     }
 }
 

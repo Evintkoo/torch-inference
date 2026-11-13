@@ -116,7 +116,7 @@ async fn unimplemented_routes_return_problem_details() {
         .oneshot(
             Request::builder()
                 .method(Method::POST)
-                .uri("/stt")
+                .uri("/tts")
                 .header("content-type", "application/json")
                 .body(Body::from("{}"))
                 .expect("request"),

@@ -1,7 +1,7 @@
 +++
 id = "0057"
 title = "Persist acquisition history, export telemetry, and re-evaluate speech"
-status = "in_progress"
+status = "review"
 priority = "P1"
 owner = "engineer"
 created = "2026-11-13"
@@ -27,14 +27,14 @@ conversation.
 
 ## Acceptance
 
-- [ ] H1 A job's final state survives a kill -9 and restart of the real process.
-- [ ] H2 A job that was in flight at the crash is reported `failed` with `model.interrupted` after restart, never `downloading`.
-- [ ] H3 The store stays under `max_size_bytes` and `retention_max_age_days` by deleting the oldest rows; a pending audit row is never deleted.
-- [ ] H4 A corrupt database file and a read-only directory fail startup closed with an error, not a panic and not a silent in-memory fallback.
-- [ ] H5 With telemetry on, one request produces a span at a real loopback OTLP receiver carrying the request correlation id as attribute and the W3C `traceparent` trace id; no content, filenames, or raw errors appear in the exported body.
-- [ ] H6 With the exporter pointed at a dead port, requests still succeed within the normal latency class and the engine does not crash.
-- [ ] WebSocket and speech each end in a recorded decision with reason.
-- [ ] fmt, clippy --all-features, workspace tests incl. torchscript, contract check, scoped pytest, roles check pass.
+- [x] H1 A job's final state survives a kill -9 and restart of the real process.
+- [x] H2 A job that was in flight at the crash is reported `failed` with `model.interrupted` after restart, never `downloading`.
+- [x] H3 The store stays under `max_size_bytes` and `retention_max_age_days` by deleting the oldest rows; a pending audit row is never deleted.
+- [x] H4 A corrupt database file and a read-only directory fail startup closed with an error, not a panic and not a silent in-memory fallback.
+- [x] H5 With telemetry on, one request produces a span at a real loopback OTLP receiver carrying the request correlation id as attribute and the W3C `traceparent` trace id; no content, filenames, or raw errors appear in the exported body.
+- [x] H6 With the exporter pointed at a dead port, requests still succeed within the normal latency class and the engine does not crash.
+- [x] WebSocket and speech each end in a recorded decision with reason.
+- [x] fmt, clippy --all-features, workspace tests incl. torchscript, contract check, scoped pytest, roles check pass.
 
 ## Plan
 
@@ -55,3 +55,6 @@ verification.
 - 2026-11-13 — created from owner direction
 - 2026-11-13 — Task 1 done (H1-H4, F1, F2, F3, F5): migration 0003 acquisition_job; AuditStore gains save_job, latest_job, restart recovery in one transaction (in-flight jobs become failed model.interrupted), retention that never deletes pending audit rows or active jobs, size cap (max_size_bytes) deleting oldest settled rows in small batches then VACUUM; acquisition jobs persisted at start, downloading, verifying and the end, status() falls back to history after restart. Tests: 11 store tests (real SQLite files incl. corrupt file and 0555 directory) and 3 real-process tests (kill -9 then restart keeps the ready job and its task id; seeded in-flight job reported interrupted; corrupt db stops startup). Verified: clippy --all-features -D warnings clean, cargo test --workspace --locked green, torchscript+persistence green.
 - 2026-11-13 — Task 2 done (H5, H6, F4, F6): telemetry module (OTLP/HTTP JSON traces and metrics via opentelemetry-otlp 0.31, batch export on background threads, enabled only by TORCH_OTLP_ENDPOINT, malformed endpoint stops startup), W3C traceparent parent extraction (garbage ignored), span attributes limited to method, route template, status, engine.correlation_id. Real-process tests against a real loopback OTLP receiver: span lands in the caller's trace with parent span id and correlation id, no query/token text exported, metrics exported, malformed traceparent still served, dead collector port never fails or stalls 20 requests, off by default. clippy --all-features clean; workspace tests and torchscript+persistence+telemetry tests green. cargo-audit not run locally (not installed); CI dependency-audit job covers the new crates.
+- 2026-11-13 — Task 3 decision (WebSocket): kept reserved, BLOCKED by design. openapi.yaml defines /ws/audio, /ws/classify and /ws/detect only as GET returning 101 with no frame schema, config-frame fields, session limits, or error codes; realtime-transports.feature states scenarios, not a message format. Implementing it would invent a wire protocol. Needed: an AsyncAPI or OpenAPI message schema (frame types, config frame, error frame codes, bounds) approved by the API owner (ticket 0004), then a ticket per socket.
+- 2026-11-13 — Task 4 (speech): /stt implemented and verified. Hypothesis: a real open model runs through the TorchScript path with correct results. Proof: facebook/wav2vec2-base-960h (Apache-2.0, 378 MB) traced with waveform normalization by model_export stt; dynamic lengths 1 s to 7 s match eager output exactly; through the real engine on this host, macOS say clips were transcribed as THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG (exact), GOOD MORNING from a 22.05 kHz clip (exact, resampled), and a 4.4 s sentence with one dropped word; response_format=text returns plain text. Engine side: WAV parsing, mono downmix, linear resampling, greedy CTC decode as pure tested functions (5 tests); 4 contract tests against a planted-CTC fixture through real libtorch; contracts, first-slice, status counts (22 implemented, 13 reserved) updated. /tts BLOCKED with reason: no open-licensed model was found that exports as a single TorchScript graph here and meets the contract; the contract fixes 24 kHz output and streamed PCM, while the candidate open model families (MIT SpeechT5, Apache-2.0 or BSD Tacotron2-style) are autoregressive acoustic-model plus vocoder pairs at 16 or 22.05 kHz that need a Rust-driven decode loop, a text front end, speaker embeddings, and resampling to 24 kHz, none of which the registry or Runtime port can express yet. Needed: owner choice of TTS model and license review, then a design ticket for a multi-module speech runtime.
+- 2026-11-13 — status -> review

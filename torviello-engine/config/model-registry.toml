@@ -71,3 +71,21 @@ input_channels = 3
 input_height = 64
 input_width = 64
 labels = ["square", "marker"]
+
+[[models]]
+id = "engine-demo-stt"
+display_name = "Engine demo speech recognizer"
+version = "1.0.0"
+task = "transcription"
+format = "torchscript"
+size_bytes = 3844
+content_hash = "sha256:42f01b0ce2dab7e2e52deed774fac001e8ca66da6d743ca8a56003ccc9f4baa9"
+source_url = "https://models.torviello.local/engine-demo-stt-1.0.0.pt"
+license = "MIT"
+description = "Planted CTC fixture; emits the same frames for any waveform. Not a trained model."
+backend_requirements = ["cpu"]
+sample_rate = 16000
+language = "en"
+input_height = 1
+input_width = 1
+labels = ["<pad>", "<s>", "</s>", "<unk>", "|", "h", "i", "y", "o"]

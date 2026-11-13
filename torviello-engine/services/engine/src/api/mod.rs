@@ -33,6 +33,7 @@ pub mod health;
 pub mod metrics;
 pub mod models;
 pub mod schemas;
+pub mod stt;
 
 #[derive(Clone, Debug)]
 pub struct RequestContext {
@@ -124,7 +125,7 @@ pub fn router(state: &AppState) -> Router {
         .route("/system/logs", get(not_implemented).delete(not_implemented))
         .route("/tts", post(not_implemented))
         .route("/tts/stream", post(not_implemented))
-        .route("/stt", post(not_implemented))
+        .route("/stt", post(stt::transcribe))
         .route("/classify", post(classify::classify))
         .route("/detect", post(detect::detect))
         .route("/v1/chat/completions", post(not_implemented))
@@ -139,7 +140,7 @@ pub fn router(state: &AppState) -> Router {
         .route("/api/v1/health", get(health::health))
         .route("/api/v1/tts", post(not_implemented))
         .route("/api/v1/tts/stream", post(not_implemented))
-        .route("/api/v1/stt", post(not_implemented))
+        .route("/api/v1/stt", post(stt::transcribe))
         .route("/api/v1/classify", post(classify::classify))
         .route("/api/v1/detect", post(detect::detect))
         .fallback(not_found)

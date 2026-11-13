@@ -119,3 +119,7 @@ required-features = ["persistence"]
 name = "telemetry"
 path = "tests/integration/test_telemetry.rs"
 required-features = ["telemetry"]
+
+[[test]]
+name = "stt"
+path = "tests/contract/test_stt.rs"

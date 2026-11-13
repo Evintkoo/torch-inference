@@ -5,6 +5,7 @@
 pub mod acquisition;
 pub mod api;
 pub mod asset;
+pub mod audio;
 pub mod auth;
 pub mod config;
 pub mod domain;

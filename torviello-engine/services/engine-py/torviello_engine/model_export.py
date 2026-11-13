@@ -137,6 +137,88 @@ def export_detector_fixture(out: Path) -> str:
     )
 
 
+STT_FIXTURE_ID = "engine-demo-stt"
+STT_FIXTURE_LABELS = ["<pad>", "<s>", "</s>", "<unk>", "|", "h", "i", "y", "o"]
+# Frame argmax ids that CTC-collapse to "hi yo" (a blank, '|' and specials included).
+STT_FIXTURE_FRAMES = [5, 5, 0, 6, 0, 4, 7, 8, 3, 1]
+
+
+def _speech_registry_entry(**fields: object) -> str:
+    entry = registry_entry(**fields)  # type: ignore[arg-type]
+    return entry.replace("input_channels = 3\n", "").replace(
+        'backend_requirements = ["cpu"]\n',
+        'backend_requirements = ["cpu"]\nsample_rate = 16000\nlanguage = "en"\n',
+    )
+
+
+def export_stt_fixture(out: Path) -> str:
+    """Trace a CTC fixture that emits planted frames for any waveform."""
+    import torch
+
+    vocab = len(STT_FIXTURE_LABELS)
+    planted = torch.zeros(1, len(STT_FIXTURE_FRAMES), vocab)
+    for frame, token in enumerate(STT_FIXTURE_FRAMES):
+        planted[0, frame, token] = 10.0
+
+    class Planted(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.register_buffer("logits", planted)
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            return self.logits + x.sum() * 0.0
+
+    data = _trace_bytes(Planted(), torch.zeros(1, 16000))
+    write_asset(out, STT_FIXTURE_ID, data)
+    return _speech_registry_entry(
+        model_id=STT_FIXTURE_ID,
+        display_name="Engine demo speech recognizer",
+        task="transcription",
+        data=data,
+        license_id="MIT",
+        description="Planted CTC fixture; same frames for any waveform. Not a trained model.",
+        labels=STT_FIXTURE_LABELS,
+        size=1,
+    )
+
+
+def export_stt(out: Path, model_id: str = "wav2vec2-base-960h") -> str:
+    """Trace Hugging Face wav2vec2-base-960h (Apache-2.0) with input normalization."""
+    import torch
+    from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+
+    name = "facebook/wav2vec2-base-960h"
+    network = Wav2Vec2ForCTC.from_pretrained(name, torchscript=True).eval()
+    vocab = Wav2Vec2Processor.from_pretrained(name).tokenizer.get_vocab()
+    labels = [""] * len(vocab)
+    for label, index in vocab.items():
+        labels[index] = label
+
+    class Normalized(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.network = network
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            x = (x - x.mean()) / (x.std() + 1e-7)
+            return self.network(x)[0]
+
+    with torch.no_grad():
+        data = _trace_bytes(Normalized().eval(), torch.randn(1, 48000))
+    write_asset(out, model_id, data)
+    return _speech_registry_entry(
+        model_id=model_id,
+        display_name="wav2vec2 base 960h (English CTC)",
+        task="transcription",
+        data=data,
+        license_id="Apache-2.0",
+        description="facebook/wav2vec2-base-960h traced with waveform normalization; "
+        "exported locally, not redistributed by this repository.",
+        labels=labels,
+        size=1,
+    )
+
+
 def export_classifier(out: Path, model_id: str = "mobilenet-v3-small") -> str:
     """Trace torchvision MobileNetV3-Small with ImageNet weights and normalization."""
     import torch
@@ -172,10 +254,17 @@ def export_classifier(out: Path, model_id: str = "mobilenet-v3-small") -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("kind", choices=["detector-fixture", "classifier"])
+    parser.add_argument(
+        "kind", choices=["detector-fixture", "classifier", "stt-fixture", "stt"]
+    )
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
-    exporter = export_detector_fixture if args.kind == "detector-fixture" else export_classifier
+    exporter = {
+        "detector-fixture": export_detector_fixture,
+        "classifier": export_classifier,
+        "stt-fixture": export_stt_fixture,
+        "stt": export_stt,
+    }[args.kind]
     # Library chatter (weight download progress) must not pollute the TOML on stdout.
     with contextlib.redirect_stdout(sys.stderr):
         entry = exporter(args.out)

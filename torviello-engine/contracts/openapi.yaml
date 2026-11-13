@@ -388,14 +388,13 @@ paths:
       tags: [Speech]
       operationId: transcribeSpeech
       summary: Transcribe an audio payload.
-      description: Audio is bounded before decode. Response carries transcript, detected language, duration, and timing.
+      description: Requires a ready transcription model (409 model.task_mismatch for another task). Accepts RIFF/WAVE PCM or float audio up to 120 seconds, downmixed to mono and resampled to the model rate; other containers are 415. The model returns [1, frames, vocab] CTC logits decoded greedily. Response carries transcript, the model language, and duration; segments are omitted.
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema: { $ref: "#/components/schemas/SttRequest" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Transcript result.
@@ -407,8 +406,12 @@ paths:
                   - type: object
                     properties:
                       data: { $ref: "#/components/schemas/Transcript" }
+            text/plain:
+              schema: { type: string, description: Transcript text when response_format is text. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -657,11 +660,12 @@ paths:
       x-alias-of: /stt
       requestBody: { $ref: "#/paths/~1stt/post/requestBody" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200": { $ref: "#/paths/~1stt/post/responses/200" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "503": { $ref: "#/components/responses/Unavailable" }

@@ -18,10 +18,10 @@ acquisition with digest verification, acquisition status and SSE progress, and
 a model load lifecycle with single-flight initialization and reference-aware
 unload. `POST /classify` executes a TorchScript image classifier on CPU when the
 `torchscript` feature is enabled; the default profile keeps libtorch optional.
-Hugging Face acquisition and `/detect` are implemented. It does not yet
-implement managed-asset deletion, speech and assistant routes, OpenTelemetry
-export, WebSocket transport, or the full 33-path, 35-operation canonical
-contract (20 implemented, 15 reserved). The React console is a shell. Treat
+Hugging Face acquisition, `/detect`, and `/stt` are implemented, as are the
+optional SQLite store and OTLP export. It does not yet implement managed-asset
+deletion, text-to-speech and assistant routes, WebSocket transport, or the full 33-path, 35-operation canonical
+contract (22 implemented, 13 reserved). The React console is a shell. Treat
 unimplemented boxes as planned, not as conformance evidence.
 
 The maintained machine-readable blueprint is

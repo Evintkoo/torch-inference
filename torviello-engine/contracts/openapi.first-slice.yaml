@@ -312,6 +312,52 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /stt:
+    post:
+      tags:
+      - Speech
+      operationId: transcribeSpeech
+      summary: Transcribe a WAV payload with the loaded TorchScript CTC model.
+      description: Requires the `torchscript` build feature and a ready transcription
+        model (409 `model.task_mismatch` for another task). Accepts RIFF/WAVE audio up
+        to 120 seconds, downmixed to mono and resampled to the model rate.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SttRequest'
+      responses:
+        '200':
+          description: Transcript result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Transcript'
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /detect:
     post:
       tags:
@@ -553,6 +599,52 @@ components:
                     type: number
                   height:
                     type: number
+    SttRequest:
+      type: object
+      required:
+      - file
+      - model_id
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Bounded audio payload.
+        model_id:
+          type: string
+        language:
+          type: string
+          description: Optional hint; response reports the effective language.
+        response_format:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+    Transcript:
+      type: object
+      required:
+      - text
+      - language
+      - duration_ms
+      properties:
+        text:
+          type: string
+        language:
+          type: string
+        duration_ms:
+          type: integer
+          minimum: 0
+        segments:
+          type: array
+          items:
+            type: object
+            properties:
+              start_ms:
+                type: integer
+              end_ms:
+                type: integer
+              text:
+                type: string
     ClassifyRequest:
       type: object
       required:

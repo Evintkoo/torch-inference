@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::device::DeviceDecision;
 use super::{
     AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, Runtime, TASK_CLASSIFICATION,
-    TASK_DETECTION, TORCHSCRIPT_FORMAT, TensorInput, TensorOutput,
+    TASK_DETECTION, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT, TensorInput, TensorOutput,
 };
 
 const MAX_IMAGE_DIM: u32 = 4_096;
@@ -25,6 +25,10 @@ pub(super) fn load(
     let head = match record.task.as_str() {
         TASK_CLASSIFICATION => Head::Classifier,
         TASK_DETECTION => Head::Detector,
+        TASK_TRANSCRIPTION => Head::Speech {
+            sample_rate: record.sample_rate,
+            language: record.language.clone(),
+        },
         _ => return Err(AppError::BackendUnavailable),
     };
     Ok(Arc::new(TorchScriptModel::load(
@@ -40,10 +44,15 @@ pub(super) fn load(
 /// What the traced module returns. A classifier yields `[batch, classes]` logits
 /// that are softmaxed here; a detector yields `[batch, rows, 5 + classes]` raw
 /// rows that the detection route decodes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Head {
     Classifier,
     Detector,
+    /// `[1, samples]` waveform in, `[1, frames, vocab]` CTC logits out.
+    Speech {
+        sample_rate: u32,
+        language: Option<String>,
+    },
 }
 
 pub(super) struct TorchScriptModel {
@@ -119,9 +128,10 @@ impl Runtime for TorchScriptModel {
     }
 
     fn task(&self) -> &'static str {
-        match self.head {
+        match &self.head {
             Head::Classifier => TASK_CLASSIFICATION,
             Head::Detector => TASK_DETECTION,
+            Head::Speech { .. } => TASK_TRANSCRIPTION,
         }
     }
 
@@ -130,18 +140,43 @@ impl Runtime for TorchScriptModel {
     }
 
     fn image_spec(&self) -> Option<ImageSpec> {
-        Some(self.image_spec)
+        match &self.head {
+            Head::Speech { .. } => None,
+            _ => Some(self.image_spec),
+        }
+    }
+
+    fn sample_rate(&self) -> Option<u32> {
+        match &self.head {
+            Head::Speech { sample_rate, .. } => Some(*sample_rate),
+            _ => None,
+        }
+    }
+
+    fn language(&self) -> Option<&str> {
+        match &self.head {
+            Head::Speech { language, .. } => language.as_deref(),
+            _ => None,
+        }
     }
 
     fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput> {
         let expected = input.shape.iter().try_fold(1_i64, |total, value| {
             total.checked_mul(*value).ok_or(AppError::InvalidInput)
         })?;
+        let shape_ok = match &self.head {
+            Head::Speech { .. } => {
+                input.shape.len() == 2 && input.shape[0] == 1 && input.shape[1] > 0
+            }
+            _ => {
+                input.shape.len() == 4
+                    && input.shape[1] == i64::from(self.image_spec.channels)
+                    && input.shape[2] == i64::from(self.image_spec.height)
+                    && input.shape[3] == i64::from(self.image_spec.width)
+            }
+        };
         if expected != i64::try_from(input.data.len()).map_err(|_| AppError::InvalidInput)?
-            || input.shape.len() != 4
-            || input.shape[1] != i64::from(self.image_spec.channels)
-            || input.shape[2] != i64::from(self.image_spec.height)
-            || input.shape[3] != i64::from(self.image_spec.width)
+            || !shape_ok
             || input.data.iter().any(|value| !value.is_finite())
         {
             return Err(AppError::InvalidInput);
@@ -165,9 +200,9 @@ impl Runtime for TorchScriptModel {
         {
             return Err(AppError::Internal);
         }
-        let data = match self.head {
+        let data = match &self.head {
             Head::Classifier => softmax_rows(&data, columns),
-            Head::Detector => data,
+            Head::Detector | Head::Speech { .. } => data,
         };
         Ok(TensorOutput { data, shape })
     }
@@ -181,9 +216,12 @@ impl TorchScriptModel {
             .iter()
             .map(|dim| usize::try_from(*dim).map_err(|_| AppError::Internal))
             .collect::<AppResult<Vec<usize>>>()?;
-        match (self.head, dims.as_slice()) {
+        match (&self.head, dims.as_slice()) {
             (Head::Classifier, [rows, columns]) if *columns == self.labels.len() => {
                 Ok((*rows, *columns))
+            }
+            (Head::Speech { .. }, [1, frames, vocab]) if *vocab == self.labels.len() => {
+                Ok((*frames, *vocab))
             }
             (Head::Detector, [batch, boxes, width]) if *width == 5 + self.labels.len() => {
                 Ok((batch.checked_mul(*boxes).ok_or(AppError::Internal)?, *width))
