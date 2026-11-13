@@ -108,3 +108,8 @@ path = "tests/contract/test_metrics.rs"
 [[test]]
 name = "detect"
 path = "tests/contract/test_detect.rs"
+
+[[test]]
+name = "restart"
+path = "tests/integration/test_restart.rs"
+required-features = ["persistence"]

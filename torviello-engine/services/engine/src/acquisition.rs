@@ -20,8 +20,10 @@ use crate::model::ModelRegistry;
 const PROGRESS_INTERVAL_MS: u64 = 200;
 const PROGRESS_CHANNEL_DEPTH: usize = 16;
 
+mod history;
 mod source;
 mod types;
+pub use history::History;
 #[cfg(test)]
 use source::redirect_target_allowed;
 use source::{host_allowed, huggingface_url, redirect_policy};
@@ -41,6 +43,7 @@ pub struct Acquisition {
     timeout: Duration,
     allowlist: Vec<String>,
     client: reqwest::Client,
+    history: std::sync::OnceLock<History>,
 }
 
 impl Acquisition {
@@ -63,7 +66,17 @@ impl Acquisition {
             timeout: Duration::from_millis(config.download_timeout_ms),
             allowlist: config.model_source_allowlist.clone(),
             client,
+            history: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Attach durable history once the store is open; later calls are ignored.
+    pub fn attach_history(&self, history: History) {
+        let _ = self.history.set(history);
+    }
+
+    fn history(&self) -> History {
+        self.history.get().cloned().unwrap_or_default()
     }
 
     pub async fn start(&self, model_id: &str, request: DownloadRequest) -> AppResult<DownloadJob> {
@@ -110,12 +123,14 @@ impl Acquisition {
         }));
         jobs.insert(model_id.to_owned(), Arc::clone(&job));
         drop(jobs);
+        self.history().save(&*job.read().await).await;
 
         let runtime = JobRuntime {
             store: Arc::clone(&self.store),
             permits: Arc::clone(&self.permits),
             client: self.client.clone(),
             timeout: self.timeout,
+            history: self.history(),
         };
         let request = JobRequest {
             model_id: model_id.to_owned(),
@@ -146,6 +161,9 @@ impl Acquisition {
             return Ok(job.read().await.clone());
         }
         drop(jobs);
+        if let Some(past) = self.history().latest(model_id).await {
+            return Ok(past);
+        }
         if self.store.is_ready(model_id) {
             return Ok(installed_job(model_id, self.store.size_bytes(model_id)));
         }
@@ -211,6 +229,7 @@ struct JobRuntime {
     permits: Arc<Semaphore>,
     client: reqwest::Client,
     timeout: Duration,
+    history: History,
 }
 
 struct JobRequest {
@@ -220,11 +239,19 @@ struct JobRequest {
 }
 
 async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
+    let history = runtime.history.clone();
+    drive_job(runtime, request, &job).await;
+    history.save(&*job.read().await).await;
+}
+
+async fn drive_job(runtime: JobRuntime, request: JobRequest, job: &JobRef) {
+    let history = runtime.history.clone();
     let Ok(_permit) = runtime.permits.acquire_owned().await else {
-        fail(&job, "model.source_unavailable").await;
+        fail(job, "model.source_unavailable").await;
         return;
     };
-    set_state(&job, DownloadState::Downloading).await;
+    set_state(job, DownloadState::Downloading).await;
+    history.save(&*job.read().await).await;
     let task_id = job.read().await.task_id.clone();
     let staged = match request.source {
         Source::Local(path) => runtime.store.copy_local_to_staging(&path, &task_id),
@@ -234,7 +261,7 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
                 &runtime.store,
                 &url,
                 &task_id,
-                &job,
+                job,
                 runtime.timeout,
             )
             .await
@@ -243,7 +270,7 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
     let staged = match staged {
         Ok(path) => path,
         Err(error) => {
-            fail(&job, error.code()).await;
+            fail(job, error.code()).await;
             return;
         }
     };
@@ -253,6 +280,7 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
         current.state = DownloadState::Verifying;
         current.bytes_total = size;
     }
+    history.save(&*job.read().await).await;
     match runtime
         .store
         .commit(&staged, &request.model_id, &request.expected)
@@ -265,7 +293,7 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
             current.percent = 100.0;
             current.finished_at = Some(now_rfc3339());
         }
-        Err(error) => fail(&job, error.code()).await,
+        Err(error) => fail(job, error.code()).await,
     }
 }
 

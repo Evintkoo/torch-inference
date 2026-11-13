@@ -21,6 +21,21 @@ impl DownloadState {
     }
 
     #[must_use]
+    pub fn parse(value: &str) -> Option<Self> {
+        [
+            Self::Queued,
+            Self::Downloading,
+            Self::Verifying,
+            Self::Extracting,
+            Self::Ready,
+            Self::Failed,
+            Self::Cancelled,
+        ]
+        .into_iter()
+        .find(|state| state.as_str() == value)
+    }
+
+    #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Queued => "queued",

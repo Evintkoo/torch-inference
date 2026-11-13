@@ -22,8 +22,12 @@ pub async fn run(
         let audit = crate::persistence::AuditStore::new(
             config.database_url.clone(),
             config.retention_max_age_days,
-        );
+        )
+        .with_max_bytes(config.max_size_bytes);
         audit.initialize().await?;
+        state
+            .acquisition
+            .attach_history(crate::acquisition::History::durable(audit.clone()));
         state.audit = Some(audit.clone());
         let mut interval =
             tokio::time::interval(Duration::from_secs(crate::persistence::PURGE_INTERVAL_SECS));
