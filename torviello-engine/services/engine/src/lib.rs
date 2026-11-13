@@ -17,6 +17,8 @@ pub mod resilience;
 pub mod runtime;
 pub mod security;
 pub mod server;
+#[cfg(feature = "telemetry")]
+pub mod telemetry;
 
 pub use error::{AppError, AppResult, ErrorEnvelope};
 

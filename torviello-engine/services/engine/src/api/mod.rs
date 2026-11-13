@@ -167,6 +167,20 @@ async fn record_metrics(request: Request, next: Next) -> Response {
         || "unmatched".to_owned(),
         |matched| matched.as_str().to_owned(),
     );
+    #[cfg(feature = "telemetry")]
+    let traceparent = request
+        .headers()
+        .get("traceparent")
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    #[cfg(feature = "telemetry")]
+    let correlation = request
+        .extensions()
+        .get::<RequestContext>()
+        .map(|context| context.request_id.clone())
+        .unwrap_or_default();
+    #[cfg(feature = "telemetry")]
+    let wall_start = std::time::SystemTime::now();
     request_started();
     let started = Instant::now();
     let response = next.run(request).await;
@@ -176,6 +190,18 @@ async fn record_metrics(request: Request, next: Next) -> Response {
         response.status().as_u16(),
         started.elapsed().as_secs_f64(),
     );
+    #[cfg(feature = "telemetry")]
+    if let Some(telemetry) = crate::telemetry::global() {
+        telemetry.record(&crate::telemetry::RequestRecord {
+            method: &method,
+            route: &path,
+            status: response.status().as_u16(),
+            correlation_id: &correlation,
+            traceparent: traceparent.as_deref(),
+            started: wall_start,
+            elapsed: started.elapsed(),
+        });
+    }
     response
 }
 

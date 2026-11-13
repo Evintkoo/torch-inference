@@ -138,3 +138,18 @@ missing device falls back to CPU with an `accelerator_fallback` log entry, and
 the model slot and readiness body report the actual `backend`. The other
 accelerator keys are reserved: no Cargo feature or provider exists, so enabling
 one fails startup with `model.backend_unavailable` rather than claiming support.
+
+## Telemetry export
+
+Built with the `telemetry` feature, the engine exports request traces and
+metrics over OTLP/HTTP (JSON) when `TORCH_OTLP_ENDPOINT` is set to a collector
+base URL (`http://` or `https://`, no credentials or query; the engine appends
+`/v1/traces` and `/v1/metrics`). It is off by default; a malformed endpoint
+stops startup. A W3C `traceparent` request header makes the span a child of the
+caller's trace; a malformed header is ignored. Each span carries the HTTP
+method, the matched route template, the status code, and
+`engine.correlation_id` (the `x-request-id` of the response). No URL query,
+header, body, file name, or error text is exported. Export runs on background
+threads with bounded queues, so an unreachable collector never fails or delays
+a request. `OTEL_BSP_SCHEDULE_DELAY` and `OTEL_METRIC_EXPORT_INTERVAL`
+(milliseconds) tune batching.

@@ -14,6 +14,8 @@ pub async fn run(
     shutdown: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let bind_address = config.bind_address();
+    #[cfg(feature = "telemetry")]
+    crate::telemetry::init_from_env()?;
     let state = build_state(config.clone())?;
     #[cfg(feature = "persistence")]
     let mut state = state;
@@ -68,6 +70,10 @@ pub async fn run(
     }
     #[cfg(feature = "persistence")]
     maintenance.abort();
+    #[cfg(feature = "telemetry")]
+    if let Some(telemetry) = crate::telemetry::global() {
+        telemetry.shutdown();
+    }
     Ok(())
 }
 

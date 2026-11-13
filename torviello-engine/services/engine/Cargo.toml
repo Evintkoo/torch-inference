@@ -17,6 +17,7 @@ axum = { version = "0.8", features = ["multipart"] }
 prometheus = "0.14"
 opentelemetry = { version = "0.31", optional = true }
 opentelemetry_sdk = { version = "0.31", optional = true }
+opentelemetry-otlp = { version = "0.31", default-features = false, features = ["http-json", "trace", "metrics", "reqwest-blocking-client"], optional = true }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -36,7 +37,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 default = ["engine"]
 engine = []
 persistence = ["dep:sqlx"]
-telemetry = ["dep:opentelemetry", "dep:opentelemetry_sdk"]
+telemetry = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:opentelemetry-otlp"]
 torchscript = ["dep:tch", "tch/download-libtorch"]
 full = ["persistence", "telemetry", "torchscript"]
 metal = ["torchscript"]
@@ -113,3 +114,8 @@ path = "tests/contract/test_detect.rs"
 name = "restart"
 path = "tests/integration/test_restart.rs"
 required-features = ["persistence"]
+
+[[test]]
+name = "telemetry"
+path = "tests/integration/test_telemetry.rs"
+required-features = ["telemetry"]
