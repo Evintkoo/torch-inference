@@ -330,14 +330,13 @@ paths:
       tags: [Speech]
       operationId: synthesizeSpeech
       summary: Synthesize speech and return audio.
-      description: Default output is 24 kHz mono 16-bit little-endian PCM unless a supported format is requested. Text, speed, and pitch are validated before synthesis.
+      description: Requires a ready tts model (409 model.task_mismatch for another task). Default output is 24 kHz mono 16-bit little-endian PCM (audio/L16); format wav wraps it in a WAV header. The engine tokenizes with the model vocabulary and resamples to 24 kHz. Each model has one fixed voice and unmodified rate, so voice other than default, speed or pitch other than 1.0, and sample_rate other than 24000 are 400; text of more than 5000 characters or more than 400 model tokens is 413 and must be split by the client.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/TtsRequest" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Audio bytes with synthesis metadata in headers.
@@ -358,6 +357,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -366,14 +366,13 @@ paths:
       tags: [Speech]
       operationId: streamSpeech
       summary: Stream synthesized speech.
-      description: Returns ordered binary chunks with a declared framing. The producer observes disconnect and releases worker resources.
+      description: Returns ordered audio/L16 chunks of at most 9600 bytes (200 ms) with the same validation and limits as /tts. Synthesis completes before the first chunk because the model is not incremental; a disconnect stops the transfer.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/TtsRequest" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Ordered audio stream.
@@ -382,6 +381,8 @@ paths:
               schema: { type: string, format: binary }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /stt:
@@ -675,12 +676,12 @@ paths:
       x-alias-of: /tts
       requestBody: { $ref: "#/paths/~1tts/post/requestBody" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200": { $ref: "#/paths/~1tts/post/responses/200" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -692,7 +693,6 @@ paths:
       x-alias-of: /tts/stream
       requestBody: { $ref: "#/paths/~1tts~1stream/post/requestBody" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200": { $ref: "#/paths/~1tts~1stream/post/responses/200" }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -980,7 +980,7 @@ components:
         error_code: { type: string }
     TtsRequest:
       type: object
-      required: [text]
+      required: [text, model_id]
       properties:
         text: { type: string, minLength: 1, maxLength: 5000 }
         model_id: { type: string }

@@ -358,6 +358,96 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /tts:
+    post:
+      tags:
+      - Speech
+      operationId: synthesizeSpeech
+      summary: Synthesize speech and return audio.
+      description: Requires a ready tts model (409 model.task_mismatch for another task). Default output is 24 kHz mono 16-bit little-endian PCM (audio/L16); format wav wraps it in a WAV header. The engine tokenizes with the model vocabulary and resamples to 24 kHz. Each model has one fixed voice and unmodified rate, so voice other than default, speed or pitch other than 1.0, and sample_rate other than 24000 are 400; text of more than 5000 characters or more than 400 model tokens is 413 and must be split by the client.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TtsRequest'
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Audio bytes with synthesis metadata in headers.
+          headers:
+            X-Model-Id:
+              schema:
+                type: string
+            X-Sample-Rate:
+              schema:
+                type: integer
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            audio/L16:
+              schema:
+                type: string
+                format: binary
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /tts/stream:
+    post:
+      tags:
+      - Speech
+      operationId: streamSpeech
+      summary: Stream synthesized speech.
+      description: Returns ordered audio/L16 chunks of at most 9600 bytes (200 ms) with the same validation and limits as /tts. Synthesis completes before the first chunk because the model is not incremental; a disconnect stops the transfer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TtsRequest'
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Ordered audio stream.
+          content:
+            audio/L16:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /stt:
     post:
       tags:
@@ -723,6 +813,43 @@ components:
                     type: number
                   height:
                     type: number
+    TtsRequest:
+      type: object
+      required:
+      - text
+      - model_id
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        model_id:
+          type: string
+        voice:
+          type: string
+        language:
+          type: string
+        speed:
+          type: number
+          minimum: 0.5
+          maximum: 2.0
+          default: 1.0
+        pitch:
+          type: number
+          minimum: 0.5
+          maximum: 2.0
+          default: 1.0
+        format:
+          type: string
+          enum:
+          - pcm_s16le
+          - wav
+          default: pcm_s16le
+        sample_rate:
+          type: integer
+          enum:
+          - 24000
+          default: 24000
     SttRequest:
       type: object
       required:

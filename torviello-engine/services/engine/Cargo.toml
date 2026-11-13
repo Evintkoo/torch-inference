@@ -135,3 +135,7 @@ path = "tests/contract/test_tensor.rs"
 name = "websocket"
 path = "tests/integration/test_websocket.rs"
 required-features = ["torchscript"]
+
+[[test]]
+name = "tts"
+path = "tests/contract/test_tts.rs"

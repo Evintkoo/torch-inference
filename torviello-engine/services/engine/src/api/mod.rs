@@ -35,6 +35,7 @@ pub mod models;
 pub mod schemas;
 pub mod stt;
 pub mod tensor;
+pub mod tts;
 pub mod ws;
 
 #[derive(Clone, Debug)]
@@ -131,8 +132,8 @@ pub fn router(state: &AppState) -> Router {
         .route("/assets/scalar.js", get(docs::scalar_js))
         .route("/system", get(not_implemented))
         .route("/system/logs", get(not_implemented).delete(not_implemented))
-        .route("/tts", post(not_implemented))
-        .route("/tts/stream", post(not_implemented))
+        .route("/tts", post(tts::speak))
+        .route("/tts/stream", post(tts::stream))
         .route("/stt", post(stt::transcribe))
         .route("/infer", post(tensor::infer))
         .route("/classify", post(classify::classify))
@@ -147,8 +148,8 @@ pub fn router(state: &AppState) -> Router {
         .route("/ws/classify", get(ws::classify))
         .route("/ws/detect", get(ws::detect))
         .route("/api/v1/health", get(health::health))
-        .route("/api/v1/tts", post(not_implemented))
-        .route("/api/v1/tts/stream", post(not_implemented))
+        .route("/api/v1/tts", post(tts::speak))
+        .route("/api/v1/tts/stream", post(tts::stream))
         .route("/api/v1/stt", post(stt::transcribe))
         .route("/api/v1/classify", post(classify::classify))
         .route("/api/v1/detect", post(detect::detect))

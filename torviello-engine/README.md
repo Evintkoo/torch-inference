@@ -91,7 +91,18 @@ http://127.0.0.1:18741/stt` returns `{"data":{"text":...,"language":"en","durati
 resampled to the model rate. Recorded on this host with macOS `say` clips: "the quick brown fox jumps over the lazy dog"
 was transcribed exactly, "good morning" (22.05 kHz) exactly, and a longer sentence with one dropped word, so the model is
 usable but not perfect. A transcription model is any traced module returning `[1, frames, vocab]` CTC logits for a
-`[1, samples]` waveform, with `task = "transcription"`, `sample_rate`, `language`, and `labels` in the registry.
+`[1, samples]` waveform, with `task = "stt"`, `sample_rate`, `language`, and `labels` in the registry.
+
+Text to speech: `python3 -m torviello_engine.model_export tts --out $WORK/models/speecht5-tts > $WORK/registry.toml` scripts
+Microsoft SpeechT5 plus its HiFi-GAN vocoder (both MIT, one CMU ARCTIC speaker embedding, about 640 MB, needs `torch` and
+`transformers`) into one module that runs the decode loop itself. `POST /tts` with `{"text":"...","model_id":"speecht5-tts"}`
+returns 24 kHz mono 16-bit PCM (`audio/L16`), or WAV with `"format":"wav"`; `POST /tts/stream` sends the same audio in ordered
+chunks of at most 9600 bytes. Verified on this host as a closed loop through the engine itself: speech synthesized by
+`/tts` was transcribed by `/stt` back to "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG", "TORCH INFERENCE RUNS LOCALLY", and
+"GOOD MORNING". Limits, by design: one fixed voice (`voice` other than `default` is 400), `speed` and `pitch` must be 1.0,
+text is capped at 5000 characters and 400 model tokens (longer is 413, split it client-side), and `/tts/stream` synthesizes
+fully before the first chunk because the model is not incremental. The text front end is character level (no number or
+abbreviation expansion; an unknown character run becomes one `<unk>`).
 
 Realtime: `/ws/audio`, `/ws/classify`, and `/ws/detect` implement the `torviello.v1` WebSocket protocol (JSON text frames,
 base64 media, typed messages with `id` and `correlation_id`, ping/pong, close codes 1000/1001/1003/1009/4400); see the
@@ -123,4 +134,4 @@ Domain model, full capability requirements, features, acceptance checks, the HTT
 
 The Rust engine under [`services/engine`](services/engine) is usable end to end for classification and detection on CPU: build with the `torchscript` feature, start with HS256 authentication, load a real TorchScript model, and call `/classify` and `/detect` over HTTP (see the quickstart). With the `persistence` feature it keeps an embedded SQLite store (WAL, forward-only migrations, bounded pool) with the audit trail and acquisition job history: a finished job is still reported after a `kill -9` and restart, a job in flight at the crash is reported `failed` with `model.interrupted`, retention (`retention_max_age_days`) and the size cap (`max_size_bytes`) delete the oldest settled rows and never a pending audit row, and a corrupt or read-only database stops startup. It validates a model catalog, acquires models from a confined local path, an allowlisted https URL, or a pinned Hugging Face file with digest verification, streams acquisition progress, and runs a load lifecycle with single-flight initialization, reference-aware unload, and a capacity policy. With the `telemetry` feature and `TORCH_OTLP_ENDPOINT` it exports request traces and metrics over OTLP/HTTP without ever blocking a request (see CONFIGURATION.md). `GET /health/ready` reports the requested, selected, and compiled accelerator and any fallback reason. The implemented subset is recorded in [`contracts/openapi.first-slice.yaml`](contracts/openapi.first-slice.yaml).
 
-`/stt` transcribes WAV audio with a CTC TorchScript model (verified with wav2vec2-base-960h). It does **not** implement `/tts`, `/v1/chat/completions`, managed-asset deletion and registry administration, or `/system`, and it has no Metal or Vulkan evidence (no isolated accelerator host). The remaining items and their blockers are tracked on tickets 0003, 0056, 0057, and 0058. It has no formal model, fuzz corpus, provenance attestation, or full product evaluation. The earlier CPU performance report at [`../torviello-bench/evaluations/reports/2026-10-22-classify-cpu`](../torviello-bench/evaluations/reports/2026-10-22-classify-cpu) is local performance evidence only; it is not product conformance.
+`/stt` transcribes WAV audio with a CTC TorchScript model (verified with wav2vec2-base-960h), and `/tts` synthesizes speech with SpeechT5. It does **not** implement `/v1/chat/completions`, managed-asset deletion and registry administration, or `/system`, and it has no Metal or Vulkan evidence (no isolated accelerator host). The remaining items and their blockers are tracked on tickets 0003, 0056, 0057, and 0058. It has no formal model, fuzz corpus, provenance attestation, or full product evaluation. The earlier CPU performance report at [`../torviello-bench/evaluations/reports/2026-10-22-classify-cpu`](../torviello-bench/evaluations/reports/2026-10-22-classify-cpu) is local performance evidence only; it is not product conformance.

@@ -1,7 +1,7 @@
 +++
 id = "0058"
 title = "Add WebSocket streaming, generic tensor inference, and text to speech"
-status = "in_progress"
+status = "review"
 priority = "P1"
 owner = "engineer"
 created = "2026-11-13"
@@ -26,14 +26,14 @@ the contract additions below.
 
 ## Acceptance
 
-- [ ] Full enforcer pytest corpus run once; engine-unit failures fixed, others reported unchanged.
-- [ ] cargo-audit warnings checked for age and upgraded where a compatible release exists.
-- [ ] H1 a real WebSocket client completes a session on `/ws/audio` against the real server and receives a transcript frame carrying its `id` and the connection correlation id.
-- [ ] H2 protocol violations close with the documented close codes (oversize 1009, binary 1003, bad JSON or state 4400) and never panic the server.
-- [ ] H3 unauthenticated upgrade is refused with 401 before the socket opens.
-- [ ] H4 `/infer` returns exact tensor values from a traced affine module and rejects oversize, bad dtype, and shape/data mismatch with problem+json.
-- [ ] H5 a TTS decision backed by a verified licence and size, with either a working tested slice or a BLOCKED entry with the exact reason.
-- [ ] fmt, clippy --all-features -D warnings, workspace tests incl. torchscript/persistence/telemetry, contract check, pytest, roles check pass.
+- [x] Full enforcer pytest corpus run once; engine-unit failures fixed, others reported unchanged.
+- [x] cargo-audit warnings checked for age and upgraded where a compatible release exists.
+- [x] H1 a real WebSocket client completes a session on `/ws/audio` against the real server and receives a transcript frame carrying its `id` and the connection correlation id.
+- [x] H2 protocol violations close with the documented close codes (oversize 1009, binary 1003, bad JSON or state 4400) and never panic the server.
+- [x] H3 unauthenticated upgrade is refused with 401 before the socket opens.
+- [x] H4 `/infer` returns exact tensor values from a traced affine module and rejects oversize, bad dtype, and shape/data mismatch with problem+json.
+- [x] H5 a TTS decision backed by a verified licence and size, with either a working tested slice or a BLOCKED entry with the exact reason.
+- [x] fmt, clippy --all-features -D warnings, workspace tests incl. torchscript/persistence/telemetry, contract check, pytest, roles check pass.
 
 ## Owner-delegated best-practice decisions
 
@@ -54,7 +54,7 @@ the contract additions below.
    not self-describing), multi-input (deferred by design: the adapter port has
    one input tensor; adding more is a port change with its own contract
    revision).
-3. TTS: chosen from verified open licences; see the log for the verified result.
+3. TTS: SpeechT5 plus HiFi-GAN (both MIT) scripted into one module with an in-module decode loop; alternatives rejected on licence (vits-ljs needs the GPL espeak phonemizer; mms-tts is non-commercial) or cost (Bark).
 
 ## Plan
 
@@ -72,3 +72,5 @@ operation; 3 WebSocket; 4 TTS; 5 docs and verification.
 - 2026-11-13 — created from owner direction
 - 2026-11-13 — Task 2 done (H4, F7-F9): POST /infer (inferTensor) added to openapi.yaml and the first slice with TensorValue and TensorRequest schemas; handler validates float32, rank <= 8, positive dims, <= 1048576 elements, shape/data agreement, finite values (400 invalid_input, 413 payload_too_large, 415 for non-JSON, 409 model.task_mismatch); Head::Tensor on the TorchScript adapter; engine-demo-affine fixture (y = 2x + 1) exported by model_export tensor-fixture. Tests: 2 validation unit tests and 5 contract tests through real libtorch (exact values, rank-1, malformed, oversize/content type, unloaded/task mismatch). Counts now 36 operations (23 implemented, 13 reserved). clippy --all-features, workspace tests, status_tester green.
 - 2026-11-13 — Task 3 done (H1-H3, F1-F6): torviello.v1 WebSocket protocol defined in openapi.yaml (WsClientMessage, WsServerMessage, Sec-WebSocket-Protocol header, close codes, limits) and the first slice; /ws/audio, /ws/classify and /ws/detect implemented: pure codec (5 unit tests), session loop with ping/pong (two missed pongs close 1001), frame cap with close 1009, binary close 1003, protocol violations close 4400, recoverable errors keep the session, per-session slot from max_queue_depth (503 when full), bearer auth at upgrade (401), subprotocol required (400), inference on spawn_blocking with audit. 7 integration tests with a real tokio-tungstenite client against the real engine process through real libtorch (planted stt, classifier and detector fixtures). Shared classify_images extracted so HTTP and WebSocket use one path. TORCH_WS_PING_INTERVAL_MS added. Counts: 36 operations, 26 implemented, 10 reserved. clippy --all-features, workspace tests and torchscript+persistence+telemetry tests green.
+- 2026-11-13 — Task 4 done (H5): /tts and /tts/stream (and /api/v1 aliases) implemented. Decision (owner-delegated best practice): SpeechT5 (microsoft/speecht5_tts, MIT) with the SpeechT5 HiFi-GAN vocoder (MIT) and one CMU ARCTIC x-vector (MIT dataset), chosen over vits-ljs (MIT but needs the GPL espeak phonemizer), mms-tts (non-commercial licence) and Bark (multi-stage generation too heavy); verified licences through the Hugging Face API; asset about 640 MB, exported locally by model_export tts, not committed. Runtime port extension: Head::Synthesis ([1,tokens] float ids in, [1,samples] waveform out; the autoregressive decode loop runs inside one scripted module, the voice is part of the asset) plus a character-level text front end in Rust driven by the model labels (tested). Contract: 24 kHz mono PCM (audio/L16) or WAV, headers X-Model-Id/X-Sample-Rate/X-Request-Id, stream chunks of at most 9600 bytes; by-design limits stated in the contract: one voice, speed and pitch must be 1.0, text over 5000 characters or 400 tokens is 413, stream synthesizes before the first chunk. Real proof on this host through the engine itself: /tts output transcribed by /stt came back as THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG, TORCH INFERENCE RUNS LOCALLY, GOOD MORNING (exact). CI-able tests: 5 contract tests with a tone fixture through real libtorch, 5 text front end tests, 2 request validation tests, pcm/wav encoder test. Also fixed a contract defect from ticket 0057: model task values are now stt and tts (the ModelSummary enum), not transcription. Counts: 36 operations, 30 implemented, 6 reserved. Full enforcer corpus run (33 minutes, nice 10): 308 passed, 3 failed, all three status_tester count assertions that raced my in-progress contract edits; they pass on the final tree. CQ-02 also found a dead_code allow in the new code, removed.
+- 2026-11-13 — status -> review

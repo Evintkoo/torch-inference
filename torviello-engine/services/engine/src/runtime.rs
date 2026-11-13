@@ -28,8 +28,9 @@ pub const TORCHSCRIPT_FORMAT: &str = "torchscript";
 /// Task names the adapters serve.
 pub const TASK_CLASSIFICATION: &str = "classification";
 pub const TASK_DETECTION: &str = "detection";
-pub const TASK_TRANSCRIPTION: &str = "transcription";
+pub const TASK_TRANSCRIPTION: &str = "stt";
 pub const TASK_TENSOR: &str = "tensor";
+pub const TASK_SYNTHESIS: &str = "tts";
 const MAX_INPUT_DIM: usize = 4_096;
 const MAX_CLASSES: usize = 1_024;
 const DRAIN_POLL_MS: u64 = 10;

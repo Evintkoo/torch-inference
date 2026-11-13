@@ -6,7 +6,8 @@ use std::sync::Arc;
 use super::device::DeviceDecision;
 use super::{
     AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, Runtime, TASK_CLASSIFICATION,
-    TASK_DETECTION, TASK_TENSOR, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT, TensorInput, TensorOutput,
+    TASK_DETECTION, TASK_SYNTHESIS, TASK_TENSOR, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT,
+    TensorInput, TensorOutput,
 };
 
 const MAX_IMAGE_DIM: u32 = 4_096;
@@ -26,6 +27,10 @@ pub(super) fn load(
         TASK_CLASSIFICATION => Head::Classifier,
         TASK_DETECTION => Head::Detector,
         TASK_TENSOR => Head::Tensor,
+        TASK_SYNTHESIS => Head::Synthesis {
+            sample_rate: record.sample_rate,
+            language: record.language.clone(),
+        },
         TASK_TRANSCRIPTION => Head::Speech {
             sample_rate: record.sample_rate,
             language: record.language.clone(),
@@ -49,6 +54,11 @@ pub(super) fn load(
 enum Head {
     Classifier,
     Detector,
+    /// `[1, tokens]` float ids in, `[1, samples]` waveform out.
+    Synthesis {
+        sample_rate: u32,
+        language: Option<String>,
+    },
     /// Any float tensor in, any float tensor out (rank 1 to 8).
     Tensor,
     /// `[1, samples]` waveform in, `[1, frames, vocab]` CTC logits out.
@@ -136,6 +146,7 @@ impl Runtime for TorchScriptModel {
             Head::Classifier => TASK_CLASSIFICATION,
             Head::Detector => TASK_DETECTION,
             Head::Tensor => TASK_TENSOR,
+            Head::Synthesis { .. } => TASK_SYNTHESIS,
             Head::Speech { .. } => TASK_TRANSCRIPTION,
         }
     }
@@ -146,21 +157,23 @@ impl Runtime for TorchScriptModel {
 
     fn image_spec(&self) -> Option<ImageSpec> {
         match &self.head {
-            Head::Speech { .. } => None,
+            Head::Speech { .. } | Head::Synthesis { .. } | Head::Tensor => None,
             _ => Some(self.image_spec),
         }
     }
 
     fn sample_rate(&self) -> Option<u32> {
         match &self.head {
-            Head::Speech { sample_rate, .. } => Some(*sample_rate),
+            Head::Speech { sample_rate, .. } | Head::Synthesis { sample_rate, .. } => {
+                Some(*sample_rate)
+            }
             _ => None,
         }
     }
 
     fn language(&self) -> Option<&str> {
         match &self.head {
-            Head::Speech { language, .. } => language.as_deref(),
+            Head::Speech { language, .. } | Head::Synthesis { language, .. } => language.as_deref(),
             _ => None,
         }
     }
@@ -170,6 +183,11 @@ impl Runtime for TorchScriptModel {
             total.checked_mul(*value).ok_or(AppError::InvalidInput)
         })?;
         let shape_ok = match &self.head {
+            Head::Synthesis { .. } => {
+                input.shape.len() == 2
+                    && input.shape[0] == 1
+                    && (1..=1_000).contains(&input.shape[1])
+            }
             Head::Tensor => {
                 (1..=8).contains(&input.shape.len()) && input.shape.iter().all(|dim| *dim > 0)
             }
@@ -210,7 +228,7 @@ impl Runtime for TorchScriptModel {
         }
         let data = match &self.head {
             Head::Classifier => softmax_rows(&data, columns),
-            Head::Detector | Head::Speech { .. } | Head::Tensor => data,
+            Head::Detector | Head::Speech { .. } | Head::Tensor | Head::Synthesis { .. } => data,
         };
         Ok(TensorOutput { data, shape })
     }
@@ -231,6 +249,7 @@ impl TorchScriptModel {
             (Head::Classifier, [rows, columns]) if *columns == self.labels.len() => {
                 Ok((*rows, *columns))
             }
+            (Head::Synthesis { .. }, [1, samples]) => Ok((1, *samples)),
             (Head::Speech { .. }, [1, frames, vocab]) if *vocab == self.labels.len() => {
                 Ok((*frames, *vocab))
             }

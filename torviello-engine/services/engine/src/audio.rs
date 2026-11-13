@@ -148,6 +148,44 @@ pub fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
         .collect()
 }
 
+/// Little-endian signed 16-bit PCM from `[-1, 1]` samples, clamped.
+#[must_use]
+#[allow(clippy::cast_possible_truncation)]
+pub fn to_pcm16(samples: &[f32]) -> Vec<u8> {
+    samples
+        .iter()
+        .flat_map(|value| {
+            let clamped = if value.is_finite() {
+                value.clamp(-1.0, 1.0)
+            } else {
+                0.0
+            };
+            ((clamped * 32_767.0).round() as i16).to_le_bytes()
+        })
+        .collect()
+}
+
+/// Wrap mono 16-bit PCM bytes in a canonical 44-byte WAV header.
+#[must_use]
+pub fn wav_from_pcm16(pcm: &[u8], sample_rate: u32) -> Vec<u8> {
+    let length = u32::try_from(pcm.len()).unwrap_or(u32::MAX - 36);
+    let mut out = Vec::with_capacity(pcm.len() + 44);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + length).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16_u32.to_le_bytes());
+    out.extend_from_slice(&1_u16.to_le_bytes());
+    out.extend_from_slice(&1_u16.to_le_bytes());
+    out.extend_from_slice(&sample_rate.to_le_bytes());
+    out.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+    out.extend_from_slice(&2_u16.to_le_bytes());
+    out.extend_from_slice(&16_u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&length.to_le_bytes());
+    out.extend_from_slice(pcm);
+    out
+}
+
 /// Greedy CTC decode of `[frames, vocab]` logits. The blank is the `<pad>`
 /// label (or index 0); `|` separates words; other `<...>` labels are dropped.
 #[must_use]
@@ -292,6 +330,30 @@ mod tests {
         assert_eq!(down.len(), 4);
         assert!((down[1] - 2.0).abs() < 1e-6);
         assert!(resample(&[], 8_000, 16_000).is_empty());
+    }
+
+    #[test]
+    fn pcm16_encoding_clamps_and_round_trips_through_the_wav_parser() {
+        let pcm = to_pcm16(&[0.0, 0.5, -1.0, 2.0, f32::NAN]);
+        assert_eq!(pcm.len(), 10);
+        assert_eq!(i16::from_le_bytes([pcm[2], pcm[3]]), 16_384);
+        assert_eq!(i16::from_le_bytes([pcm[4], pcm[5]]), -32_767);
+        assert_eq!(
+            i16::from_le_bytes([pcm[6], pcm[7]]),
+            32_767,
+            "values above range clamp"
+        );
+        assert_eq!(
+            i16::from_le_bytes([pcm[8], pcm[9]]),
+            0,
+            "non-finite becomes silence"
+        );
+        let wav = wav_from_pcm16(&pcm, 24_000);
+        assert_eq!(wav.len(), 44 + pcm.len());
+        let parsed = parse_wav(&wav).expect("our own wav parses");
+        assert_eq!(parsed.sample_rate, 24_000);
+        assert_eq!(parsed.samples.len(), 5);
+        assert!((parsed.samples[1] - 0.5).abs() < 1e-3);
     }
 
     fn labels() -> Vec<String> {

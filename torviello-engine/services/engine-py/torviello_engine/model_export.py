@@ -198,7 +198,7 @@ def export_stt_fixture(out: Path) -> str:
     return _speech_registry_entry(
         model_id=STT_FIXTURE_ID,
         display_name="Engine demo speech recognizer",
-        task="transcription",
+        task="stt",
         data=data,
         license_id="MIT",
         description="Planted CTC fixture; same frames for any waveform. Not a trained model.",
@@ -234,7 +234,7 @@ def export_stt(out: Path, model_id: str = "wav2vec2-base-960h") -> str:
     return _speech_registry_entry(
         model_id=model_id,
         display_name="wav2vec2 base 960h (English CTC)",
-        task="transcription",
+        task="stt",
         data=data,
         license_id="Apache-2.0",
         description="facebook/wav2vec2-base-960h traced with waveform normalization; "
@@ -280,11 +280,24 @@ def export_classifier(out: Path, model_id: str = "mobilenet-v3-small") -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "kind", choices=["detector-fixture", "classifier", "stt-fixture", "stt", "tensor-fixture"]
+        "kind",
+        choices=[
+            "detector-fixture",
+            "classifier",
+            "stt-fixture",
+            "stt",
+            "tensor-fixture",
+            "tts-fixture",
+            "tts",
+        ],
     )
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
+    from torviello_engine import tts_export
+
     exporter = {
+        "tts-fixture": tts_export.export_tts_fixture,
+        "tts": tts_export.export_tts,
         "detector-fixture": export_detector_fixture,
         "classifier": export_classifier,
         "stt-fixture": export_stt_fixture,
