@@ -137,6 +137,31 @@ def export_detector_fixture(out: Path) -> str:
     )
 
 
+TENSOR_FIXTURE_ID = "engine-demo-affine"
+
+
+def export_tensor_fixture(out: Path) -> str:
+    """Trace y = 2x + 1 so tests can assert exact values for any shape."""
+    import torch
+
+    class Affine(torch.nn.Module):
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            return x * 2.0 + 1.0
+
+    data = _trace_bytes(Affine(), torch.zeros(2, 3))
+    write_asset(out, TENSOR_FIXTURE_ID, data)
+    return registry_entry(
+        model_id=TENSOR_FIXTURE_ID,
+        display_name="Engine demo affine tensor",
+        task="tensor",
+        data=data,
+        license_id="MIT",
+        description="Elementwise y = 2x + 1 for any float32 shape; a fixture, not a trained model.",
+        labels=[],
+        size=1,
+    )
+
+
 STT_FIXTURE_ID = "engine-demo-stt"
 STT_FIXTURE_LABELS = ["<pad>", "<s>", "</s>", "<unk>", "|", "h", "i", "y", "o"]
 # Frame argmax ids that CTC-collapse to "hi yo" (a blank, '|' and specials included).
@@ -255,7 +280,7 @@ def export_classifier(out: Path, model_id: str = "mobilenet-v3-small") -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "kind", choices=["detector-fixture", "classifier", "stt-fixture", "stt"]
+        "kind", choices=["detector-fixture", "classifier", "stt-fixture", "stt", "tensor-fixture"]
     )
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -264,6 +289,7 @@ def main(argv: list[str] | None = None) -> int:
         "classifier": export_classifier,
         "stt-fixture": export_stt_fixture,
         "stt": export_stt,
+        "tensor-fixture": export_tensor_fixture,
     }[args.kind]
     # Library chatter (weight download progress) must not pollute the TOML on stdout.
     with contextlib.redirect_stdout(sys.stderr):

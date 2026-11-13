@@ -89,3 +89,20 @@ language = "en"
 input_height = 1
 input_width = 1
 labels = ["<pad>", "<s>", "</s>", "<unk>", "|", "h", "i", "y", "o"]
+
+[[models]]
+id = "engine-demo-affine"
+display_name = "Engine demo affine tensor"
+version = "1.0.0"
+task = "tensor"
+format = "torchscript"
+size_bytes = 3401
+content_hash = "sha256:a3b059823c9f21e17fd1c39f2c9935088c71e857898ffb27da4c6d5a12d0b9a0"
+source_url = "https://models.torviello.local/engine-demo-affine-1.0.0.pt"
+license = "MIT"
+description = "Elementwise y = 2x + 1 for any float32 shape; a fixture, not a trained model."
+backend_requirements = ["cpu"]
+input_channels = 3
+input_height = 1
+input_width = 1
+labels = []

@@ -73,6 +73,8 @@ COMPONENT_DOMAINS = {
     "Classification": "vision",
     "DetectRequest": "vision",
     "DetectionResult": "vision",
+    "TensorValue": "tensor",
+    "TensorRequest": "tensor",
     "ChatRequest": "assistant",
     "ChatResponse": "assistant",
     "ChatStreamEvent": "assistant",

@@ -1,0 +1,73 @@
++++
+id = "0058"
+title = "Add WebSocket streaming, generic tensor inference, and text to speech"
+status = "in_progress"
+priority = "P1"
+owner = "engineer"
+created = "2026-11-13"
+updated = "2026-11-13"
+requirements = ["ENG-007", "ENG-008", "ENG-009", "ENG-011"]
+controls = ["GOV-06", "GOV-07", "GOV-08", "GOV-09", "GOV-10", "GOV-13"]
+depends_on = ["0057"]
+labels = ["engine", "websocket", "tensor", "tts"]
++++
+## Outcome
+
+Owner direction 2026-11-13: "do it based on best practices"; decisions that were
+parked as "waiting for owner" are delegated to the engineer. The ticket-0004
+API-style item stays with the product manager; this ticket makes the engine-side
+design concrete and implements it. Goal: a versioned WebSocket protocol, a
+generic tensor operation, and text to speech where it can be done correctly.
+Architecture: pure codecs and planners (frame envelope, tensor envelope, text
+front end) over the existing `Runtime` port; handlers stay thin. Tech stack:
+axum 0.8 `ws` feature, tungstenite client for tests, tch 0.27 (verified in
+`Cargo.lock`, 2026-11-13). Spec: realtime-transports.feature, ENG-007..011;
+the contract additions below.
+
+## Acceptance
+
+- [ ] Full enforcer pytest corpus run once; engine-unit failures fixed, others reported unchanged.
+- [ ] cargo-audit warnings checked for age and upgraded where a compatible release exists.
+- [ ] H1 a real WebSocket client completes a session on `/ws/audio` against the real server and receives a transcript frame carrying its `id` and the connection correlation id.
+- [ ] H2 protocol violations close with the documented close codes (oversize 1009, binary 1003, bad JSON or state 4400) and never panic the server.
+- [ ] H3 unauthenticated upgrade is refused with 401 before the socket opens.
+- [ ] H4 `/infer` returns exact tensor values from a traced affine module and rejects oversize, bad dtype, and shape/data mismatch with problem+json.
+- [ ] H5 a TTS decision backed by a verified licence and size, with either a working tested slice or a BLOCKED entry with the exact reason.
+- [ ] fmt, clippy --all-features -D warnings, workspace tests incl. torchscript/persistence/telemetry, contract check, pytest, roles check pass.
+
+## Owner-delegated best-practice decisions
+
+1. WebSocket protocol `torviello.v1`: JSON text frames only; envelope
+   `{v:1, type, id?, correlation_id}`; auth is the normal bearer header at the
+   HTTP upgrade (no token in URLs, so browsers need a gateway; documented);
+   `Sec-WebSocket-Protocol: torviello.v1` required; frame size capped by
+   `max_frame_bytes`; server ping every 20 s, close after two missed pongs;
+   close codes 1000 normal, 1001 going away/idle, 1003 binary not accepted,
+   1009 too big, 1011 internal, 4400 protocol violation, 4429 rate limited.
+   Media travels base64 inside JSON so frames stay text and bounded.
+   Alternatives: binary PCM frames (rejected: contradicts the text-only,
+   bounded-frame requirement and complicates validation), SSE (kept for download
+   progress, unidirectional).
+2. Tensor operation `POST /infer` (`inferTensor`): float32 only, rank at most 8,
+   at most 1 048 576 elements in and out, JSON `{model_id, input:{dtype, shape,
+   data}}`; errors reuse problem+json. Alternatives: raw binary body (rejected:
+   not self-describing), multi-input (deferred by design: the adapter port has
+   one input tensor; adding more is a port change with its own contract
+   revision).
+3. TTS: chosen from verified open licences; see the log for the verified result.
+
+## Plan
+
+Fault-injection (one input edited each): F1 text frame over the cap; F2 binary
+frame; F3 invalid JSON; F4 audio before config; F5 unknown message type; F6
+upgrade without token; F7 tensor shape/data mismatch; F8 unsupported dtype; F9
+oversize tensor. Preflight: libtorch from ticket 0056, network for model
+downloads, host load under 20. No stubs; a failing task stops the run with the
+tree clean; by-design limits are BLOCKED with a reason.
+Tasks (test-first, one commit each): 1 audit fixes and pytest corpus; 2 tensor
+operation; 3 WebSocket; 4 TTS; 5 docs and verification.
+
+## Log
+
+- 2026-11-13 — created from owner direction
+- 2026-11-13 — Task 2 done (H4, F7-F9): POST /infer (inferTensor) added to openapi.yaml and the first slice with TensorValue and TensorRequest schemas; handler validates float32, rank <= 8, positive dims, <= 1048576 elements, shape/data agreement, finite values (400 invalid_input, 413 payload_too_large, 415 for non-JSON, 409 model.task_mismatch); Head::Tensor on the TorchScript adapter; engine-demo-affine fixture (y = 2x + 1) exported by model_export tensor-fixture. Tests: 2 validation unit tests and 5 contract tests through real libtorch (exact values, rank-1, malformed, oversize/content type, unloaded/task mismatch). Counts now 36 operations (23 implemented, 13 reserved). clippy --all-features, workspace tests, status_tester green.

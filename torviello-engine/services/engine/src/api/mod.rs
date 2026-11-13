@@ -34,6 +34,7 @@ pub mod metrics;
 pub mod models;
 pub mod schemas;
 pub mod stt;
+pub mod tensor;
 
 #[derive(Clone, Debug)]
 pub struct RequestContext {
@@ -126,6 +127,7 @@ pub fn router(state: &AppState) -> Router {
         .route("/tts", post(not_implemented))
         .route("/tts/stream", post(not_implemented))
         .route("/stt", post(stt::transcribe))
+        .route("/infer", post(tensor::infer))
         .route("/classify", post(classify::classify))
         .route("/detect", post(detect::detect))
         .route("/v1/chat/completions", post(not_implemented))

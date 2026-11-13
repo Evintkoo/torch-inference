@@ -123,3 +123,7 @@ required-features = ["telemetry"]
 [[test]]
 name = "stt"
 path = "tests/contract/test_stt.rs"
+
+[[test]]
+name = "tensor"
+path = "tests/contract/test_tensor.rs"

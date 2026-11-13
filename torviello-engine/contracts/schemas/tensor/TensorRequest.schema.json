@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://torviello.local/contracts/schemas/tensor/TensorRequest.schema.json",
+  "title": "TensorRequest",
+  "type": "object",
+  "required": [
+    "model_id",
+    "input"
+  ],
+  "properties": {
+    "model_id": {
+      "type": "string"
+    },
+    "input": {
+      "$ref": "TensorValue.schema.json"
+    }
+  }
+}

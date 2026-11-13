@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::device::DeviceDecision;
 use super::{
     AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, Runtime, TASK_CLASSIFICATION,
-    TASK_DETECTION, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT, TensorInput, TensorOutput,
+    TASK_DETECTION, TASK_TENSOR, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT, TensorInput, TensorOutput,
 };
 
 const MAX_IMAGE_DIM: u32 = 4_096;
@@ -25,6 +25,7 @@ pub(super) fn load(
     let head = match record.task.as_str() {
         TASK_CLASSIFICATION => Head::Classifier,
         TASK_DETECTION => Head::Detector,
+        TASK_TENSOR => Head::Tensor,
         TASK_TRANSCRIPTION => Head::Speech {
             sample_rate: record.sample_rate,
             language: record.language.clone(),
@@ -48,6 +49,8 @@ pub(super) fn load(
 enum Head {
     Classifier,
     Detector,
+    /// Any float tensor in, any float tensor out (rank 1 to 8).
+    Tensor,
     /// `[1, samples]` waveform in, `[1, frames, vocab]` CTC logits out.
     Speech {
         sample_rate: u32,
@@ -86,9 +89,10 @@ impl TorchScriptModel {
         if metadata.len() > max_bytes {
             return Err(AppError::ModelTooLarge);
         }
-        if labels.is_empty()
+        let labels_ok =
+            head == Head::Tensor || !(labels.is_empty() || labels.iter().any(String::is_empty));
+        if !labels_ok
             || labels.len() > MAX_CLASSES
-            || labels.iter().any(String::is_empty)
             || image_spec.channels == 0
             || image_spec.height == 0
             || image_spec.width == 0
@@ -131,6 +135,7 @@ impl Runtime for TorchScriptModel {
         match &self.head {
             Head::Classifier => TASK_CLASSIFICATION,
             Head::Detector => TASK_DETECTION,
+            Head::Tensor => TASK_TENSOR,
             Head::Speech { .. } => TASK_TRANSCRIPTION,
         }
     }
@@ -165,6 +170,9 @@ impl Runtime for TorchScriptModel {
             total.checked_mul(*value).ok_or(AppError::InvalidInput)
         })?;
         let shape_ok = match &self.head {
+            Head::Tensor => {
+                (1..=8).contains(&input.shape.len()) && input.shape.iter().all(|dim| *dim > 0)
+            }
             Head::Speech { .. } => {
                 input.shape.len() == 2 && input.shape[0] == 1 && input.shape[1] > 0
             }
@@ -202,7 +210,7 @@ impl Runtime for TorchScriptModel {
         }
         let data = match &self.head {
             Head::Classifier => softmax_rows(&data, columns),
-            Head::Detector | Head::Speech { .. } => data,
+            Head::Detector | Head::Speech { .. } | Head::Tensor => data,
         };
         Ok(TensorOutput { data, shape })
     }
@@ -217,6 +225,9 @@ impl TorchScriptModel {
             .map(|dim| usize::try_from(*dim).map_err(|_| AppError::Internal))
             .collect::<AppResult<Vec<usize>>>()?;
         match (&self.head, dims.as_slice()) {
+            (Head::Tensor, dims) if (1..=8).contains(&dims.len()) => {
+                Ok((dims.iter().product::<usize>(), 1))
+            }
             (Head::Classifier, [rows, columns]) if *columns == self.labels.len() => {
                 Ok((*rows, *columns))
             }

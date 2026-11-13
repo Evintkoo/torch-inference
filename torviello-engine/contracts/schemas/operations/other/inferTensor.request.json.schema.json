@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://torviello.local/contracts/schemas/operations/other/inferTensor.request.json.schema.json",
+  "title": "inferTensor request (application/json)",
+  "$ref": "../../tensor/TensorRequest.schema.json"
+}

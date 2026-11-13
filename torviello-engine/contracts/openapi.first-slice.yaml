@@ -14,6 +14,7 @@ servers:
 tags:
 - name: Health
 - name: Catalog
+- name: Tensor
 - name: Observability
 security:
 - bearerAuth: []
@@ -268,6 +269,51 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /infer:
+    post:
+      tags:
+      - Tensor
+      operationId: inferTensor
+      summary: Run a generic float32 tensor through a loaded tensor model.
+      description: Requires a ready model whose task is tensor (409 model.task_mismatch
+        for another task). The input and output carry an explicit dtype, shape, and data
+        envelope. Only float32 is supported; rank is at most 8 and each of input and output
+        holds at most 1048576 elements. A shape and data length that disagree, a non-finite
+        value, or an unsupported dtype is 400; an oversize tensor is 413.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TensorRequest'
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Output tensor.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TensorValue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /classify:
     post:
       tags:
@@ -645,6 +691,39 @@ components:
                 type: integer
               text:
                 type: string
+    TensorValue:
+      type: object
+      required:
+      - dtype
+      - shape
+      - data
+      properties:
+        dtype:
+          type: string
+          enum:
+          - float32
+        shape:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            type: integer
+            minimum: 1
+        data:
+          type: array
+          maxItems: 1048576
+          items:
+            type: number
+    TensorRequest:
+      type: object
+      required:
+      - model_id
+      - input
+      properties:
+        model_id:
+          type: string
+        input:
+          $ref: '#/components/schemas/TensorValue'
     ClassifyRequest:
       type: object
       required:
