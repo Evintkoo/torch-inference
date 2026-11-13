@@ -368,6 +368,7 @@ async fn no_store(request: Request, next: Next) -> Response {
 pub const API_DEPRECATION_POLICY: &str =
     "deprecation notice at least one minor release before sunset; sunset date in the contract";
 
+#[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
 pub async fn begin_audit(
     state: &AppState,
     context: &RequestContext,
@@ -405,6 +406,7 @@ pub async fn begin_audit(
     Ok(None)
 }
 
+#[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
 pub async fn finish_audit(state: &AppState, id: Option<i64>, error: Option<&AppError>) {
     #[cfg(feature = "persistence")]
     if let (Some(audit), Some(id)) = (&state.audit, id)

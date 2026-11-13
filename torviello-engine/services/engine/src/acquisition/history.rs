@@ -100,8 +100,10 @@ mod durable {
 
 #[cfg(not(feature = "persistence"))]
 impl History {
+    #[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
     pub async fn save(&self, _job: &DownloadJob) {}
 
+    #[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
     pub async fn latest(&self, _model_id: &str) -> Option<DownloadJob> {
         None
     }

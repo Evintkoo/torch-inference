@@ -67,6 +67,7 @@ pub async fn readiness(State(state): State<AppState>) -> impl IntoResponse {
     response
 }
 
+#[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
 async fn readiness_state(state: &AppState) -> (bool, Vec<&'static str>, Vec<&'static str>) {
     if state.config.validate().is_err() {
         return (false, Vec::new(), vec!["configuration"]);
