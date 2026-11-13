@@ -153,3 +153,14 @@ header, body, file name, or error text is exported. Export runs on background
 threads with bounded queues, so an unreachable collector never fails or delays
 a request. `OTEL_BSP_SCHEDULE_DELAY` and `OTEL_METRIC_EXPORT_INTERVAL`
 (milliseconds) tune batching.
+
+## WebSocket sessions
+
+`/ws/audio`, `/ws/classify`, and `/ws/detect` speak the versioned
+`torviello.v1` JSON-text protocol defined in the engine OpenAPI contract
+(`WsClientMessage`, `WsServerMessage`). Frames are capped by
+`max_frame_bytes` (`TORCH_MAX_FRAME_BYTES`), the number of open sessions by
+`max_queue_depth` (`INFERENCE_MAX_QUEUE_DEPTH`), and the ping interval is 20
+seconds unless `TORCH_WS_PING_INTERVAL_MS` (100 to 300000) is set; a client
+that misses two pongs is closed with 1001. Authenticate with the bearer header
+on the upgrade request; tokens are never accepted in the URL.

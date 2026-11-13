@@ -272,7 +272,7 @@ pub async fn detect(
 }
 
 #[allow(clippy::cast_precision_loss)]
-fn run(
+pub(crate) fn run(
     guard: &crate::runtime::ModelGuard,
     bytes: &[u8],
     spec: crate::runtime::ImageSpec,

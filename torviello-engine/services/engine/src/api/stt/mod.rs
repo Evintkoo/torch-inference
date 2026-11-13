@@ -110,7 +110,11 @@ pub async fn transcribe(
     Ok(Json(response).into_response())
 }
 
-fn run(guard: &crate::runtime::ModelGuard, bytes: &[u8], rate: u32) -> AppResult<(String, u64)> {
+pub(crate) fn run(
+    guard: &crate::runtime::ModelGuard,
+    bytes: &[u8],
+    rate: u32,
+) -> AppResult<(String, u64)> {
     let source: Pcm = audio::parse_wav(bytes)?;
     let duration_ms = source.duration_ms();
     let samples = audio::resample(&source.samples, source.sample_rate, rate);

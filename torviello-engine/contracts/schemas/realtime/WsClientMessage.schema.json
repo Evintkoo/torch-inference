@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://torviello.local/contracts/schemas/realtime/WsClientMessage.schema.json",
+  "title": "WsClientMessage",
+  "description": "Client message on a torviello.v1 session. The type field selects the shape.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "v",
+        "type",
+        "model_id"
+      ],
+      "properties": {
+        "v": {
+          "type": "integer",
+          "enum": [
+            1
+          ]
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "config"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "model_id": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "v",
+        "type",
+        "data"
+      ],
+      "description": "audio on /ws/audio (base64 WAV) or image on /ws/classify and /ws/detect (base64 JPEG or PNG).",
+      "properties": {
+        "v": {
+          "type": "integer",
+          "enum": [
+            1
+          ]
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "audio",
+            "image"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64"
+        },
+        "top_k": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "/ws/classify only."
+        },
+        "confidence_threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "/ws/detect only."
+        },
+        "iou_threshold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "/ws/detect only."
+        },
+        "max_detections": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "/ws/detect only."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "v",
+        "type"
+      ],
+      "properties": {
+        "v": {
+          "type": "integer",
+          "enum": [
+            1
+          ]
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "ping",
+            "close"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    }
+  ]
+}

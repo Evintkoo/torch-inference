@@ -35,6 +35,7 @@ pub mod models;
 pub mod schemas;
 pub mod stt;
 pub mod tensor;
+pub mod ws;
 
 #[derive(Clone, Debug)]
 pub struct RequestContext {
@@ -54,6 +55,9 @@ pub struct AppState {
     #[cfg(feature = "persistence")]
     pub audit: Option<crate::persistence::AuditStore>,
     pub started: Instant,
+    /// Open WebSocket sessions are bounded by `max_queue_depth`.
+    pub ws_slots: Arc<tokio::sync::Semaphore>,
+    pub ws_ping_interval: std::time::Duration,
 }
 
 pub fn build_state(config: Config) -> AppResult<AppState> {
@@ -85,6 +89,7 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
     } else {
         None
     };
+    let ws_capacity = config.max_queue_depth;
     Ok(AppState {
         config,
         registry,
@@ -96,6 +101,8 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         #[cfg(feature = "persistence")]
         audit: None,
         started: Instant::now(),
+        ws_slots: Arc::new(tokio::sync::Semaphore::new(ws_capacity)),
+        ws_ping_interval: ws::ping_interval_from_env(),
     })
 }
 
@@ -136,9 +143,9 @@ pub fn router(state: &AppState) -> Router {
             get(catalog::list_models).post(not_implemented),
         )
         .route("/api/v1/models/{modelId}", delete(not_implemented))
-        .route("/ws/audio", get(not_implemented))
-        .route("/ws/classify", get(not_implemented))
-        .route("/ws/detect", get(not_implemented))
+        .route("/ws/audio", get(ws::audio))
+        .route("/ws/classify", get(ws::classify))
+        .route("/ws/detect", get(ws::detect))
         .route("/api/v1/health", get(health::health))
         .route("/api/v1/tts", post(not_implemented))
         .route("/api/v1/tts/stream", post(not_implemented))

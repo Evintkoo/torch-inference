@@ -448,6 +448,84 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /ws/audio:
+    get:
+      tags:
+      - Speech
+      operationId: audioWebSocket
+      summary: 'Realtime transcription session: audio messages carry base64 WAV and receive transcript messages.'
+      description: 'Protocol torviello.v1. The client must offer Sec-WebSocket-Protocol torviello.v1 and authenticate with the normal bearer header on the upgrade request (no token in the URL; a browser needs a gateway that adds the header). Only JSON text frames are accepted, each at most max_frame_bytes; media travels base64 inside JSON. Every message is an object with v (1), type, an optional client id that the server echoes, and, from the server, correlation_id (the connection''s request id). The client sends config first, then media messages; the server answers each with its result or an error message and may interleave pong. Request-level failures (bad base64, model not ready) produce an error message and keep the session open; protocol violations (invalid JSON, wrong v, unknown type, media before config, binary frame) close the session. Close codes: 1000 normal, 1001 going away or two missed pongs, 1003 binary frame, 1009 frame over max_frame_bytes, 1011 internal error, 4400 protocol violation. The server pings every 20 seconds. Each session holds one slot of max_queue_depth; when none is free the upgrade is refused with 503.'
+      parameters:
+      - name: Sec-WebSocket-Protocol
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - torviello.v1
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '101':
+          description: Switching protocols; messages follow the WsClientMessage and WsServerMessage schemas.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /ws/classify:
+    get:
+      tags:
+      - Vision
+      operationId: classifyWebSocket
+      summary: 'Realtime classification session: image messages receive classification messages.'
+      description: 'Protocol torviello.v1. The client must offer Sec-WebSocket-Protocol torviello.v1 and authenticate with the normal bearer header on the upgrade request (no token in the URL; a browser needs a gateway that adds the header). Only JSON text frames are accepted, each at most max_frame_bytes; media travels base64 inside JSON. Every message is an object with v (1), type, an optional client id that the server echoes, and, from the server, correlation_id (the connection''s request id). The client sends config first, then media messages; the server answers each with its result or an error message and may interleave pong. Request-level failures (bad base64, model not ready) produce an error message and keep the session open; protocol violations (invalid JSON, wrong v, unknown type, media before config, binary frame) close the session. Close codes: 1000 normal, 1001 going away or two missed pongs, 1003 binary frame, 1009 frame over max_frame_bytes, 1011 internal error, 4400 protocol violation. The server pings every 20 seconds. Each session holds one slot of max_queue_depth; when none is free the upgrade is refused with 503.'
+      parameters:
+      - name: Sec-WebSocket-Protocol
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - torviello.v1
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '101':
+          description: Switching protocols; messages follow the WsClientMessage and WsServerMessage schemas.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /ws/detect:
+    get:
+      tags:
+      - Vision
+      operationId: detectWebSocket
+      summary: 'Realtime detection session: image messages receive detections messages.'
+      description: 'Protocol torviello.v1. The client must offer Sec-WebSocket-Protocol torviello.v1 and authenticate with the normal bearer header on the upgrade request (no token in the URL; a browser needs a gateway that adds the header). Only JSON text frames are accepted, each at most max_frame_bytes; media travels base64 inside JSON. Every message is an object with v (1), type, an optional client id that the server echoes, and, from the server, correlation_id (the connection''s request id). The client sends config first, then media messages; the server answers each with its result or an error message and may interleave pong. Request-level failures (bad base64, model not ready) produce an error message and keep the session open; protocol violations (invalid JSON, wrong v, unknown type, media before config, binary frame) close the session. Close codes: 1000 normal, 1001 going away or two missed pongs, 1003 binary frame, 1009 frame over max_frame_bytes, 1011 internal error, 4400 protocol violation. The server pings every 20 seconds. Each session holds one slot of max_queue_depth; when none is free the upgrade is refused with 503.'
+      parameters:
+      - name: Sec-WebSocket-Protocol
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - torviello.v1
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '101':
+          description: Switching protocols; messages follow the WsClientMessage and WsServerMessage schemas.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /metrics:
     get:
       tags:
@@ -724,6 +802,157 @@ components:
           type: string
         input:
           $ref: '#/components/schemas/TensorValue'
+    WsClientMessage:
+      description: Client message on a torviello.v1 session. The type field selects the shape.
+      oneOf:
+      - type: object
+        required:
+        - v
+        - type
+        - model_id
+        properties:
+          v:
+            type: integer
+            enum:
+            - 1
+          type:
+            type: string
+            enum:
+            - config
+          id:
+            type: string
+            maxLength: 64
+          model_id:
+            type: string
+      - type: object
+        required:
+        - v
+        - type
+        - data
+        description: audio on /ws/audio (base64 WAV) or image on /ws/classify and /ws/detect (base64 JPEG or PNG).
+        properties:
+          v:
+            type: integer
+            enum:
+            - 1
+          type:
+            type: string
+            enum:
+            - audio
+            - image
+          id:
+            type: string
+            maxLength: 64
+          data:
+            type: string
+            contentEncoding: base64
+          top_k:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            description: /ws/classify only.
+          confidence_threshold:
+            type: number
+            minimum: 0
+            maximum: 1
+            description: /ws/detect only.
+          iou_threshold:
+            type: number
+            minimum: 0
+            maximum: 1
+            description: /ws/detect only.
+          max_detections:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            description: /ws/detect only.
+      - type: object
+        required:
+        - v
+        - type
+        properties:
+          v:
+            type: integer
+            enum:
+            - 1
+          type:
+            type: string
+            enum:
+            - ping
+            - close
+          id:
+            type: string
+            maxLength: 64
+    WsServerMessage:
+      description: Server message on a torviello.v1 session. Every message carries the connection correlation_id.
+      type: object
+      required:
+      - v
+      - type
+      - correlation_id
+      properties:
+        v:
+          type: integer
+          enum:
+          - 1
+        type:
+          type: string
+          enum:
+          - ready
+          - transcript
+          - classification
+          - detections
+          - pong
+          - error
+        id:
+          type: string
+          description: Echo of the client message id.
+        correlation_id:
+          type: string
+        model_id:
+          type: string
+          description: ready only.
+        backend:
+          type: string
+          description: ready only.
+        text:
+          type: string
+          description: transcript only.
+        language:
+          type: string
+          description: transcript only.
+        duration_ms:
+          type: integer
+          minimum: 0
+          description: transcript only.
+        predictions:
+          type: array
+          description: classification only.
+          items:
+            type: object
+            required:
+            - label
+            - score
+            properties:
+              label:
+                type: string
+              score:
+                type: number
+        detection_count:
+          type: integer
+          minimum: 0
+          description: detections only.
+        detections:
+          type: array
+          description: detections only; same item shape as DetectionResult.
+          items:
+            type: object
+        code:
+          type: string
+          description: error only; the stable problem code.
+        message:
+          type: string
+          description: error only; never raw upstream text.
     ClassifyRequest:
       type: object
       required:

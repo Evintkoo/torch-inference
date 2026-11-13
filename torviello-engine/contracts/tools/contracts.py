@@ -74,6 +74,8 @@ COMPONENT_DOMAINS = {
     "DetectRequest": "vision",
     "DetectionResult": "vision",
     "TensorValue": "tensor",
+    "WsClientMessage": "realtime",
+    "WsServerMessage": "realtime",
     "TensorRequest": "tensor",
     "ChatRequest": "assistant",
     "ChatResponse": "assistant",

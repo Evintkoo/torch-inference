@@ -91,48 +91,9 @@ pub async fn classify(
     let guard = state.models.acquire(&model_id)?;
     guard.require_task(crate::runtime::TASK_CLASSIFICATION)?;
     let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
-    let labels = guard.labels();
-    let spec = guard.image_spec().ok_or(AppError::BackendUnavailable)?;
-    let mut input = Vec::with_capacity(
-        images.len() * spec.channels as usize * spec.height as usize * spec.width as usize,
-    );
-    for image in &images {
-        input.extend(decode_and_normalize(image, spec)?);
-    }
-    let batch = i64::try_from(images.len()).map_err(|_| AppError::PayloadTooLarge)?;
-    let shape = [
-        batch,
-        i64::from(spec.channels),
-        i64::from(spec.height),
-        i64::from(spec.width),
-    ];
-    let output = match guard.infer(TensorInput {
-        data: &input,
-        shape: &shape,
-    }) {
-        Ok(output) => output,
-        Err(error) => {
-            crate::api::finish_audit(&state, audit_id, Some(&error)).await;
-            return Err(error);
-        }
-    };
-    let columns = labels.len();
-    if columns == 0 || output.data.len() != images.len() * columns {
-        let error = AppError::Internal;
-        crate::api::finish_audit(&state, audit_id, Some(&error)).await;
-        return Err(error);
-    }
-
-    let top_k = usize::try_from(top_k).unwrap_or(columns).min(columns);
-    let classifications = output
-        .data
-        .chunks(columns)
-        .enumerate()
-        .map(|(index, row)| Classification {
-            index,
-            predictions: top_predictions(row, labels, top_k),
-        })
-        .collect();
+    let result = classify_images(&guard, &images, top_k);
+    crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
+    let classifications = result?;
 
     let mut response = crate::api::schemas::envelope(
         classifications,
@@ -144,6 +105,47 @@ pub async fn classify(
     response.meta.request_id.clone_from(&context.request_id);
     crate::api::finish_audit(&state, audit_id, None).await;
     Ok(Json(response))
+}
+
+/// Decode, run, and rank a batch of images; shared by HTTP and WebSocket.
+pub(crate) fn classify_images(
+    guard: &crate::runtime::ModelGuard,
+    images: &[Vec<u8>],
+    top_k: u32,
+) -> AppResult<Vec<Classification>> {
+    let labels = guard.labels();
+    let spec = guard.image_spec().ok_or(AppError::BackendUnavailable)?;
+    let mut input = Vec::with_capacity(
+        images.len() * spec.channels as usize * spec.height as usize * spec.width as usize,
+    );
+    for image in images {
+        input.extend(decode_and_normalize(image, spec)?);
+    }
+    let batch = i64::try_from(images.len()).map_err(|_| AppError::PayloadTooLarge)?;
+    let shape = [
+        batch,
+        i64::from(spec.channels),
+        i64::from(spec.height),
+        i64::from(spec.width),
+    ];
+    let output = guard.infer(TensorInput {
+        data: &input,
+        shape: &shape,
+    })?;
+    let columns = labels.len();
+    if columns == 0 || output.data.len() != images.len() * columns {
+        return Err(AppError::Internal);
+    }
+    let top_k = usize::try_from(top_k).unwrap_or(columns).min(columns);
+    Ok(output
+        .data
+        .chunks(columns)
+        .enumerate()
+        .map(|(index, row)| Classification {
+            index,
+            predictions: top_predictions(row, labels, top_k),
+        })
+        .collect())
 }
 
 fn top_predictions(row: &[f32], labels: &[String], top_k: usize) -> Vec<Prediction> {
