@@ -1,11 +1,11 @@
 +++
 id = "0057"
 title = "Persist acquisition history, export telemetry, and re-evaluate speech"
-status = "review"
+status = "done"
 priority = "P1"
 owner = "engineer"
 created = "2026-11-13"
-updated = "2026-11-13"
+updated = "2026-11-20"
 requirements = ["ENG-005", "ENG-018", "ENG-021"]
 controls = ["GOV-06", "GOV-07", "GOV-08", "GOV-09", "GOV-10", "GOV-13"]
 depends_on = ["0056"]
@@ -58,3 +58,5 @@ verification.
 - 2026-11-13 — Task 3 decision (WebSocket): kept reserved, BLOCKED by design. openapi.yaml defines /ws/audio, /ws/classify and /ws/detect only as GET returning 101 with no frame schema, config-frame fields, session limits, or error codes; realtime-transports.feature states scenarios, not a message format. Implementing it would invent a wire protocol. Needed: an AsyncAPI or OpenAPI message schema (frame types, config frame, error frame codes, bounds) approved by the API owner (ticket 0004), then a ticket per socket.
 - 2026-11-13 — Task 4 (speech): /stt implemented and verified. Hypothesis: a real open model runs through the TorchScript path with correct results. Proof: facebook/wav2vec2-base-960h (Apache-2.0, 378 MB) traced with waveform normalization by model_export stt; dynamic lengths 1 s to 7 s match eager output exactly; through the real engine on this host, macOS say clips were transcribed as THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG (exact), GOOD MORNING from a 22.05 kHz clip (exact, resampled), and a 4.4 s sentence with one dropped word; response_format=text returns plain text. Engine side: WAV parsing, mono downmix, linear resampling, greedy CTC decode as pure tested functions (5 tests); 4 contract tests against a planted-CTC fixture through real libtorch; contracts, first-slice, status counts (22 implemented, 13 reserved) updated. /tts BLOCKED with reason: no open-licensed model was found that exports as a single TorchScript graph here and meets the contract; the contract fixes 24 kHz output and streamed PCM, while the candidate open model families (MIT SpeechT5, Apache-2.0 or BSD Tacotron2-style) are autoregressive acoustic-model plus vocoder pairs at 16 or 22.05 kHz that need a Rust-driven decode loop, a text front end, speaker embeddings, and resampling to 24 kHz, none of which the registry or Runtime port can express yet. Needed: owner choice of TTS model and license review, then a design ticket for a multi-module speech runtime.
 - 2026-11-13 — status -> review
+- 2026-11-20 — review: pass — inspected diffs 5329cb9,d889255,67effbc (scoped to persistence/telemetry/stt; no println/dbg!/allow(dead_code), no secrets); re-ran at HEAD 1888370: cargo test -p torviello-engine --features torchscript,persistence,telemetry --locked — persistence store tests 11 passed (real SQLite files incl. corrupt db and 0555 directory), restart tests 3 passed (kill -9 then restart keeps ready job; in-flight reported interrupted model.interrupted), telemetry 4 passed (real loopback OTLP receiver: span with correlation id, dead-port never fails 20 requests, off by default); retention/cap assertions in store tests; clippy --all-features -D warnings clean; workspace tests green. Limitations: full enforcer corpus not re-run by reviewer (recorded 2026-11-13 run: 308 passed, 3 raced status-count assertions pass on final tree; scoped corpus re-run: 59 passed); cargo-audit not installed locally (CI dependency-audit covers).
+- 2026-11-20 — evidence: review: pass — reviewer re-ran engine tests with torchscript,persistence,telemetry at 1888370: restart kill-9 recovery 3/3, store retention/cap/corrupt-db 11/11, telemetry loopback OTLP 4/4, workspace and clippy --all-features green; scoped enforcer pytest 59 passed

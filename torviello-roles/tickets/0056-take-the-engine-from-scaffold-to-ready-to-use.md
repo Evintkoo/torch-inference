@@ -1,11 +1,11 @@
 +++
 id = "0056"
 title = "Take the engine from scaffold to ready to use"
-status = "review"
+status = "done"
 priority = "P0"
 owner = "engineer"
 created = "2026-11-12"
-updated = "2026-11-13"
+updated = "2026-11-20"
 requirements = ["ENG-005", "ENG-006", "ENG-007", "ENG-008", "ENG-010", "ENG-018"]
 controls = ["GOV-06", "GOV-07", "GOV-08", "GOV-09", "GOV-10", "GOV-13"]
 depends_on = ["0003"]
@@ -111,3 +111,5 @@ commit.
 - 2026-11-13 — BLOCKED by design (reason, not deferred): (1) generic tensor inference - openapi.yaml has no operation for it; adding one changes the contract path count, aliases and schemas and needs the API owner decision of ticket 0004; (2) /stt and /tts - no Rust-feasible open-licensed speech runtime path was established (needs a speech model license and size review plus audio codecs); (3) /v1/chat/completions proxy - needs upstream and credential configuration absent from the config schema; (4) managed-asset deletion, /system, registry administration - reserved 501 operations that need the persistence and admin design; (5) WebSocket, OpenTelemetry export, persistence wiring - reserved or feature-gated, not started; (6) Metal and Vulkan device benchmarks - need isolated hosts (ticket 0003).
 - 2026-11-13 — Verification 2026-11-13: cargo fmt --check ok; cargo test --workspace --locked green; cargo test -p torviello-engine --features torchscript green; clippy --all-targets --all-features -D warnings clean; contracts check ok; status_tester 73 checks 0 failures (20 implemented, 15 reserved); ruff check ok; roles check ok; pytest scoped to torviello-engine, torviello-roles and the status/contract/CQ-02 enforcer tests: 79 passed. The full enforcer corpus run was abandoned (very slow on the shared host) so it is NOT verified here. CQ-02 500-line bound fixed by splitting acquisition/source.rs and unit_tests/remote.rs.
 - 2026-11-13 — status -> review
+- 2026-11-20 — review: pass — inspected diffs c0f5de3..ce4f909 (53 files, +2461/-97; no println/dbg!/allow(dead_code), no secrets, files under 500 lines); re-ran at HEAD 1888370: contracts check (artifacts current), status_tester (36 ops, 30 implemented, 6 reserved, 73 checks 0 failures), ruff, roles check, scoped pytest (59 passed), cargo fmt --check, clippy --workspace --all-targets --all-features --locked -D warnings (clean), cargo test --workspace --locked (20 binaries ok), cargo test -p torviello-engine --features torchscript,persistence,telemetry --locked (139 lib + all suites 0 failures); reproduced README quickstart verbatim on this host: digest-verified libtorch 2.15.0 provisioning, MobileNetV3-Small export (10.6 MB + sha256 manifest), no-token 401 problem+json, ready-before-load 503 with accelerator{compiled:[cpu],requested:cpu,selected:cpu}, load -> ready, ready-after-load 200 backend cpu, classify dog.jpg -> Samoyed 0.693/Pomeranian 0.261/Shetland sheepdog 0.015 (matches recorded), SIGTERM stop; build --no-default-features and --features full ok (full needs the documented LIBTORCH step on macOS arm64: tch download-libtorch is known-broken there). Limitations: cargo-audit not installed locally (CI covers); CI workflow changes YAML-validated only.
+- 2026-11-20 — evidence: review: pass — reviewer re-ran fmt, clippy --all-features -D warnings, workspace tests, engine torchscript+persistence+telemetry tests (0 failures) and reproduced the README quickstart verbatim at 1888370 (401 unauthenticated, 503 accelerator before load, 200 backend cpu after load, Samoyed 0.693 top-1 on dog.jpg, SIGTERM stop); contracts check, status_tester, scoped pytest, ruff, roles check all green
