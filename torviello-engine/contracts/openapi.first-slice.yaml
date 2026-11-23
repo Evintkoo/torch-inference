@@ -2,8 +2,8 @@ openapi: 3.2.1
 info:
   title: Torviello Engine API - implemented first slice
   version: 1.1.0
-  summary: 'Implemented subset: health, catalog, model lifecycle, and metrics.'
-  description: This file records the eleven routes implemented by the current scaffold.
+  summary: 'Implemented subset: health, catalog, model lifecycle, system information, and metrics.'
+  description: This file records the routes implemented by the current scaffold.
     It is a subset of `openapi.yaml`, which remains the full product target. Routes
     in the target contract that are absent here are not implemented.
   contact:
@@ -638,6 +638,27 @@ paths:
             text/plain:
               schema:
                 type: string
+  /system:
+    get:
+      tags:
+      - Observability
+      operationId: getSystemInfo
+      summary: Report effective runtime information.
+      description: Reports version, selected backend, devices, loaded models, uptime,
+        and limits. Secrets and absolute host paths are redacted.
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: System snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     bearerAuth:
@@ -694,6 +715,12 @@ components:
             $ref: '#/components/schemas/ErrorEnvelope'
     InternalError:
       description: Unhandled internal failure.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Forbidden:
+      description: Valid credential lacks the required scope.
       content:
         application/problem+json:
           schema:
@@ -1199,6 +1226,39 @@ components:
         timestamp:
           type: string
           format: date-time
+    SystemInfo:
+      type: object
+      required:
+      - version
+      - backend
+      - device
+      - models
+      - limits
+      properties:
+        version:
+          type: string
+        build_profile:
+          type: string
+        backend:
+          type: string
+        device:
+          type: string
+        precision:
+          type: string
+        uptime_ms:
+          type: integer
+          minimum: 0
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelSummary'
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+        sampling_window_seconds:
+          type: integer
+          minimum: 1
     ModelSummary:
       type: object
       required:

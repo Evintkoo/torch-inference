@@ -139,3 +139,11 @@ required-features = ["torchscript"]
 [[test]]
 name = "tts"
 path = "tests/contract/test_tts.rs"
+
+[[test]]
+name = "system"
+path = "tests/contract/test_system.rs"
+
+[[test]]
+name = "system_access"
+path = "tests/integration/test_system_access.rs"

@@ -37,7 +37,7 @@ pub async fn get_model(
     Ok(Json(envelope(detail, &model_id, "cpu", Vec::new())))
 }
 
-async fn summary(state: &AppState, record: &crate::model::ModelRecord) -> ModelSummary {
+pub(crate) async fn summary(state: &AppState, record: &crate::model::ModelRecord) -> ModelSummary {
     let locally_available = state.assets.is_ready(&record.id);
     let download_state = if locally_available {
         "ready"

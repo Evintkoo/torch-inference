@@ -131,7 +131,6 @@ paths:
       summary: Report effective runtime information.
       description: Reports version, selected backend, devices, loaded models, uptime, and limits. Secrets and absolute host paths are redacted.
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: System snapshot.
@@ -139,6 +138,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SystemInfo" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /system/logs:
     get:
       tags: [Observability]

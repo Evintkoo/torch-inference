@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Torviello.
-//! HTTP boundary: health, catalog, model lifecycle, and metrics.
+//! HTTP boundary: health, catalog, model lifecycle, system information, and metrics.
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -34,6 +34,7 @@ pub mod metrics;
 pub mod models;
 pub mod schemas;
 pub mod stt;
+pub mod system;
 pub mod tensor;
 pub mod tts;
 pub mod ws;
@@ -130,7 +131,7 @@ pub fn router(state: &AppState) -> Router {
         .route("/docs", get(docs::scalar))
         .route("/openapi.yaml", get(docs::openapi))
         .route("/assets/scalar.js", get(docs::scalar_js))
-        .route("/system", get(not_implemented))
+        .route("/system", get(system::info))
         .route("/system/logs", get(not_implemented).delete(not_implemented))
         .route("/tts", post(tts::speak))
         .route("/tts/stream", post(tts::stream))
