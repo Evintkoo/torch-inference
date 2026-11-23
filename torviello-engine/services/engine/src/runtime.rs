@@ -16,7 +16,7 @@ use device::DeviceDecision;
 use reference::LinearClassifier;
 
 pub mod device;
-mod probe;
+pub mod probe;
 mod reference;
 #[cfg(feature = "torchscript")]
 mod torchscript;

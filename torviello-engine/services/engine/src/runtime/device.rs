@@ -3,13 +3,17 @@
 //! snapshot; the probe that fills the snapshot lives next to the adapter.
 use serde::Serialize;
 
+use super::probe::ProbeInfo;
 use crate::config::Accelerators;
 
 /// What the binary was built with and what the host exposes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BackendSupport {
     pub compiled: bool,
+    /// True only when a one-op tensor executed on the device.
     pub present: bool,
+    /// Identity of the executed device; `None` unless `present`.
+    pub info: Option<ProbeInfo>,
 }
 
 /// Support for each accelerator the engine can drive.
@@ -99,7 +103,11 @@ mod tests {
     }
 
     fn support(metal: (bool, bool), vulkan: (bool, bool)) -> DeviceSupport {
-        let backend = |(compiled, present): (bool, bool)| BackendSupport { compiled, present };
+        let backend = |(compiled, present): (bool, bool)| BackendSupport {
+            compiled,
+            present,
+            info: None,
+        };
         DeviceSupport {
             metal: backend(metal),
             vulkan: backend(vulkan),
