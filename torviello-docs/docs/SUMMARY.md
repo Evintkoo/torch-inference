@@ -7,6 +7,7 @@
 - [Architecture](ARCHITECTURE.md)
 - [Ownership](OWNERSHIP.md)
 - [Supported platforms](SUPPORTED_PLATFORMS.md)
+- [Accelerator backend matrix](BACKEND_MATRIX.md)
 - [Capacity](CAPACITY.md)
 
 # Operations

@@ -75,7 +75,9 @@ with `"accelerator":{"compiled":["cpu"],"requested":"cpu","selected":"cpu"}`; af
 load it returns `200` with `"backend":"cpu"`; `/classify` returns
 `Samoyed 0.693`, `Pomeranian 0.261`, `Shetland sheepdog 0.015`; `/detect` against
 the classifier returns `409 model.task_mismatch`; `SIGTERM` stops the process.
-No timing from this run is a performance claim.
+No timing from this run is a performance claim. Since ticket 0003 the
+`accelerator` object also reports `fallback_policy`, `device_name_class`,
+`driver_class`, `precision` and, when known, `memory_total_mib`.
 
 Detection: install a model with `task = "detection"` whose traced module returns
 `[1, N, 5 + classes]` rows (`cx, cy, w, h, objectness, class probabilities` in

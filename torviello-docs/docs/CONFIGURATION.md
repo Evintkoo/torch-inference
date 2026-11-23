@@ -132,12 +132,23 @@ metal = true
 ```
 
 `vulkan` and `metal` select the TorchScript device when the binary was built
-with the matching feature and the device is available. macOS prefers Metal;
-other platforms use Vulkan. Metal configuration is rejected on non-macOS. A
-missing device falls back to CPU with an `accelerator_fallback` log entry, and
-the model slot and readiness body report the actual `backend`. The other
-accelerator keys are reserved: no Cargo feature or provider exists, so enabling
-one fails startup with `model.backend_unavailable` rather than claiming support.
+with the matching feature and a one-op tensor executes on the device. Metal is
+requested before Vulkan when both are enabled. What happens when the request
+cannot be met is set by `accelerator_fallback`:
+
+| Value | Behavior |
+|---|---|
+| `cpu` (default) | Run on the CPU. `GET /health/ready` reports `fallback_reason` (`not_compiled`, `device_unavailable`, or `device_exec_failed`) and the engine logs `accelerator_fallback` at warn level with a `reason_code`. |
+| `fail` | Refuse to start: exit status 2 and an `accelerator_refused` log at error level with the `requested` backend and `reason_code`. Use it on hosts that must never run on the CPU by accident. |
+
+Any other value is a configuration error (exit status 2); the environment
+override is `TORCH_ACCELERATOR_FALLBACK`. Startup logs one `accelerator_selected`
+event (and `accelerator_probe` for an executing device). The readiness body and
+the model slot report the actual device; see the
+[backend matrix](BACKEND_MATRIX.md) for the fields and reason codes. The other
+accelerator keys (`cuda`, `rocm`, `coreml`, `directml`) are reserved: no Cargo
+feature or provider exists, so enabling one fails startup with
+`model.backend_unavailable` rather than claiming support.
 
 ## Telemetry export
 
