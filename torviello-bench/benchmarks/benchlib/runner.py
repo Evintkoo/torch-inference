@@ -18,7 +18,7 @@ from typing import Any
 
 from benchlib import device as devices
 from benchlib import parity
-from benchlib.budget import compare_baseline, evaluate_budget
+from benchlib.budget import compare_baseline, evaluate_budget, freeze
 from benchlib.environment import (
     RssSampler,
     dependency_count,
@@ -226,6 +226,22 @@ def _attach_parity(
         target.write_text(json.dumps(observed, indent=2, sort_keys=True) + "\n")
 
 
+def _apply_budget(result: dict[str, Any], args: argparse.Namespace) -> None:
+    """Gate the run; a passing bootstrap run freezes the budget thresholds once."""
+    budget_path = (REPO_ROOT / args.budget).resolve()
+    budget = json.loads(budget_path.read_text())
+    checks = evaluate_budget(result, budget, bootstrap=args.bootstrap)
+    result["budget"] = {
+        "file": display_path(budget_path),
+        "owner": budget.get("owner"),
+        "review_date": budget.get("review_date"),
+    }
+    result["budget_checks"] = checks
+    result["passed"] = result.get("passed", True) and all(check["passed"] for check in checks)
+    if args.bootstrap and result["passed"]:
+        budget_path.write_text(json.dumps(freeze(budget, result), indent=2) + "\n")
+
+
 def run(args: argparse.Namespace) -> dict[str, Any]:
     device = args.device
     devices.require_isolated(device, os.environ)
@@ -358,16 +374,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     }
     _attach_parity(result, args, device, parity_observed)
     if args.budget:
-        budget_path = (REPO_ROOT / args.budget).resolve()
-        budget = json.loads(budget_path.read_text())
-        checks = evaluate_budget(result, budget)
-        result["budget"] = {
-            "file": display_path(budget_path),
-            "owner": budget.get("owner"),
-            "review_date": budget.get("review_date"),
-        }
-        result["budget_checks"] = checks
-        result["passed"] = result.get("passed", True) and all(check["passed"] for check in checks)
+        _apply_budget(result, args)
     if args.baseline:
         baseline_path = (REPO_ROOT / args.baseline).resolve()
         baseline = json.loads(baseline_path.read_text())
@@ -403,6 +410,11 @@ def parser() -> argparse.ArgumentParser:
         help="write this CPU run's scores as the reference (CPU only)",
     )
     arguments.add_argument("--budget", default=None)
+    arguments.add_argument(
+        "--bootstrap",
+        action="store_true",
+        help="first accepted run: freeze the unfrozen budget thresholds from this run, once",
+    )
     arguments.add_argument("--baseline", default=None)
     arguments.add_argument("--regression-tolerance", type=float, default=20.0)
     arguments.add_argument("--requests", type=int, default=1000)

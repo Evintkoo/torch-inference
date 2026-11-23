@@ -58,6 +58,18 @@ Build the accelerator binary first, for example
 pass it with `--binary`. The CPU reference is rewritten only with
 `--device cpu --write-parity-reference <path>` after an approved model change.
 
+## Budgets for accelerator profiles
+
+`budgets/classify-metal.json` and `budgets/classify-vulkan.json` start with
+`"frozen": false` and `null` measured thresholds (latency, throughput, idle and
+peak memory, device memory). Only quality (1.0) and CPU parity (`T_PARITY`) carry
+numbers. The gate refuses an unfrozen budget outside a bootstrap run
+(`benchlib.budget.BudgetUnfrozenError`, exit 2). The first accepted run on an
+isolated runner, started with `--bootstrap`, writes the thresholds once (measured
+value plus or minus `regression_tolerance_percent`); a frozen budget is never
+rewritten (`BudgetFrozenError`). `python benchlib/budget.py --result r.json
+--budget b.json` re-checks a stored result: exit 0 pass, 1 fail, 2 refused.
+
 ## Evidence
 
 Budgets live in `benchmarks/budgets/` and carry an owner and review date. Dated
