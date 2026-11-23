@@ -32,7 +32,7 @@ fn t_prb_2_present_flag_without_execution_is_not_selected() {
 #[test]
 fn t_prb_2_absent_device_is_not_present() {
     let support = support_from(true, Err(ProbeError::DeviceAbsent));
-    assert!(support.compiled && !support.present);
+    assert!(support.compiled && !support.present && !support.exec_failed);
 }
 
 #[test]

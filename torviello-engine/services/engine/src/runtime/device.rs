@@ -16,6 +16,8 @@ pub struct BackendSupport {
     pub compiled: bool,
     /// True only when a one-op tensor executed on the device.
     pub present: bool,
+    /// The device was reported present but the one-op probe did not execute.
+    pub exec_failed: bool,
     /// Identity of the executed device; `None` unless `present`.
     pub info: Option<ProbeInfo>,
 }
@@ -98,6 +100,7 @@ pub struct DeviceDecision {
 /// Reason codes for `fallback_reason`.
 pub const REASON_NOT_COMPILED: &str = "not_compiled";
 pub const REASON_DEVICE_UNAVAILABLE: &str = "device_unavailable";
+pub const REASON_DEVICE_EXEC_FAILED: &str = "device_exec_failed";
 
 /// Identity of the CPU device, used when nothing else is selected.
 const CPU_NAME_CLASS: &str = "cpu";
@@ -168,7 +171,9 @@ pub fn decide(
 }
 
 fn reason((_, backend): (&'static str, BackendSupport)) -> &'static str {
-    if backend.compiled {
+    if backend.compiled && backend.exec_failed {
+        REASON_DEVICE_EXEC_FAILED
+    } else if backend.compiled {
         REASON_DEVICE_UNAVAILABLE
     } else {
         REASON_NOT_COMPILED
@@ -195,6 +200,7 @@ mod tests {
         let backend = |(compiled, present): (bool, bool)| BackendSupport {
             compiled,
             present,
+            exec_failed: false,
             info: None,
         };
         DeviceSupport {

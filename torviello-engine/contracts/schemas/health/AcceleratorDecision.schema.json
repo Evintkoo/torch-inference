@@ -3,11 +3,16 @@
   "$id": "https://torviello.local/contracts/schemas/health/AcceleratorDecision.schema.json",
   "title": "AcceleratorDecision",
   "type": "object",
-  "description": "Device chosen at startup, independent of any loaded model. A fallback is explicit, never silent.",
+  "description": "Device chosen at startup, independent of any loaded model. A fallback is explicit, never silent. Identity is reported as class buckets, never raw driver or device strings.",
+  "additionalProperties": false,
   "required": [
     "requested",
     "selected",
-    "compiled"
+    "compiled",
+    "fallback_policy",
+    "device_name_class",
+    "driver_class",
+    "precision"
   ],
   "properties": {
     "requested": {
@@ -17,8 +22,7 @@
         "metal",
         "vulkan"
       ],
-      "description": "First accelerator enabled in configuration",
-      "or cpu.": null
+      "description": "First accelerator enabled in configuration, or cpu."
     },
     "selected": {
       "type": "string",
@@ -45,9 +49,51 @@
       "type": "string",
       "enum": [
         "not_compiled",
-        "device_unavailable"
+        "device_unavailable",
+        "device_exec_failed"
       ],
-      "description": "Present only when selected differs from requested."
+      "description": "Present only when selected differs from requested. device_exec_failed means the device was reported present but a one-op tensor did not execute on it."
+    },
+    "fallback_policy": {
+      "type": "string",
+      "enum": [
+        "cpu",
+        "fail"
+      ],
+      "description": "accelerator_fallback in effect: cpu falls back and reports the reason, fail refuses to start."
+    },
+    "device_name_class": {
+      "type": "string",
+      "enum": [
+        "cpu",
+        "apple_silicon",
+        "mac_gpu",
+        "vulkan_gpu",
+        "unknown"
+      ],
+      "description": "Class of the selected device, determined by a one-op execution probe."
+    },
+    "memory_total_mib": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Memory the selected device can address, in MiB. Absent when the host cannot state it (the CPU, Vulkan). On Metal it is the unified memory size."
+    },
+    "driver_class": {
+      "type": "string",
+      "enum": [
+        "none",
+        "libtorch_mps",
+        "libtorch_vulkan",
+        "unknown"
+      ],
+      "description": "libtorch backend bucket of the selected device. No raw driver string is ever reported."
+    },
+    "precision": {
+      "type": "string",
+      "enum": [
+        "fp32"
+      ],
+      "description": "Numeric precision models execute in on the selected device."
     }
   }
 }

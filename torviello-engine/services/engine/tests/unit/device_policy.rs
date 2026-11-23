@@ -33,6 +33,7 @@ fn probe_with(present: &[Backend]) -> DeviceSupport {
             BackendSupport {
                 compiled: true,
                 present: true,
+                exec_failed: false,
                 info: Some(info(backend.name())),
             }
         } else {
@@ -50,6 +51,7 @@ fn compiled_without_device(compiled: &[Backend]) -> DeviceSupport {
     let support = |backend: Backend| BackendSupport {
         compiled: compiled.contains(&backend),
         present: false,
+        exec_failed: false,
         info: None,
     };
     DeviceSupport {
@@ -182,4 +184,31 @@ fn refusal_names_the_request_and_reason_without_paths() {
     }
     .to_string();
     assert!(text.contains("metal") && text.contains("device_unavailable"));
+}
+
+/// A device that was reported present but failed its one-op execution is a
+/// distinct, diagnosable reason (ENG-RULE-005).
+#[test]
+fn a_device_that_fails_its_probe_op_is_reported_as_device_exec_failed() {
+    let failed = BackendSupport {
+        compiled: true,
+        present: false,
+        exec_failed: true,
+        info: None,
+    };
+    let support = DeviceSupport {
+        metal: failed,
+        ..DeviceSupport::default()
+    };
+    let decision = decide(&want(true, false), support, FallbackPolicy::Cpu).expect("cpu");
+    assert_eq!(decision.selected, "cpu");
+    assert_eq!(decision.fallback_reason, Some("device_exec_failed"));
+    let refused = decide(&want(true, false), support, FallbackPolicy::Fail);
+    assert_eq!(
+        refused,
+        Err(Refusal {
+            requested: "metal",
+            reason: "device_exec_failed"
+        })
+    );
 }

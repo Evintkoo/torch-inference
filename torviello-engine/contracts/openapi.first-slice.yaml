@@ -1554,11 +1554,17 @@ components:
     AcceleratorDecision:
       type: object
       description: Device chosen at startup, independent of any loaded model. A
-        fallback is explicit, never silent.
+        fallback is explicit, never silent. Identity is reported as class buckets,
+        never raw driver or device strings.
+      additionalProperties: false
       required:
       - requested
       - selected
       - compiled
+      - fallback_policy
+      - device_name_class
+      - driver_class
+      - precision
       properties:
         requested:
           type: string
@@ -1585,3 +1591,31 @@ components:
           enum:
           - not_compiled
           - device_unavailable
+          - device_exec_failed
+        fallback_policy:
+          type: string
+          enum:
+          - cpu
+          - fail
+        device_name_class:
+          type: string
+          enum:
+          - cpu
+          - apple_silicon
+          - mac_gpu
+          - vulkan_gpu
+          - unknown
+        memory_total_mib:
+          type: integer
+          minimum: 1
+        driver_class:
+          type: string
+          enum:
+          - none
+          - libtorch_mps
+          - libtorch_vulkan
+          - unknown
+        precision:
+          type: string
+          enum:
+          - fp32

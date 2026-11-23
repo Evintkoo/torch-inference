@@ -86,11 +86,13 @@ pub fn support_from(compiled: bool, probe: Result<ProbeInfo, ProbeError>) -> Bac
         Ok(info) if compiled => BackendSupport {
             compiled,
             present: true,
+            exec_failed: false,
             info: Some(info),
         },
-        _ => BackendSupport {
+        other => BackendSupport {
             compiled,
             present: false,
+            exec_failed: compiled && other == Err(ProbeError::ExecutionFailed),
             info: None,
         },
     }
