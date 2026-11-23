@@ -1,0 +1,63 @@
+{
+  "cases": [
+    {
+      "name": "red",
+      "scores": {
+        "blue": 0.0122997705,
+        "bright": 0.12683843,
+        "dark": 0.17701724,
+        "green": 0.0122997705,
+        "red": 0.6715447
+      }
+    },
+    {
+      "name": "green",
+      "scores": {
+        "blue": 0.0122997705,
+        "bright": 0.12683843,
+        "dark": 0.17701724,
+        "green": 0.6715447,
+        "red": 0.0122997705
+      }
+    },
+    {
+      "name": "blue",
+      "scores": {
+        "blue": 0.67154473,
+        "bright": 0.12683845,
+        "dark": 0.17701726,
+        "green": 0.012299771,
+        "red": 0.012299771
+      }
+    },
+    {
+      "name": "bright",
+      "scores": {
+        "blue": 0.17431936,
+        "bright": 0.47384912,
+        "dark": 0.0031927703,
+        "green": 0.17431936,
+        "red": 0.17431936
+      }
+    },
+    {
+      "name": "dark",
+      "scores": {
+        "blue": 0.016579231,
+        "bright": 0.04506702,
+        "dark": 0.9051953,
+        "green": 0.016579231,
+        "red": 0.016579231
+      }
+    }
+  ],
+  "device": "cpu",
+  "generated_with": {
+    "engine": "torviello-engine 1.0.0, features torchscript, debug build",
+    "libtorch": "2.15.0",
+    "note": "deterministic CPU scores; regenerate only with an approved model change",
+    "precision": "fp32"
+  },
+  "metric": "max_abs_diff_of_log_scores",
+  "schema_version": 1
+}

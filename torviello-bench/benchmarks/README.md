@@ -36,6 +36,28 @@ expected by `tch`, `LIBTORCH_BYPASS_VERSION_CHECK=1`. The harness records the
 binary and model digests, revision, dirty state, environment, command, and the
 rate-limit override in `results.json`.
 
+## Accelerator profiles
+
+`--device {cpu,metal,vulkan}` selects the profile (default `cpu`). An accelerator
+run:
+
+- refuses to start unless the runner exports `ACCEL_ISOLATED=1`; dev machines
+  never produce accelerator evidence (NFR1, owner rule 2026-11-12);
+- starts the engine with `accelerator_fallback = "fail"` and aborts unless
+  `GET /health/ready` reports the requested device as selected, so a CPU
+  fallback can never be benchmarked as a GPU result;
+- records the device memory peak with its source (`process_rss_unified_memory`
+  for Metal, DRM `mem_info_vram_used` for Vulkan; a Vulkan host with no source
+  aborts instead of skipping the metric);
+- compares the five quality images with `fixtures/cpu-reference.json` and fails
+  (exit 1) when the maximum absolute log-score difference exceeds
+  `T_PARITY = 1e-2` (`benchlib/parity.py`; the constant is frozen).
+
+Build the accelerator binary first, for example
+`cargo build --release --locked --no-default-features --features metal`, then
+pass it with `--binary`. The CPU reference is rewritten only with
+`--device cpu --write-parity-reference <path>` after an approved model change.
+
 ## Evidence
 
 Budgets live in `benchmarks/budgets/` and carry an owner and review date. Dated
