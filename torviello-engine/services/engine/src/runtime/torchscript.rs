@@ -86,6 +86,19 @@ fn tch_device(decision: &DeviceDecision) -> tch::Device {
     }
 }
 
+/// Load on the CPU, then move to an accelerator as fp32. Loading straight onto
+/// MPS fails for any module that stores float64 constants ("MPS framework
+/// doesn't support float64", libtorch 2.15), including the bundled demo
+/// classifier; casting after a CPU load works and keeps the declared precision.
+fn load_module(path: &Path, device: tch::Device) -> AppResult<tch::CModule> {
+    let mut module = tch::CModule::load_on_device(path, tch::Device::Cpu)
+        .map_err(|_| AppError::BackendUnavailable)?;
+    if device != tch::Device::Cpu {
+        module.to(device, tch::Kind::Float, false);
+    }
+    Ok(module)
+}
+
 impl TorchScriptModel {
     fn load(
         path: &Path,
@@ -112,8 +125,7 @@ impl TorchScriptModel {
             return Err(AppError::BackendUnavailable);
         }
         let device = tch_device(decision);
-        let module =
-            tch::CModule::load_on_device(path, device).map_err(|_| AppError::BackendUnavailable)?;
+        let module = load_module(path, device)?;
         Ok(Self {
             head,
             module,

@@ -163,3 +163,8 @@ path = "tests/integration/test_accelerator_startup.rs"
 [[test]]
 name = "readiness_accelerator"
 path = "tests/contract/readiness_accelerator.rs"
+
+[[test]]
+name = "accelerator_load"
+path = "tests/integration/test_accelerator_load.rs"
+required-features = ["torchscript"]
