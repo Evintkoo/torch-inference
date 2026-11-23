@@ -79,7 +79,7 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         &config,
         Arc::clone(&assets),
         Arc::clone(&registry),
-    ));
+    )?);
     let rate = Arc::new(Mutex::new(RateLimiter::new(config.rate_limit_per_minute)));
     let oidc = if config.auth_mode == crate::config::AuthMode::Oidc {
         Some(Arc::new(OidcVerifier::new(OidcSettings {

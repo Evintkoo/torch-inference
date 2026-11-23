@@ -171,14 +171,60 @@ fn unsupported_accelerators_fail_only_when_enabled() {
         config.validate(),
         Err(super::AppError::BackendUnavailable)
     ));
-    config.accelerators.cuda = false;
-    config.accelerators.metal = true;
-    let expected = if cfg!(all(target_os = "macos", feature = "metal")) {
-        Ok(())
-    } else {
-        Err(super::AppError::BackendUnavailable)
-    };
-    assert_eq!(config.validate().is_ok(), expected.is_ok());
+    // No provider exists for these, so the fallback policy cannot rescue them.
+    config.accelerator_fallback = "cpu".to_owned();
+    for enable in [
+        |c: &mut Config| c.accelerators.rocm = true,
+        |c: &mut Config| c.accelerators.coreml = true,
+        |c: &mut Config| c.accelerators.directml = true,
+    ] {
+        let mut other = valid_config();
+        enable(&mut other);
+        assert!(matches!(
+            other.validate(),
+            Err(super::AppError::BackendUnavailable)
+        ));
+    }
+}
+
+/// The planner and the config agree (ticket 0003): validation no longer
+/// rejects Metal or Vulkan requests this build cannot drive. The planner owns
+/// that decision, so `cpu` falls back with a reason and `fail` refuses with
+/// `accelerator_refused` (see `tests/unit/device_policy.rs` and
+/// `tests/integration/test_accelerator_startup.rs`).
+#[test]
+fn metal_and_vulkan_requests_are_left_to_the_planner() {
+    for policy in ["cpu", "fail"] {
+        let mut config = valid_config();
+        config.accelerator_fallback = policy.to_owned();
+        config.accelerators.metal = true;
+        config.accelerators.vulkan = true;
+        config.validate().expect(policy);
+    }
+}
+
+#[test]
+fn fallback_policy_accepts_cpu_and_fail_only() {
+    for accepted in ["cpu", "fail"] {
+        let mut config = valid_config();
+        config.accelerator_fallback = accepted.to_owned();
+        config.validate().expect(accepted);
+    }
+    for rejected in ["warn", "", "CPU", "metal", "vulkan"] {
+        let mut config = valid_config();
+        config.accelerator_fallback = rejected.to_owned();
+        assert!(
+            matches!(config.validate(), Err(super::AppError::InvalidInput)),
+            "{rejected}"
+        );
+    }
+    let mut bad = valid_config();
+    bad.accelerator_fallback = "warn".to_owned();
+    assert_eq!(
+        bad.fallback_policy(),
+        crate::runtime::device::FallbackPolicy::Fail,
+        "an unvalidated bad value must fail closed"
+    );
 }
 
 #[test]

@@ -271,3 +271,24 @@ fn unsupported_accelerator_fails_clearly() {
     ));
     std::fs::remove_dir_all(root).expect("cleanup");
 }
+
+/// F3: an unknown fallback policy is a configuration error at load, and `fail`
+/// is accepted. Both the schema and `validate` carry the rule.
+#[test]
+fn fallback_policy_is_checked_by_the_schema() {
+    let root = std::env::temp_dir().join(format!("torviello-config-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&root).expect("temp");
+    let warn = write_config(
+        &root,
+        &valid_body(&schema_path(), "accelerator_fallback = \"warn\""),
+    );
+    assert!(Config::from_path(&warn).is_err());
+    let fail = write_config(
+        &root,
+        &valid_body(&schema_path(), "accelerator_fallback = \"fail\""),
+    );
+    let config = Config::from_path(&fail).expect("fail is accepted");
+    assert_eq!(config.accelerator_fallback, "fail");
+    config.validate().expect("no accelerator requested");
+    std::fs::remove_dir_all(root).expect("cleanup");
+}

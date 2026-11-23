@@ -5,6 +5,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::error::{AppError, AppResult};
+use crate::runtime::device::FallbackPolicy;
 
 mod access;
 
@@ -271,9 +272,6 @@ impl Config {
         if self.auth_mode == AuthMode::Local && !is_loopback_host(&self.host) {
             return Err(AppError::InvalidInput);
         }
-        if self.accelerators.metal && !cfg!(all(target_os = "macos", feature = "metal")) {
-            return Err(AppError::BackendUnavailable);
-        }
         if self.host.is_empty()
             || self.max_body_bytes == 0
             || self.max_batch_size == 0
@@ -298,7 +296,7 @@ impl Config {
             || self.decompression_max_expansion_bytes == 0
             || self.tls_min_version != "1.3"
             || self.cors_allowed_origin.is_empty()
-            || self.accelerator_fallback != "cpu"
+            || self.accelerator_fallback.parse::<FallbackPolicy>().is_err()
             || self
                 .access_control
                 .public_routes
@@ -308,13 +306,34 @@ impl Config {
         {
             return Err(AppError::InvalidInput);
         }
-        let compiled = crate::domain::compiled_backends();
-        for (name, enabled) in self.accelerators.as_map() {
-            if enabled && !compiled.contains(&name) {
-                return Err(AppError::BackendUnavailable);
-            }
+        self.validate_accelerators()
+    }
+
+    /// Accelerator requests. Providers the engine does not have (cuda, rocm,
+    /// coreml, directml) are always rejected. Metal and Vulkan are the
+    /// planner's call (`runtime::plan_device`): this build or host may not be
+    /// able to drive them, and then `accelerator_fallback = cpu` falls back with
+    /// a recorded reason while `fail` refuses startup with `accelerator_refused`.
+    fn validate_accelerators(&self) -> AppResult<()> {
+        let unsupported = [
+            self.accelerators.cuda,
+            self.accelerators.rocm,
+            self.accelerators.coreml,
+            self.accelerators.directml,
+        ];
+        if unsupported.into_iter().any(|enabled| enabled) {
+            return Err(AppError::BackendUnavailable);
         }
         Ok(())
+    }
+
+    /// Parsed `accelerator_fallback`. [`Config::validate`] rejects any other
+    /// value; an unvalidated bad value fails closed (`fail`), never to CPU.
+    #[must_use]
+    pub fn fallback_policy(&self) -> FallbackPolicy {
+        self.accelerator_fallback
+            .parse()
+            .unwrap_or(FallbackPolicy::Fail)
     }
 
     #[must_use]

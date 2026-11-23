@@ -30,10 +30,16 @@ fn startup_emits_structured_json_with_correlation_id() {
         .expect("engine must start");
 
     let stdout = child.stdout.take().expect("stdout must be piped");
+    // The accelerator decision is logged once before the startup record
+    // (ticket 0003); the startup record is the first line that names `startup`.
     let mut line = String::new();
-    BufReader::new(stdout)
-        .read_line(&mut line)
-        .expect("startup record must be readable");
+    for candidate in BufReader::new(stdout).lines() {
+        let candidate = candidate.expect("log lines must be readable");
+        if candidate.contains("\"event\":\"startup\"") {
+            line = candidate;
+            break;
+        }
+    }
 
     let _ = child.kill();
     let _ = child.wait();

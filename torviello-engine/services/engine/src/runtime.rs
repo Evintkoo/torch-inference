@@ -289,6 +289,57 @@ impl Drop for ModelGuard {
     }
 }
 
+/// Probe the host and choose the device under the configured fallback policy.
+/// Pure of logging so startup can pre-check it before any state is built.
+///
+/// # Errors
+/// A [`device::Refusal`] when the policy is `fail` and the request cannot be met.
+pub fn plan_device(config: &Config) -> Result<DeviceDecision, device::Refusal> {
+    device::decide(
+        &config.accelerators,
+        probe::probe(),
+        config.fallback_policy(),
+    )
+}
+
+/// Log the refusal that aborts startup. Fields are codes, never paths or raw errors.
+pub fn log_refusal(refusal: device::Refusal) {
+    tracing::error!(
+        event = "accelerator_refused",
+        requested = refusal.requested,
+        reason_code = refusal.reason,
+        "Requested accelerator unavailable and accelerator_fallback is fail; refusing to start"
+    );
+}
+
+fn log_decision(decision: &DeviceDecision) {
+    if decision.selected != "cpu" {
+        tracing::info!(
+            event = "accelerator_probe",
+            backend = decision.selected,
+            device_class = decision.device_name_class,
+            driver_ver_class = decision.driver_class,
+            "accelerator executed the probe op"
+        );
+    }
+    tracing::info!(
+        event = "accelerator_selected",
+        requested = decision.requested,
+        selected = decision.selected,
+        compiled = decision.compiled.join(","),
+        "Device selected"
+    );
+    if let Some(reason_code) = decision.fallback_reason {
+        tracing::warn!(
+            event = "accelerator_fallback",
+            requested = decision.requested,
+            selected = decision.selected,
+            reason_code,
+            "Requested accelerator unavailable; using the fallback device"
+        );
+    }
+}
+
 pub struct ModelManager {
     slots: Mutex<HashMap<String, Arc<Slot>>>,
     assets: Arc<AssetStore>,
@@ -299,31 +350,38 @@ pub struct ModelManager {
 }
 
 impl ModelManager {
-    #[must_use]
-    pub fn new(config: &Config, assets: Arc<AssetStore>, registry: Arc<ModelRegistry>) -> Self {
-        let decision = device::decide(&config.accelerators, probe::probe());
-        if let Some(reason) = decision.fallback_reason {
-            tracing::warn!(
-                event = "accelerator_fallback",
-                requested = decision.requested,
-                selected = decision.selected,
-                reason,
-                "Requested accelerator unavailable; using the fallback device"
-            );
-        }
+    /// Plan the device, log the outcome once, and refuse when the policy says so.
+    ///
+    /// # Errors
+    /// `BackendUnavailable` when `accelerator_fallback = fail` and the requested
+    /// accelerator cannot be used (logged as `accelerator_refused`).
+    pub fn new(
+        config: &Config,
+        assets: Arc<AssetStore>,
+        registry: Arc<ModelRegistry>,
+    ) -> AppResult<Self> {
+        tracing::debug!(step = "plan.decide", "planning the accelerator");
+        let decision = match plan_device(config) {
+            Ok(decision) => decision,
+            Err(refusal) => {
+                log_refusal(refusal);
+                return Err(AppError::BackendUnavailable);
+            }
+        };
+        log_decision(&decision);
         let slots = registry
             .all()
             .iter()
             .map(|record| (record.id.clone(), Arc::new(Slot::new(&record.id))))
             .collect();
-        Self {
+        Ok(Self {
             slots: Mutex::new(slots),
             assets,
             registry,
             max_loaded: config.max_loaded_models,
             drain_timeout: Duration::from_millis(config.download_timeout_ms),
             decision,
-        }
+        })
     }
 
     /// Device chosen at startup, with the reason when it is not the one asked for.

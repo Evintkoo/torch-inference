@@ -38,11 +38,14 @@ rate_limit_per_minute = 120
 decompression_max_expansion_bytes = 4194304
 tls_min_version = "1.3"
 cors_allowed_origin = "https://console.torviello.local"
+# What to do when a requested accelerator cannot be used: `cpu` runs on the CPU
+# and reports the reason in `/health/ready` and the `accelerator_fallback` log;
+# `fail` refuses to start (exit 2, `accelerator_refused` log).
 accelerator_fallback = "cpu"
 
 # Enable Vulkan or Metal only when the binary is built with the matching Cargo
-# feature; both use the TorchScript adapter and fall back to CPU when the device
-# is absent. `cuda`, `rocm`, `coreml`, and `directml` have no provider yet and
+# feature; both use the TorchScript adapter and follow `accelerator_fallback`
+# when the build or the device cannot run them. `cuda`, `rocm`, `coreml`, and `directml` have no provider yet and
 # fail startup with `model.backend_unavailable` if enabled.
 [accelerators]
 cuda = false

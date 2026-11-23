@@ -151,3 +151,11 @@ path = "tests/integration/test_system_access.rs"
 [[test]]
 name = "probe"
 path = "tests/unit/probe.rs"
+
+[[test]]
+name = "device_policy"
+path = "tests/unit/device_policy.rs"
+
+[[test]]
+name = "accelerator_startup"
+path = "tests/integration/test_accelerator_startup.rs"

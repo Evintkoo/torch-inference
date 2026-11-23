@@ -106,7 +106,8 @@
       "type": "string"
     },
     "accelerator_fallback": {
-      "type": "string"
+      "type": "string",
+      "enum": ["cpu", "fail"]
     },
     "accelerators": {
       "type": "object",

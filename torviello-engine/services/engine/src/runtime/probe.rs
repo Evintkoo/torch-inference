@@ -103,17 +103,6 @@ pub fn probe() -> DeviceSupport {
     let metal = support_from(Backend::Metal.compiled(), probe_exec(Backend::Metal));
     tracing::debug!(step = "probe.has_vulkan", "probing vulkan");
     let vulkan = support_from(Backend::Vulkan.compiled(), probe_exec(Backend::Vulkan));
-    for (backend, support) in [(Backend::Metal, metal), (Backend::Vulkan, vulkan)] {
-        if let Some(info) = support.info {
-            tracing::info!(
-                event = "accelerator_probe",
-                backend = backend.name(),
-                device_class = info.device_name_class,
-                driver_ver_class = info.driver_class,
-                "accelerator executed the probe op"
-            );
-        }
-    }
     DeviceSupport { metal, vulkan }
 }
 

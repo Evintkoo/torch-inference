@@ -1,14 +1,39 @@
 // Copyright (c) 2026 Torviello.
 //! Process entry point for ENG-003 and ENG-021.
+use std::process::ExitCode;
+
 use torviello_engine::config::Config;
 use torviello_engine::observability::init_logging;
+use torviello_engine::runtime::{log_refusal, plan_device};
+
+/// Exit status for a configuration the engine refuses to start with, including
+/// an accelerator refused under `accelerator_fallback = fail`.
+const EXIT_CONFIG: u8 = 2;
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    init_logging()?;
-    let config = Config::load()?;
-    config.validate()?;
-    torviello_engine::server::run(config, shutdown_signal()).await
+async fn main() -> ExitCode {
+    if let Err(error) = init_logging() {
+        eprintln!("logging could not start: {error}");
+        return ExitCode::FAILURE;
+    }
+    let config = match Config::load().and_then(|config| config.validate().map(|()| config)) {
+        Ok(config) => config,
+        Err(error) => {
+            tracing::error!(event = "config_rejected", %error, "configuration rejected");
+            return ExitCode::from(EXIT_CONFIG);
+        }
+    };
+    if let Err(refusal) = plan_device(&config) {
+        log_refusal(refusal);
+        return ExitCode::from(EXIT_CONFIG);
+    }
+    match torviello_engine::server::run(config, shutdown_signal()).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            tracing::error!(event = "startup_failed", %error, "engine stopped with an error");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 async fn shutdown_signal() {
