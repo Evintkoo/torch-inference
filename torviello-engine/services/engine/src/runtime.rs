@@ -13,9 +13,12 @@ use crate::config::Config;
 use crate::error::{AppError, AppResult};
 use crate::model::{ModelRecord, ModelRegistry};
 use device::DeviceDecision;
+use plan::log_decision;
+pub use plan::{log_refusal, plan_device};
 use reference::LinearClassifier;
 
 pub mod device;
+mod plan;
 pub mod probe;
 mod reference;
 #[cfg(feature = "torchscript")]
@@ -286,57 +289,6 @@ impl Drop for ModelGuard {
     fn drop(&mut self) {
         let mut inner = self.slot.lock();
         inner.references = inner.references.saturating_sub(1);
-    }
-}
-
-/// Probe the host and choose the device under the configured fallback policy.
-/// Pure of logging so startup can pre-check it before any state is built.
-///
-/// # Errors
-/// A [`device::Refusal`] when the policy is `fail` and the request cannot be met.
-pub fn plan_device(config: &Config) -> Result<DeviceDecision, device::Refusal> {
-    device::decide(
-        &config.accelerators,
-        probe::probe(),
-        config.fallback_policy(),
-    )
-}
-
-/// Log the refusal that aborts startup. Fields are codes, never paths or raw errors.
-pub fn log_refusal(refusal: device::Refusal) {
-    tracing::error!(
-        event = "accelerator_refused",
-        requested = refusal.requested,
-        reason_code = refusal.reason,
-        "Requested accelerator unavailable and accelerator_fallback is fail; refusing to start"
-    );
-}
-
-fn log_decision(decision: &DeviceDecision) {
-    if decision.selected != "cpu" {
-        tracing::info!(
-            event = "accelerator_probe",
-            backend = decision.selected,
-            device_class = decision.device_name_class,
-            driver_ver_class = decision.driver_class,
-            "accelerator executed the probe op"
-        );
-    }
-    tracing::info!(
-        event = "accelerator_selected",
-        requested = decision.requested,
-        selected = decision.selected,
-        compiled = decision.compiled.join(","),
-        "Device selected"
-    );
-    if let Some(reason_code) = decision.fallback_reason {
-        tracing::warn!(
-            event = "accelerator_fallback",
-            requested = decision.requested,
-            selected = decision.selected,
-            reason_code,
-            "Requested accelerator unavailable; using the fallback device"
-        );
     }
 }
 

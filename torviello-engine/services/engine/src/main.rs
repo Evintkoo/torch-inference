@@ -13,7 +13,11 @@ const EXIT_CONFIG: u8 = 2;
 #[tokio::main]
 async fn main() -> ExitCode {
     if let Err(error) = init_logging() {
-        eprintln!("logging could not start: {error}");
+        // Logging is not up, so stderr is the only place to say why.
+        let _ = std::io::Write::write_all(
+            &mut std::io::stderr(),
+            format!("logging could not start: {error}\n").as_bytes(),
+        );
         return ExitCode::FAILURE;
     }
     let config = match Config::load().and_then(|config| config.validate().map(|()| config)) {
