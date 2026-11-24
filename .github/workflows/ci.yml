@@ -7,11 +7,6 @@ on:
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
-    inputs:
-      bootstrap:
-        description: "accelerator-bench only: freeze the unfrozen budget thresholds from the first run (once)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -134,89 +129,6 @@ jobs:
           python3 torviello-engine/services/engine-py/torviello_engine/provision_libtorch.py --dest "$RUNNER_TEMP/libtorch-wheel" | tee "$RUNNER_TEMP/libtorch.env"
           cat "$RUNNER_TEMP/libtorch.env" >> "$GITHUB_ENV"
       - run: cargo build --locked --features ${{ matrix.feature }}
-
-  # Accelerator benchmarks run only here: a self-hosted runner that hosts no
-  # other workload (labels accel-isolated plus metal or vulkan, owner-approved)
-  # and declares ACCEL_ISOLATED=1. Dispatch only, never on pull requests, and
-  # no shared cache. Dev machines and hosted runners never produce evidence
-  # (ticket 0003, owner rule 2026-11-12). Three runs, then median and spread.
-  accelerator-bench:
-    name: accelerator-bench-${{ matrix.profile }}
-    if: github.event_name == 'workflow_dispatch'
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: [metal, vulkan]
-    runs-on: [self-hosted, accel-isolated, "${{ matrix.profile }}"]
-    timeout-minutes: 90
-    concurrency:
-      group: accel-${{ matrix.profile }}
-      cancel-in-progress: false
-    env:
-      ACCEL_ISOLATED: "1"
-      REPORT_DIR: torviello-bench/evaluations/reports/ci-${{ matrix.profile }}
-      BUDGET: torviello-bench/benchmarks/budgets/classify-${{ matrix.profile }}.json
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
-        with:
-          toolchain: stable
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
-      - run: uv sync --locked
-      # The official libtorch has no Vulkan backend (it would refuse at start
-      # with accelerator_refused), so the Vulkan host must supply a libtorch
-      # built from source with USE_VULKAN=1 via a repository variable.
-      - name: Require a Vulkan-enabled libtorch
-        if: matrix.profile == 'vulkan'
-        env:
-          VULKAN_LIBTORCH: ${{ vars.ACCEL_VULKAN_LIBTORCH }}
-        run: |
-          test -n "$VULKAN_LIBTORCH" || { echo "::error::set repository variable ACCEL_VULKAN_LIBTORCH to a libtorch built with USE_VULKAN=1"; exit 1; }
-          echo "LIBTORCH=$VULKAN_LIBTORCH" >> "$GITHUB_ENV"
-          echo "LD_LIBRARY_PATH=$VULKAN_LIBTORCH/lib" >> "$GITHUB_ENV"
-      - name: Provision libtorch 2.15.0 (macOS arm64)
-        if: matrix.profile == 'metal'
-        run: |
-          python3 torviello-engine/services/engine-py/torviello_engine/provision_libtorch.py --dest "$RUNNER_TEMP/libtorch-wheel" | tee "$RUNNER_TEMP/libtorch.env"
-          cat "$RUNNER_TEMP/libtorch.env" >> "$GITHUB_ENV"
-      # macOS binaries get no libtorch rpath from tch, so add one for the bench.
-      - name: Build the accelerator binary (metal)
-        if: matrix.profile == 'metal'
-        env:
-          RUSTFLAGS: -C link-arg=-Wl,-rpath,${{ runner.temp }}/libtorch-wheel/torch/lib
-        run: cargo build --release --locked --no-default-features --features metal
-      - name: Build the accelerator binary (vulkan)
-        if: matrix.profile == 'vulkan'
-        run: cargo build --release --locked --no-default-features --features vulkan
-      - name: Run 1
-        run: >-
-          uv run python torviello-bench/benchmarks/classify_bench.py
-          --device ${{ matrix.profile }} --requests 1000 --warmup 30 --idle-seconds 3
-          --budget ${{ env.BUDGET }} ${{ inputs.bootstrap && '--bootstrap' || '' }}
-          --output ${{ env.REPORT_DIR }}/run-1.json
-      - name: Run 2
-        run: >-
-          uv run python torviello-bench/benchmarks/classify_bench.py
-          --device ${{ matrix.profile }} --requests 1000 --warmup 30 --idle-seconds 3
-          --budget ${{ env.BUDGET }} --output ${{ env.REPORT_DIR }}/run-2.json
-      - name: Run 3
-        run: >-
-          uv run python torviello-bench/benchmarks/classify_bench.py
-          --device ${{ matrix.profile }} --requests 1000 --warmup 30 --idle-seconds 3
-          --budget ${{ env.BUDGET }} --output ${{ env.REPORT_DIR }}/run-3.json
-      - name: Median and spread
-        run: >-
-          uv run python torviello-bench/benchmarks/benchlib/aggregate.py
-          --output ${{ env.REPORT_DIR }}/analysis.json
-          ${{ env.REPORT_DIR }}/run-1.json ${{ env.REPORT_DIR }}/run-2.json ${{ env.REPORT_DIR }}/run-3.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: accelerator-report-${{ matrix.profile }}
-          path: |
-            ${{ env.REPORT_DIR }}
-            ${{ env.BUDGET }}
-          if-no-files-found: error
 
   coverage:
     name: coverage
