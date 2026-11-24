@@ -172,6 +172,15 @@ path = "tests/integration/test_accelerator_load.rs"
 required-features = ["torchscript"]
 
 [[test]]
+name = "alloc_baseline"
+path = "tests/unit/alloc_baseline.rs"
+
+[[test]]
 name = "reactor"
 path = "tests/integration/test_reactor.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "copy_baseline"
+path = "tests/integration/test_copy_baseline.rs"
 required-features = ["torchscript"]

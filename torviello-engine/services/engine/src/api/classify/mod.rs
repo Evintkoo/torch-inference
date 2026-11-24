@@ -174,7 +174,7 @@ fn decode_and_normalize(bytes: &[u8], spec: ImageSpec) -> AppResult<Vec<f32>> {
 }
 
 /// Decode an image under the shared dimension and allocation limits.
-pub(crate) fn decode_image(bytes: &[u8]) -> AppResult<image::DynamicImage> {
+pub fn decode_image(bytes: &[u8]) -> AppResult<image::DynamicImage> {
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_DECODE_DIMENSION);
     limits.max_image_height = Some(MAX_DECODE_DIMENSION);
@@ -189,7 +189,7 @@ pub(crate) fn decode_image(bytes: &[u8]) -> AppResult<image::DynamicImage> {
 }
 
 /// Resize to the model input and scale to `[0, 1]`, channel-first.
-pub(crate) fn normalize(image: &image::DynamicImage, spec: ImageSpec) -> AppResult<Vec<f32>> {
+pub fn normalize(image: &image::DynamicImage, spec: ImageSpec) -> AppResult<Vec<f32>> {
     let mut channels = Vec::with_capacity(spec.channels as usize);
     match spec.channels {
         1 => {
