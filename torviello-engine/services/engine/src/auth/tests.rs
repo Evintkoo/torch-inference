@@ -155,7 +155,7 @@ fn local_authentication_validates_secret_claims_and_roles() {
         format!("Bearer {valid}").parse().expect("header"),
     );
     assert!(matches!(
-        authenticate(&headers),
+        authenticate(&headers, None),
         Err(AppError::Unauthorized)
     ));
     let principal = verify_local_token_with_secret(&valid, secret).expect("authenticated");

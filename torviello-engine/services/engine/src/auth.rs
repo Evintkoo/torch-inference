@@ -265,32 +265,68 @@ fn bearer_token(headers: &HeaderMap) -> AppResult<&str> {
     Ok(token)
 }
 
-/// Verify an HS256 bearer JWT for the loopback profile. Hosted profiles use
-/// `OidcVerifier` and reject shared-secret tokens.
-pub fn authenticate(headers: &HeaderMap) -> AppResult<Principal> {
-    let token = bearer_token(headers)?;
-    verify_local_token(token)
+/// The loopback profile's HS256 decoding key and validation rules, built once
+/// at startup from `TORCH_AUTH_JWT_SECRET`. `Debug` never prints the secret.
+pub struct LocalKey {
+    key: DecodingKey,
+    validation: Validation,
 }
 
-fn verify_local_token(token: &str) -> AppResult<Principal> {
-    let secret = env::var("TORCH_AUTH_JWT_SECRET").map_err(|_| AppError::Unauthorized)?;
-    verify_local_token_with_secret(token, &secret)
-}
-
-fn verify_local_token_with_secret(token: &str, secret: &str) -> AppResult<Principal> {
-    if secret.len() < MIN_SECRET_BYTES {
-        return Err(AppError::Unauthorized);
+impl LocalKey {
+    /// `None` when the secret is shorter than 32 bytes; every local token is
+    /// then refused, as before.
+    #[must_use]
+    pub fn from_secret(secret: &str) -> Option<Self> {
+        if secret.len() < MIN_SECRET_BYTES {
+            return None;
+        }
+        let mut validation = Validation::new(Algorithm::HS256);
+        validation.validate_aud = false;
+        Some(Self {
+            key: DecodingKey::from_secret(secret.as_bytes()),
+            validation,
+        })
     }
 
-    let mut validation = Validation::new(Algorithm::HS256);
-    validation.validate_aud = false;
-    let claims = decode::<Claims>(
+    /// Read `TORCH_AUTH_JWT_SECRET` once; `None` when unset or too short.
+    #[must_use]
+    pub fn from_env() -> Option<Self> {
+        env::var("TORCH_AUTH_JWT_SECRET")
+            .ok()
+            .and_then(|secret| Self::from_secret(&secret))
+    }
+}
+
+impl std::fmt::Debug for LocalKey {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("LocalKey")
+            .field("key", &"[redacted]")
+            .field("algorithm", &Algorithm::HS256)
+            .finish()
+    }
+}
+
+/// Verify an HS256 bearer JWT for the loopback profile with the key cached at
+/// startup (`None`: no usable secret, every token is refused). Hosted profiles
+/// use `OidcVerifier` and reject shared-secret tokens.
+pub fn authenticate(headers: &HeaderMap, key: Option<&LocalKey>) -> AppResult<Principal> {
+    let token = bearer_token(headers)?;
+    verify_local_token(token, key.ok_or(AppError::Unauthorized)?)
+}
+
+#[cfg(test)]
+fn verify_local_token_with_secret(token: &str, secret: &str) -> AppResult<Principal> {
+    verify_local_token(
         token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &validation,
+        &LocalKey::from_secret(secret).ok_or(AppError::Unauthorized)?,
     )
-    .map_err(|_| AppError::Unauthorized)?
-    .claims;
+}
+
+fn verify_local_token(token: &str, key: &LocalKey) -> AppResult<Principal> {
+    let claims = decode::<Claims>(token, &key.key, &key.validation)
+        .map_err(|_| AppError::Unauthorized)?
+        .claims;
 
     if claims.sub.is_empty() || claims.roles.is_empty() || claims.exp == 0 {
         return Err(AppError::Unauthorized);

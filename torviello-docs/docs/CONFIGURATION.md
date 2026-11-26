@@ -28,7 +28,9 @@ before activation. `model_registry` selects the model catalog file.
 ## Authentication
 
 `auth_mode = "local"` (the default) verifies the loopback HS256 secret in
-`TORCH_AUTH_JWT_SECRET`. Hosted deployments set `auth_mode = "oidc"` and must
+`TORCH_AUTH_JWT_SECRET`. The engine reads the secret once at startup, so
+rotating it means restarting the engine; a secret shorter than 32 bytes, or
+none, makes every local token fail with 401. Hosted deployments set `auth_mode = "oidc"` and must
 configure the issuer, audience, and JWKS URL:
 
 ```toml

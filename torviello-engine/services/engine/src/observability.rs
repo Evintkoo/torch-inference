@@ -83,9 +83,19 @@ pub fn request_started() {
 
 pub fn request_finished(method: &str, path: &str, status: u16, seconds: f64) {
     metrics().in_flight.dec();
+    // Every valid code borrows its three digits from a static table, so
+    // recording a request formats no string (ticket 0060).
+    let code = axum::http::StatusCode::from_u16(status);
+    let formatted;
+    let status = if let Ok(code) = &code {
+        code.as_str()
+    } else {
+        formatted = status.to_string();
+        formatted.as_str()
+    };
     metrics()
         .requests
-        .with_label_values(&[method, path, &status.to_string()])
+        .with_label_values(&[method, path, status])
         .inc();
     metrics()
         .duration

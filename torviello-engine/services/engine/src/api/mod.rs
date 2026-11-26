@@ -17,7 +17,7 @@ use axum::routing::{delete, get, post};
 
 use crate::acquisition::Acquisition;
 use crate::asset::AssetStore;
-use crate::auth::{OidcSettings, OidcVerifier, Principal, authenticate, authorize};
+use crate::auth::{LocalKey, OidcSettings, OidcVerifier, Principal, authenticate, authorize};
 use crate::config::Config;
 use crate::error::{AppError, AppResult};
 use crate::model::ModelRegistry;
@@ -56,6 +56,8 @@ pub struct AppState {
     pub pool: Arc<crate::runtime::pool::InferencePool>,
     pub rate: Arc<Mutex<RateLimiter>>,
     pub oidc: Option<Arc<OidcVerifier>>,
+    /// Local-mode HS256 key, read once at startup (`None`: every token refused).
+    pub local_key: Option<Arc<LocalKey>>,
     #[cfg(feature = "persistence")]
     pub audit: Option<crate::persistence::AuditStore>,
     pub started: Instant,
@@ -111,6 +113,7 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         pool,
         rate,
         oidc,
+        local_key: LocalKey::from_env().map(Arc::new),
         #[cfg(feature = "persistence")]
         audit: None,
         started: Instant::now(),
@@ -185,11 +188,10 @@ pub fn router(state: &AppState) -> Router {
 }
 
 async fn record_metrics(request: Request, next: Next) -> Response {
-    let method = request.method().as_str().to_owned();
-    let path = request.extensions().get::<MatchedPath>().map_or_else(
-        || "unmatched".to_owned(),
-        |matched| matched.as_str().to_owned(),
-    );
+    // Method and MatchedPath clones share their storage: no per-request copy.
+    let method = request.method().clone();
+    let matched = request.extensions().get::<MatchedPath>().cloned();
+    let path = matched.as_ref().map_or("unmatched", MatchedPath::as_str);
     #[cfg(feature = "telemetry")]
     let traceparent = request
         .headers()
@@ -208,16 +210,16 @@ async fn record_metrics(request: Request, next: Next) -> Response {
     let started = Instant::now();
     let response = next.run(request).await;
     request_finished(
-        &method,
-        &path,
+        method.as_str(),
+        path,
         response.status().as_u16(),
         started.elapsed().as_secs_f64(),
     );
     #[cfg(feature = "telemetry")]
     if let Some(telemetry) = crate::telemetry::global() {
         telemetry.record(&crate::telemetry::RequestRecord {
-            method: &method,
-            route: &path,
+            method: method.as_str(),
+            route: path,
             status: response.status().as_u16(),
             correlation_id: &correlation,
             traceparent: traceparent.as_deref(),
@@ -245,16 +247,14 @@ async fn authorize_request(
     {
         return error.into_response();
     }
-    let path = request.extensions().get::<MatchedPath>().map_or_else(
-        || "unmatched".to_owned(),
-        |matched| matched.as_str().to_owned(),
-    );
-    let principal = match authenticate_request(&state, request.headers(), &path).await {
+    let matched = request.extensions().get::<MatchedPath>().cloned();
+    let path = matched.as_ref().map_or("unmatched", MatchedPath::as_str);
+    let principal = match authenticate_request(&state, request.headers(), path).await {
         Ok(principal) => principal,
         Err(error) => return error.into_response(),
     };
     if let Some(principal) = &principal {
-        let (role, scope) = required_access(request.method(), &path);
+        let (role, scope) = required_access(request.method(), path);
         if let Err(error) = authorize(principal, role, scope) {
             return error.into_response();
         }
@@ -456,7 +456,9 @@ pub async fn authenticate_request(
             .verify_headers(headers)
             .await
             .map(Some),
-        crate::config::AuthMode::Local => authenticate(headers).map(Some),
+        crate::config::AuthMode::Local => {
+            authenticate(headers, state.local_key.as_deref()).map(Some)
+        }
     }
 }
 
