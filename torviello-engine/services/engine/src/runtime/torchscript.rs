@@ -226,7 +226,7 @@ impl Runtime for TorchScriptModel {
             tch::no_grad(|| self.module.forward_ts(&[tensor])).map_err(|_| AppError::Internal)?;
         let shape = output.size();
         let (rows, columns) = self.output_dims(&shape)?;
-        let data = Vec::<f32>::try_from(
+        let mut data = Vec::<f32>::try_from(
             output
                 .to_kind(tch::Kind::Float)
                 .to_device(tch::Device::Cpu)
@@ -238,10 +238,9 @@ impl Runtime for TorchScriptModel {
         {
             return Err(AppError::Internal);
         }
-        let data = match &self.head {
-            Head::Classifier => softmax_rows(&data, columns),
-            Head::Detector | Head::Speech { .. } | Head::Tensor | Head::Synthesis { .. } => data,
-        };
+        if matches!(self.head, Head::Classifier) {
+            super::output::softmax_rows_in_place(&mut data, columns);
+        }
         Ok(TensorOutput { data, shape })
     }
 }
@@ -271,14 +270,4 @@ impl TorchScriptModel {
             _ => Err(AppError::Internal),
         }
     }
-}
-
-fn softmax_rows(values: &[f32], columns: usize) -> Vec<f32> {
-    if columns == 0 {
-        return Vec::new();
-    }
-    values
-        .chunks(columns)
-        .flat_map(super::reference::softmax)
-        .collect::<Vec<f32>>()
 }

@@ -1,8 +1,13 @@
 // Copyright (c) 2026 Torviello.
 use super::LinearClassifier;
 use super::Runtime;
-use super::reference::softmax;
 use std::path::Path;
+
+fn softmax(logits: &[f32]) -> Vec<f32> {
+    let mut values = logits.to_vec();
+    super::output::softmax_in_place(&mut values);
+    values
+}
 
 #[test]
 fn softmax_is_normalized_and_stable() {

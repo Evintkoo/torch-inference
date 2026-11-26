@@ -88,7 +88,8 @@ impl Runtime for LinearClassifier {
             }
             logits.push(score);
         }
-        let probabilities = softmax(&logits);
+        let mut probabilities = logits;
+        super::output::softmax_in_place(&mut probabilities);
         Ok(TensorOutput {
             shape: vec![
                 1,
@@ -97,17 +98,4 @@ impl Runtime for LinearClassifier {
             data: probabilities,
         })
     }
-}
-
-pub(super) fn softmax(logits: &[f32]) -> Vec<f32> {
-    let maximum = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    let exponentials: Vec<f32> = logits.iter().map(|value| (value - maximum).exp()).collect();
-    let total: f32 = exponentials.iter().sum();
-    if total <= 0.0 || !total.is_finite() {
-        return vec![0.0; logits.len()];
-    }
-    exponentials
-        .into_iter()
-        .map(|value| value / total)
-        .collect()
 }

@@ -142,29 +142,55 @@ pub(crate) fn classify_images(
         return Err(AppError::Internal);
     }
     let top_k = usize::try_from(top_k).unwrap_or(columns).min(columns);
-    Ok(output
-        .data
-        .chunks(columns)
+    Ok(rank(&output.data, columns, labels, top_k))
+}
+
+/// Rank every `columns`-wide row of `data`: the `top_k` scores, highest first,
+/// ties by class index. One scratch buffer serves every row, and only the top
+/// `top_k` entries are sorted. The order is total (scores by `total_cmp`, then
+/// a unique index), so the result is identical to a full sort and truncate.
+#[must_use]
+pub fn rank(data: &[f32], columns: usize, labels: &[String], top_k: usize) -> Vec<Classification> {
+    if columns == 0 {
+        return Vec::new();
+    }
+    let mut scored: Vec<(usize, f32)> = Vec::with_capacity(columns);
+    data.chunks(columns)
         .enumerate()
         .map(|(index, row)| Classification {
             index,
-            predictions: top_predictions(row, labels, top_k),
+            predictions: top_predictions(row, labels, top_k, &mut scored),
         })
-        .collect())
+        .collect()
 }
 
-fn top_predictions(row: &[f32], labels: &[String], top_k: usize) -> Vec<Prediction> {
-    let mut scored: Vec<(usize, f32)> = row.iter().copied().enumerate().collect();
-    scored.sort_by(|left, right| {
-        right
-            .1
-            .total_cmp(&left.1)
-            .then_with(|| left.0.cmp(&right.0))
-    });
-    scored.truncate(top_k);
+fn by_score_then_index(left: &(usize, f32), right: &(usize, f32)) -> std::cmp::Ordering {
+    right
+        .1
+        .total_cmp(&left.1)
+        .then_with(|| left.0.cmp(&right.0))
+}
+
+fn top_predictions(
+    row: &[f32],
+    labels: &[String],
+    top_k: usize,
+    scored: &mut Vec<(usize, f32)>,
+) -> Vec<Prediction> {
+    scored.clear();
+    scored.extend(row.iter().copied().enumerate());
+    let keep = top_k.min(scored.len());
+    if keep == 0 {
+        return Vec::new();
+    }
+    if keep < scored.len() {
+        scored.select_nth_unstable_by(keep - 1, by_score_then_index);
+        scored.truncate(keep);
+    }
+    scored.sort_unstable_by(by_score_then_index);
     scored
-        .into_iter()
-        .map(|(index, score)| Prediction {
+        .iter()
+        .map(|&(index, score)| Prediction {
             label: labels
                 .get(index)
                 .cloned()
@@ -255,12 +281,14 @@ mod tests {
     #[test]
     fn top_predictions_are_ordered_tied_by_index_and_capped() {
         let labels = vec!["a".to_owned(), "b".to_owned(), "c".to_owned()];
-        let predictions = top_predictions(&[0.1, 0.5, 0.5], &labels, 2);
+        let mut scored = Vec::new();
+        let predictions = top_predictions(&[0.1, 0.5, 0.5], &labels, 2, &mut scored);
         assert_eq!(predictions.len(), 2);
         assert_eq!(predictions[0].label, "b");
         assert_eq!(predictions[1].label, "c");
-        let missing = top_predictions(&[0.9], &[], 1);
+        let missing = top_predictions(&[0.9], &[], 1, &mut scored);
         assert_eq!(missing[0].label, "class_0");
-        assert!(top_predictions(&[0.1], &labels, 0).is_empty());
+        assert!(top_predictions(&[0.1], &labels, 0, &mut scored).is_empty());
+        assert!(rank(&[0.1, 0.2], 0, &labels, 1).is_empty());
     }
 }

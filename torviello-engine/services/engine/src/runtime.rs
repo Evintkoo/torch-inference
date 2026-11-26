@@ -18,6 +18,7 @@ pub use plan::{log_refusal, plan_device};
 use reference::LinearClassifier;
 
 pub mod device;
+pub mod output;
 mod plan;
 pub mod pool;
 pub mod probe;
