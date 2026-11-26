@@ -4,6 +4,7 @@
 //! `protocol`; this module owns the session loop and the limits.
 use std::time::Duration;
 
+use axum::body::Bytes;
 use axum::extract::ws::{
     CloseFrame, Message, WebSocket, WebSocketUpgrade, rejection::WebSocketUpgradeRejection,
 };
@@ -288,7 +289,7 @@ async fn media(
     let admission = state.pool.admit("ws")?;
     let audit_id = crate::api::begin_audit(state, context, "inference", model_id).await?;
     let result = admission
-        .run(move || compute(kind, &guard, &data, &options))
+        .run(move || compute(kind, &guard, data, &options))
         .await;
     crate::api::finish_audit(state, audit_id, result.as_ref().err()).await;
     result
@@ -297,13 +298,13 @@ async fn media(
 fn compute(
     kind: Kind,
     guard: &ModelGuard,
-    data: &[u8],
+    data: Vec<u8>,
     options: &Options,
 ) -> AppResult<(&'static str, Value)> {
     match kind {
         Kind::Audio => {
             let rate = guard.sample_rate().ok_or(AppError::BackendUnavailable)?;
-            let (text, duration_ms) = stt::run(guard, data, rate)?;
+            let (text, duration_ms) = stt::run(guard, &data, rate)?;
             let language = guard.language().unwrap_or("und");
             Ok((
                 "transcript",
@@ -312,7 +313,7 @@ fn compute(
         }
         Kind::Classify => {
             let top_k = options.top_k.unwrap_or(DEFAULT_TOP_K);
-            let mut results = classify_images(guard, &[data.to_vec()], top_k)?;
+            let mut results = classify_images(guard, &[Bytes::from(data)], top_k)?;
             let first = results.pop().ok_or(AppError::Internal)?;
             Ok(("classification", json!({"predictions": first.predictions})))
         }
@@ -326,7 +327,7 @@ fn compute(
                     .max_detections
                     .map_or(defaults.max_detections, |value| value as usize),
             };
-            let found = detect::run(guard, data, spec, limits)?;
+            let found = detect::run(guard, &data, spec, limits)?;
             Ok((
                 "detections",
                 json!({"detection_count": found.len(), "detections": found}),

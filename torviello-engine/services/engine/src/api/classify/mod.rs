@@ -3,17 +3,21 @@
 use std::io::Cursor;
 use std::time::Instant;
 
+pub mod preprocess;
+
+pub use preprocess::normalize;
+
 use axum::Json;
+use axum::body::Bytes;
 use axum::extract::multipart::MultipartRejection;
 use axum::extract::{Extension, Multipart, State};
-use image::imageops::FilterType;
 use image::{ImageReader, Limits};
 use serde::Serialize;
 
 use crate::api::schemas::Envelope;
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
-use crate::runtime::{ImageSpec, TensorInput};
+use crate::runtime::TensorInput;
 
 const MAX_CLASSIFY_IMAGES: usize = 128;
 const MAX_TOP_K: u32 = 1_000;
@@ -40,7 +44,7 @@ pub async fn classify(
 ) -> AppResult<Json<Envelope<Vec<Classification>>>> {
     let started = Instant::now();
     let mut multipart = multipart.map_err(|_| AppError::UnsupportedMediaType)?;
-    let mut images: Vec<Vec<u8>> = Vec::new();
+    let mut images: Vec<Bytes> = Vec::new();
     let mut model_id: Option<String> = None;
     let mut top_k: Option<u32> = None;
     let limit = state.config.max_batch_size.clamp(1, MAX_CLASSIFY_IMAGES);
@@ -60,11 +64,11 @@ pub async fn classify(
                 {
                     return Err(AppError::UnsupportedMediaType);
                 }
-                let bytes = field.bytes().await.map_err(|_| AppError::InvalidInput)?;
+                let bytes = crate::api::upload::read_part(field).await?;
                 if bytes.is_empty() {
                     return Err(AppError::InvalidInput);
                 }
-                images.push(bytes.to_vec());
+                images.push(bytes);
             }
             "model_id" => {
                 let value = field.text().await.map_err(|_| AppError::InvalidInput)?;
@@ -110,7 +114,7 @@ pub async fn classify(
 /// Decode, run, and rank a batch of images; shared by HTTP and WebSocket.
 pub(crate) fn classify_images(
     guard: &crate::runtime::ModelGuard,
-    images: &[Vec<u8>],
+    images: &[Bytes],
     top_k: u32,
 ) -> AppResult<Vec<Classification>> {
     let labels = guard.labels();
@@ -118,8 +122,9 @@ pub(crate) fn classify_images(
     let mut input = Vec::with_capacity(
         images.len() * spec.channels as usize * spec.height as usize * spec.width as usize,
     );
+    let mut preprocessor = preprocess::Preprocessor::new(spec);
     for image in images {
-        input.extend(decode_and_normalize(image, spec)?);
+        preprocessor.push(&decode_image(image)?, &mut input)?;
     }
     let batch = i64::try_from(images.len()).map_err(|_| AppError::PayloadTooLarge)?;
     let shape = [
@@ -169,10 +174,6 @@ fn top_predictions(row: &[f32], labels: &[String], top_k: usize) -> Vec<Predicti
         .collect()
 }
 
-fn decode_and_normalize(bytes: &[u8], spec: ImageSpec) -> AppResult<Vec<f32>> {
-    normalize(&decode_image(bytes)?, spec)
-}
-
 /// Decode an image under the shared dimension and allocation limits.
 pub fn decode_image(bytes: &[u8]) -> AppResult<image::DynamicImage> {
     let mut limits = Limits::default();
@@ -188,68 +189,14 @@ pub fn decode_image(bytes: &[u8]) -> AppResult<image::DynamicImage> {
         .map_err(|_| AppError::InvalidInput)
 }
 
-/// Resize to the model input and scale to `[0, 1]`, channel-first.
-pub fn normalize(image: &image::DynamicImage, spec: ImageSpec) -> AppResult<Vec<f32>> {
-    let mut channels = Vec::with_capacity(spec.channels as usize);
-    match spec.channels {
-        1 => {
-            let resized = image::imageops::resize(
-                &image.to_luma8(),
-                spec.width,
-                spec.height,
-                FilterType::Triangle,
-            );
-            channels.push(resized.pixels().map(|pixel| pixel[0]).collect::<Vec<_>>());
-        }
-        3 => {
-            let resized = image::imageops::resize(
-                &image.to_rgb8(),
-                spec.width,
-                spec.height,
-                FilterType::Triangle,
-            );
-            for channel in 0..3 {
-                channels.push(
-                    resized
-                        .pixels()
-                        .map(|pixel| pixel[channel])
-                        .collect::<Vec<_>>(),
-                );
-            }
-        }
-        4 => {
-            let resized = image::imageops::resize(
-                &image.to_rgba8(),
-                spec.width,
-                spec.height,
-                FilterType::Triangle,
-            );
-            for channel in 0..4 {
-                channels.push(
-                    resized
-                        .pixels()
-                        .map(|pixel| pixel[channel])
-                        .collect::<Vec<_>>(),
-                );
-            }
-        }
-        _ => return Err(AppError::BackendUnavailable),
-    }
-
-    Ok(channels
-        .into_iter()
-        .flat_map(|channel| {
-            channel
-                .into_iter()
-                .map(|value| f32::from(value) / 255.0)
-                .collect::<Vec<_>>()
-        })
-        .collect())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::runtime::ImageSpec;
+
+    fn decode_and_normalize(bytes: &[u8], spec: ImageSpec) -> AppResult<Vec<f32>> {
+        normalize(&decode_image(bytes)?, spec)
+    }
 
     fn png(pixel: [u8; 3]) -> Vec<u8> {
         use image::{ImageFormat, RgbImage};

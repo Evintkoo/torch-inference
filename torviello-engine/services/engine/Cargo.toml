@@ -176,6 +176,10 @@ name = "alloc_baseline"
 path = "tests/unit/alloc_baseline.rs"
 
 [[test]]
+name = "preprocess"
+path = "tests/unit/preprocess.rs"
+
+[[test]]
 name = "reactor"
 path = "tests/integration/test_reactor.rs"
 required-features = ["torchscript"]

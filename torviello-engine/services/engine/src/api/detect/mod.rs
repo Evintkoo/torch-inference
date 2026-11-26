@@ -169,7 +169,7 @@ pub fn iou(a: &BoundingBox, b: &BoundingBox) -> f32 {
 
 #[derive(Default)]
 struct DetectForm {
-    image: Option<Vec<u8>>,
+    image: Option<axum::body::Bytes>,
     model_id: Option<String>,
     confidence: Option<f32>,
     iou: Option<f32>,
@@ -194,11 +194,11 @@ async fn read_form(multipart: Result<Multipart, MultipartRejection>) -> AppResul
                 {
                     return Err(AppError::UnsupportedMediaType);
                 }
-                let bytes = field.bytes().await.map_err(|_| AppError::InvalidInput)?;
+                let bytes = crate::api::upload::read_part(field).await?;
                 if bytes.is_empty() {
                     return Err(AppError::InvalidInput);
                 }
-                form.image = Some(bytes.to_vec());
+                form.image = Some(bytes);
             }
             "model_id" => {
                 let text = field.text().await.map_err(|_| AppError::InvalidInput)?;

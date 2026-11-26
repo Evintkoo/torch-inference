@@ -31,7 +31,7 @@ pub struct Transcript {
 
 #[derive(Default)]
 struct SttForm {
-    file: Option<Vec<u8>>,
+    file: Option<axum::body::Bytes>,
     model_id: Option<String>,
     text_format: bool,
 }
@@ -49,11 +49,11 @@ async fn read_form(multipart: Result<Multipart, MultipartRejection>) -> AppResul
                 if form.file.is_some() {
                     return Err(AppError::InvalidInput);
                 }
-                let bytes = field.bytes().await.map_err(|_| AppError::InvalidInput)?;
+                let bytes = crate::api::upload::read_part(field).await?;
                 if bytes.is_empty() {
                     return Err(AppError::InvalidInput);
                 }
-                form.file = Some(bytes.to_vec());
+                form.file = Some(bytes);
             }
             "model_id" => {
                 let text = field.text().await.map_err(|_| AppError::InvalidInput)?;

@@ -37,6 +37,7 @@ pub mod stt;
 pub mod system;
 pub mod tensor;
 pub mod tts;
+pub mod upload;
 pub mod ws;
 
 #[derive(Clone, Debug)]
