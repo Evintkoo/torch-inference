@@ -87,11 +87,13 @@ pub async fn transcribe(
     let guard = state.models.acquire(&model_id)?;
     guard.require_task(TASK_TRANSCRIPTION)?;
     let rate = guard.sample_rate().ok_or(AppError::BackendUnavailable)?;
+    let language = guard.language().unwrap_or(UNDETERMINED).to_owned();
+    let backend = crate::api::backend_of(&guard);
+    let admission = state.pool.admit("stt")?;
     let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
-    let result = run(&guard, &bytes, rate);
+    let result = admission.run(move || run(&guard, &bytes, rate)).await;
     crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
     let (text, duration_ms) = result?;
-    let language = guard.language().unwrap_or(UNDETERMINED).to_owned();
     if form.text_format {
         return Ok(([(CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response());
     }
@@ -102,7 +104,7 @@ pub async fn transcribe(
             duration_ms,
         },
         &model_id,
-        guard.slot().backend.as_deref().unwrap_or("cpu"),
+        &backend,
         Vec::new(),
     );
     response.meta.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);

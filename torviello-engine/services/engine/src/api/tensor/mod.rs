@@ -6,14 +6,13 @@
 //! element counts are bounded before the data reaches the model.
 use std::time::Instant;
 
-use axum::Json;
 use axum::body::Bytes;
 use axum::extract::{Extension, State};
 use axum::http::HeaderMap;
 use axum::http::header::CONTENT_TYPE;
+use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 
-use crate::api::schemas::Envelope;
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
 use crate::runtime::{TASK_TENSOR, TensorInput};
@@ -58,12 +57,23 @@ pub fn validate(value: &TensorValue) -> AppResult<usize> {
     Ok(elements)
 }
 
+/// Parse and validate a request body; CPU-bound, so it runs on the pool.
+fn parse(body: &[u8]) -> AppResult<TensorRequest> {
+    let request: TensorRequest =
+        serde_json::from_slice(body).map_err(|_| AppError::InvalidInput)?;
+    crate::model::validate_model_id(&request.model_id)?;
+    validate(&request.input)?;
+    Ok(request)
+}
+
+/// Parsing, inference, and serialization are each CPU-bound for large
+/// tensors, so all three run on the inference pool under one permit.
 pub async fn infer(
     State(state): State<AppState>,
     Extension(context): Extension<RequestContext>,
     headers: HeaderMap,
     body: Bytes,
-) -> AppResult<Json<Envelope<TensorValue>>> {
+) -> AppResult<Response> {
     let started = Instant::now();
     let is_json = headers
         .get(CONTENT_TYPE)
@@ -72,37 +82,47 @@ pub async fn infer(
     if !is_json {
         return Err(AppError::UnsupportedMediaType);
     }
-    let request: TensorRequest =
-        serde_json::from_slice(&body).map_err(|_| AppError::InvalidInput)?;
-    crate::model::validate_model_id(&request.model_id)?;
-    validate(&request.input)?;
+    let admission = state.pool.admit("infer")?;
+    let (admission, request) = admission.step(move || parse(&body)).await?;
+    let TensorRequest { model_id, input } = request;
 
-    let guard = state.models.acquire(&request.model_id)?;
+    let guard = state.models.acquire(&model_id)?;
     guard.require_task(TASK_TENSOR)?;
-    let audit_id =
-        crate::api::begin_audit(&state, &context, "inference", &request.model_id).await?;
-    let result = guard.infer(TensorInput {
-        data: &request.input.data,
-        shape: &request.input.shape,
-    });
+    let backend = crate::api::backend_of(&guard);
+    let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
+    let result = admission
+        .step(move || {
+            guard.infer(TensorInput {
+                data: &input.data,
+                shape: &input.shape,
+            })
+        })
+        .await;
     crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
-    let output = result?;
+    let (admission, output) = result?;
     if output.data.len() > MAX_ELEMENTS || output.shape.len() > MAX_RANK {
         return Err(AppError::Internal);
     }
-    let mut response = crate::api::schemas::envelope(
-        TensorValue {
-            dtype: DTYPE.to_owned(),
-            shape: output.shape,
-            data: output.data,
-        },
-        &request.model_id,
-        guard.slot().backend.as_deref().unwrap_or("cpu"),
-        Vec::new(),
-    );
-    response.meta.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    response.meta.request_id.clone_from(&context.request_id);
-    Ok(Json(response))
+    let request_id = context.request_id;
+    let json = admission
+        .run(move || {
+            let mut response = crate::api::schemas::envelope(
+                TensorValue {
+                    dtype: DTYPE.to_owned(),
+                    shape: output.shape,
+                    data: output.data,
+                },
+                &model_id,
+                &backend,
+                Vec::new(),
+            );
+            response.meta.latency_ms =
+                u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            response.meta.request_id = request_id;
+            serde_json::to_vec(&response).map_err(|_| AppError::Internal)
+        })
+        .await?;
+    Ok(([(CONTENT_TYPE, "application/json")], json).into_response())
 }
 
 #[cfg(test)]

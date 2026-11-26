@@ -127,6 +127,23 @@ impl InferencePool {
 }
 
 impl Admission {
+    /// Run `work` on a blocking thread and hand the permit back for a later
+    /// step of the same request. The permit stays inside the closure while it
+    /// runs, so a client that disconnects mid-step cannot release it early.
+    ///
+    /// # Errors
+    /// `Internal` when `work` panicked (the permit is then released), otherwise
+    /// whatever `work` returns.
+    pub async fn step<T, F>(self, work: F) -> AppResult<(Self, T)>
+    where
+        T: Send + 'static,
+        F: FnOnce() -> AppResult<T> + Send + 'static,
+    {
+        tokio::task::spawn_blocking(move || work().map(|value| (self, value)))
+            .await
+            .map_err(|_| AppError::Internal)?
+    }
+
     /// Run `work` on a blocking thread; the permit is released when it ends.
     ///
     /// # Errors

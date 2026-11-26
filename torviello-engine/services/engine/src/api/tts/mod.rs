@@ -97,25 +97,25 @@ async fn synthesize(
     guard.require_task(TASK_SYNTHESIS)?;
     let rate = guard.sample_rate().ok_or(AppError::BackendUnavailable)?;
     let ids = text::tokenize(&request.text, guard.labels())?;
+    let admission = state.pool.admit("tts")?;
     let audit_id = crate::api::begin_audit(state, context, "inference", &request.model_id).await?;
-    let result = tokio::task::spawn_blocking(move || -> AppResult<Vec<u8>> {
-        let length = i64::try_from(ids.len()).map_err(|_| AppError::PayloadTooLarge)?;
-        let output = guard.infer(TensorInput {
-            data: &ids,
-            shape: &[1, length],
-        })?;
-        if output.data.is_empty() || output.data.len() > MAX_OUTPUT_SECONDS * rate as usize {
-            return Err(AppError::Internal);
-        }
-        Ok(audio::to_pcm16(&audio::resample(
-            &output.data,
-            rate,
-            OUTPUT_RATE,
-        )))
-    })
-    .await
-    .map_err(|_| AppError::Internal)
-    .and_then(|inner| inner);
+    let result = admission
+        .run(move || -> AppResult<Vec<u8>> {
+            let length = i64::try_from(ids.len()).map_err(|_| AppError::PayloadTooLarge)?;
+            let output = guard.infer(TensorInput {
+                data: &ids,
+                shape: &[1, length],
+            })?;
+            if output.data.is_empty() || output.data.len() > MAX_OUTPUT_SECONDS * rate as usize {
+                return Err(AppError::Internal);
+            }
+            Ok(audio::to_pcm16(&audio::resample(
+                &output.data,
+                rate,
+                OUTPUT_RATE,
+            )))
+        })
+        .await;
     crate::api::finish_audit(state, audit_id, result.as_ref().err()).await;
     Ok(Synthesis {
         pcm: result?,

@@ -63,6 +63,10 @@ async fn start(limit: usize) -> Engine {
 }
 
 async fn start_with(limit: usize, ping_ms: Option<u64>) -> Engine {
+    start_with_env(limit, ping_ms, &[]).await
+}
+
+async fn start_with_env(limit: usize, ping_ms: Option<u64>, env: &[(&str, &str)]) -> Engine {
     let port = TcpListener::bind("127.0.0.1:0")
         .expect("port")
         .local_addr()
@@ -74,6 +78,7 @@ async fn start_with(limit: usize, ping_ms: Option<u64>) -> Engine {
     if let Some(millis) = ping_ms {
         command.env("TORCH_WS_PING_INTERVAL_MS", millis.to_string());
     }
+    command.envs(env.iter().copied());
     let child = command
         .env("TORCH_PORT", port.to_string())
         .env("TORCH_AUTH_JWT_SECRET", SECRET)
@@ -456,4 +461,88 @@ async fn a_responsive_client_stays_connected_across_many_pings() {
     )
     .await;
     assert_eq!(next_json(&mut socket).await["id"], "still-here");
+}
+
+/// A classify carrying a large flat PNG: seconds of decode on the inference
+/// pool in a debug build, so it holds a permit while the test runs.
+async fn slow_classify(port: u16) -> u16 {
+    let image = image::RgbImage::from_pixel(4_000, 4_000, image::Rgb([200, 30, 30]));
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(image)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .expect("png");
+    let boundary = "torviello-ws-shed";
+    let mut body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"images\"; filename=\"big.png\"\r\nContent-Type: image/png\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(&png.into_inner());
+    body.extend_from_slice(
+        format!(
+            "\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"model_id\"\r\n\r\nengine-demo-torchscript\r\n--{boundary}--\r\n"
+        )
+        .as_bytes(),
+    );
+    reqwest::Client::new()
+        .post(format!("http://127.0.0.1:{port}/classify"))
+        .bearer_auth(token())
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(body)
+        .send()
+        .await
+        .expect("slow classify")
+        .status()
+        .as_u16()
+}
+
+/// T-SHED-2 (H2, FR2): WebSocket media goes through the same bounded pool. With
+/// its only permit busy, an image message is answered with an `error` message
+/// coded `rate_limited` and the session stays open for the next message.
+#[tokio::test]
+async fn a_media_message_is_shed_with_rate_limited_while_every_permit_is_busy() {
+    let engine = start_with_env(8, None, &[("TORCH_INFERENCE_PERMITS", "1")]).await;
+    load(&engine, "engine-demo-torchscript").await;
+    let mut socket = connect(&engine, "/ws/classify").await;
+    send(
+        &mut socket,
+        &json!({"v": 1, "type": "config", "model_id": "engine-demo-torchscript"}),
+    )
+    .await;
+    assert_eq!(next_json(&mut socket).await["type"], "ready");
+    let slow = tokio::spawn(slow_classify(engine.port));
+    let image = STANDARD.encode(png([255, 0, 0]));
+    let mut shed = None;
+    for attempt in 0..200 {
+        send(
+            &mut socket,
+            &json!({"v": 1, "type": "image", "id": format!("i{attempt}"), "data": image}),
+        )
+        .await;
+        let reply = next_json(&mut socket).await;
+        if reply["type"] == "error" {
+            shed = Some(reply);
+            break;
+        }
+        assert_eq!(reply["type"], "classification", "{reply}");
+        if slow.is_finished() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let shed = shed.expect("a message sent while the slow classify held the permit is shed");
+    assert_eq!(shed["code"], "rate_limited", "{shed}");
+    assert_eq!(slow.await.expect("join"), 200);
+    send(
+        &mut socket,
+        &json!({"v": 1, "type": "image", "id": "after", "data": image}),
+    )
+    .await;
+    let reply = next_json(&mut socket).await;
+    assert_eq!(
+        reply["type"], "classification",
+        "the session stays open: {reply}"
+    );
 }

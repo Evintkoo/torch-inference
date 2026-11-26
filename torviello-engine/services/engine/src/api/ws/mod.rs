@@ -285,11 +285,11 @@ async fn media(
 ) -> AppResult<(&'static str, Value)> {
     let guard = state.models.acquire(model_id)?;
     guard.require_task(task_for(kind))?;
+    let admission = state.pool.admit("ws")?;
     let audit_id = crate::api::begin_audit(state, context, "inference", model_id).await?;
-    let result = tokio::task::spawn_blocking(move || compute(kind, &guard, &data, &options))
-        .await
-        .map_err(|_| AppError::Internal)
-        .and_then(|inner| inner);
+    let result = admission
+        .run(move || compute(kind, &guard, &data, &options))
+        .await;
     crate::api::finish_audit(state, audit_id, result.as_ref().err()).await;
     result
 }

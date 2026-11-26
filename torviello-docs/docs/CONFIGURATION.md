@@ -165,6 +165,25 @@ threads with bounded queues, so an unreachable collector never fails or delays
 a request. `OTEL_BSP_SCHEDULE_DELAY` and `OTEL_METRIC_EXPORT_INTERVAL`
 (milliseconds) tune batching.
 
+## Inference concurrency
+
+Every inference route (`/classify`, `/detect`, `/stt`, `/infer`, `/tts`,
+`/tts/stream`, their `/api/v1` aliases, and the WebSocket media messages) runs
+its CPU-bound work on a blocking thread, never on a request-handling thread.
+At most `inference_permits` inferences run at once (`TORCH_INFERENCE_PERMITS`,
+default the logical core count, 1 to 1024). A request that finds every permit
+busy is not queued: it is answered at once with HTTP 429 `rate_limited` and a
+`Retry-After: 1` header (a WebSocket media message gets an `error` message with
+the same code and the session stays open). The permit, and the model
+reference, are held until the inference thread finishes, even when the client
+has already disconnected, because a running inference cannot be interrupted.
+Raise the permits only after a runner report
+shows headroom; a sustained `inference_shed` log (warn, at most once a second,
+fields `route`, `queue_depth`, `limit`) or growth of the
+`inference_shed_total{route}` counter means the engine is saturated. The
+startup `pool_config` record (info) states the values in force. A value of 0
+permits is refused at startup with exit status 2.
+
 ## WebSocket sessions
 
 `/ws/audio`, `/ws/classify`, and `/ws/detect` speak the versioned

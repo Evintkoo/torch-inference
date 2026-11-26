@@ -380,6 +380,11 @@ pub const API_DEPRECATION_POLICY: &str =
     "deprecation notice at least one minor release before sunset; sunset date in the contract";
 
 #[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
+/// The backend a loaded model runs on, as reported in response metadata.
+pub(crate) fn backend_of(guard: &crate::runtime::ModelGuard) -> String {
+    guard.slot().backend.unwrap_or_else(|| "cpu".to_owned())
+}
+
 pub async fn begin_audit(
     state: &AppState,
     context: &RequestContext,

@@ -90,17 +90,17 @@ pub async fn classify(
 
     let guard = state.models.acquire(&model_id)?;
     guard.require_task(crate::runtime::TASK_CLASSIFICATION)?;
+    let backend = crate::api::backend_of(&guard);
+    let admission = state.pool.admit("classify")?;
     let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
-    let result = classify_images(&guard, &images, top_k);
+    let result = admission
+        .run(move || classify_images(&guard, &images, top_k))
+        .await;
     crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
     let classifications = result?;
 
-    let mut response = crate::api::schemas::envelope(
-        classifications,
-        &model_id,
-        guard.slot().backend.as_deref().unwrap_or("cpu"),
-        Vec::new(),
-    );
+    let mut response =
+        crate::api::schemas::envelope(classifications, &model_id, &backend, Vec::new());
     response.meta.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     response.meta.request_id.clone_from(&context.request_id);
     crate::api::finish_audit(&state, audit_id, None).await;

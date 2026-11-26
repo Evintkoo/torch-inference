@@ -252,8 +252,12 @@ pub async fn detect(
     let guard = state.models.acquire(&model_id)?;
     guard.require_task(TASK_DETECTION)?;
     let spec = guard.image_spec().ok_or(AppError::BackendUnavailable)?;
+    let backend = crate::api::backend_of(&guard);
+    let admission = state.pool.admit("detect")?;
     let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
-    let result = run(&guard, &bytes, spec, limits);
+    let result = admission
+        .run(move || run(&guard, &bytes, spec, limits))
+        .await;
     crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
     let detections = result?;
 
@@ -263,7 +267,7 @@ pub async fn detect(
             detections,
         },
         &model_id,
-        guard.slot().backend.as_deref().unwrap_or("cpu"),
+        &backend,
         Vec::new(),
     );
     response.meta.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
