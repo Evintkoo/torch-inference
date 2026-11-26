@@ -52,6 +52,7 @@ pub struct AppState {
     pub assets: Arc<AssetStore>,
     pub acquisition: Arc<Acquisition>,
     pub models: Arc<ModelManager>,
+    pub pool: Arc<crate::runtime::pool::InferencePool>,
     pub rate: Arc<Mutex<RateLimiter>>,
     pub oidc: Option<Arc<OidcVerifier>>,
     #[cfg(feature = "persistence")]
@@ -80,6 +81,14 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         Arc::clone(&assets),
         Arc::clone(&registry),
     )?);
+    let pool = Arc::new(crate::runtime::pool::InferencePool::new(
+        config.inference_permits,
+    )?);
+    crate::runtime::pool::InferencePool::log_config(
+        config.inference_permits,
+        config.inference_intra_threads,
+        crate::runtime::pool::BLOCKING_MAX,
+    );
     let rate = Arc::new(Mutex::new(RateLimiter::new(config.rate_limit_per_minute)));
     let oidc = if config.auth_mode == crate::config::AuthMode::Oidc {
         Some(Arc::new(OidcVerifier::new(OidcSettings {
@@ -98,6 +107,7 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         assets,
         acquisition,
         models,
+        pool,
         rate,
         oidc,
         #[cfg(feature = "persistence")]

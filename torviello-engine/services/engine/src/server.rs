@@ -97,6 +97,8 @@ mod tests {
             timeout_ms: 1000,
             retention_max_age_days: 7,
             max_queue_depth: 4,
+            inference_permits: 4,
+            inference_intra_threads: 0,
             model_registry: concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/../../config/model-registry.toml"

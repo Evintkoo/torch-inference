@@ -21,6 +21,8 @@ fn valid_config() -> Config {
         timeout_ms: 1000,
         retention_max_age_days: 7,
         max_queue_depth: 4,
+        inference_permits: 4,
+        inference_intra_threads: 0,
         model_registry: "registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "torviello-engine/models".to_owned(),
@@ -58,6 +60,8 @@ fn rejects_empty_limits() {
         timeout_ms: 0,
         retention_max_age_days: 0,
         max_queue_depth: 0,
+        inference_permits: 4,
+        inference_intra_threads: 0,
         model_registry: String::new(),
         database_url: String::new(),
         model_root: String::new(),
@@ -99,6 +103,9 @@ fn every_single_invalid_field_is_rejected() {
         Box::new(|c| c.max_body_bytes = 0),
         Box::new(|c| c.max_batch_size = 0),
         Box::new(|c| c.max_queue_depth = 0),
+        Box::new(|c| c.inference_permits = 0),
+        Box::new(|c| c.inference_permits = 1_025),
+        Box::new(|c| c.inference_intra_threads = 1_025),
         Box::new(|c| c.timeout_ms = 0),
         Box::new(|c| c.retention_max_age_days = 0),
         Box::new(|c| c.model_registry.clear()),
@@ -262,6 +269,11 @@ fn assembly_defaults_and_disabled_auth_are_checked() {
     assert_eq!(config.max_body_bytes, 1_048_576);
     assert_eq!(config.max_batch_size, 8);
     assert_eq!(config.max_queue_depth, 32);
+    assert_eq!(
+        config.inference_permits,
+        std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
+    );
+    assert_eq!(config.inference_intra_threads, 0);
     assert_eq!(config.timeout_ms, 30_000);
     assert_eq!(config.retention_max_age_days, 7);
     assert_eq!(
@@ -329,20 +341,29 @@ fn environment_value_parsers_accept_and_reject_present_values() {
     // The parsers are split from the env readers so present-value behavior is
     // testable without mutating process state: set_var is not callable from
     // safe code in edition 2024 and the workspace forbids unsafety.
-    assert_eq!(super::parse_bool("true").expect("true"), Some(true));
-    assert_eq!(super::parse_bool("false").expect("false"), Some(false));
-    assert!(super::parse_bool("yes").is_err());
-
-    assert_eq!(super::parse_value::<u16>("8443").expect("port"), 8443);
-    assert!(super::parse_value::<u16>("not-a-port").is_err());
+    assert_eq!(
+        super::envvars::parse_bool("true").expect("true"),
+        Some(true)
+    );
+    assert_eq!(
+        super::envvars::parse_bool("false").expect("false"),
+        Some(false)
+    );
+    assert!(super::envvars::parse_bool("yes").is_err());
 
     assert_eq!(
-        super::parse_allowlist("a.example, b.example ,,c.example").expect("allowlist"),
+        super::envvars::parse_value::<u16>("8443").expect("port"),
+        8443
+    );
+    assert!(super::envvars::parse_value::<u16>("not-a-port").is_err());
+
+    assert_eq!(
+        super::envvars::parse_allowlist("a.example, b.example ,,c.example").expect("allowlist"),
         Some(vec![
             "a.example".to_owned(),
             "b.example".to_owned(),
             "c.example".to_owned()
         ])
     );
-    assert!(super::parse_allowlist(" , ").is_err());
+    assert!(super::envvars::parse_allowlist(" , ").is_err());
 }

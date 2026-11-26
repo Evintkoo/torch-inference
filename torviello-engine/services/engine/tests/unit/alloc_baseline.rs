@@ -33,7 +33,7 @@ fn the_counter_sees_allocations_and_can_report_zero() {
 /// `(channels, allocations, bytes)` summed over the five fixture images.
 const BASELINE: [(u32, u64, u64); 3] = [(1, 44, 186_413), (3, 74, 402_183), (4, 84, 448_628)];
 
-/// T_ALLOC: after the change the allocation count must be at most 40% of the
+/// `T_ALLOC`: after the change the allocation count must be at most 40% of the
 /// baseline (a 60% drop, FR5). Frozen here, never edited afterwards.
 pub const T_ALLOC_PERCENT: u64 = 40;
 

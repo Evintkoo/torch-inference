@@ -62,6 +62,8 @@ impl Fixture {
             timeout_ms: 30_000,
             retention_max_age_days: 7,
             max_queue_depth: 32,
+            inference_permits: 4,
+            inference_intra_threads: 0,
             model_registry: registry_path.to_string_lossy().into_owned(),
             database_url: "sqlite://data/engine.db".to_owned(),
             model_root: model_root.to_string_lossy().into_owned(),

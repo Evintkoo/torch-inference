@@ -8,8 +8,14 @@ use crate::error::{AppError, AppResult};
 use crate::runtime::device::FallbackPolicy;
 
 mod access;
+mod envvars;
 
 pub use access::{Accelerators, AccessControl, AuthMode};
+use envvars::{default_allowlist, default_permits, env_allowlist, env_bool, env_parse};
+
+/// Hard ceilings for the inference pool settings.
+const MAX_INFERENCE_PERMITS: usize = 1_024;
+const MAX_INTRA_THREADS: usize = 1_024;
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -26,6 +32,10 @@ pub struct Config {
     pub timeout_ms: u64,
     pub retention_max_age_days: u64,
     pub max_queue_depth: usize,
+    /// Inferences that may run at once; the excess is shed with 429.
+    pub inference_permits: usize,
+    /// libtorch intra-op threads per inference; 0 keeps libtorch's own default.
+    pub inference_intra_threads: usize,
     pub model_registry: String,
     pub database_url: String,
     pub model_root: String,
@@ -63,6 +73,8 @@ struct FileConfig {
     max_frame_bytes: Option<usize>,
     max_batch_size: Option<usize>,
     max_queue_depth: Option<usize>,
+    inference_permits: Option<usize>,
+    inference_intra_threads: Option<usize>,
     timeout_ms: Option<u64>,
     shutdown_timeout_ms: Option<u64>,
     retention_max_age_days: Option<u64>,
@@ -151,6 +163,12 @@ impl Config {
         let max_queue_depth = env_parse("INFERENCE_MAX_QUEUE_DEPTH")?
             .or(file.max_queue_depth)
             .unwrap_or(32);
+        let inference_permits = env_parse("TORCH_INFERENCE_PERMITS")?
+            .or(file.inference_permits)
+            .unwrap_or_else(default_permits);
+        let inference_intra_threads = env_parse("TORCH_INTRA_THREADS")?
+            .or(file.inference_intra_threads)
+            .unwrap_or(0);
         let timeout_ms = env_parse("INFERENCE_TIMEOUT_MS")?
             .or(file.timeout_ms)
             .unwrap_or(30_000);
@@ -229,6 +247,8 @@ impl Config {
             timeout_ms,
             retention_max_age_days,
             max_queue_depth,
+            inference_permits,
+            inference_intra_threads,
             model_registry,
             database_url,
             model_root,
@@ -276,6 +296,8 @@ impl Config {
             || self.max_body_bytes == 0
             || self.max_batch_size == 0
             || self.max_queue_depth == 0
+            || !(1..=MAX_INFERENCE_PERMITS).contains(&self.inference_permits)
+            || self.inference_intra_threads > MAX_INTRA_THREADS
             || self.timeout_ms == 0
             || self.retention_max_age_days == 0
             || self.model_registry.is_empty()
@@ -398,72 +420,6 @@ fn validate_against_schema(text: &str, path: &Path) -> AppResult<()> {
     } else {
         Err(AppError::InvalidInput)
     }
-}
-
-fn env_bool(name: &str) -> AppResult<Option<bool>> {
-    match env::var(name) {
-        Ok(value) => parse_bool(&value),
-        Err(_) => Ok(None),
-    }
-}
-
-/// The accepted boolean grammar for env overrides; split from `env_bool` so
-/// tests can exercise it without mutating process state (`set_var` is not
-/// callable from safe code in edition 2024, and the workspace forbids
-/// unsafety).
-fn parse_bool(value: &str) -> AppResult<Option<bool>> {
-    match value {
-        "true" => Ok(Some(true)),
-        "false" => Ok(Some(false)),
-        _ => Err(AppError::InvalidInput),
-    }
-}
-
-fn env_allowlist(name: &str) -> AppResult<Option<Vec<String>>> {
-    match env::var(name) {
-        Ok(value) => parse_allowlist(&value),
-        Err(_) => Ok(None),
-    }
-}
-
-/// Comma-separated allowlist parsing; split from `env_allowlist` for the same
-/// reason as `parse_bool`.
-fn parse_allowlist(value: &str) -> AppResult<Option<Vec<String>>> {
-    let hosts: Vec<String> = value
-        .split(',')
-        .map(str::trim)
-        .filter(|entry| !entry.is_empty())
-        .map(str::to_owned)
-        .collect();
-    if hosts.is_empty() {
-        return Err(AppError::InvalidInput);
-    }
-    Ok(Some(hosts))
-}
-
-fn default_allowlist() -> Vec<String> {
-    vec![
-        "huggingface.co".to_owned(),
-        "cdn-lfs.huggingface.co".to_owned(),
-        "*.hf.co".to_owned(),
-        "models.torviello.local".to_owned(),
-    ]
-}
-
-fn env_parse<T>(name: &str) -> AppResult<Option<T>>
-where
-    T: std::str::FromStr,
-{
-    match env::var(name) {
-        Ok(value) => parse_value(&value).map(Some),
-        Err(_) => Ok(None),
-    }
-}
-
-/// `FromStr` parsing with the config error mapping; split from `env_parse` for
-/// the same reason as `parse_bool`.
-fn parse_value<T: std::str::FromStr>(value: &str) -> AppResult<T> {
-    value.parse().map_err(|_| AppError::InvalidInput)
 }
 
 pub fn reload_config() -> AppResult<Config> {

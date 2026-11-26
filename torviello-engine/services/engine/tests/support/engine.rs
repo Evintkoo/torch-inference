@@ -29,6 +29,8 @@ pub fn config() -> Config {
         timeout_ms: 30_000,
         retention_max_age_days: 7,
         max_queue_depth: 32,
+        inference_permits: 4,
+        inference_intra_threads: 0,
         model_registry: "../../config/model-registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "../../models".to_owned(),
@@ -51,7 +53,6 @@ pub fn config() -> Config {
 }
 
 /// The real router built from [`config`].
-#[must_use]
 pub fn app() -> Router {
     router(&build_state(config()).expect("state"))
 }

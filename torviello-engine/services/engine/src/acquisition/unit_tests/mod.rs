@@ -32,6 +32,8 @@ fn config(root: &str, max_bytes: u64) -> Config {
         timeout_ms: 1000,
         retention_max_age_days: 7,
         max_queue_depth: 4,
+        inference_permits: 4,
+        inference_intra_threads: 0,
         model_registry: "registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: root.to_owned(),

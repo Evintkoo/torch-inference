@@ -19,6 +19,7 @@ use reference::LinearClassifier;
 
 pub mod device;
 mod plan;
+pub mod pool;
 pub mod probe;
 mod reference;
 #[cfg(feature = "torchscript")]

@@ -18,6 +18,7 @@ struct Metrics {
     requests: IntCounterVec,
     duration: HistogramVec,
     in_flight: IntGauge,
+    inference_shed: IntCounterVec,
 }
 
 fn metrics() -> &'static Metrics {
@@ -56,10 +57,22 @@ fn metrics() -> &'static Metrics {
         registry
             .register(Box::new(in_flight.clone()))
             .expect("http_requests_in_flight registers once");
+        let inference_shed = IntCounterVec::new(
+            Opts::new(
+                "inference_shed_total",
+                "Inference requests shed because every permit was busy, by route.",
+            ),
+            &["route"],
+        )
+        .expect("static metric definition");
+        registry
+            .register(Box::new(inference_shed.clone()))
+            .expect("inference_shed_total registers once");
         Metrics {
             requests,
             duration,
             in_flight,
+            inference_shed,
         }
     })
 }
@@ -78,6 +91,12 @@ pub fn request_finished(method: &str, path: &str, status: u16, seconds: f64) {
         .duration
         .with_label_values(&[method, path])
         .observe(seconds);
+}
+
+/// Count one shed inference request. `route` is a fixed route name, so the
+/// label set stays bounded.
+pub fn inference_shed(route: &'static str) {
+    metrics().inference_shed.with_label_values(&[route]).inc();
 }
 
 #[must_use]

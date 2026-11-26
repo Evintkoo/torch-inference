@@ -18,7 +18,7 @@ use cpu_time::ThreadTime;
 
 /// Longest single poll seen since the last [`reset`], in microseconds.
 static MAX_POLL_US: AtomicU64 = AtomicU64::new(0);
-/// T_POLL: no poll of a request future may use more than this much CPU.
+/// `T_POLL`: no poll of a request future may use more than this much CPU.
 pub const T_POLL: Duration = Duration::from_millis(10);
 
 pub fn reset() {

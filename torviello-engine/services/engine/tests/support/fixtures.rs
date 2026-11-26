@@ -21,7 +21,7 @@ pub fn gradient_rgb(width: u32, height: u32) -> RgbImage {
     })
 }
 
-fn encode(image: DynamicImage, format: ImageFormat) -> Vec<u8> {
+fn encode(image: &DynamicImage, format: ImageFormat) -> Vec<u8> {
     let mut bytes = Cursor::new(Vec::new());
     image.write_to(&mut bytes, format).expect("encode");
     bytes.into_inner()
@@ -30,7 +30,7 @@ fn encode(image: DynamicImage, format: ImageFormat) -> Vec<u8> {
 #[must_use]
 pub fn png(width: u32, height: u32) -> Vec<u8> {
     encode(
-        DynamicImage::ImageRgb8(gradient_rgb(width, height)),
+        &DynamicImage::ImageRgb8(gradient_rgb(width, height)),
         ImageFormat::Png,
     )
 }
@@ -38,7 +38,7 @@ pub fn png(width: u32, height: u32) -> Vec<u8> {
 #[must_use]
 pub fn jpeg(width: u32, height: u32) -> Vec<u8> {
     encode(
-        DynamicImage::ImageRgb8(gradient_rgb(width, height)),
+        &DynamicImage::ImageRgb8(gradient_rgb(width, height)),
         ImageFormat::Jpeg,
     )
 }
@@ -46,7 +46,7 @@ pub fn jpeg(width: u32, height: u32) -> Vec<u8> {
 #[must_use]
 pub fn gray_png(width: u32, height: u32) -> Vec<u8> {
     encode(
-        DynamicImage::ImageLuma8(DynamicImage::ImageRgb8(gradient_rgb(width, height)).to_luma8()),
+        &DynamicImage::ImageLuma8(DynamicImage::ImageRgb8(gradient_rgb(width, height)).to_luma8()),
         ImageFormat::Png,
     )
 }
@@ -54,7 +54,7 @@ pub fn gray_png(width: u32, height: u32) -> Vec<u8> {
 #[must_use]
 pub fn rgba_png(width: u32, height: u32) -> Vec<u8> {
     encode(
-        DynamicImage::ImageRgba8(DynamicImage::ImageRgb8(gradient_rgb(width, height)).to_rgba8()),
+        &DynamicImage::ImageRgba8(DynamicImage::ImageRgb8(gradient_rgb(width, height)).to_rgba8()),
         ImageFormat::Png,
     )
 }
@@ -79,7 +79,11 @@ pub fn decoded_corpus() -> Vec<DynamicImage> {
 #[must_use]
 pub fn flat_png(width: u32, height: u32) -> Vec<u8> {
     encode(
-        DynamicImage::ImageRgb8(RgbImage::from_pixel(width, height, image::Rgb([200, 30, 30]))),
+        &DynamicImage::ImageRgb8(RgbImage::from_pixel(
+            width,
+            height,
+            image::Rgb([200, 30, 30]),
+        )),
         ImageFormat::Png,
     )
 }
@@ -96,7 +100,7 @@ pub fn noise_png(width: u32, height: u32) -> Vec<u8> {
         u8::try_from(state & 0xFF).unwrap_or(0)
     };
     encode(
-        DynamicImage::ImageRgb8(RgbImage::from_fn(width, height, |_, _| {
+        &DynamicImage::ImageRgb8(RgbImage::from_fn(width, height, |_, _| {
             image::Rgb([next(), next(), next()])
         })),
         ImageFormat::Png,

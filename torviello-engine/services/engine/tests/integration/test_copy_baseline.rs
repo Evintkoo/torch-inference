@@ -20,7 +20,7 @@ fn baseline_payload_bytes_allocated_on_the_request_thread() {
     let app = engine::app();
     runtime.block_on(engine::load(&app, engine::CLASSIFIER));
     let payload = fixtures::noise_png(600, 600);
-    let body = engine::classify_body(&[payload.clone()]);
+    let body = engine::classify_body(std::slice::from_ref(&payload));
     let request = engine::classify_request(body);
     let mut status = StatusCode::INTERNAL_SERVER_ERROR;
     let info = measure(|| {

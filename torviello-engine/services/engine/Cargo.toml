@@ -184,3 +184,11 @@ required-features = ["torchscript"]
 name = "copy_baseline"
 path = "tests/integration/test_copy_baseline.rs"
 required-features = ["torchscript"]
+
+[[test]]
+name = "pool"
+path = "tests/unit/pool.rs"
+
+[[test]]
+name = "pool_startup"
+path = "tests/integration/test_pool_startup.rs"
