@@ -88,17 +88,27 @@ pub fn parse_wav(bytes: &[u8]) -> AppResult<Pcm> {
     if frames > MAX_AUDIO_SECONDS * sample_rate as usize {
         return Err(AppError::PayloadTooLarge);
     }
-    let samples = data
-        .chunks_exact(frame)
-        .map(|chunk| {
-            let total: f32 = chunk
-                .chunks_exact(width)
-                .map(|sample| decode_sample(tag, bits, sample))
-                .sum();
-            total / f32::from(channels)
-        })
-        .collect::<Vec<f32>>();
-    if samples.iter().any(|value| !value.is_finite()) {
+    let samples = if (tag, bits, channels) == (1, 16, 1) {
+        // The common case, decoded without the per-sample format dispatch.
+        // Bit-identical: a one-element sum is the element, and dividing by
+        // one channel is exact.
+        data.chunks_exact(2)
+            .map(|sample| f32::from(i16::from_le_bytes([sample[0], sample[1]])) / 32_768.0)
+            .collect::<Vec<f32>>()
+    } else {
+        data.chunks_exact(frame)
+            .map(|chunk| {
+                let total: f32 = chunk
+                    .chunks_exact(width)
+                    .map(|sample| decode_sample(tag, bits, sample))
+                    .sum();
+                total / f32::from(channels)
+            })
+            .collect::<Vec<f32>>()
+    };
+    // Integer samples divided by a power of two are always finite; only float
+    // input can carry NaN or infinity.
+    if tag == 3 && samples.iter().any(|value| !value.is_finite()) {
         return Err(AppError::InvalidInput);
     }
     Ok(Pcm {
@@ -124,16 +134,17 @@ fn decode_sample(tag: u16, bits: u16, sample: &[u8]) -> f32 {
     }
 }
 
-/// Linear-interpolation resampling; identity when the rates already match.
+/// Linear-interpolation resampling. When the rates already match (or there
+/// is nothing to resample) the samples are handed back without a copy.
 #[must_use]
 #[allow(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss
 )]
-pub fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
+pub fn resample(samples: Vec<f32>, from: u32, to: u32) -> Vec<f32> {
     if from == to || samples.is_empty() || from == 0 || to == 0 {
-        return samples.to_vec();
+        return samples;
     }
     let ratio = f64::from(from) / f64::from(to);
     let length = ((samples.len() as f64) / ratio).round().max(1.0) as usize;
@@ -322,14 +333,14 @@ mod tests {
     #[test]
     fn resampling_preserves_duration_and_endpoints() {
         let ramp: Vec<f32> = (0..8).map(|value| value as f32).collect();
-        assert_eq!(resample(&ramp, 8_000, 8_000), ramp);
-        let up = resample(&ramp, 8_000, 16_000);
+        assert_eq!(resample(ramp.clone(), 8_000, 8_000), ramp);
+        let up = resample(ramp.clone(), 8_000, 16_000);
         assert_eq!(up.len(), 16);
         assert!((up[0]).abs() < 1e-6 && (up[1] - 0.5).abs() < 1e-6);
-        let down = resample(&ramp, 16_000, 8_000);
+        let down = resample(ramp.clone(), 16_000, 8_000);
         assert_eq!(down.len(), 4);
         assert!((down[1] - 2.0).abs() < 1e-6);
-        assert!(resample(&[], 8_000, 16_000).is_empty());
+        assert!(resample(Vec::new(), 8_000, 16_000).is_empty());
     }
 
     #[test]

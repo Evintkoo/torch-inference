@@ -110,7 +110,7 @@ async fn synthesize(
                 return Err(AppError::Internal);
             }
             Ok(audio::to_pcm16(&audio::resample(
-                &output.data,
+                output.data,
                 rate,
                 OUTPUT_RATE,
             )))
@@ -123,10 +123,10 @@ async fn synthesize(
     })
 }
 
-fn with_headers(mut response: Response, synthesis: &Synthesis, request_id: &str) -> Response {
+fn with_headers(mut response: Response, model_id: &str, request_id: &str) -> Response {
     let headers = response.headers_mut();
     for (name, value) in [
-        ("x-model-id", synthesis.model_id.as_str()),
+        ("x-model-id", model_id),
         ("x-sample-rate", "24000"),
         ("x-request-id", request_id),
     ] {
@@ -144,16 +144,13 @@ pub async fn speak(
     body: Bytes,
 ) -> AppResult<Response> {
     let (request, format) = parse(&headers, &body)?;
-    let synthesis = synthesize(&state, &context, request).await?;
+    let Synthesis { pcm, model_id } = synthesize(&state, &context, request).await?;
     let (content_type, payload) = match format {
-        Format::Pcm => (PCM_TYPE, synthesis.pcm.clone()),
-        Format::Wav => (
-            "audio/wav",
-            audio::wav_from_pcm16(&synthesis.pcm, OUTPUT_RATE),
-        ),
+        Format::Pcm => (PCM_TYPE, pcm),
+        Format::Wav => ("audio/wav", audio::wav_from_pcm16(&pcm, OUTPUT_RATE)),
     };
     let response = ([(CONTENT_TYPE, content_type)], payload).into_response();
-    Ok(with_headers(response, &synthesis, &context.request_id))
+    Ok(with_headers(response, &model_id, &context.request_id))
 }
 
 /// Ordered 16-bit PCM chunks. Synthesis completes before the first chunk is
@@ -166,18 +163,23 @@ pub async fn stream(
     body: Bytes,
 ) -> AppResult<Response> {
     let (request, _) = parse(&headers, &body)?;
-    let synthesis = synthesize(&state, &context, request).await?;
-    let chunks: Vec<Result<Bytes, Infallible>> = synthesis
-        .pcm
-        .chunks(STREAM_CHUNK_BYTES)
-        .map(|chunk| Ok(Bytes::copy_from_slice(chunk)))
-        .collect();
+    let Synthesis { pcm, model_id } = synthesize(&state, &context, request).await?;
     let response = (
         [(CONTENT_TYPE, PCM_TYPE)],
-        Body::from_stream(tokio_stream::iter(chunks)),
+        Body::from_stream(tokio_stream::iter(stream_chunks(pcm))),
     )
         .into_response();
-    Ok(with_headers(response, &synthesis, &context.request_id))
+    Ok(with_headers(response, &model_id, &context.request_id))
+}
+
+/// Split PCM into ordered chunks of at most `STREAM_CHUNK_BYTES` that all share
+/// the one synthesized buffer (`Bytes::slice`), so nothing is copied.
+fn stream_chunks(pcm: Vec<u8>) -> Vec<Result<Bytes, Infallible>> {
+    let pcm = Bytes::from(pcm);
+    (0..pcm.len())
+        .step_by(STREAM_CHUNK_BYTES)
+        .map(|start| Ok(pcm.slice(start..(start + STREAM_CHUNK_BYTES).min(pcm.len()))))
+        .collect()
 }
 
 #[cfg(test)]
@@ -192,6 +194,30 @@ mod tests {
 
     fn check(body: &str) -> AppResult<Format> {
         parse(&json_headers(), body.as_bytes()).map(|(_, format)| format)
+    }
+
+    #[test]
+    fn stream_chunks_are_ordered_bounded_and_share_one_buffer() {
+        let pcm: Vec<u8> = (0..(STREAM_CHUNK_BYTES * 2 + 7))
+            .map(|index| u8::try_from(index % 253).expect("below 253"))
+            .collect();
+        let expected = pcm.clone();
+        let base = pcm.as_ptr() as usize;
+        let chunks: Vec<Bytes> = stream_chunks(pcm)
+            .into_iter()
+            .map(|chunk| chunk.expect("chunk"))
+            .collect();
+        assert_eq!(chunks.len(), 3);
+        assert!(chunks.iter().all(|chunk| chunk.len() <= STREAM_CHUNK_BYTES));
+        assert_eq!(chunks.concat(), expected);
+        for chunk in &chunks {
+            let at = chunk.as_ptr() as usize;
+            assert!(
+                (base..base + expected.len()).contains(&at),
+                "every chunk points into the synthesized buffer (no copy)"
+            );
+        }
+        assert!(stream_chunks(Vec::new()).is_empty());
     }
 
     #[test]

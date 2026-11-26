@@ -184,6 +184,10 @@ name = "output_path"
 path = "tests/unit/output_path.rs"
 
 [[test]]
+name = "audio_perf"
+path = "tests/unit/audio_perf.rs"
+
+[[test]]
 name = "reactor"
 path = "tests/integration/test_reactor.rs"
 required-features = ["torchscript"]

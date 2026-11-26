@@ -119,7 +119,7 @@ pub(crate) fn run(
 ) -> AppResult<(String, u64)> {
     let source: Pcm = audio::parse_wav(bytes)?;
     let duration_ms = source.duration_ms();
-    let samples = audio::resample(&source.samples, source.sample_rate, rate);
+    let samples = audio::resample(source.samples, source.sample_rate, rate);
     let length = i64::try_from(samples.len()).map_err(|_| AppError::PayloadTooLarge)?;
     let output = guard.infer(TensorInput {
         data: &samples,
