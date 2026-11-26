@@ -87,6 +87,7 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
     let pool = Arc::new(crate::runtime::pool::InferencePool::new(
         config.inference_permits,
     )?);
+    crate::runtime::pool::apply_intra_threads(config.inference_intra_threads);
     crate::runtime::pool::InferencePool::log_config(
         config.inference_permits,
         config.inference_intra_threads,

@@ -387,3 +387,36 @@ fn t_pool_7_sheds_are_counted_in_a_bounded_metric() {
         "{metrics}"
     );
 }
+
+/// T-POOL-8: `inference_intra_threads` reaches libtorch. 0 leaves libtorch's
+/// own count untouched; a positive value set at startup (`build_state`) is the
+/// count a fresh inference thread sees. One test, because the setting is
+/// process-wide.
+#[cfg(feature = "torchscript")]
+#[test]
+fn t_pool_8_intra_threads_reach_libtorch_on_inference_threads() {
+    let on_fresh_thread = || {
+        std::thread::spawn(tch::get_num_threads)
+            .join()
+            .expect("thread")
+    };
+    let default = on_fresh_thread();
+    assert!(default >= 1);
+    torviello_engine::runtime::pool::apply_intra_threads(0);
+    assert_eq!(on_fresh_thread(), default, "0 must keep libtorch's default");
+
+    let wanted = if default == 3 { 2 } else { 3 };
+    torviello_engine::runtime::pool::apply_intra_threads(wanted);
+    assert_eq!(on_fresh_thread(), i32::try_from(wanted).expect("small"));
+
+    let mut config = engine::config();
+    config.inference_intra_threads = 2;
+    let _state = torviello_engine::api::build_state(config).expect("state");
+    assert_eq!(on_fresh_thread(), 2);
+    let blocking = runtime(1).block_on(async {
+        tokio::task::spawn_blocking(tch::get_num_threads)
+            .await
+            .expect("blocking")
+    });
+    assert_eq!(blocking, 2);
+}

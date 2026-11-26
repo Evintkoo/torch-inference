@@ -208,3 +208,7 @@ path = "tests/integration/test_pool_startup.rs"
 [[test]]
 name = "request_path"
 path = "tests/unit/request_path.rs"
+
+[[test]]
+name = "build_profile"
+path = "tests/contract/test_build_profile.rs"

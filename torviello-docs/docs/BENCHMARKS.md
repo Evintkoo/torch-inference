@@ -18,6 +18,18 @@ digests, dirty state, environment, command, input shape, batch size, top-k, and
 rate-limit override. Report the median of at least three independent runs and
 retain the spread. A single best-case run is not evidence.
 
+## Profiling
+
+Profile before changing an algorithm or adding concurrency (PERF-01.05). The
+`profiling` build profile is the release profile (LTO, one codegen unit,
+`panic = "unwind"`) with debug info and symbols kept:
+`cargo build --profile profiling --locked --features torchscript` writes
+`target/profiling/torviello-engine`, which `perf`, `samply`, or Instruments
+can attribute to source lines (on macOS run `dsymutil` on the binary first).
+Release builds strip symbols and are not for profiling. Timings from a
+profiling run on a shared or developer host locate a bottleneck; they are not
+benchmark evidence.
+
 ## Reporting
 
 Results are recorded in `torviello-bench/evaluations/reports/<date>-<scope>/`

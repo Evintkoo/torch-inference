@@ -126,6 +126,20 @@ impl InferencePool {
     }
 }
 
+/// Apply `inference_intra_threads` to libtorch once at startup. 0 keeps
+/// libtorch's own default (outputs stay bit-identical to before); a positive
+/// value sets the intra-op thread count every inference thread then uses.
+/// Without the `torchscript` feature there is no libtorch and nothing to set.
+pub fn apply_intra_threads(threads: usize) {
+    #[cfg(feature = "torchscript")]
+    if threads > 0 {
+        // Config validation bounds the value at 1024, so it always fits.
+        tch::set_num_threads(i32::try_from(threads).unwrap_or(i32::MAX));
+    }
+    #[cfg(not(feature = "torchscript"))]
+    let _ = threads;
+}
+
 impl Admission {
     /// Run `work` on a blocking thread and hand the permit back for a later
     /// step of the same request. The permit stays inside the closure while it

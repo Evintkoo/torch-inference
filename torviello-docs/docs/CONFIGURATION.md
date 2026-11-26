@@ -186,6 +186,15 @@ fields `route`, `queue_depth`, `limit`) or growth of the
 startup `pool_config` record (info) states the values in force. A value of 0
 permits is refused at startup with exit status 2.
 
+`inference_intra_threads` (`TORCH_INTRA_THREADS`, default 0) sets libtorch's
+intra-op thread count per inference when it is above 0; 0 keeps libtorch's own
+default so outputs do not change. Raise or lower it only with a runner report:
+the engine applies it once at startup for the whole process, `permits` times
+intra-op threads above the core count oversubscribes the CPU, and a different
+thread count can change the summation order inside libtorch, so outputs are
+only promised bit-identical at 0. The value is bounded at 1024 and is stated in
+the `pool_config` record.
+
 ## WebSocket sessions
 
 `/ws/audio`, `/ws/classify`, and `/ws/detect` speak the versioned
