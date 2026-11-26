@@ -20,3 +20,37 @@ pub const BUDGET_REQUEST_FINISHED: u64 = 0;
 pub const BUDGET_AUTHENTICATE: u64 = 10;
 pub const BUDGET_HEALTH_LIVE: u64 = 359;
 pub const BUDGET_MODELS_AUTHENTICATED: u64 = 521;
+
+/// The same measurement with the `telemetry` feature on (`--all-features`),
+/// where the metrics middleware also clones the request id for the telemetry
+/// record (one allocation per request, on the original code and after the
+/// change alike). Measured once on the original code (df1faf04 sources,
+/// 2026-11-26, three identical rounds); budgets follow the rule above (4 and 9
+/// allocations removed), stated before this measurement in the Task 7 log.
+pub const BASELINE_HEALTH_LIVE_TELEMETRY: (u64, u64) = (364, 27_868);
+pub const BASELINE_MODELS_AUTHENTICATED_TELEMETRY: (u64, u64) = (531, 49_760);
+pub const BUDGET_HEALTH_LIVE_TELEMETRY: u64 = 360;
+pub const BUDGET_MODELS_AUTHENTICATED_TELEMETRY: u64 = 522;
+
+/// `(budget, baseline)` for the health request in this build.
+#[must_use]
+pub fn health_live() -> (u64, (u64, u64)) {
+    if cfg!(feature = "telemetry") {
+        (BUDGET_HEALTH_LIVE_TELEMETRY, BASELINE_HEALTH_LIVE_TELEMETRY)
+    } else {
+        (BUDGET_HEALTH_LIVE, BASELINE_HEALTH_LIVE)
+    }
+}
+
+/// `(budget, baseline)` for the authenticated `/models` request in this build.
+#[must_use]
+pub fn models_authenticated() -> (u64, (u64, u64)) {
+    if cfg!(feature = "telemetry") {
+        (
+            BUDGET_MODELS_AUTHENTICATED_TELEMETRY,
+            BASELINE_MODELS_AUTHENTICATED_TELEMETRY,
+        )
+    } else {
+        (BUDGET_MODELS_AUTHENTICATED, BASELINE_MODELS_AUTHENTICATED)
+    }
+}

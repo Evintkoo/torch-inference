@@ -15,9 +15,7 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Request, StatusCode};
 use jsonwebtoken::{EncodingKey, Header, encode};
 use request_budget::{
-    BASELINE_AUTHENTICATE, BASELINE_HEALTH_LIVE, BASELINE_MODELS_AUTHENTICATED,
-    BASELINE_REQUEST_FINISHED, BUDGET_AUTHENTICATE, BUDGET_HEALTH_LIVE,
-    BUDGET_MODELS_AUTHENTICATED, BUDGET_REQUEST_FINISHED,
+    BASELINE_AUTHENTICATE, BASELINE_REQUEST_FINISHED, BUDGET_AUTHENTICATE, BUDGET_REQUEST_FINISHED,
 };
 use torviello_engine::api::{build_state, router};
 use torviello_engine::auth::{LocalKey, authenticate};
@@ -152,12 +150,8 @@ fn t_req_3_the_cached_key_debug_is_redacted() {
 fn t_req_4_a_health_request_allocates_within_the_budget() {
     let app = engine::app();
     let info = measure_request(&app, || engine::get("/health/live"));
-    within(
-        "GET /health/live",
-        &info,
-        BUDGET_HEALTH_LIVE,
-        BASELINE_HEALTH_LIVE,
-    );
+    let (budget, baseline) = request_budget::health_live();
+    within("GET /health/live", &info, budget, baseline);
 }
 
 /// T-REQ-5: an authenticated `GET /models` (local mode, key cached at startup)
@@ -179,12 +173,8 @@ fn t_req_5_an_authenticated_request_allocates_within_the_budget() {
             .expect("request")
     };
     let info = measure_request(&app, request);
-    within(
-        "GET /models authenticated",
-        &info,
-        BUDGET_MODELS_AUTHENTICATED,
-        BASELINE_MODELS_AUTHENTICATED,
-    );
+    let (budget, baseline) = request_budget::models_authenticated();
+    within("GET /models authenticated", &info, budget, baseline);
 
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
