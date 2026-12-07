@@ -113,3 +113,36 @@ def test_the_write_is_idempotent_and_replaces_its_own_section(tmp_path: Path) ->
     assert text.count("## Lever verdicts") == 1 and "kept text" in text
     saved = json.loads((tmp_path / "lever-verdicts.json").read_text(encoding="utf-8"))
     assert saved["levers"]["engine-mimalloc"]["verdict"] == "KEEP"
+
+
+def test_layout_is_decided_on_either_resnet_cell() -> None:
+    state = campaign.State.empty()
+    for c, factor in ((1, 1.06), (2, 1.00)):
+        put(state, "engine", W2, c, BASE, 10.0)
+        put(state, "engine-layout", W2, c, scaled(factor), 10.0)
+    assert judge(state, "engine-layout")["verdict"] == "KEEP"
+
+
+def test_batch_is_decided_on_c2_only_and_is_labelled_lane_b() -> None:
+    state = campaign.State.empty()
+    for c, factor in ((1, 1.06), (2, 1.00)):
+        put(state, "engine", W2, c, BASE, 10.0)
+        put(state, "engine-batch", W2, c, scaled(factor), 10.0)
+    lever = judge(state, "engine-batch")
+    assert lever["verdict"] == "INCONCLUSIVE" and lever["lane"] == "B"
+    assert any("M7" in u and "UNMEASURED" in u for u in lever["unmeasured"])
+    assert any("S3" in u and "UNMEASURED" in u for u in lever["unmeasured"])
+    text = report.lever_markdown({"thresholds": report_thresholds(state), "base": "engine",
+                                  "levers": {"engine-batch": lever}})  # fmt: skip
+    assert "engine-batch (lane B)" in text and "M7" in text and "UNMEASURED" in text
+
+
+def report_thresholds(state: campaign.State) -> dict:
+    return report.lever_verdicts(state, [W2], [])["thresholds"]
+
+
+def test_batch_keeps_on_c2_and_other_arms_have_no_lane() -> None:
+    assert judge(make(1.06, arm="engine-batch"), "engine-batch")["verdict"] == "KEEP"
+    assert "lane" not in judge(make(1.06, arm="engine-onnx"), "engine-onnx")
+    assert judge(make(1.06, arm="engine-freeze"), "engine-freeze")["verdict"] == "KEEP"
+    assert judge(make(0.95, arm="engine-onnx"), "engine-onnx")["verdict"] == "REVERT"

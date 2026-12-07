@@ -54,6 +54,10 @@ LEVERS = {
     "engine-prep": lambda: Engine(variant="prep"),
     "engine-mimalloc": lambda: Engine(variant="mimalloc"),
     "engine-omp": lambda: Engine(variant="omp"),
+    "engine-layout": lambda: Engine(variant="layout"),
+    "engine-batch": lambda: Engine(variant="batch"),  # lane B
+    "engine-freeze": lambda: Engine(variant="freeze"),
+    "engine-onnx": lambda: Engine(variant="onnx"),
 }
 RIVALS = ["fastapi-torch", "fastapi-ort", "litserve", "bentoml", "torchserve"]
 GOLDEN = TorchRuntime(1)
@@ -162,6 +166,10 @@ TUNE_ATTEMPTS = 10
 LEVER_WORKLOADS = ["w2-classify-resnet18", "w4-detect", "w5-stt", "w6-tts"]
 
 
+def default_arms() -> list[str]:
+    return list(LEVERS)
+
+
 def cmd_lever_campaign(args: argparse.Namespace) -> None:
     """Unattended: wait for a quiet host, build, tune, campaign (burn-in + runs), lever verdicts.
 
@@ -178,11 +186,10 @@ def cmd_lever_campaign(args: argparse.Namespace) -> None:
 
     try:
         quiet(limits)
-        if "engine-mimalloc" in arms:
-            binary, message = levers.build_mimalloc()
+        kept, messages = levers.prepare_arms(list(arms))
+        for message in messages:
             emit(message, flush=True)
-            if binary is None:
-                del arms["engine-mimalloc"]
+        arms = {cid: factory for cid, factory in arms.items() if cid in kept}
         factories = {
             "engine": FACTORIES["engine"],
             **arms,
@@ -214,7 +221,12 @@ def cmd_lever_campaign(args: argparse.Namespace) -> None:
     result = report.lever_verdicts(state, args.workloads, list(arms))
     report.write_lever_report(out, result)
     emit(
-        json.dumps({arm: v["verdict"] for arm, v in result["levers"].items()}),
+        json.dumps(
+            {
+                f"{arm} (lane {v['lane']})" if "lane" in v else arm: v["verdict"]
+                for arm, v in result["levers"].items()
+            }
+        ),
         flush=True,
     )
 
@@ -322,7 +334,7 @@ def main(argv: list[str] | None = None) -> None:
         if name == "lever-campaign":
             run.set_defaults(workloads=LEVER_WORKLOADS)
             run.add_argument("--max-wait-hours", type=float, default=24.0, dest="max_wait_hours")
-            run.add_argument("--arms", nargs="+", choices=list(LEVERS), default=list(LEVERS))
+            run.add_argument("--arms", nargs="+", choices=list(LEVERS), default=default_arms())
     args = parser.parse_args(argv)
     args.fn(args)
 

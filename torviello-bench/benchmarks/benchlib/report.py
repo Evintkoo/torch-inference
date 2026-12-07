@@ -217,7 +217,23 @@ T_P99 = 1.03  # p99 must not be worse than this multiple of the plain engine
 T_REGRESS = 0.97
 RESNET = "w2-classify-resnet18"
 # arm -> cells that decide KEEP (None: any cell); other cells only get the regression rule
-KEEP_CELLS = {"engine-prep": ((RESNET, 2),), "engine-omp": ((RESNET, 1), (RESNET, 2))}
+BOTH = ((RESNET, 1), (RESNET, 2))
+KEEP_CELLS = {
+    "engine-prep": ((RESNET, 2),),
+    "engine-omp": BOTH,
+    "engine-layout": BOTH,
+    "engine-freeze": BOTH,
+    "engine-onnx": BOTH,
+    "engine-batch": ((RESNET, 2),),  # lane B, decided on c=2 like engine-prep
+}
+LANE = {"engine-batch": "B"}
+# Plan lines the protocol (c=1,2 only) cannot measure; reported as such, never invented.
+UNMEASURED = {
+    "engine-batch": (
+        "M7 (L6 c=8 >= 1.20x the engine c=8 median): UNMEASURED, the protocol has c=1,2 only",
+        "S3 (L6 c=8 >= 1.50x, c=32 >= 1.60x): UNMEASURED, the protocol has c=1,2 only",
+    )
+}
 # absolute minimum pass lines (M1-M3) and stretch lines (S1) of lever L8: (id, cell, metric, bound)
 MINIMUM = {
     "engine-prep": (
@@ -317,6 +333,8 @@ def lever_verdicts(
             verdict = "KEEP"
         levers[arm] = {
             "verdict": verdict, "reasons": reasons, "cells": cells,
+            **({"lane": LANE[arm]} if arm in LANE else {}),
+            **({"unmeasured": list(UNMEASURED[arm])} if arm in UNMEASURED else {}),
             "minimum_lines": minimum,
             "stretch_lines": [
                 {**s, "status": "ACHIEVED" if s.pop("achieved") else "NOT ACHIEVED"}
@@ -342,7 +360,8 @@ def lever_markdown(result: dict[str, Any]) -> str:
         "or p99 above the limit is REVERT. Parity failure is REJECTED whatever the speed.", "",
     ]  # fmt: skip
     for arm, lever in result["levers"].items():
-        lines += [f"### {arm}: {lever['verdict']}", ""]
+        lane = f" (lane {lever['lane']})" if "lane" in lever else ""
+        lines += [f"### {arm}{lane}: {lever['verdict']}", ""]
         lines += [f"- {reason}" for reason in lever["reasons"]]
         lines += ["", "| cell | ratio | p | p99 ratio | arm rps | engine rps | label |",
                   "|---|---|---|---|---|---|---|"]  # fmt: skip
@@ -360,6 +379,8 @@ def lever_markdown(result: dict[str, Any]) -> str:
                     f"{m['measured']}: {m['status'] if flag else 'PASS' if m['passed'] else 'FAIL'}"
                     for m in lever[key]
                 ]
+        if lever.get("unmeasured"):
+            lines += ["", "Not measured:", "", *[f"- {u}" for u in lever["unmeasured"]]]
         lines.append("")
     return "\n".join(lines)
 

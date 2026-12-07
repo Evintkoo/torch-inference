@@ -17,7 +17,7 @@ from benchlib.contenders.base import (
     terminate,
     wait_live,
 )
-from benchlib.paths import DEFAULT_BINARY, DEFAULT_CONFIG, REPO_ROOT
+from benchlib.paths import DEFAULT_CONFIG, REPO_ROOT
 
 BENCH_SECRET = "bench-secret-0123456789-abcdefghijklmnop"  # noqa: S105 (loopback benchmark only)
 
@@ -39,10 +39,9 @@ class Engine:
     def __init__(
         self, binary: Path | None = None, auth: bool = False, variant: str | None = None
     ) -> None:
-        """`variant` is a lever arm (`prep`, `mimalloc`): the same engine row plus one flag."""
+        """`variant` is a lever arm (`levers.REQUIRED_ENV`): the same engine row plus one flag."""
         self.variant = variant
-        default = levers.MIMALLOC_BINARY if variant == "mimalloc" else REPO_ROOT / DEFAULT_BINARY
-        self.binary = binary or default
+        self.binary = binary or levers.arm_binary(variant)
         self.auth = auth
         self.sheds_when_full = (
             False  # waits up to QUEUE_WAIT_MS for a permit, like the rivals queue
@@ -67,7 +66,7 @@ class Engine:
     def start(self, workdir: Path, config: Config, models: list[str]) -> Handle:
         check_budget(config)
         port = free_port()
-        model_root, registry_path = engine_assets.build(workdir)
+        model_root, registry_path = engine_assets.build(workdir, onnx=self.variant == "onnx")
         env = {
             "TORCH_CONFIG": str(REPO_ROOT / DEFAULT_CONFIG),
             "TORCH_PORT": str(port),
