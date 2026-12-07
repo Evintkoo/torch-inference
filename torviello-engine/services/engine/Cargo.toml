@@ -265,3 +265,8 @@ required-features = ["onnx", "torchscript"]
 [[test]]
 name = "onnx_default_off"
 path = "tests/unit/onnx_default_off.rs"
+
+[[test]]
+name = "asset_variants"
+path = "tests/integration/test_asset_variants.rs"
+required-features = ["torchscript"]

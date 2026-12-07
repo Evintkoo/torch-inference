@@ -6,16 +6,19 @@ use std::time::Duration;
 
 use serde::Serialize;
 
+use crate::asset::variant::ModelVariant;
 use crate::asset::{AssetStore, digest_file};
 use crate::config::Config;
 use crate::error::{AppError, AppResult};
 use crate::model::{ModelRecord, ModelRegistry};
 use device::DeviceDecision;
+use layout::InputLayout;
 use plan::log_decision;
 pub use plan::{log_refusal, plan_device};
 
 pub mod batch;
 pub mod device;
+pub mod layout;
 mod loader;
 #[cfg(feature = "onnx")]
 mod onnx;
@@ -25,8 +28,12 @@ pub mod pool;
 pub mod prepare;
 pub mod probe;
 mod reference;
+mod state;
 #[cfg(feature = "torchscript")]
 mod torchscript;
+mod variant;
+
+pub use state::LoadState;
 
 /// Reference adapter format. It is a small linear classifier, not `TorchScript`.
 pub const REFERENCE_FORMAT: &str = "torviello-tensor-v1";
@@ -43,31 +50,6 @@ pub const TASK_SYNTHESIS: &str = "tts";
 const MAX_INPUT_DIM: usize = 4_096;
 const MAX_CLASSES: usize = 1_024;
 const DRAIN_POLL_MS: u64 = 10;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum LoadState {
-    Unloaded,
-    Queued,
-    Loading,
-    Ready,
-    Draining,
-    Failed,
-}
-
-impl LoadState {
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Unloaded => "unloaded",
-            Self::Queued => "queued",
-            Self::Loading => "loading",
-            Self::Ready => "ready",
-            Self::Draining => "draining",
-            Self::Failed => "failed",
-        }
-    }
-}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ModelSlot {
@@ -138,6 +120,11 @@ pub trait Runtime: Send + Sync {
     }
 
     fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput>;
+
+    /// Memory order the classifier's image input must be written in.
+    fn input_layout(&self) -> InputLayout {
+        InputLayout::Nchw
+    }
 }
 
 struct SlotInner {
@@ -256,6 +243,11 @@ impl ModelGuard {
     pub fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput> {
         self.runtime.infer(input)
     }
+
+    #[must_use]
+    pub fn input_layout(&self) -> InputLayout {
+        self.runtime.input_layout()
+    }
 }
 
 impl Drop for ModelGuard {
@@ -273,6 +265,8 @@ pub struct ModelManager {
     drain_timeout: Duration,
     decision: DeviceDecision,
     intra_threads: usize,
+    variant: ModelVariant,
+    layout: InputLayout,
 }
 
 impl ModelManager {
@@ -308,6 +302,8 @@ impl ModelManager {
             drain_timeout: Duration::from_millis(config.download_timeout_ms),
             decision,
             intra_threads: config.inference_intra_threads,
+            variant: config.model_variant,
+            layout: config.inference_input_layout,
         })
     }
 
@@ -371,13 +367,14 @@ impl ModelManager {
             slot.fail("model.capacity_exceeded");
             return Err(AppError::CapacityExceeded);
         }
-        let (path, manifest) = match self.assets.ready_asset(model_id) {
-            Ok(asset) => asset,
-            Err(error) => {
-                slot.fail(error.code());
-                return Err(error);
-            }
-        };
+        let (path, manifest, served) =
+            match self.assets.ready_variant(model_id, self.variant.as_str()) {
+                Ok(asset) => asset,
+                Err(error) => {
+                    slot.fail(error.code());
+                    return Err(error);
+                }
+            };
         let record = self
             .registry
             .find(model_id)
@@ -390,13 +387,18 @@ impl ModelManager {
         }
         let max_bytes = self.assets.max_bytes();
         let decision = self.decision.clone();
-        let intra_threads = self.intra_threads;
+        let (intra_threads, layout, variant) =
+            (self.intra_threads, self.layout, self.variant.as_str());
         let loaded = tokio::task::spawn_blocking(move || -> AppResult<Arc<dyn Runtime>> {
             let (digest, _) = digest_file(&path)?;
-            if digest != manifest.digest {
-                return Err(AppError::DigestMismatch);
-            }
-            loader::load_runtime(&record, &path, max_bytes, &decision, intra_threads)
+            variant::verify(&record.id, variant, &served, &digest, &manifest.digest)?;
+            loader::load_runtime(
+                &record,
+                &path,
+                max_bytes,
+                &decision,
+                (intra_threads, layout),
+            )
         })
         .await
         .map_err(|_| AppError::Internal)?;

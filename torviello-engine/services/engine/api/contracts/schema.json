@@ -100,6 +100,14 @@
       "minimum": 1,
       "maximum": 4096
     },
+    "model_variant": {
+      "type": "string",
+      "enum": ["plain", "frozen", "channels_last", "fused"]
+    },
+    "inference_input_layout": {
+      "type": "string",
+      "enum": ["nchw", "channels_last"]
+    },
     "inference_intra_threads": {
       "type": "integer",
       "minimum": 0,

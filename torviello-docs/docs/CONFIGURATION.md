@@ -218,6 +218,40 @@ before enabling it. Events: `stage_config` (info, once at startup),
 `batch_size` histogram counts rows per forward. A rising `batch_shed` means
 raising `inference_batch_queue`.
 
+## Asset variants and input layout (opt-in)
+
+Both are off by default (ticket 0065, C1 and C6) and neither claims a speedup:
+the paired spike found no variant 1.05x faster than the shipped channels-last
+asset and the input layout saves under 1 percent of a ResNet-18 request, so
+they exist to be measured, not because they are known to help.
+
+`model_variant` (`TORCH_MODEL_VARIANT`, `plain`, `frozen`, `channels_last` or
+`fused`, default `plain`) picks which sibling asset file of a model to run.
+`plain` is `asset.bin` and is exactly today's behaviour, with no new log
+record. Any other value reads the model's `manifest.json`, which may list
+`"variants": {"frozen": {"file": "asset.frozen.bin", "digest": "sha256:...",
+"size_bytes": N}}`; the file must sit next to `asset.bin`. A model that lists no
+such variant serves `plain`, so one setting is safe for every model. Any other
+value than the four names is refused at startup with exit status 2
+(`config_rejected`). The digest of the file about to run is checked at load, as
+for `asset.bin`: a mismatch is refused with `model.digest_mismatch`, logs
+`asset_digest_mismatch` (warn: `model_id`, `variant`) and logs no selection. A
+load that passes logs `asset_variant_selected` (info: `model_id`, `variant`
+actually served, `requested`, `digest` the first 12 hex characters), so a wrong
+or missing variant (`variant` `plain` while `requested` is something else) is
+visible from that record alone. The bench tool writes the files and their
+digests: `python -m benchlib.variants` (every variant must match the plain model
+within a relative 5e-5 before its file is written), and every torch contender in
+the competitive benchmark serves the same file through `BENCH_MODEL_VARIANT`.
+
+`inference_input_layout` (`TORCH_INPUT_LAYOUT`, `nchw` or `channels_last`,
+default `nchw`) sets the memory order `/classify` writes the normalized tensor
+in. `channels_last` writes `[batch, height, width, channels]` and hands libtorch
+a permuted view of logical shape `[batch, channels, height, width]`, so a model
+with channels-last weights skips a transposing copy; no `unsafe` is needed. It
+applies to `TorchScript` classifiers only. Scores agree with the default within
+a relative 5e-5, and `nchw` is the original code path, bit for bit.
+
 ## ONNX Runtime backend (opt-in)
 
 Off by default (ticket 0065, L2). Build with `--features onnx` and register a

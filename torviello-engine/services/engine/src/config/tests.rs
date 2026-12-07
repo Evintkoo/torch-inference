@@ -27,6 +27,8 @@ fn valid_config() -> Config {
         inference_batch_max: 1,
         inference_batch_wait_us: 0,
         inference_batch_queue: 4,
+        model_variant: crate::asset::variant::ModelVariant::Plain,
+        inference_input_layout: crate::runtime::layout::InputLayout::Nchw,
         inference_intra_threads: 0,
         inference_adaptive_threads: false,
         model_registry: "registry.toml".to_owned(),
@@ -72,6 +74,8 @@ fn rejects_empty_limits() {
         inference_batch_max: 1,
         inference_batch_wait_us: 0,
         inference_batch_queue: 4,
+        model_variant: crate::asset::variant::ModelVariant::Plain,
+        inference_input_layout: crate::runtime::layout::InputLayout::Nchw,
         inference_intra_threads: 0,
         inference_adaptive_threads: false,
         model_registry: String::new(),
@@ -425,4 +429,45 @@ fn environment_value_parsers_accept_and_reject_present_values() {
         ])
     );
     assert!(super::envvars::parse_allowlist(" , ").is_err());
+}
+
+#[test]
+fn model_variant_and_input_layout_default_off() {
+    use crate::asset::variant::ModelVariant;
+    use crate::runtime::layout::InputLayout;
+    let config = Config::assemble(FileConfig::default()).expect("defaults");
+    assert_eq!(config.model_variant, ModelVariant::Plain);
+    assert_eq!(config.inference_input_layout, InputLayout::Nchw);
+}
+
+#[test]
+fn model_variant_parses_its_four_names_only() {
+    use crate::asset::variant::ModelVariant;
+    for (name, variant) in [
+        ("plain", ModelVariant::Plain),
+        ("frozen", ModelVariant::Frozen),
+        ("channels_last", ModelVariant::ChannelsLast),
+        ("fused", ModelVariant::Fused),
+    ] {
+        assert_eq!(name.parse(), Ok(variant));
+        assert_eq!(variant.as_str(), name);
+    }
+    for bad in ["", "Plain", "turbo", "frozen ", "channels-last"] {
+        assert!(bad.parse::<ModelVariant>().is_err(), "{bad:?}");
+    }
+    assert!(
+        env_parse::<ModelVariant>("TORCH_NO_SUCH_VARIABLE")
+            .expect("absent")
+            .is_none()
+    );
+}
+
+#[test]
+fn input_layout_parses_its_two_names_only() {
+    use crate::runtime::layout::InputLayout;
+    assert_eq!("nchw".parse(), Ok(InputLayout::Nchw));
+    assert_eq!("channels_last".parse(), Ok(InputLayout::ChannelsLast));
+    for bad in ["", "nhwc", "NCHW", "channels-last"] {
+        assert!(bad.parse::<InputLayout>().is_err(), "{bad:?}");
+    }
 }

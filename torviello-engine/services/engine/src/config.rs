@@ -4,14 +4,18 @@ use std::path::Path;
 
 use serde::Deserialize;
 
+use crate::asset::variant::ModelVariant;
 use crate::error::{AppError, AppResult};
 use crate::runtime::device::FallbackPolicy;
+use crate::runtime::layout::InputLayout;
 
 mod access;
 mod envvars;
+mod schema;
 
 pub use access::{Accelerators, AccessControl, AuthMode};
 use envvars::{default_allowlist, default_permits, env_allowlist, env_bool, env_parse};
+use schema::validate_against_schema;
 
 /// Hard ceilings for the inference pool settings.
 const MAX_INFERENCE_PERMITS: usize = 1_024;
@@ -53,6 +57,10 @@ pub struct Config {
     /// Share `inference_intra_threads` among the requests in flight instead of giving each
     /// the full count: alone it gets all of them, beside others its even share.
     pub inference_adaptive_threads: bool,
+    /// Which sibling asset file of a model to serve: `plain` is `asset.bin`.
+    pub model_variant: ModelVariant,
+    /// Memory order classify writes its input tensor in.
+    pub inference_input_layout: InputLayout,
     pub model_registry: String,
     pub database_url: String,
     pub model_root: String,
@@ -98,6 +106,8 @@ struct FileConfig {
     inference_batch_queue: Option<usize>,
     inference_intra_threads: Option<usize>,
     inference_adaptive_threads: Option<bool>,
+    model_variant: Option<ModelVariant>,
+    inference_input_layout: Option<InputLayout>,
     timeout_ms: Option<u64>,
     shutdown_timeout_ms: Option<u64>,
     retention_max_age_days: Option<u64>,
@@ -210,6 +220,12 @@ impl Config {
         let inference_adaptive_threads = env_bool("TORCH_ADAPTIVE_THREADS")?
             .or(file.inference_adaptive_threads)
             .unwrap_or(false);
+        let model_variant = env_parse("TORCH_MODEL_VARIANT")?
+            .or(file.model_variant)
+            .unwrap_or_default();
+        let inference_input_layout = env_parse("TORCH_INPUT_LAYOUT")?
+            .or(file.inference_input_layout)
+            .unwrap_or_default();
         let timeout_ms = env_parse("INFERENCE_TIMEOUT_MS")?
             .or(file.timeout_ms)
             .unwrap_or(30_000);
@@ -296,6 +312,8 @@ impl Config {
             inference_batch_queue,
             inference_intra_threads,
             inference_adaptive_threads,
+            model_variant,
+            inference_input_layout,
             model_registry,
             database_url,
             model_root,
@@ -443,37 +461,6 @@ fn secure_url(value: &str) -> bool {
 
 fn is_loopback_host(host: &str) -> bool {
     matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]")
-}
-
-fn validate_against_schema(text: &str, path: &Path) -> AppResult<()> {
-    let raw: toml::Value = toml::from_str(text).map_err(|_| AppError::InvalidInput)?;
-    let schema_ref = raw
-        .get("schema")
-        .and_then(toml::Value::as_str)
-        .ok_or(AppError::InvalidInput)?;
-    // Walk the ancestors of the canonical config path: a relative spelling
-    // such as `../../config/default.toml` has ancestors that never reach the
-    // directory the schema path is relative to.
-    let config_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let schema_path = std::iter::once(Path::new(schema_ref).to_path_buf())
-        .chain(
-            config_path
-                .ancestors()
-                .skip(1)
-                .map(|ancestor| ancestor.join(schema_ref)),
-        )
-        .find(|candidate| candidate.exists())
-        .ok_or(AppError::InvalidInput)?;
-    let schema_text = std::fs::read_to_string(&schema_path).map_err(|_| AppError::InvalidInput)?;
-    let schema: serde_json::Value =
-        serde_json::from_str(&schema_text).map_err(|_| AppError::InvalidInput)?;
-    let instance = serde_json::to_value(&raw).map_err(|_| AppError::InvalidInput)?;
-    let validator = jsonschema::validator_for(&schema).map_err(|_| AppError::InvalidInput)?;
-    if validator.is_valid(&instance) {
-        Ok(())
-    } else {
-        Err(AppError::InvalidInput)
-    }
 }
 
 pub fn reload_config() -> AppResult<Config> {

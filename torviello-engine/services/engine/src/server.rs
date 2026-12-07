@@ -103,6 +103,8 @@ mod tests {
             inference_batch_max: 1,
             inference_batch_wait_us: 0,
             inference_batch_queue: 4,
+            model_variant: crate::asset::variant::ModelVariant::Plain,
+            inference_input_layout: crate::runtime::layout::InputLayout::Nchw,
             inference_intra_threads: 0,
             inference_adaptive_threads: false,
             model_registry: concat!(

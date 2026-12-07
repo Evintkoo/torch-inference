@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Torviello.
 //! Confined, digest-verified model asset store for ENG-005.
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
@@ -10,6 +11,9 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{AppError, AppResult};
 use crate::model::validate_model_id;
+
+pub mod variant;
+pub use variant::VariantAsset;
 
 pub const STAGING_DIR: &str = ".staging";
 pub const ASSET_FILE: &str = "asset.bin";
@@ -23,6 +27,9 @@ pub struct Manifest {
     pub digest: String,
     pub size_bytes: u64,
     pub activated_at: u64,
+    /// Sibling asset files of the same model, by variant name (ticket 0065, C1).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub variants: BTreeMap<String, VariantAsset>,
 }
 
 #[derive(Debug, Clone)]
@@ -176,6 +183,7 @@ impl AssetStore {
             digest,
             size_bytes,
             activated_at: unix_seconds(),
+            variants: BTreeMap::new(),
         };
         let manifest_tmp = directory.join("manifest.json.tmp");
         let payload = serde_json::to_vec(&manifest).map_err(|_| AppError::Internal)?;

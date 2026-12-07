@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::device::DeviceDecision;
+use super::layout::InputLayout;
 use super::{
     AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, Runtime, TASK_CLASSIFICATION,
     TASK_DETECTION, TASK_SYNTHESIS, TASK_TENSOR, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT,
@@ -17,6 +18,7 @@ pub(super) fn load(
     path: &Path,
     max_bytes: u64,
     decision: &DeviceDecision,
+    layout: InputLayout,
 ) -> AppResult<Arc<dyn Runtime>> {
     let spec = ImageSpec {
         channels: record.input_channels,
@@ -37,14 +39,10 @@ pub(super) fn load(
         },
         _ => return Err(AppError::BackendUnavailable),
     };
-    Ok(Arc::new(TorchScriptModel::load(
-        path,
-        record.labels.clone(),
-        spec,
-        head,
-        max_bytes,
-        decision,
-    )?))
+    Ok(Arc::new(
+        TorchScriptModel::load(path, record.labels.clone(), spec, head, max_bytes, decision)?
+            .with_layout(layout),
+    ))
 }
 
 /// What the traced module returns. A classifier yields `[batch, classes]` logits
@@ -74,6 +72,8 @@ pub(super) struct TorchScriptModel {
     labels: Vec<String>,
     image_spec: ImageSpec,
     device: tch::Device,
+    /// Memory order of a classifier's image input; `Nchw` for every other head.
+    layout: InputLayout,
 }
 
 fn tch_device(decision: &DeviceDecision) -> tch::Device {
@@ -132,7 +132,16 @@ impl TorchScriptModel {
             labels,
             image_spec,
             device,
+            layout: InputLayout::Nchw,
         })
+    }
+
+    /// Only a classifier reads its image input in another layout.
+    fn with_layout(mut self, layout: InputLayout) -> Self {
+        if self.head == Head::Classifier {
+            self.layout = layout;
+        }
+        self
     }
 }
 
@@ -190,6 +199,10 @@ impl Runtime for TorchScriptModel {
         }
     }
 
+    fn input_layout(&self) -> InputLayout {
+        self.layout
+    }
+
     fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput> {
         let expected = input.shape.iter().try_fold(1_i64, |total, value| {
             total.checked_mul(*value).ok_or(AppError::InvalidInput)
@@ -219,9 +232,7 @@ impl Runtime for TorchScriptModel {
         {
             return Err(AppError::InvalidInput);
         }
-        let tensor = tch::Tensor::from_slice(input.data)
-            .reshape(input.shape)
-            .to_device(self.device);
+        let tensor = self.input_tensor(&input).to_device(self.device);
         let output =
             tch::no_grad(|| self.module.forward_ts(&[tensor])).map_err(|_| AppError::Internal)?;
         let shape = output.size();
@@ -246,6 +257,19 @@ impl Runtime for TorchScriptModel {
 }
 
 impl TorchScriptModel {
+    /// The input as a tensor of logical shape `input.shape`. In channels-last
+    /// layout the data is `[n, h, w, c]` in memory: view it that way, then
+    /// permute (a view, no copy) to the logical `[n, c, h, w]`.
+    fn input_tensor(&self, input: &TensorInput<'_>) -> tch::Tensor {
+        let flat = tch::Tensor::from_slice(input.data);
+        match (self.layout, input.shape) {
+            (InputLayout::ChannelsLast, &[n, c, h, w]) => {
+                flat.reshape([n, h, w, c]).permute([0, 3, 1, 2])
+            }
+            _ => flat.reshape(input.shape),
+        }
+    }
+
     /// Validate the traced output shape against the head and return
     /// (rows, columns) of the flattened data.
     fn output_dims(&self, shape: &[i64]) -> AppResult<(usize, usize)> {
