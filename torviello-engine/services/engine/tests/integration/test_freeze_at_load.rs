@@ -118,8 +118,9 @@ mod with_shim {
             .expect("dir")
             .map(|e| e.expect("entry").path())
             .filter(|p| {
-                p.file_name()
-                    .is_some_and(|n| n.to_string_lossy().contains(".freeze-"))
+                p.file_name().is_some_and(|n| {
+                    n.to_string_lossy().contains(".freeze-") && n.to_string_lossy().ends_with(".pt")
+                })
             })
             .collect()
     }
@@ -204,27 +205,142 @@ mod with_shim {
         let _ = std::fs::remove_dir_all(&plain_root);
     }
 
-    /// A model directory that cannot be written still loads: the cache goes to the temp dir.
+    fn failed() -> usize {
+        lines()
+            .0
+            .lock()
+            .expect("lines")
+            .iter()
+            .filter(|line| line.contains("\"event\":\"freeze_failed\""))
+            .count()
+    }
+
+    fn temp_freezes() -> std::collections::BTreeSet<String> {
+        std::fs::read_dir(std::env::temp_dir())
+            .expect("temp")
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|name| name.contains(".asset.freeze-"))
+            .collect()
+    }
+
+    /// Freeze once, then forget the cache so a test can plant things at its paths.
+    async fn learn_cache(root: &Path) -> PathBuf {
+        load(root, true).await;
+        let cached = cache_files(root).remove(0);
+        let mut side = cached.clone().into_os_string();
+        side.push(".sha256");
+        std::fs::remove_file(&cached).expect("rm");
+        let _ = std::fs::remove_file(&side);
+        cached
+    }
+
+    fn model_path(root: &Path) -> PathBuf {
+        let entries = std::fs::read_dir(root.join(MODEL)).expect("dir");
+        entries
+            .map(|e| e.expect("entry").path())
+            .find(|p| p.file_name().is_some_and(|n| n == "asset.bin"))
+            .expect("asset")
+    }
+
+    /// T-FRZ-SEC-1: a model directory that cannot be written refuses the load and
+    /// never touches the shared temp dir.
     #[tokio::test]
-    async fn a_read_only_model_directory_caches_in_the_temp_dir() {
+    async fn a_read_only_model_directory_refuses_and_never_uses_the_temp_dir() {
         use std::os::unix::fs::PermissionsExt;
         let _turn = ONE_AT_A_TIME.lock().await;
         let root = model_root("readonly");
         let dir = root.join(MODEL);
         std::fs::set_permissions(&dir, PermissionsExt::from_mode(0o555)).expect("chmod");
-        let before = events("asset_variant_selected");
-        let state = load(&root, true).await;
+        let (selected, failures, temp) =
+            (events("asset_variant_selected"), failed(), temp_freezes());
+        lines();
+        let mut config = engine_config::config();
+        config.model_root = root.display().to_string();
+        config.freeze_at_load = true;
+        let state = build_state(config).expect("state");
+        let loaded = state.models.load(MODEL).await;
         std::fs::set_permissions(&dir, PermissionsExt::from_mode(0o755)).expect("chmod");
-        assert_eq!(
-            events("asset_variant_selected"),
-            before + 1,
-            "frozen copy served"
-        );
-        assert!(
-            cache_files(&root).is_empty(),
-            "nothing written beside the asset"
-        );
-        assert_eq!(forward(&state).len(), 5);
+        assert!(loaded.is_err(), "load refused");
+        assert_eq!(failed(), failures + 1);
+        assert_eq!(events("asset_variant_selected"), selected);
+        assert_eq!(temp_freezes(), temp, "nothing written to the temp dir");
+        assert!(cache_files(&root).is_empty());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// T-FRZ-SEC-2: a symlink planted at the cache path is refused and never loaded.
+    #[tokio::test]
+    async fn a_symlink_at_the_cache_path_is_refused() {
+        let _turn = ONE_AT_A_TIME.lock().await;
+        let root = model_root("symlink");
+        let cached = learn_cache(&root).await;
+        let decoy = root.join("decoy.pt");
+        std::fs::copy(model_path(&root), &decoy).expect("decoy");
+        let before = std::fs::read(&decoy).expect("read");
+        std::os::unix::fs::symlink(&decoy, &cached).expect("symlink");
+        let failures = failed();
+        lines();
+        let mut config = engine_config::config();
+        config.model_root = root.display().to_string();
+        config.freeze_at_load = true;
+        let state = build_state(config).expect("state");
+        assert!(state.models.load(MODEL).await.is_err(), "refused");
+        assert_eq!(failed(), failures + 1);
+        assert!(
+            std::fs::symlink_metadata(&cached)
+                .expect("meta")
+                .is_symlink()
+        );
+        assert_eq!(std::fs::read(&decoy).expect("read"), before);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// T-FRZ-SEC-3: a symlink at the old predictable partial name is never followed;
+    /// partial names are random, so the load succeeds and the victim is untouched.
+    #[tokio::test]
+    async fn a_planted_partial_path_is_not_followed() {
+        let _turn = ONE_AT_A_TIME.lock().await;
+        let root = model_root("partial");
+        let cached = learn_cache(&root).await;
+        let victim = root.join("victim.txt");
+        std::fs::write(&victim, b"victim").expect("victim");
+        let planted = cached.with_extension(format!("tmp{}", std::process::id()));
+        std::os::unix::fs::symlink(&victim, &planted).expect("symlink");
+        let state = load(&root, true).await;
+        assert_eq!(std::fs::read(&victim).expect("read"), b"victim");
+        assert_eq!(forward(&state).len(), 5);
+        assert!(cached.is_file());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// T-FRZ-SEC-4: a cached file that no longer matches its sidecar, or has none,
+    /// is refrozen and serves the plain answers.
+    #[tokio::test]
+    async fn a_tampered_or_unrecorded_cache_is_refrozen() {
+        let _turn = ONE_AT_A_TIME.lock().await;
+        let root = model_root("tamper");
+        let plain_root = model_root("tamper-plain");
+        let plain = forward(&load(&plain_root, false).await);
+        let first = load(&root, true).await;
+        assert_eq!(forward(&first).len(), plain.len());
+        let cached = cache_files(&root).remove(0);
+        let mut side = cached.clone().into_os_string();
+        side.push(".sha256");
+        let side = PathBuf::from(side);
+        let good = std::fs::read(&cached).expect("read");
+        std::fs::write(&cached, b"not a torchscript module").expect("tamper");
+        let again = forward(&load(&root, true).await);
+        assert_eq!(std::fs::read(&cached).expect("read").len(), good.len());
+        for (x, y) in plain.iter().zip(&again) {
+            assert!((x - y).abs() <= 5e-5 * x.abs().max(1e-6), "{x} vs {y}");
+        }
+        std::fs::write(&cached, b"not a torchscript module").expect("tamper");
+        std::fs::remove_file(&side).expect("rm sidecar");
+        let missing = forward(&load(&root, true).await);
+        assert!(side.is_file(), "sidecar rewritten");
+        assert_eq!(std::fs::read(&cached).expect("read").len(), good.len());
+        assert_eq!(missing, again);
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&plain_root);
     }
 }

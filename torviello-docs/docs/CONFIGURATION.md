@@ -260,9 +260,14 @@ channels-last asset. `freeze_at_load` (`TORCH_FREEZE_AT_LOAD`, default `false`)
 makes the loader freeze each plain `TorchScript` asset once through libtorch
 (`torch::jit::freeze_module` then `optimize_for_inference`) and serve the
 result. The frozen copy is written beside the asset as
-`<model_id>.asset.freeze-<digest12>.pt` (in the temp directory when the model
-directory is read-only), named after the verified source digest so a changed
-asset is never served from a stale freeze, and reused on the next load. The
+`<model_id>.asset.freeze-<digest12>.pt`, named after the verified source digest
+so a changed asset is never served from a stale freeze, with a
+`<name>.sha256` sidecar holding the digest of the frozen file. It is written
+through an exclusive-create partial file with a random name, and a symlink or a
+file owned by another user at the cache path is refused. The next load reuses
+the copy only when its digest equals the sidecar; a mismatch or a missing
+sidecar refreezes. There is no fallback directory: when the model directory
+is not writable and no valid cache is there, the load is refused. The
 load logs `asset_variant_selected` (info: `variant` `freeze_at_load`); a freeze
 that fails logs `freeze_failed` (warn: `model_id` only) and refuses the load.
 The call needs the separate `torviello-freeze-shim` crate, built with

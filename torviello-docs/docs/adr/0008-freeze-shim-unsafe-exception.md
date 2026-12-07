@@ -31,6 +31,13 @@ requirement FR-C4.
   and the config flag `freeze_at_load` (default false). Flag on without the
   feature is refused at startup with exit status 2. The main crate and every
   other crate keep `unsafe_code = "forbid"` and contain no `unsafe` token.
+- The frozen copy lives only beside the asset (never in a shared temp dir). It is
+  written to an exclusive-create, randomly named partial file, and refused when the
+  cache path is a symlink or foreign-owned. A `.sha256` sidecar is verified before
+  every reuse. A read-only model directory with no valid cache refuses the load
+  (`freeze_failed`). The owner check compares with the source asset's owner, and
+  a writer who owns the model directory can still swap files between the check and
+  the load; that directory is the trust boundary.
 - Enforcement: the enforcer control CQ-03 (`code-quality/tests/test_03_*.py`
   and its generator) now fails for the keyword in any Rust file other than the
   one allow-listed path, and for any use in that file without its own SAFETY
