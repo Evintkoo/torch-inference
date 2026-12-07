@@ -10,7 +10,7 @@ use crate::observability::correlation_id;
 
 pub type AppResult<T> = Result<T, AppError>;
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, thiserror::Error)]
 pub enum AppError {
     #[error("invalid input")]
     InvalidInput,

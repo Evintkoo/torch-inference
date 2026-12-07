@@ -32,6 +32,9 @@ max_batch_size = 8
 max_queue_depth = 32
 # inference_permits = 8      # concurrent inferences; default is the logical core count
 # inference_prepare_slots = 0  # classify decode slots outside the permit; 0 = off, at most 4 x inference_permits
+# inference_batch_max = 1      # classify rows per batched forward; 1 = off, at most 64; needs inference_prepare_slots > 0
+# inference_batch_wait_us = 0  # microseconds a request may wait for company; 0 never waits, at most 50000
+# inference_batch_queue = 8    # requests that may queue for a batch; default inference_batch_max x inference_permits
 # inference_intra_threads = 0  # libtorch threads per inference; 0 keeps libtorch's default
 timeout_ms = 30000
 shutdown_timeout_ms = 15000

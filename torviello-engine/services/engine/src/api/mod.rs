@@ -56,6 +56,7 @@ pub struct AppState {
     pub pool: Arc<crate::runtime::pool::InferencePool>,
     /// Decode stage outside the permit; `None` keeps decode inside it (the default).
     pub prepare: Option<Arc<crate::runtime::prepare::PrepareStage>>,
+    pub batcher: Option<Arc<crate::runtime::batch::Batcher>>,
     pub rate: Arc<Mutex<RateLimiter>>,
     pub oidc: Option<Arc<OidcVerifier>>,
     /// Local-mode HS256 key, read once at startup (`None`: every token refused).
@@ -88,12 +89,8 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
     )?);
     let pool = Arc::new(crate::runtime::pool::InferencePool::from_config(&config)?);
     let prepare = crate::runtime::prepare::PrepareStage::from_config(&config)?.map(Arc::new);
-    crate::runtime::pool::apply_intra_threads(config.inference_intra_threads);
-    crate::runtime::pool::InferencePool::log_config(
-        config.inference_permits,
-        config.inference_intra_threads,
-        crate::runtime::pool::BLOCKING_MAX,
-    );
+    let batcher = crate::runtime::batch::Batcher::from_config(&config, &pool)?.map(Arc::new);
+    crate::runtime::pool::InferencePool::announce(&config);
     let rate = Arc::new(Mutex::new(RateLimiter::new(config.rate_limit_per_minute)));
     let oidc = if config.auth_mode == crate::config::AuthMode::Oidc {
         Some(Arc::new(OidcVerifier::new(OidcSettings {
@@ -114,6 +111,7 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         models,
         pool,
         prepare,
+        batcher,
         rate,
         oidc,
         local_key: LocalKey::from_env().map(Arc::new),

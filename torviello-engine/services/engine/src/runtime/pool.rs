@@ -253,6 +253,35 @@ impl InferencePool {
         }
     }
 
+    /// Take a permit, waiting as long as it takes and never shedding. Only for a
+    /// caller with its own bound on the work waiting (the batcher's queue).
+    ///
+    /// # Errors
+    /// `Internal` when the pool was closed.
+    pub async fn admit_patient(&self, route: &'static str) -> AppResult<Admission> {
+        let permit = Arc::clone(&self.permits)
+            .acquire_owned()
+            .await
+            .map_err(|_| AppError::Internal)?;
+        Ok(Admission {
+            permit,
+            route,
+            admitted: Instant::now(),
+            threads: self.share(),
+        })
+    }
+
+    /// Apply the thread setting and log the pool and stage settings once at startup.
+    pub fn announce(config: &crate::config::Config) {
+        apply_intra_threads(config.inference_intra_threads);
+        Self::log_config(
+            config.inference_permits,
+            config.inference_intra_threads,
+            BLOCKING_MAX,
+        );
+        super::batch::log_stage_config(config);
+    }
+
     /// Log the pool settings once at startup.
     pub fn log_config(permits: usize, intra_threads: usize, blocking_max: usize) {
         tracing::info!(

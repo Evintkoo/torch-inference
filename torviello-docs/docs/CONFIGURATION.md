@@ -195,6 +195,29 @@ thread count can change the summation order inside libtorch, so outputs are
 only promised bit-identical at 0. The value is bounded at 1024 and is stated in
 the `pool_config` record.
 
+## Classify micro-batching (opt-in)
+
+Off by default (ticket 0065, lane B). `inference_batch_max` (`TORCH_BATCH_MAX`,
+default 1, 1 to 64) lets concurrent `/classify` requests for the same model
+share one forward pass of up to that many rows under one inference permit;
+1 bypasses the batcher and the request path is the unbatched one. It needs the
+prepare stage: with `inference_batch_max` above 1, `inference_prepare_slots`
+(`TORCH_PREPARE_SLOTS`) must be above 0, otherwise startup is refused with exit
+status 2. `inference_batch_wait_us` (`TORCH_BATCH_WAIT_US`, default 0, at most
+50000) is the longest a request may wait for company; a request with no other
+request queued or running never waits. `inference_batch_queue`
+(`TORCH_BATCH_QUEUE`, default `inference_batch_max` times `inference_permits`,
+1 to 4096) bounds the requests waiting for a batch; a full queue is answered at
+once with HTTP 429 `rate_limited` and counted in `inference_shed_total`. Each
+request is ranked with its own `top_k`, and batched scores agree with the
+single-request scores within a relative 5e-5, not bit for bit. Batching helps
+only where the CPU runs a batch faster per image than single images, so measure
+before enabling it. Events: `stage_config` (info, once at startup),
+`batch_formed` (debug: `size`, `wait_us`, `reason` full or timeout) and
+`batch_shed` (warn, at most once a second, field `queue_len`); the
+`batch_size` histogram counts rows per forward. A rising `batch_shed` means
+raising `inference_batch_queue`.
+
 ## WebSocket sessions
 
 `/ws/audio`, `/ws/classify`, and `/ws/detect` speak the versioned

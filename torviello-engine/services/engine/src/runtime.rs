@@ -9,7 +9,6 @@ use serde::Serialize;
 
 use crate::asset::{AssetStore, digest_file};
 use crate::config::Config;
-
 use crate::error::{AppError, AppResult};
 use crate::model::{ModelRecord, ModelRegistry};
 use device::DeviceDecision;
@@ -17,6 +16,7 @@ use plan::log_decision;
 pub use plan::{log_refusal, plan_device};
 use reference::LinearClassifier;
 
+pub mod batch;
 pub mod device;
 pub mod output;
 mod plan;

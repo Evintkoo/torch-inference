@@ -243,6 +243,11 @@ path = "tests/integration/test_prepare_process.rs"
 required-features = ["torchscript"]
 
 [[test]]
+name = "batching"
+path = "tests/integration/test_batching.rs"
+required-features = ["torchscript"]
+
+[[test]]
 name = "mimalloc"
 path = "tests/integration/test_mimalloc.rs"
 required-features = ["mimalloc"]

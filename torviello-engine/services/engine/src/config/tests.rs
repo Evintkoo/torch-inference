@@ -24,6 +24,9 @@ fn valid_config() -> Config {
         inference_permits: 4,
         inference_queue_wait_ms: 0,
         inference_prepare_slots: 0,
+        inference_batch_max: 1,
+        inference_batch_wait_us: 0,
+        inference_batch_queue: 4,
         inference_intra_threads: 0,
         inference_adaptive_threads: false,
         model_registry: "registry.toml".to_owned(),
@@ -66,6 +69,9 @@ fn rejects_empty_limits() {
         inference_permits: 4,
         inference_queue_wait_ms: 0,
         inference_prepare_slots: 0,
+        inference_batch_max: 1,
+        inference_batch_wait_us: 0,
+        inference_batch_queue: 4,
         inference_intra_threads: 0,
         inference_adaptive_threads: false,
         model_registry: String::new(),
@@ -113,6 +119,11 @@ fn every_single_invalid_field_is_rejected() {
         Box::new(|c| c.inference_permits = 1_025),
         Box::new(|c| c.inference_queue_wait_ms = 10_001),
         Box::new(|c| c.inference_prepare_slots = c.inference_permits * 4 + 1),
+        Box::new(|c| c.inference_batch_max = 0), // F2
+        Box::new(|c| c.inference_batch_max = 65),
+        Box::new(|c| c.inference_batch_wait_us = 50_001),
+        Box::new(|c| c.inference_batch_queue = 0),
+        Box::new(|c| c.inference_batch_max = 2), // batching needs prepare slots
         Box::new(|c| c.inference_intra_threads = 1_025),
         Box::new(|c| c.inference_adaptive_threads = true), // needs a positive thread budget
         Box::new(|c| c.timeout_ms = 0),
@@ -149,6 +160,17 @@ fn prepare_slots_are_accepted_up_to_four_per_permit() {
     let mut config = valid_config();
     config.inference_prepare_slots = config.inference_permits * 4;
     config.validate().expect("at the cap");
+}
+
+#[test]
+fn batching_is_accepted_with_prepare_slots_and_refused_without() {
+    let mut config = valid_config();
+    config.inference_prepare_slots = 1;
+    config.inference_batch_max = 64;
+    config.inference_batch_wait_us = 50_000;
+    config.validate().expect("at the caps");
+    config.inference_prepare_slots = 0;
+    assert!(config.validate().is_err());
 }
 
 #[test]
@@ -296,6 +318,15 @@ fn assembly_defaults_and_disabled_auth_are_checked() {
     assert_eq!(
         config.inference_prepare_slots, 0,
         "the prepare stage is off unless asked for"
+    );
+    assert_eq!(
+        (config.inference_batch_max, config.inference_batch_wait_us),
+        (1, 0),
+        "batching is off unless asked for"
+    );
+    assert_eq!(
+        config.inference_batch_queue, config.inference_permits,
+        "the queue defaults to batch_max x permits"
     );
     assert_eq!(config.inference_intra_threads, 0);
     assert!(

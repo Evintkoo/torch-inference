@@ -17,6 +17,9 @@ use envvars::{default_allowlist, default_permits, env_allowlist, env_bool, env_p
 const MAX_INFERENCE_PERMITS: usize = 1_024;
 const MAX_QUEUE_WAIT_MS: u64 = 10_000;
 const MAX_INTRA_THREADS: usize = 1_024;
+const MAX_BATCH_ROWS: usize = 64;
+const MAX_BATCH_WAIT_US: u64 = 50_000;
+const MAX_BATCH_QUEUE: usize = 4_096;
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -39,6 +42,12 @@ pub struct Config {
     pub inference_queue_wait_ms: u64,
     /// Blocking decode slots outside the inference permit (classify); 0 keeps decode inside it.
     pub inference_prepare_slots: usize,
+    /// Rows one batched classify forward may hold; 1 bypasses the batcher. Needs prepare slots.
+    pub inference_batch_max: usize,
+    /// Microseconds a request may wait for company before its batch runs; 0 never waits.
+    pub inference_batch_wait_us: u64,
+    /// Requests that may queue for a batch; the excess is shed with 429.
+    pub inference_batch_queue: usize,
     /// libtorch intra-op threads per inference; 0 keeps libtorch's own default.
     pub inference_intra_threads: usize,
     /// Share `inference_intra_threads` among the requests in flight instead of giving each
@@ -84,6 +93,9 @@ struct FileConfig {
     inference_permits: Option<usize>,
     inference_queue_wait_ms: Option<u64>,
     inference_prepare_slots: Option<usize>,
+    inference_batch_max: Option<usize>,
+    inference_batch_wait_us: Option<u64>,
+    inference_batch_queue: Option<usize>,
     inference_intra_threads: Option<usize>,
     inference_adaptive_threads: Option<bool>,
     timeout_ms: Option<u64>,
@@ -183,6 +195,15 @@ impl Config {
         let inference_prepare_slots = env_parse("TORCH_PREPARE_SLOTS")?
             .or(file.inference_prepare_slots)
             .unwrap_or(0);
+        let inference_batch_max = env_parse("TORCH_BATCH_MAX")?
+            .or(file.inference_batch_max)
+            .unwrap_or(1);
+        let inference_batch_wait_us = env_parse("TORCH_BATCH_WAIT_US")?
+            .or(file.inference_batch_wait_us)
+            .unwrap_or(0);
+        let inference_batch_queue = env_parse("TORCH_BATCH_QUEUE")?
+            .or(file.inference_batch_queue)
+            .unwrap_or_else(|| inference_batch_max.saturating_mul(inference_permits));
         let inference_intra_threads = env_parse("TORCH_INTRA_THREADS")?
             .or(file.inference_intra_threads)
             .unwrap_or(0);
@@ -270,6 +291,9 @@ impl Config {
             inference_permits,
             inference_queue_wait_ms,
             inference_prepare_slots,
+            inference_batch_max,
+            inference_batch_wait_us,
+            inference_batch_queue,
             inference_intra_threads,
             inference_adaptive_threads,
             model_registry,
@@ -322,6 +346,10 @@ impl Config {
             || !(1..=MAX_INFERENCE_PERMITS).contains(&self.inference_permits)
             || self.inference_queue_wait_ms > MAX_QUEUE_WAIT_MS
             || self.inference_prepare_slots > self.inference_permits.saturating_mul(4)
+            || !(1..=MAX_BATCH_ROWS).contains(&self.inference_batch_max)
+            || self.inference_batch_wait_us > MAX_BATCH_WAIT_US
+            || !(1..=MAX_BATCH_QUEUE).contains(&self.inference_batch_queue)
+            || (self.inference_batch_max > 1 && self.inference_prepare_slots == 0)
             || self.inference_intra_threads > MAX_INTRA_THREADS
             || (self.inference_adaptive_threads && self.inference_intra_threads == 0)
             || self.timeout_ms == 0

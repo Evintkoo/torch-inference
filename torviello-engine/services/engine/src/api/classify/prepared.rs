@@ -84,17 +84,29 @@ pub fn infer_prepared(
     prepared: &Prepared,
     top_k: u32,
 ) -> AppResult<Vec<Classification>> {
-    let labels = guard.labels();
     let output = guard.infer(TensorInput {
         data: &prepared.data,
         shape: &prepared.shape,
     })?;
+    rank_rows(guard.labels(), &output.data, prepared.rows, top_k)
+}
+
+/// Rank `rows` rows of class scores, each with its own top `top_k`.
+///
+/// # Errors
+/// `Internal` when the scores do not match the labels and the row count.
+pub fn rank_rows(
+    labels: &[String],
+    scores: &[f32],
+    rows: usize,
+    top_k: u32,
+) -> AppResult<Vec<Classification>> {
     let columns = labels.len();
-    if columns == 0 || output.data.len() != prepared.rows * columns {
+    if columns == 0 || scores.len() != rows * columns {
         return Err(AppError::Internal);
     }
     let top_k = usize::try_from(top_k).unwrap_or(columns).min(columns);
-    Ok(rank(&output.data, columns, labels, top_k))
+    Ok(rank(scores, columns, labels, top_k))
 }
 
 /// Admission, audit, and the run for one `/classify` request. Returns the
@@ -102,7 +114,8 @@ pub fn infer_prepared(
 ///
 /// With no prepare stage (the default) this is the 0060 path: permit first,
 /// then decode, forward and rank inside it. With one, decode and normalize run
-/// in the stage, and the permit is taken afterwards for forward and rank only.
+/// in the stage, and the permit is taken afterwards for forward and rank only
+/// (or, with a batcher, the prepared tensor joins a batch that takes it).
 /// The model reference, the slot and the permit each move into the closure
 /// that uses them, so a dropped client releases none of them early.
 pub(super) async fn run_inference(
@@ -132,6 +145,10 @@ pub(super) async fn run_inference(
             return Ok((audit_id, Err(error)));
         }
     };
+    if let Some(batcher) = &state.batcher {
+        let audit_id = crate::api::begin_audit(state, context, "inference", model_id).await?;
+        return Ok((audit_id, batcher.submit(guard, prepared, top_k).await));
+    }
     let admission = state.pool.admit_wait("classify").await?;
     let audit_id = crate::api::begin_audit(state, context, "inference", model_id).await?;
     let result = admission

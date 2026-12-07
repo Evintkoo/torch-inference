@@ -21,6 +21,7 @@ struct Metrics {
     inference_shed: IntCounterVec,
     permit_hold: HistogramVec,
     prepare_wait: HistogramVec,
+    batch_size: prometheus::Histogram,
 }
 
 fn metrics() -> &'static Metrics {
@@ -80,6 +81,14 @@ fn metrics() -> &'static Metrics {
             "prepare_wait_ms",
             "Milliseconds a request waited for a prepare slot, by route.",
         );
+        let batch_size = prometheus::Histogram::with_opts(
+            HistogramOpts::new("batch_size", "Rows in one batched classify forward.")
+                .buckets(vec![1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0]),
+        )
+        .expect("static metric definition");
+        registry
+            .register(Box::new(batch_size.clone()))
+            .expect("registers once");
         Metrics {
             requests,
             duration,
@@ -87,6 +96,7 @@ fn metrics() -> &'static Metrics {
             inference_shed,
             permit_hold,
             prepare_wait,
+            batch_size,
         }
     })
 }
@@ -145,6 +155,12 @@ pub fn permit_hold(route: &'static str, held: std::time::Duration) {
         .permit_hold
         .with_label_values(&[route])
         .observe(held.as_secs_f64() * 1_000.0);
+}
+
+/// Record the rows of one batched forward.
+pub fn batch_size(rows: usize) {
+    #[allow(clippy::cast_precision_loss)]
+    metrics().batch_size.observe(rows as f64);
 }
 
 /// Record how long a request waited for a prepare slot.

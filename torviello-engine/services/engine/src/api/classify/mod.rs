@@ -7,7 +7,7 @@ pub mod prepared;
 pub mod preprocess;
 
 use prepared::run_inference;
-pub use prepared::{Prepared, infer_prepared, prepare_images};
+pub use prepared::{Prepared, infer_prepared, prepare_images, rank_rows};
 pub use preprocess::normalize;
 
 use axum::Json;
