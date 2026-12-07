@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Torviello.
-use super::LinearClassifier;
 use super::Runtime;
+use super::reference::LinearClassifier;
 use std::path::Path;
 
 fn softmax(logits: &[f32]) -> Vec<f32> {

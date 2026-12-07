@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Torviello.
 //! Model slot lifecycle for ENG-006 with a CPU reference adapter.
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -14,10 +13,12 @@ use crate::model::{ModelRecord, ModelRegistry};
 use device::DeviceDecision;
 use plan::log_decision;
 pub use plan::{log_refusal, plan_device};
-use reference::LinearClassifier;
 
 pub mod batch;
 pub mod device;
+mod loader;
+#[cfg(feature = "onnx")]
+mod onnx;
 pub mod output;
 mod plan;
 pub mod pool;
@@ -31,6 +32,8 @@ mod torchscript;
 pub const REFERENCE_FORMAT: &str = "torviello-tensor-v1";
 /// `TorchScript` format executed through libtorch on CPU.
 pub const TORCHSCRIPT_FORMAT: &str = "torchscript";
+/// ONNX Runtime format (feature `onnx`), classification only.
+pub const ONNX_FORMAT: &str = "onnx";
 /// Task names the adapters serve.
 pub const TASK_CLASSIFICATION: &str = "classification";
 pub const TASK_DETECTION: &str = "detection";
@@ -135,39 +138,6 @@ pub trait Runtime: Send + Sync {
     }
 
     fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput>;
-}
-
-fn load_runtime(
-    record: &ModelRecord,
-    path: &Path,
-    max_bytes: u64,
-    decision: &DeviceDecision,
-) -> AppResult<Arc<dyn Runtime>> {
-    match record.format.as_str() {
-        REFERENCE_FORMAT => Ok(Arc::new(LinearClassifier::load(path, max_bytes)?)),
-        TORCHSCRIPT_FORMAT => load_torchscript(record, path, max_bytes, decision),
-        _ => Err(AppError::BackendUnavailable),
-    }
-}
-
-#[cfg(feature = "torchscript")]
-fn load_torchscript(
-    record: &ModelRecord,
-    path: &Path,
-    max_bytes: u64,
-    decision: &DeviceDecision,
-) -> AppResult<Arc<dyn Runtime>> {
-    torchscript::load(record, path, max_bytes, decision)
-}
-
-#[cfg(not(feature = "torchscript"))]
-fn load_torchscript(
-    _record: &ModelRecord,
-    _path: &Path,
-    _max_bytes: u64,
-    _decision: &DeviceDecision,
-) -> AppResult<Arc<dyn Runtime>> {
-    Err(AppError::BackendUnavailable)
 }
 
 struct SlotInner {
@@ -302,6 +272,7 @@ pub struct ModelManager {
     max_loaded: usize,
     drain_timeout: Duration,
     decision: DeviceDecision,
+    intra_threads: usize,
 }
 
 impl ModelManager {
@@ -336,6 +307,7 @@ impl ModelManager {
             max_loaded: config.max_loaded_models,
             drain_timeout: Duration::from_millis(config.download_timeout_ms),
             decision,
+            intra_threads: config.inference_intra_threads,
         })
     }
 
@@ -418,12 +390,13 @@ impl ModelManager {
         }
         let max_bytes = self.assets.max_bytes();
         let decision = self.decision.clone();
+        let intra_threads = self.intra_threads;
         let loaded = tokio::task::spawn_blocking(move || -> AppResult<Arc<dyn Runtime>> {
             let (digest, _) = digest_file(&path)?;
             if digest != manifest.digest {
                 return Err(AppError::DigestMismatch);
             }
-            load_runtime(&record, &path, max_bytes, &decision)
+            loader::load_runtime(&record, &path, max_bytes, &decision, intra_threads)
         })
         .await
         .map_err(|_| AppError::Internal)?;

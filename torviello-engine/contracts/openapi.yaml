@@ -906,7 +906,7 @@ components:
         model_id: { type: string }
         display_name: { type: string }
         task: { type: string, enum: [tts, stt, classification, detection, chat, tensor] }
-        format: { type: string }
+        format: { type: string, description: "Asset format: torchscript (default), onnx (classification only, engine built with the onnx feature, otherwise load fails with model.backend_unavailable), torviello-tensor-v1." }
         catalog_present: { type: boolean }
         locally_available: { type: boolean }
         download_state: { type: string, enum: [absent, queued, downloading, verifying, ready, failed, cancelled] }
@@ -1313,7 +1313,7 @@ components:
           pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         display_name: { type: string }
         task: { type: string, enum: [tts, stt, classification, detection, chat, tensor] }
-        format: { type: string }
+        format: { type: string, description: "Asset format: torchscript (default), onnx (classification only, engine built with the onnx feature, otherwise load fails with model.backend_unavailable), torviello-tensor-v1." }
         version: { type: string }
         asset_digest:
           type: object

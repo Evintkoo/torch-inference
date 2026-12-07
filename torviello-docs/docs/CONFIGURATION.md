@@ -218,6 +218,26 @@ before enabling it. Events: `stage_config` (info, once at startup),
 `batch_size` histogram counts rows per forward. A rising `batch_shed` means
 raising `inference_batch_queue`.
 
+## ONNX Runtime backend (opt-in)
+
+Off by default (ticket 0065, L2). Build with `--features onnx` and register a
+classification model with `format = "onnx"`; the asset digest is verified at
+load exactly as for `torchscript` and a mismatch is refused with
+`model.digest_mismatch`. Input is f32 NCHW, output is the same logits tensor
+softmaxed in the shared output path, and scores agree with `torchscript`
+within a relative 5e-5 (parity test `T-ONNX-1`). `inference_intra_threads`
+(`TORCH_INTRA_THREADS`) sets the ONNX Runtime intra-op threads; 0 keeps its
+default. One loaded ONNX model runs one forward at a time. Each successful
+load logs `backend_selected` (info: `model_id`, `backend` `torchscript` or
+`onnx`). A binary built without the feature answers an `onnx` load with
+`model.backend_unavailable`. The dependency is `ort` 2.0.0-rc.15 (no stable 2.x
+exists), licence MIT OR Apache-2.0, with ONNX Runtime itself MIT. Its
+`download-binaries` feature fetches the prebuilt ONNX Runtime from the
+network at build time, so only `--features onnx` builds (including
+`--all-features`) need network access; default builds never compile `ort`.
+Measured on this CPU, ONNX Runtime was slower than the shipped `TorchScript`
+ResNet-18 asset (ticket 0065, Task 0), so nothing here claims a speedup.
+
 ## WebSocket sessions
 
 `/ws/audio`, `/ws/classify`, and `/ws/detect` speak the versioned

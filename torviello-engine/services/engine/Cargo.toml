@@ -26,6 +26,10 @@ sha2 = "0.10"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"], optional = true }
 mimalloc = { version = "0.1.52", default-features = false, optional = true }
 tch = { version = "0.27", optional = true }
+# ONNX Runtime (MIT OR Apache-2.0). No 2.x stable exists yet, so the release candidate is pinned.
+# download-binaries fetches the prebuilt libonnxruntime at BUILD time, so only builds with
+# `--features onnx` need the network; the default build never sees this crate.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls"], optional = true }
 thiserror = "2"
 time = { version = "0.3", features = ["formatting"] }
 tokio = { version = "1", features = ["full"] }
@@ -42,6 +46,7 @@ persistence = ["dep:sqlx"]
 telemetry = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:opentelemetry-otlp"]
 mimalloc = ["dep:mimalloc"]
 torchscript = ["dep:tch", "tch/download-libtorch"]
+onnx = ["dep:ort"]
 full = ["persistence", "telemetry", "torchscript"]
 metal = ["torchscript"]
 vulkan = ["torchscript"]
@@ -251,3 +256,12 @@ required-features = ["torchscript"]
 name = "mimalloc"
 path = "tests/integration/test_mimalloc.rs"
 required-features = ["mimalloc"]
+
+[[test]]
+name = "onnx_backend"
+path = "tests/integration/test_onnx_backend.rs"
+required-features = ["onnx", "torchscript"]
+
+[[test]]
+name = "onnx_default_off"
+path = "tests/unit/onnx_default_off.rs"
