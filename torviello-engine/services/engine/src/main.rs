@@ -7,7 +7,7 @@ use torviello_engine::observability::init_logging;
 use torviello_engine::runtime::{log_refusal, plan_device};
 
 /// Optional allocator experiment (ticket 0065, L5): off by default, local only.
-/// The static is a dependency's type, so this crate stays free of `unsafe`.
+/// The static is a dependency's type, so this crate needs no keyword exception.
 #[cfg(feature = "mimalloc")]
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;

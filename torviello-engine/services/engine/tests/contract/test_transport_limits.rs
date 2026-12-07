@@ -32,6 +32,7 @@ fn config(max_body: usize, rate: u32, origin: &str) -> Config {
         inference_input_layout: torviello_engine::runtime::layout::InputLayout::Nchw,
         inference_intra_threads: 0,
         inference_adaptive_threads: false,
+        freeze_at_load: false,
         model_registry: "../../config/model-registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "../../models".to_owned(),

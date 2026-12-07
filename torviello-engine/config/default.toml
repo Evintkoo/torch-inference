@@ -37,6 +37,7 @@ max_queue_depth = 32
 # inference_batch_queue = 8    # requests that may queue for a batch; default inference_batch_max x inference_permits
 # inference_intra_threads = 0  # libtorch threads per inference; 0 keeps libtorch's default
 # model_variant = "plain"      # asset file a model serves: plain (asset.bin), frozen, channels_last, fused; a model that registers no such variant serves plain
+# freeze_at_load = false       # freeze each plain TorchScript asset once at load (native shim, build with --features freeze-shim); true without the feature is refused, exit 2
 # inference_input_layout = "nchw"  # classify input memory order: nchw or channels_last
 timeout_ms = 30000
 shutdown_timeout_ms = 15000

@@ -107,6 +107,7 @@ mod tests {
             inference_input_layout: crate::runtime::layout::InputLayout::Nchw,
             inference_intra_threads: 0,
             inference_adaptive_threads: false,
+            freeze_at_load: false,
             model_registry: concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/../../config/model-registry.toml"

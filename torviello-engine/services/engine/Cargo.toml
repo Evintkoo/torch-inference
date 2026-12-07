@@ -30,6 +30,7 @@ tch = { version = "0.27", optional = true }
 # download-binaries fetches the prebuilt libonnxruntime at BUILD time, so only builds with
 # `--features onnx` need the network; the default build never sees this crate.
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls"], optional = true }
+torviello-freeze-shim = { path = "../../crates/freeze-shim", optional = true }
 thiserror = "2"
 time = { version = "0.3", features = ["formatting"] }
 tokio = { version = "1", features = ["full"] }
@@ -48,6 +49,8 @@ mimalloc = ["dep:mimalloc"]
 torchscript = ["dep:tch", "tch/download-libtorch"]
 onnx = ["dep:ort"]
 full = ["persistence", "telemetry", "torchscript"]
+# Freeze each plain asset at load through the native shim crate (ticket 0065, C5); off by default.
+freeze-shim = ["torchscript", "dep:torviello-freeze-shim"]
 metal = ["torchscript"]
 vulkan = ["torchscript"]
 
@@ -275,3 +278,7 @@ required-features = ["torchscript"]
 name = "input_layout"
 path = "tests/integration/test_input_layout.rs"
 required-features = ["torchscript"]
+
+[[test]]
+name = "freeze_at_load"
+path = "tests/integration/test_freeze_at_load.rs"

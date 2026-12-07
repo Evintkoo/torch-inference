@@ -291,16 +291,16 @@ ci = workflow_text()
 checks: dict[str, bool] = {}
 if "rust" in detected:
     checks["rust"] = (
-        (src("rustfmt.toml").exists() or src(".rustfmt.toml").exists())
-        and ("clippy" in cargo or src("clippy.toml").exists() or src(".clippy.toml").exists())
+        (src("torviello-engine/rustfmt.toml").exists() or src("torviello-engine/.rustfmt.toml").exists())
+        and ("clippy" in cargo or src("torviello-engine/clippy.toml").exists() or src("torviello-engine/.clippy.toml").exists())
         and "cargo fmt" in ci
         and "cargo clippy" in ci
     )
 if detected & {"typescript", "javascript", "vue", "svelte"}:
-    package = read("package.json") if src("package.json").exists() else ""
+    package = read("torviello-landing/web/console/package.json") if src("torviello-landing/web/console/package.json").exists() else ""
     checks["js/ts"] = (
         any(
-            src(name).exists()
+            src("torviello-landing/web/console/" + name).exists()
             for name in (
                 "eslint.config.js",
                 "eslint.config.mjs",
@@ -311,11 +311,11 @@ if detected & {"typescript", "javascript", "vue", "svelte"}:
             )
         )
         and ('"lint"' in package or "lint:" in package)
-        and ("prettier" in package or src(".prettierrc").exists() or src("prettier.config.js").exists())
+        and ("prettier" in package or src("torviello-landing/web/console/.prettierrc").exists() or src("torviello-landing/web/console/prettier.config.js").exists())
     )
 if "python" in detected:
     checks["python"] = (
-        any(src(name).exists() for name in ("ruff.toml", ".ruff.toml", ".flake8", ".pylintrc"))
+        any(src("torviello-enforcer/" + name).exists() for name in ("ruff.toml", ".ruff.toml", ".flake8", ".pylintrc"))
         or "[tool.ruff]" in cargo
         or "[tool.black]" in cargo
         or "ruff" in ci
@@ -328,11 +328,11 @@ require(not missing, f"languages without enforced lint/format configuration: {mi
 '''
 
 BUNDLES["web_lint"] = r'''
-package = json.loads(read("package.json")) if src("package.json").exists() else {}
+package = json.loads(read("torviello-landing/web/console/package.json")) if src("torviello-landing/web/console/package.json").exists() else {}
 require("lint" in package.get("scripts", {}), "web workspace has no lint script")
 require(
     any(
-        src(name).exists()
+        src("torviello-landing/web/console/" + name).exists()
         for name in (
             "eslint.config.js",
             "eslint.config.mjs",
@@ -699,7 +699,7 @@ require(
 BUNDLES["license"] = r'''
 require(src("LICENSE").exists(), "LICENSE is missing")
 license_text = read("LICENSE")
-require("Apache License" in license_text or "MIT License" in license_text, "LICENSE has no recognized text")
+require(any(name in license_text for name in ("Apache License", "MIT License", "Torviello Source-Available License")), "LICENSE has no recognized text")
 require(
     re.search(r"commercial\s+(use|license|licence|purpose)", license_text, re.I)
     or src("COMMERCIAL_LICENSE.md").exists(),
@@ -960,12 +960,22 @@ require(re.search(r"audit|trivy|osv|dependabot|snyk|cargo deny", ci, re.I), "CI 
 BUNDLES["unsafe_audit"] = r'''
 rust = lang_files("rust")
 require(rust, "no Rust sources exist for the unsafe-code control")
-unsafe_count = count(r"\bunsafe\b", language="rust")
-safety_count = count(r"// SAFETY:", language="rust")
+# Recorded exception (owner direction 2026-12-04, ticket 0065 C5, FR-C4, ADR 0008):
+# exactly this one file may contain the keyword; no other Rust file may mention it,
+# and inside it every use needs its own "// SAFETY:" comment.
+UNSAFE_ALLOWED = {"torviello-engine/crates/freeze-shim/src/lib.rs"}
+unsafe_in = {
+    path.relative_to(SOURCE).as_posix(): len(re.findall(r"\bunsafe\b", read_path(path)))
+    for path in rust
+}
+unsafe_in = {name: n for name, n in unsafe_in.items() if n}
 require(
-    unsafe_count <= safety_count,
-    f"unsafe blocks lack SAFETY justification: {unsafe_count} unsafe vs {safety_count} comments",
+    set(unsafe_in) <= UNSAFE_ALLOWED,
+    f"unsafe outside the recorded exception: {sorted(set(unsafe_in) - UNSAFE_ALLOWED)}",
 )
+for name in UNSAFE_ALLOWED & set(unsafe_in):
+    safety = len(re.findall(r"// SAFETY:", read_path(src(*name.split("/")))))
+    require(unsafe_in[name] <= safety, f"unsafe blocks lack SAFETY justification in {name}: {unsafe_in[name]} vs {safety}")
 '''
 
 BUNDLES["error_types"] = r'''
@@ -1320,7 +1330,7 @@ require(
 
 BUNDLES["cross_compile"] = r'''
 ci = workflow_text()
-cargo_config = read(".cargo/config.toml") if src(".cargo/config.toml").exists() else ""
+cargo_config = read("torviello-engine/.cargo/config.toml") if src("torviello-engine/.cargo/config.toml").exists() else ""
 require(
     re.search(r"\btargets?:|cross-compil|\bcross\b", ci, re.I) or "[target." in cargo_config,
     "no cross-compilation target/ABI verification path",
@@ -1372,6 +1382,15 @@ for unit in units:
     require(re.search(r"packag", readme.read_text(encoding="utf-8"), re.I), f"{unit.name}: README declares no packaging status")
 agents = read("AGENTS.md")
 require("Never create new loose files" in agents, "agent policy does not fix the root file set")
+require("no build manifest" in agents.lower(), "agent policy does not forbid root manifests and setup files (GOV-12.08)")
+root_setup = sorted(
+    entry.name
+    for entry in SOURCE.iterdir()
+    if entry.name in {".python-version", ".cargo", ".prettierrc", "eslint.config.mjs", "eslint.config.js"}
+    or entry.suffix in {".toml", ".lock"}
+    or (entry.is_file() and entry.name.startswith(("package", "tsconfig", "pnpm-lock", "yarn.lock", "bun.lock")))
+)
+require(not root_setup, f"manifests, lockfiles and setup files belong in their module, not the root (GOV-12.08): {root_setup}")
 require("torviello-media" in agents and "torviello-design" in agents, "agent policy does not route artifacts to units")
 root_readme = read("README.md")
 require(re.search(r"packageable|packaged as", root_readme, re.I), "root README does not state the unit packaging requirement")

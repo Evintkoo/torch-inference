@@ -227,12 +227,22 @@ def test_code_quality_03_rust_api_safety_errors_and_unsafe_code() -> None:
     require(languages(), "no product source language detected")
     rust = lang_files("rust")
     require(rust, "no Rust sources exist for the unsafe-code control")
-    unsafe_count = count(r"\bunsafe\b", language="rust")
-    safety_count = count(r"// SAFETY:", language="rust")
+    # Recorded exception (owner direction 2026-12-04, ticket 0065 C5, FR-C4, ADR 0008):
+    # exactly this one file may contain the keyword; no other Rust file may mention it,
+    # and inside it every use needs its own "// SAFETY:" comment.
+    UNSAFE_ALLOWED = {"torviello-engine/crates/freeze-shim/src/lib.rs"}
+    unsafe_in = {
+        path.relative_to(SOURCE).as_posix(): len(re.findall(r"\bunsafe\b", read_path(path)))
+        for path in rust
+    }
+    unsafe_in = {name: n for name, n in unsafe_in.items() if n}
     require(
-        unsafe_count <= safety_count,
-        f"unsafe blocks lack SAFETY justification: {unsafe_count} unsafe vs {safety_count} comments",
+        set(unsafe_in) <= UNSAFE_ALLOWED,
+        f"unsafe outside the recorded exception: {sorted(set(unsafe_in) - UNSAFE_ALLOWED)}",
     )
+    for name in UNSAFE_ALLOWED & set(unsafe_in):
+        safety = len(re.findall(r"// SAFETY:", read_path(src(*name.split("/")))))
+        require(unsafe_in[name] <= safety, f"unsafe blocks lack SAFETY justification in {name}: {unsafe_in[name]} vs {safety}")
 
     code = code_text()
     require(

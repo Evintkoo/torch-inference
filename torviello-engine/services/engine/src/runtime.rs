@@ -18,6 +18,7 @@ pub use plan::{log_refusal, plan_device};
 
 pub mod batch;
 pub mod device;
+mod freeze;
 pub mod layout;
 mod loader;
 #[cfg(feature = "onnx")]
@@ -267,6 +268,7 @@ pub struct ModelManager {
     intra_threads: usize,
     variant: ModelVariant,
     layout: InputLayout,
+    freeze_at_load: bool,
 }
 
 impl ModelManager {
@@ -304,6 +306,7 @@ impl ModelManager {
             intra_threads: config.inference_intra_threads,
             variant: config.model_variant,
             layout: config.inference_input_layout,
+            freeze_at_load: config.freeze_at_load,
         })
     }
 
@@ -389,9 +392,15 @@ impl ModelManager {
         let decision = self.decision.clone();
         let (intra_threads, layout, variant) =
             (self.intra_threads, self.layout, self.variant.as_str());
+        let freeze = self.freeze_at_load && record.format == TORCHSCRIPT_FORMAT;
         let loaded = tokio::task::spawn_blocking(move || -> AppResult<Arc<dyn Runtime>> {
             let (digest, _) = digest_file(&path)?;
             variant::verify(&record.id, variant, &served, &digest, &manifest.digest)?;
+            let path = if freeze {
+                freeze::frozen_copy(&record.id, &path, &digest)?
+            } else {
+                path
+            };
             loader::load_runtime(
                 &record,
                 &path,

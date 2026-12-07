@@ -31,6 +31,7 @@ fn valid_config() -> Config {
         inference_input_layout: crate::runtime::layout::InputLayout::Nchw,
         inference_intra_threads: 0,
         inference_adaptive_threads: false,
+        freeze_at_load: false,
         model_registry: "registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "torviello-engine/models".to_owned(),
@@ -78,6 +79,7 @@ fn rejects_empty_limits() {
         inference_input_layout: crate::runtime::layout::InputLayout::Nchw,
         inference_intra_threads: 0,
         inference_adaptive_threads: false,
+        freeze_at_load: false,
         model_registry: String::new(),
         database_url: String::new(),
         model_root: String::new(),
@@ -438,6 +440,15 @@ fn model_variant_and_input_layout_default_off() {
     let config = Config::assemble(FileConfig::default()).expect("defaults");
     assert_eq!(config.model_variant, ModelVariant::Plain);
     assert_eq!(config.inference_input_layout, InputLayout::Nchw);
+}
+
+#[test]
+fn freeze_at_load_defaults_off_and_needs_the_shim_feature() {
+    let config = Config::assemble(FileConfig::default()).expect("defaults");
+    assert!(!config.freeze_at_load);
+    let mut asked = config;
+    asked.freeze_at_load = true;
+    assert_eq!(asked.validate().is_ok(), cfg!(feature = "freeze-shim"));
 }
 
 #[test]

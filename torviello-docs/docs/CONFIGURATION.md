@@ -252,6 +252,25 @@ with channels-last weights skips a transposing copy; no `unsafe` is needed. It
 applies to `TorchScript` classifiers only. Scores agree with the default within
 a relative 5e-5, and `nchw` is the original code path, bit for bit.
 
+## Freeze at load (opt-in)
+
+Off by default (ticket 0065, C5) and no speedup is claimed: the paired spike
+found freeze and `optimize_for_inference` add nothing over the shipped
+channels-last asset. `freeze_at_load` (`TORCH_FREEZE_AT_LOAD`, default `false`)
+makes the loader freeze each plain `TorchScript` asset once through libtorch
+(`torch::jit::freeze_module` then `optimize_for_inference`) and serve the
+result. The frozen copy is written beside the asset as
+`<model_id>.asset.freeze-<digest12>.pt` (in the temp directory when the model
+directory is read-only), named after the verified source digest so a changed
+asset is never served from a stale freeze, and reused on the next load. The
+load logs `asset_variant_selected` (info: `variant` `freeze_at_load`); a freeze
+that fails logs `freeze_failed` (warn: `model_id` only) and refuses the load.
+The call needs the separate `torviello-freeze-shim` crate, built with
+`--features freeze-shim` against the libtorch in `LIBTORCH`; asking for the
+flag in a build without the feature is refused at startup with exit status 2
+(`config_rejected`). Flag off is today's behaviour. The only `unsafe` code in
+the workspace is in that crate (ADR 0008).
+
 ## ONNX Runtime backend (opt-in)
 
 Off by default (ticket 0065, L2). Build with `--features onnx` and register a

@@ -57,6 +57,9 @@ pub struct Config {
     /// Share `inference_intra_threads` among the requests in flight instead of giving each
     /// the full count: alone it gets all of them, beside others its even share.
     pub inference_adaptive_threads: bool,
+    /// Freeze each plain `TorchScript` asset once through the native shim and serve the result.
+    /// Needs the `freeze-shim` feature; without it the configuration is refused.
+    pub freeze_at_load: bool,
     /// Which sibling asset file of a model to serve: `plain` is `asset.bin`.
     pub model_variant: ModelVariant,
     /// Memory order classify writes its input tensor in.
@@ -106,6 +109,7 @@ struct FileConfig {
     inference_batch_queue: Option<usize>,
     inference_intra_threads: Option<usize>,
     inference_adaptive_threads: Option<bool>,
+    freeze_at_load: Option<bool>,
     model_variant: Option<ModelVariant>,
     inference_input_layout: Option<InputLayout>,
     timeout_ms: Option<u64>,
@@ -220,6 +224,9 @@ impl Config {
         let inference_adaptive_threads = env_bool("TORCH_ADAPTIVE_THREADS")?
             .or(file.inference_adaptive_threads)
             .unwrap_or(false);
+        let freeze_at_load = env_bool("TORCH_FREEZE_AT_LOAD")?
+            .or(file.freeze_at_load)
+            .unwrap_or(false);
         let model_variant = env_parse("TORCH_MODEL_VARIANT")?
             .or(file.model_variant)
             .unwrap_or_default();
@@ -312,6 +319,7 @@ impl Config {
             inference_batch_queue,
             inference_intra_threads,
             inference_adaptive_threads,
+            freeze_at_load,
             model_variant,
             inference_input_layout,
             model_registry,
@@ -370,6 +378,7 @@ impl Config {
             || (self.inference_batch_max > 1 && self.inference_prepare_slots == 0)
             || self.inference_intra_threads > MAX_INTRA_THREADS
             || (self.inference_adaptive_threads && self.inference_intra_threads == 0)
+            || (self.freeze_at_load && !cfg!(feature = "freeze-shim"))
             || self.timeout_ms == 0
             || self.retention_max_age_days == 0
             || self.model_registry.is_empty()
