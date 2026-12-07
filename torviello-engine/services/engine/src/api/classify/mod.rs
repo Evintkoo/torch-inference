@@ -3,8 +3,11 @@
 use std::io::Cursor;
 use std::time::Instant;
 
+pub mod prepared;
 pub mod preprocess;
 
+use prepared::run_inference;
+pub use prepared::{Prepared, infer_prepared, prepare_images};
 pub use preprocess::normalize;
 
 use axum::Json;
@@ -17,7 +20,6 @@ use serde::Serialize;
 use crate::api::schemas::Envelope;
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
-use crate::runtime::TensorInput;
 
 const MAX_CLASSIFY_IMAGES: usize = 128;
 const MAX_TOP_K: u32 = 1_000;
@@ -95,11 +97,8 @@ pub async fn classify(
     let guard = state.models.acquire(&model_id)?;
     guard.require_task(crate::runtime::TASK_CLASSIFICATION)?;
     let backend = crate::api::backend_of(&guard);
-    let admission = state.pool.admit("classify")?;
-    let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
-    let result = admission
-        .run(move || classify_images(&guard, &images, top_k))
-        .await;
+    let (audit_id, result) =
+        run_inference(&state, &context, &model_id, guard, images, top_k).await?;
     crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
     let classifications = result?;
 
@@ -117,32 +116,7 @@ pub(crate) fn classify_images(
     images: &[Bytes],
     top_k: u32,
 ) -> AppResult<Vec<Classification>> {
-    let labels = guard.labels();
-    let spec = guard.image_spec().ok_or(AppError::BackendUnavailable)?;
-    let mut input = Vec::with_capacity(
-        images.len() * spec.channels as usize * spec.height as usize * spec.width as usize,
-    );
-    let mut preprocessor = preprocess::Preprocessor::new(spec);
-    for image in images {
-        preprocessor.push(&decode_image(image)?, &mut input)?;
-    }
-    let batch = i64::try_from(images.len()).map_err(|_| AppError::PayloadTooLarge)?;
-    let shape = [
-        batch,
-        i64::from(spec.channels),
-        i64::from(spec.height),
-        i64::from(spec.width),
-    ];
-    let output = guard.infer(TensorInput {
-        data: &input,
-        shape: &shape,
-    })?;
-    let columns = labels.len();
-    if columns == 0 || output.data.len() != images.len() * columns {
-        return Err(AppError::Internal);
-    }
-    let top_k = usize::try_from(top_k).unwrap_or(columns).min(columns);
-    Ok(rank(&output.data, columns, labels, top_k))
+    infer_prepared(guard, &prepare_images(guard, images)?, top_k)
 }
 
 /// Rank every `columns`-wide row of `data`: the `top_k` scores, highest first,

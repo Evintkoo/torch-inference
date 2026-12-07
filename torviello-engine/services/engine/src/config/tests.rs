@@ -22,7 +22,10 @@ fn valid_config() -> Config {
         retention_max_age_days: 7,
         max_queue_depth: 4,
         inference_permits: 4,
+        inference_queue_wait_ms: 0,
+        inference_prepare_slots: 0,
         inference_intra_threads: 0,
+        inference_adaptive_threads: false,
         model_registry: "registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "torviello-engine/models".to_owned(),
@@ -61,7 +64,10 @@ fn rejects_empty_limits() {
         retention_max_age_days: 0,
         max_queue_depth: 0,
         inference_permits: 4,
+        inference_queue_wait_ms: 0,
+        inference_prepare_slots: 0,
         inference_intra_threads: 0,
+        inference_adaptive_threads: false,
         model_registry: String::new(),
         database_url: String::new(),
         model_root: String::new(),
@@ -105,7 +111,10 @@ fn every_single_invalid_field_is_rejected() {
         Box::new(|c| c.max_queue_depth = 0),
         Box::new(|c| c.inference_permits = 0),
         Box::new(|c| c.inference_permits = 1_025),
+        Box::new(|c| c.inference_queue_wait_ms = 10_001),
+        Box::new(|c| c.inference_prepare_slots = c.inference_permits * 4 + 1),
         Box::new(|c| c.inference_intra_threads = 1_025),
+        Box::new(|c| c.inference_adaptive_threads = true), // needs a positive thread budget
         Box::new(|c| c.timeout_ms = 0),
         Box::new(|c| c.retention_max_age_days = 0),
         Box::new(|c| c.model_registry.clear()),
@@ -133,6 +142,13 @@ fn every_single_invalid_field_is_rejected() {
         mutate(&mut config);
         assert!(config.validate().is_err());
     }
+}
+
+#[test]
+fn prepare_slots_are_accepted_up_to_four_per_permit() {
+    let mut config = valid_config();
+    config.inference_prepare_slots = config.inference_permits * 4;
+    config.validate().expect("at the cap");
 }
 
 #[test]
@@ -273,7 +289,19 @@ fn assembly_defaults_and_disabled_auth_are_checked() {
         config.inference_permits,
         std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
     );
+    assert_eq!(
+        config.inference_queue_wait_ms, 0,
+        "the wait is off unless asked for"
+    );
+    assert_eq!(
+        config.inference_prepare_slots, 0,
+        "the prepare stage is off unless asked for"
+    );
     assert_eq!(config.inference_intra_threads, 0);
+    assert!(
+        !config.inference_adaptive_threads,
+        "adaptive threads are off unless asked for"
+    );
     assert_eq!(config.timeout_ms, 30_000);
     assert_eq!(config.retention_max_age_days, 7);
     assert_eq!(

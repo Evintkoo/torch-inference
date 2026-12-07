@@ -15,6 +15,7 @@ use envvars::{default_allowlist, default_permits, env_allowlist, env_bool, env_p
 
 /// Hard ceilings for the inference pool settings.
 const MAX_INFERENCE_PERMITS: usize = 1_024;
+const MAX_QUEUE_WAIT_MS: u64 = 10_000;
 const MAX_INTRA_THREADS: usize = 1_024;
 
 #[derive(Debug, Clone)]
@@ -34,8 +35,15 @@ pub struct Config {
     pub max_queue_depth: usize,
     /// Inferences that may run at once; the excess is shed with 429.
     pub inference_permits: usize,
+    /// Milliseconds a request may wait for a permit before it is shed; 0 sheds at once.
+    pub inference_queue_wait_ms: u64,
+    /// Blocking decode slots outside the inference permit (classify); 0 keeps decode inside it.
+    pub inference_prepare_slots: usize,
     /// libtorch intra-op threads per inference; 0 keeps libtorch's own default.
     pub inference_intra_threads: usize,
+    /// Share `inference_intra_threads` among the requests in flight instead of giving each
+    /// the full count: alone it gets all of them, beside others its even share.
+    pub inference_adaptive_threads: bool,
     pub model_registry: String,
     pub database_url: String,
     pub model_root: String,
@@ -74,7 +82,10 @@ struct FileConfig {
     max_batch_size: Option<usize>,
     max_queue_depth: Option<usize>,
     inference_permits: Option<usize>,
+    inference_queue_wait_ms: Option<u64>,
+    inference_prepare_slots: Option<usize>,
     inference_intra_threads: Option<usize>,
+    inference_adaptive_threads: Option<bool>,
     timeout_ms: Option<u64>,
     shutdown_timeout_ms: Option<u64>,
     retention_max_age_days: Option<u64>,
@@ -166,9 +177,18 @@ impl Config {
         let inference_permits = env_parse("TORCH_INFERENCE_PERMITS")?
             .or(file.inference_permits)
             .unwrap_or_else(default_permits);
+        let inference_queue_wait_ms = env_parse("TORCH_INFERENCE_QUEUE_WAIT_MS")?
+            .or(file.inference_queue_wait_ms)
+            .unwrap_or(0);
+        let inference_prepare_slots = env_parse("TORCH_PREPARE_SLOTS")?
+            .or(file.inference_prepare_slots)
+            .unwrap_or(0);
         let inference_intra_threads = env_parse("TORCH_INTRA_THREADS")?
             .or(file.inference_intra_threads)
             .unwrap_or(0);
+        let inference_adaptive_threads = env_bool("TORCH_ADAPTIVE_THREADS")?
+            .or(file.inference_adaptive_threads)
+            .unwrap_or(false);
         let timeout_ms = env_parse("INFERENCE_TIMEOUT_MS")?
             .or(file.timeout_ms)
             .unwrap_or(30_000);
@@ -248,7 +268,10 @@ impl Config {
             retention_max_age_days,
             max_queue_depth,
             inference_permits,
+            inference_queue_wait_ms,
+            inference_prepare_slots,
             inference_intra_threads,
+            inference_adaptive_threads,
             model_registry,
             database_url,
             model_root,
@@ -297,7 +320,10 @@ impl Config {
             || self.max_batch_size == 0
             || self.max_queue_depth == 0
             || !(1..=MAX_INFERENCE_PERMITS).contains(&self.inference_permits)
+            || self.inference_queue_wait_ms > MAX_QUEUE_WAIT_MS
+            || self.inference_prepare_slots > self.inference_permits.saturating_mul(4)
             || self.inference_intra_threads > MAX_INTRA_THREADS
+            || (self.inference_adaptive_threads && self.inference_intra_threads == 0)
             || self.timeout_ms == 0
             || self.retention_max_age_days == 0
             || self.model_registry.is_empty()

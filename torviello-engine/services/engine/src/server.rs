@@ -98,7 +98,10 @@ mod tests {
             retention_max_age_days: 7,
             max_queue_depth: 4,
             inference_permits: 4,
+            inference_queue_wait_ms: 0,
+            inference_prepare_slots: 0,
             inference_intra_threads: 0,
+            inference_adaptive_threads: false,
             model_registry: concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/../../config/model-registry.toml"

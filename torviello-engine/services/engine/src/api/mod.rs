@@ -54,6 +54,8 @@ pub struct AppState {
     pub acquisition: Arc<Acquisition>,
     pub models: Arc<ModelManager>,
     pub pool: Arc<crate::runtime::pool::InferencePool>,
+    /// Decode stage outside the permit; `None` keeps decode inside it (the default).
+    pub prepare: Option<Arc<crate::runtime::prepare::PrepareStage>>,
     pub rate: Arc<Mutex<RateLimiter>>,
     pub oidc: Option<Arc<OidcVerifier>>,
     /// Local-mode HS256 key, read once at startup (`None`: every token refused).
@@ -84,9 +86,8 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         Arc::clone(&assets),
         Arc::clone(&registry),
     )?);
-    let pool = Arc::new(crate::runtime::pool::InferencePool::new(
-        config.inference_permits,
-    )?);
+    let pool = Arc::new(crate::runtime::pool::InferencePool::from_config(&config)?);
+    let prepare = crate::runtime::prepare::PrepareStage::from_config(&config)?.map(Arc::new);
     crate::runtime::pool::apply_intra_threads(config.inference_intra_threads);
     crate::runtime::pool::InferencePool::log_config(
         config.inference_permits,
@@ -112,6 +113,7 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         acquisition,
         models,
         pool,
+        prepare,
         rate,
         oidc,
         local_key: LocalKey::from_env().map(Arc::new),

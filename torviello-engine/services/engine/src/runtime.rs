@@ -21,6 +21,7 @@ pub mod device;
 pub mod output;
 mod plan;
 pub mod pool;
+pub mod prepare;
 pub mod probe;
 mod reference;
 #[cfg(feature = "torchscript")]

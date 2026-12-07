@@ -3,7 +3,7 @@
 name = "torviello-engine"
 version = "1.0.0"
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lints]
 workspace = true
@@ -139,6 +139,11 @@ path = "tests/integration/test_websocket.rs"
 required-features = ["torchscript"]
 
 [[test]]
+name = "websocket_shed"
+path = "tests/integration/test_websocket_shed.rs"
+required-features = ["torchscript"]
+
+[[test]]
 name = "tts"
 path = "tests/contract/test_tts.rs"
 
@@ -202,6 +207,10 @@ name = "pool"
 path = "tests/unit/pool.rs"
 
 [[test]]
+name = "pool_wait"
+path = "tests/unit/pool_wait.rs"
+
+[[test]]
 name = "pool_startup"
 path = "tests/integration/test_pool_startup.rs"
 
@@ -212,3 +221,21 @@ path = "tests/unit/request_path.rs"
 [[test]]
 name = "build_profile"
 path = "tests/contract/test_build_profile.rs"
+
+[[test]]
+name = "prepare"
+path = "tests/unit/prepare.rs"
+
+[[test]]
+name = "prepared_path"
+path = "tests/unit/prepared_path.rs"
+
+[[test]]
+name = "prepare_engine"
+path = "tests/integration/test_prepare_engine.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "prepare_process"
+path = "tests/integration/test_prepare_process.rs"
+required-features = ["torchscript"]

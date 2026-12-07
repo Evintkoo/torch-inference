@@ -19,6 +19,8 @@ struct Metrics {
     duration: HistogramVec,
     in_flight: IntGauge,
     inference_shed: IntCounterVec,
+    permit_hold: HistogramVec,
+    prepare_wait: HistogramVec,
 }
 
 fn metrics() -> &'static Metrics {
@@ -68,13 +70,41 @@ fn metrics() -> &'static Metrics {
         registry
             .register(Box::new(inference_shed.clone()))
             .expect("inference_shed_total registers once");
+        let permit_hold = millis_histogram(
+            registry,
+            "inference_permit_hold_ms",
+            "Milliseconds an inference permit was held, by route.",
+        );
+        let prepare_wait = millis_histogram(
+            registry,
+            "prepare_wait_ms",
+            "Milliseconds a request waited for a prepare slot, by route.",
+        );
         Metrics {
             requests,
             duration,
             in_flight,
             inference_shed,
+            permit_hold,
+            prepare_wait,
         }
     })
+}
+
+/// A histogram in milliseconds labelled by route, registered once.
+fn millis_histogram(registry: &prometheus::Registry, name: &str, help: &str) -> HistogramVec {
+    let histogram = HistogramVec::new(
+        HistogramOpts::new(name, help).buckets(vec![
+            0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 7.5, 10.0, 15.0, 25.0, 50.0, 100.0, 250.0, 1_000.0,
+            5_000.0,
+        ]),
+        &["route"],
+    )
+    .expect("static metric definition");
+    registry
+        .register(Box::new(histogram.clone()))
+        .expect("each histogram registers once");
+    histogram
 }
 
 pub fn request_started() {
@@ -107,6 +137,22 @@ pub fn request_finished(method: &str, path: &str, status: u16, seconds: f64) {
 /// label set stays bounded.
 pub fn inference_shed(route: &'static str) {
     metrics().inference_shed.with_label_values(&[route]).inc();
+}
+
+/// Record how long an inference permit was held (`route` is a fixed name).
+pub fn permit_hold(route: &'static str, held: std::time::Duration) {
+    metrics()
+        .permit_hold
+        .with_label_values(&[route])
+        .observe(held.as_secs_f64() * 1_000.0);
+}
+
+/// Record how long a request waited for a prepare slot.
+pub fn prepare_wait(route: &'static str, waited: std::time::Duration) {
+    metrics()
+        .prepare_wait
+        .with_label_values(&[route])
+        .observe(waited.as_secs_f64() * 1_000.0);
 }
 
 #[must_use]
