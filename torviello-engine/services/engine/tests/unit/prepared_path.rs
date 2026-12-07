@@ -16,9 +16,10 @@ use allocation_counter::measure;
 use axum::body::Bytes;
 use torviello_engine::AppError;
 use torviello_engine::api::classify::decode_image;
-use torviello_engine::api::classify::prepared::prepare_with;
+use torviello_engine::api::classify::prepared::{prepare_with, prepare_with_layout};
 use torviello_engine::api::classify::preprocess::Preprocessor;
 use torviello_engine::runtime::ImageSpec;
+use torviello_engine::runtime::layout::InputLayout;
 
 fn spec(channels: u32, height: u32, width: u32) -> ImageSpec {
     ImageSpec {
@@ -149,6 +150,84 @@ fn t_prep_5_prepare_allocates_exactly_what_the_original_sequence_did() {
             (split.count_total, split.bytes_total),
             (original.count_total, original.bytes_total),
             "channels {channels}: the split changed the allocations"
+        );
+    }
+}
+
+/// T-C6-1 (ticket 0065, C6): the channels-last tensor is the default tensor
+/// with its axes moved, value for value and bit for bit, for every image and
+/// spec; its logical shape stays NCHW, and the default layout is `prepare_with`.
+#[test]
+fn t_c6_1_channels_last_is_the_default_tensor_permuted_bit_for_bit() {
+    let corpus = corpus();
+    for spec in specs() {
+        let nchw = prepare_with(spec, &corpus).expect("default");
+        let same = prepare_with_layout(spec, InputLayout::Nchw, &corpus).expect("nchw");
+        assert_eq!(
+            bits(&same.data),
+            bits(&nchw.data),
+            "{spec:?}: default layout"
+        );
+        let nhwc = prepare_with_layout(spec, InputLayout::ChannelsLast, &corpus).expect("nhwc");
+        assert_eq!((nhwc.shape, nhwc.rows), (nchw.shape, nchw.rows), "{spec:?}");
+        let (c, h, w) = (
+            spec.channels as usize,
+            spec.height as usize,
+            spec.width as usize,
+        );
+        assert_eq!(nhwc.data.len(), nchw.data.len());
+        for image in 0..corpus.len() {
+            for channel in 0..c {
+                for y in 0..h {
+                    for x in 0..w {
+                        let want = nchw.data[((image * c + channel) * h + y) * w + x];
+                        let got = nhwc.data[((image * h + y) * w + x) * c + channel];
+                        assert_eq!(
+                            got.to_bits(),
+                            want.to_bits(),
+                            "{spec:?} {image} {channel} {y} {x}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// T-C6-1: a layout of channels-last does not change which inputs are refused.
+#[test]
+fn t_c6_1_channels_last_refuses_what_the_default_refuses() {
+    let corrupt = [Bytes::from_static(b"not an image")];
+    assert!(matches!(
+        prepare_with_layout(spec(3, 4, 4), InputLayout::ChannelsLast, &corrupt),
+        Err(AppError::InvalidInput)
+    ));
+    let one = [Bytes::from(fixtures::png(8, 8))];
+    assert!(matches!(
+        prepare_with_layout(spec(2, 4, 4), InputLayout::ChannelsLast, &one),
+        Err(AppError::BackendUnavailable)
+    ));
+}
+
+/// T-C6-2 (0060 budget): writing channels-last allocates exactly what the
+/// default layout allocates, so the frozen 0060 baselines carry over.
+#[test]
+fn t_c6_2_channels_last_allocates_exactly_what_the_default_layout_does() {
+    let corpus = corpus();
+    for channels in [1, 3, 4] {
+        let spec = spec(channels, 32, 32);
+        let default = measure(|| {
+            std::hint::black_box(prepare_with(spec, &corpus).expect("prepare"));
+        });
+        let channels_last = measure(|| {
+            std::hint::black_box(
+                prepare_with_layout(spec, InputLayout::ChannelsLast, &corpus).expect("prepare"),
+            );
+        });
+        assert_eq!(
+            (channels_last.count_total, channels_last.bytes_total),
+            (default.count_total, default.bytes_total),
+            "channels {channels}"
         );
     }
 }

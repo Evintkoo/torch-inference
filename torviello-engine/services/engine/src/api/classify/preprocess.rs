@@ -18,6 +18,7 @@ use image::DynamicImage;
 
 use crate::error::{AppError, AppResult};
 use crate::runtime::ImageSpec;
+use crate::runtime::layout::InputLayout;
 
 /// Triangle filter support, as in `image::imageops::FilterType::Triangle`.
 const SUPPORT: f32 = 1.0;
@@ -27,6 +28,7 @@ const MAX_VALUE: f32 = 255.0;
 /// Reusable scratch for preprocessing a batch of images to one [`ImageSpec`].
 pub struct Preprocessor {
     spec: ImageSpec,
+    layout: InputLayout,
     /// Vertical-pass output: `width x spec.height x channels` floats.
     columns: Vec<f32>,
     weights: Vec<f32>,
@@ -35,14 +37,23 @@ pub struct Preprocessor {
 impl Preprocessor {
     #[must_use]
     pub fn new(spec: ImageSpec) -> Self {
+        Self::with_layout(spec, InputLayout::Nchw)
+    }
+
+    /// As [`Preprocessor::new`], writing each image in `layout`: channel-first
+    /// (`[c, h, w]`) or channels-last (`[h, w, c]`). The values are the same.
+    #[must_use]
+    pub fn with_layout(spec: ImageSpec, layout: InputLayout) -> Self {
         Self {
             spec,
+            layout,
             columns: Vec::new(),
             weights: Vec::new(),
         }
     }
 
-    /// Append `image`, resized and scaled to `[0, 1]`, channel-first, to `out`.
+    /// Append `image`, resized and scaled to `[0, 1]`, in the layout (channel-first
+    /// unless asked otherwise), to `out`.
     ///
     /// # Errors
     /// `BackendUnavailable` when the spec asks for a channel count other than
@@ -55,6 +66,7 @@ impl Preprocessor {
         let start = out.len();
         out.resize(start + channels * new_width * new_height, 0.0);
         let target = &mut out[start..];
+        let order = Order::new(self.layout, channels, new_width * new_height);
         if width == 0 || height == 0 {
             // `resize` of an empty image is an all-zero buffer.
             return Ok(());
@@ -62,7 +74,7 @@ impl Preprocessor {
         if (width, height) == (new_width, new_height) {
             for (index, pixel) in pixels.chunks_exact(channels).enumerate() {
                 for (channel, value) in pixel.iter().enumerate() {
-                    target[channel * width * height + index] = f32::from(*value) / MAX_VALUE;
+                    target[order.at(channel, index)] = f32::from(*value) / MAX_VALUE;
                 }
             }
             return Ok(());
@@ -75,7 +87,7 @@ impl Preprocessor {
             new_height,
         };
         self.vertical(&pixels, geometry);
-        self.horizontal(geometry, target);
+        self.horizontal(geometry, order, target);
         Ok(())
     }
 
@@ -108,8 +120,7 @@ impl Preprocessor {
         clippy::cast_precision_loss,
         clippy::cast_sign_loss
     )]
-    fn horizontal(&mut self, g: Geometry, target: &mut [f32]) {
-        let plane = g.new_width * g.new_height;
+    fn horizontal(&mut self, g: Geometry, order: Order, target: &mut [f32]) {
         let ratio = g.width as f32 / g.new_width as f32;
         for outx in 0..g.new_width {
             let left = weights(&mut self.weights, outx, ratio, g.width);
@@ -122,10 +133,38 @@ impl Preprocessor {
                     }
                     // `image` clamps to the channel range and rounds to nearest.
                     let value = total.clamp(0.0, MAX_VALUE).round() as u8;
-                    target[channel * plane + y * g.new_width + outx] = f32::from(value) / MAX_VALUE;
+                    target[order.at(channel, y * g.new_width + outx)] =
+                        f32::from(value) / MAX_VALUE;
                 }
             }
         }
+    }
+}
+
+/// Index of a value in one image's output: `channel * channel_stride + pixel * pixel_stride`
+/// where `pixel` is `y * width + x`. Channel-first strides are (plane, 1); channels-last (1, channels).
+#[derive(Clone, Copy)]
+struct Order {
+    channel_stride: usize,
+    pixel_stride: usize,
+}
+
+impl Order {
+    fn new(layout: InputLayout, channels: usize, plane: usize) -> Self {
+        match layout {
+            InputLayout::Nchw => Self {
+                channel_stride: plane,
+                pixel_stride: 1,
+            },
+            InputLayout::ChannelsLast => Self {
+                channel_stride: 1,
+                pixel_stride: channels,
+            },
+        }
+    }
+
+    fn at(self, channel: usize, pixel: usize) -> usize {
+        channel * self.channel_stride + pixel * self.pixel_stride
     }
 }
 

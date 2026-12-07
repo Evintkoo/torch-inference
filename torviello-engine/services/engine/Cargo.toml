@@ -270,3 +270,8 @@ path = "tests/unit/onnx_default_off.rs"
 name = "asset_variants"
 path = "tests/integration/test_asset_variants.rs"
 required-features = ["torchscript"]
+
+[[test]]
+name = "input_layout"
+path = "tests/integration/test_input_layout.rs"
+required-features = ["torchscript"]

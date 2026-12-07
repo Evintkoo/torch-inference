@@ -10,6 +10,7 @@ use axum::body::Bytes;
 use super::{Classification, decode_image, preprocess, rank};
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
+use crate::runtime::layout::InputLayout;
 use crate::runtime::{ImageSpec, ModelGuard, TensorInput};
 
 /// A normalized batch ready for the forward pass.
@@ -26,8 +27,9 @@ pub struct Prepared {
 /// `BackendUnavailable` without an image spec, `InvalidInput` for an image
 /// that does not decode, `PayloadTooLarge` for a batch beyond `i64`.
 pub fn prepare_images(guard: &ModelGuard, images: &[Bytes]) -> AppResult<Prepared> {
-    prepare_with(
+    prepare_with_layout(
         guard.image_spec().ok_or(AppError::BackendUnavailable)?,
+        guard.input_layout(),
         images,
     )
 }
@@ -37,10 +39,24 @@ pub fn prepare_images(guard: &ModelGuard, images: &[Bytes]) -> AppResult<Prepare
 /// # Errors
 /// As [`prepare_images`].
 pub fn prepare_with(spec: ImageSpec, images: &[Bytes]) -> AppResult<Prepared> {
+    prepare_with_layout(spec, InputLayout::Nchw, images)
+}
+
+/// [`prepare_with`] writing the floats in `layout`. `shape` stays the logical
+/// `[batch, channels, height, width]`; with `ChannelsLast` the data in memory
+/// is `[batch, height, width, channels]` (ticket 0065, C6).
+///
+/// # Errors
+/// As [`prepare_images`].
+pub fn prepare_with_layout(
+    spec: ImageSpec,
+    layout: InputLayout,
+    images: &[Bytes],
+) -> AppResult<Prepared> {
     let mut data = Vec::with_capacity(
         images.len() * spec.channels as usize * spec.height as usize * spec.width as usize,
     );
-    let mut preprocessor = preprocess::Preprocessor::new(spec);
+    let mut preprocessor = preprocess::Preprocessor::with_layout(spec, layout);
     for image in images {
         preprocessor.push(&decode_image(image)?, &mut data)?;
     }
