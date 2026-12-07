@@ -6,6 +6,12 @@ use torviello_engine::config::Config;
 use torviello_engine::observability::init_logging;
 use torviello_engine::runtime::{log_refusal, plan_device};
 
+/// Optional allocator experiment (ticket 0065, L5): off by default, local only.
+/// The static is a dependency's type, so this crate stays free of `unsafe`.
+#[cfg(feature = "mimalloc")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Exit status for a configuration the engine refuses to start with, including
 /// an accelerator refused under `accelerator_fallback = fail`.
 const EXIT_CONFIG: u8 = 2;

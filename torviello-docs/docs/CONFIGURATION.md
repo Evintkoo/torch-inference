@@ -205,3 +205,10 @@ the `pool_config` record.
 seconds unless `TORCH_WS_PING_INTERVAL_MS` (100 to 300000) is set; a client
 that misses two pongs is closed with 1001. Authenticate with the bearer header
 on the upgrade request; tokens are never accepted in the URL.
+
+## Optional allocator feature
+
+The engine has an optional cargo feature `mimalloc` that replaces the system
+allocator in the `torviello-engine` binary. It is off by default and is a local
+experiment (ticket 0065); the allocator decision stays with ticket 0061 and
+needs `performance-cpu` runner evidence, never local timings.
