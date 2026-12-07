@@ -53,6 +53,7 @@ FACTORIES = {
 LEVERS = {
     "engine-prep": lambda: Engine(variant="prep"),
     "engine-mimalloc": lambda: Engine(variant="mimalloc"),
+    "engine-omp": lambda: Engine(variant="omp"),
 }
 RIVALS = ["fastapi-torch", "fastapi-ort", "litserve", "bentoml", "torchserve"]
 GOLDEN = TorchRuntime(1)

@@ -217,7 +217,7 @@ T_P99 = 1.03  # p99 must not be worse than this multiple of the plain engine
 T_REGRESS = 0.97
 RESNET = "w2-classify-resnet18"
 # arm -> cells that decide KEEP (None: any cell); other cells only get the regression rule
-KEEP_CELLS = {"engine-prep": ((RESNET, 2),)}
+KEEP_CELLS = {"engine-prep": ((RESNET, 2),), "engine-omp": ((RESNET, 1), (RESNET, 2))}
 # absolute minimum pass lines (M1-M3) and stretch lines (S1) of lever L8: (id, cell, metric, bound)
 MINIMUM = {
     "engine-prep": (

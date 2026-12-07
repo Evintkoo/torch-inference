@@ -30,6 +30,8 @@ def arm_env(variant: str | None, config: Config) -> dict[str, str]:
     """Extra environment of a lever arm; everything else is identical to plain `engine`."""
     if variant == "prep":
         return {"TORCH_PREPARE_SLOTS": str(config.workers)}  # slots = the tuned permits
+    if variant == "omp":
+        return {"OMP_WAIT_POLICY": "ACTIVE"}  # spike 2026-12-07: 1.13x, inconclusive under load
     return {}
 
 

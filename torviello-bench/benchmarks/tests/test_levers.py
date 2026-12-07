@@ -28,8 +28,14 @@ def test_mimalloc_arm_uses_its_own_binary_and_no_extra_env() -> None:
     assert levers.arm_env("mimalloc", Config(1, 2)) == {}
 
 
+def test_omp_arm_differs_from_engine_only_by_the_spin_policy_env() -> None:
+    config = Config(1, 2)
+    assert Engine(variant="omp").id == "engine-omp"
+    assert levers.arm_env("omp", config) == {"OMP_WAIT_POLICY": "ACTIVE"}
+
+
 def test_arms_are_registered_as_contenders_but_not_in_the_default_campaign() -> None:
-    assert set(compete.LEVERS) == {"engine-prep", "engine-mimalloc"}
+    assert set(compete.LEVERS) == {"engine-prep", "engine-mimalloc", "engine-omp"}
     assert not set(compete.LEVERS) & set(compete.FACTORIES)
     assert all(compete.LEVERS[cid]().id == cid for cid in compete.LEVERS)
 
