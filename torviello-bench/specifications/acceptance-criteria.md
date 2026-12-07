@@ -11,6 +11,9 @@ Scope: competitive performance and footprint claims. No benchmark result is incl
 | [AC-BENCH-05](checks/AC-BENCH-05.md) | RP-017 | The minimal CPU profile excludes optional backends, models, datasets, telemetry, and hosted dependencies. | Automated |
 | [AC-BENCH-06](checks/AC-BENCH-06.md) | RP-016 | A speedup that fails the output-quality check is rejected and not published. | Automated |
 | [AC-BENCH-07](checks/AC-BENCH-07.md) | RP-016 | Stale or non-reproducible claims are retracted or requalified at release review. | Review |
+| [AC-BENCH-08](checks/AC-BENCH-08.md) | RP-016 | A competitive result run on one developer host is valid only as a same-host relative ranking: it carries the LOCAL-ONLY label, the host manifest and a quiet-host record, and is never cited as runner or cross-hardware evidence. | Automated |
+| [AC-BENCH-09](checks/AC-BENCH-09.md) | RP-016 | A "beat" requires the median margin T_MARGIN, a one-sided Mann-Whitney p below T_P over at least N_RUNS interleaved runs, and a p99 no worse; each rival ran its frozen tuned configuration under an equal compute budget. | Automated |
+| [AC-BENCH-10](checks/AC-BENCH-10.md) | RP-016 | Every inference route that the competitive benchmark measures (/classify, /detect, /stt, /tts) has one pinned model per task on every contender, the same burn-in plus five interleaved runs, and a parity gate that rejects a perturbed output. | Automated |
 
 ## Failure criteria
 
