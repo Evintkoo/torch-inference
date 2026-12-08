@@ -4,7 +4,7 @@
 use toml::Value;
 
 fn profiles() -> Value {
-    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../Cargo.toml"))
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml"))
         .expect("workspace Cargo.toml");
     let manifest: Value = toml::from_str(&text).expect("valid TOML");
     manifest.get("profile").cloned().expect("[profile] tables")
