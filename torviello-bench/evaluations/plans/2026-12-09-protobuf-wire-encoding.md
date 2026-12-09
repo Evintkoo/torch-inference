@@ -12,7 +12,7 @@ Part 1 is the plan; Part 2 is the test specification.
 
 **Spec:** none; derived from this conversation ("does the internal endpoint use protobuf? if not plan the spec then execute"; scope chosen: all inference routes). Normative home: ENG-021 (§5 obligation added), AC-ENG-27, `api-contract-versioning.feature`.
 
-**Status:** 🚧 WIP
+**Status:** ✅ DONE (commit f32e9cd8; CI run 48393819693 green)
 
 ## What the operator does
 
