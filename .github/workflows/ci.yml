@@ -143,7 +143,7 @@ jobs:
       - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2
         with:
           tool: cargo-llvm-cov
-      - run: cargo llvm-cov --workspace --all-features --fail-under-lines 95 --summary-only
+      - run: cargo llvm-cov --workspace --all-features --fail-under-lines 99 --summary-only
 
   performance:
     name: performance-cpu
