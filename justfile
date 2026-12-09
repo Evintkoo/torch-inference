@@ -19,7 +19,7 @@ verify:
     uv run --project torviello-enforcer ruff check --config torviello-enforcer/ruff.toml .
 
 coverage:
-    cd torviello-engine && cargo llvm-cov --workspace --all-features --fail-under-lines 99 --summary-only
+    cd torviello-engine && cargo +1.96.1 llvm-cov --workspace --all-features --fail-under-lines 99 --summary-only
 
 release features="engine":
     cd torviello-engine && cargo build --release --locked --no-default-features --features {{features}}
