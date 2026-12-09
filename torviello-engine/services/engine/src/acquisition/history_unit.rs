@@ -111,3 +111,54 @@ async fn a_store_that_cannot_save_logs_and_never_fails_the_download() {
     let _ = std::fs::remove_file(&log_path);
     assert!(log.contains("job_history_failed"), "{log}");
 }
+
+/// A final state is never readable before it is durable: the first time a
+/// reader sees the job settled, the stored row already says the same, so a
+/// kill at that instant cannot turn `ready` into `model.interrupted`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_settled_job_is_durable_before_any_reader_can_see_it() {
+    for (bytes, expected) in [
+        (&b"model bytes"[..], DownloadState::Ready),
+        (&b"model bytez"[..], DownloadState::Failed),
+    ] {
+        let (audit, root) = open().await;
+        let history = History::durable(audit);
+        let assets = Arc::new(crate::asset::AssetStore::new(&root, 1024).expect("assets"));
+        std::fs::write(root.join("demo.bin"), bytes).expect("source");
+        let tracked = Arc::new(tokio::sync::RwLock::new(job(
+            "task-1",
+            DownloadState::Queued,
+            0,
+            0,
+        )));
+        let runtime = crate::acquisition::JobRuntime {
+            store: assets,
+            permits: Arc::new(tokio::sync::Semaphore::new(1)),
+            client: reqwest::Client::new(),
+            timeout: std::time::Duration::from_secs(2),
+            history: history.clone(),
+        };
+        let request = crate::acquisition::JobRequest {
+            model_id: "demo".to_owned(),
+            source: crate::acquisition::Source::Local("demo.bin".to_owned()),
+            expected: crate::model::sha256_hex(b"model bytes"),
+        };
+        let running = tokio::spawn(crate::acquisition::run_job(
+            runtime,
+            request,
+            Arc::clone(&tracked),
+        ));
+        let seen = loop {
+            let state = tracked.read().await.state;
+            if matches!(state, DownloadState::Ready | DownloadState::Failed) {
+                break state;
+            }
+            tokio::task::yield_now().await;
+        };
+        let stored = history.latest("demo").await.expect("stored job").state;
+        assert_eq!(seen, expected);
+        assert_eq!(stored, seen, "the visible state must already be stored");
+        running.await.expect("job task");
+        std::fs::remove_dir_all(root).expect("cleanup");
+    }
+}

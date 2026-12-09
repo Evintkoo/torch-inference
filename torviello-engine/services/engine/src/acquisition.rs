@@ -235,16 +235,16 @@ struct JobRequest {
     expected: String,
 }
 
+/// Run one acquisition to its final state.
+///
+/// A final state is written to the durable history while the job is still
+/// locked, so no reader can see `ready` or `failed` before it would survive a
+/// kill: a restart then reports the same state the caller already saw.
 async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
-    let history = runtime.history.clone();
-    drive_job(runtime, request, &job).await;
-    history.save(&*job.read().await).await;
-}
-
-async fn drive_job(runtime: JobRuntime, request: JobRequest, job: &JobRef) {
+    let job = &job;
     let history = runtime.history.clone();
     let Ok(_permit) = runtime.permits.acquire_owned().await else {
-        fail(job, "model.source_unavailable").await;
+        fail(job, &history, "model.source_unavailable").await;
         return;
     };
     set_state(job, DownloadState::Downloading).await;
@@ -267,7 +267,7 @@ async fn drive_job(runtime: JobRuntime, request: JobRequest, job: &JobRef) {
     let staged = match staged {
         Ok(path) => path,
         Err(error) => {
-            fail(job, error.code()).await;
+            fail(job, &history, error.code()).await;
             return;
         }
     };
@@ -289,8 +289,9 @@ async fn drive_job(runtime: JobRuntime, request: JobRequest, job: &JobRef) {
             current.bytes_total = manifest.size_bytes;
             current.percent = 100.0;
             current.finished_at = Some(now_rfc3339());
+            history.save(&current).await;
         }
-        Err(error) => fail(job, error.code()).await,
+        Err(error) => fail(job, &history, error.code()).await,
     }
 }
 
@@ -362,12 +363,13 @@ fn installed_job(model_id: &str, size: u64) -> DownloadJob {
     }
 }
 
-async fn fail(job: &JobRef, code: &'static str) {
+async fn fail(job: &JobRef, history: &History, code: &'static str) {
     let mut current = job.write().await;
     current.state = DownloadState::Failed;
     current.error_code = Some(code);
     current.safe_message = Some("model acquisition failed");
     current.finished_at = Some(now_rfc3339());
+    history.save(&current).await;
 }
 
 async fn set_state(job: &JobRef, state: DownloadState) {
