@@ -226,7 +226,7 @@ def test_portability_05_cross_compilation_abi_and_native_runtime_matrix() -> Non
     require(source_files(), "no product source files found in the repository")
     require(languages(), "no product source language detected")
     ci = workflow_text()
-    cargo_config = read(".cargo/config.toml") if src(".cargo/config.toml").exists() else ""
+    cargo_config = read("torviello-engine/.cargo/config.toml") if src("torviello-engine/.cargo/config.toml").exists() else ""
     require(
         re.search(r"\btargets?:|cross-compil|\bcross\b", ci, re.I) or "[target." in cargo_config,
         "no cross-compilation target/ABI verification path",

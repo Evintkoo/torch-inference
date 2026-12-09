@@ -25,10 +25,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
-      - run: uv sync --locked
-      - run: uv run python torviello-engine/contracts/tools/contracts.py check
-      - run: uv run python torviello-engine/contracts/tools/status_tester.py
+        with:
+          enable-cache: true
+          cache-dependency-glob: torviello-enforcer/uv.lock
+      - run: uv sync --locked --project torviello-enforcer
+      - run: uv run --project torviello-enforcer python torviello-engine/contracts/tools/contracts.py check
+      - run: uv run --project torviello-enforcer python torviello-engine/contracts/tools/status_tester.py
+      # From the enforcer dir so its [tool.pytest.ini_options] (testpaths, pythonpath) apply; from the root pytest collects the whole repo.
       - run: uv run --locked pytest
+        working-directory: torviello-enforcer
 
   rust:
     name: rust-${{ matrix.os }}
@@ -37,6 +42,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -49,6 +55,7 @@ jobs:
           # The weekly clean-build job below proves the cache cannot hide a
           # clean-build failure.
           shared-key: ${{ matrix.os }}
+          workspaces: torviello-engine
       # torch-sys 0.27 (tch 0.27, libtorch 2.15.0) looks up the PyPI wheel
       # torch-2.15.0-cp311-none-macosx_11_0_arm64.whl, but PyPI now tags the
       # wheel cp311-cp311-macosx_14_0_arm64, so the download fails on Apple
@@ -56,19 +63,42 @@ jobs:
       # the wheel directly and point LIBTORCH at it; the wheel has no
       # build-version file, which skips torch-sys's version check. The pinned
       # torch version below is coupled to tch's TORCH_VERSION: bump together.
-      - name: Provision libtorch 2.15.0 (macOS arm64)
+      # One verified download per provisioning-script version: the cache holds
+      # the extracted wheel, written only by the script, which checks the
+      # SHA-256 PyPI lists before extracting.
+      - name: Cache libtorch 2.15.0 (macOS arm64)
         if: runner.os == 'macOS'
-        run: |
-          wheel_url="$(curl -s https://pypi.org/pypi/torch/2.15.0/json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(u["url"] for u in d["urls"] if u["filename"] == "torch-2.15.0-cp311-cp311-macosx_14_0_arm64.whl"))')"
-          mkdir -p "$RUNNER_TEMP/libtorch-wheel"
-          curl -sL -o "$RUNNER_TEMP/libtorch-wheel/torch.whl" "$wheel_url"
-          unzip -q "$RUNNER_TEMP/libtorch-wheel/torch.whl" -d "$RUNNER_TEMP/libtorch-wheel"
-          echo "LIBTORCH=$RUNNER_TEMP/libtorch-wheel/torch" >> "$GITHUB_ENV"
+        id: libtorch-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/torviello/libtorch
+          key: libtorch-2.15.0-macos-arm64-${{ hashFiles('torviello-engine/services/engine-py/torviello_engine/provision_libtorch.py') }}
+      - name: Provision libtorch 2.15.0 (macOS arm64)
+        if: runner.os == 'macOS' && steps.libtorch-cache.outputs.cache-hit != 'true'
+        run: python3 torviello-engine/services/engine-py/torviello_engine/provision_libtorch.py --dest "$HOME/.cache/torviello/libtorch"
+      - name: Point LIBTORCH at the provisioned runtime (macOS arm64)
+        if: runner.os == 'macOS'
+        run: echo "LIBTORCH=$HOME/.cache/torviello/libtorch/torch" >> "$GITHUB_ENV"
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: torviello-bench/benchmarks/contenders/_shared/uv.lock
+      # The bench ResNet-18 pair (TorchScript + ONNX, ~45 MB each) is not
+      # committed: export it from seeded weights for the freeze-shim and
+      # onnx-backend tests, which read it from the bench fixtures directory.
+      - name: Export the bench ResNet-18 fixtures
+        working-directory: torviello-bench/benchmarks/contenders/_shared
+        run: uv run --locked python -m pipelines.export_models
       - run: cargo fmt --all --check
+        working-directory: torviello-engine
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        working-directory: torviello-engine
       - run: cargo test --workspace --locked
+        working-directory: torviello-engine
       - run: cargo build --locked --no-default-features
+        working-directory: torviello-engine
       - run: cargo build --locked --features full
+        working-directory: torviello-engine
 
   # Accelerator feature builds. Compile-only: hosted runners have no Metal or
   # Vulkan device, so this proves the feature builds, not device behavior.
@@ -94,12 +124,24 @@ jobs:
         with:
           shared-key: accelerator-${{ matrix.feature }}
       # Same wheel workaround as the rust job; keep the two in step.
-      - name: Provision libtorch 2.15.0 (macOS arm64)
+      # One verified download per provisioning-script version: the cache holds
+      # the extracted wheel, written only by the script, which checks the
+      # SHA-256 PyPI lists before extracting.
+      - name: Cache libtorch 2.15.0 (macOS arm64)
         if: runner.os == 'macOS'
-        run: |
-          python3 torviello-engine/services/engine-py/torviello_engine/provision_libtorch.py --dest "$RUNNER_TEMP/libtorch-wheel" | tee "$RUNNER_TEMP/libtorch.env"
-          cat "$RUNNER_TEMP/libtorch.env" >> "$GITHUB_ENV"
+        id: libtorch-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/torviello/libtorch
+          key: libtorch-2.15.0-macos-arm64-${{ hashFiles('torviello-engine/services/engine-py/torviello_engine/provision_libtorch.py') }}
+      - name: Provision libtorch 2.15.0 (macOS arm64)
+        if: runner.os == 'macOS' && steps.libtorch-cache.outputs.cache-hit != 'true'
+        run: python3 torviello-engine/services/engine-py/torviello_engine/provision_libtorch.py --dest "$HOME/.cache/torviello/libtorch"
+      - name: Point LIBTORCH at the provisioned runtime (macOS arm64)
+        if: runner.os == 'macOS'
+        run: echo "LIBTORCH=$HOME/.cache/torviello/libtorch/torch" >> "$GITHUB_ENV"
       - run: cargo build --locked --features ${{ matrix.feature }}
+        working-directory: torviello-engine
 
   # Weekly and on demand: a build with no cache at all, so a cache can never
   # hide a clean-build failure of an accelerator profile. Both profiles build
@@ -129,6 +171,7 @@ jobs:
           python3 torviello-engine/services/engine-py/torviello_engine/provision_libtorch.py --dest "$RUNNER_TEMP/libtorch-wheel" | tee "$RUNNER_TEMP/libtorch.env"
           cat "$RUNNER_TEMP/libtorch.env" >> "$GITHUB_ENV"
       - run: cargo build --locked --features ${{ matrix.feature }}
+        working-directory: torviello-engine
 
   coverage:
     name: coverage
@@ -143,7 +186,24 @@ jobs:
       - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2
         with:
           tool: cargo-llvm-cov
+      # Instrumented objects live in target/llvm-cov-target; cache them like
+      # the rust job's target dir (keyed on Cargo.lock and the toolchain).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: coverage
+          workspaces: torviello-engine
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: torviello-bench/benchmarks/contenders/_shared/uv.lock
+      # The bench ResNet-18 pair (TorchScript + ONNX, ~45 MB each) is not
+      # committed: export it from seeded weights for the freeze-shim and
+      # onnx-backend tests, which read it from the bench fixtures directory.
+      - name: Export the bench ResNet-18 fixtures
+        working-directory: torviello-bench/benchmarks/contenders/_shared
+        run: uv run --locked python -m pipelines.export_models
       - run: cargo llvm-cov --workspace --all-features --fail-under-lines 99 --summary-only
+        working-directory: torviello-engine
 
   performance:
     name: performance-cpu
@@ -155,8 +215,18 @@ jobs:
         with:
           toolchain: stable
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
-      - run: uv sync --locked
+        with:
+          enable-cache: true
+          cache-dependency-glob: torviello-enforcer/uv.lock
+      - run: uv sync --locked --project torviello-enforcer
+      # The release profile is fat LTO with one codegen unit: without a cache
+      # every run rebuilds every dependency from scratch.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: performance-release
+          workspaces: torviello-engine
       - run: cargo build --release --locked --no-default-features --features torchscript
+        working-directory: torviello-engine
       # tch/download-libtorch extracts the runtime into torch-sys's OUT_DIR
       # ($OUT_DIR/libtorch/<zip>/ renamed to libtorch/libtorch) and links it
       # without an effective rpath — the -Wl,-rpath flag in torch-sys's build
@@ -166,12 +236,13 @@ jobs:
       # the bench saw a bare liveness timeout). Export the loader path for the
       # bench step; fail fast here if the layout ever moves.
       - name: Locate the downloaded libtorch runtime
+        working-directory: torviello-engine
         run: |
           libdir="$(find target/release/build -type d -path '*/out/libtorch/libtorch/lib' -print -quit)"
           test -f "$libdir/libtorch_cpu.so"
           echo "LD_LIBRARY_PATH=$libdir" >> "$GITHUB_ENV"
       - run: >-
-          uv run python torviello-bench/benchmarks/classify_bench.py
+          uv run --project torviello-enforcer python torviello-bench/benchmarks/classify_bench.py
           --requests 1000
           --warmup 30
           --idle-seconds 3
@@ -187,10 +258,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-      - run: npm test
+          cache-dependency-path: torviello-landing/web/console/package-lock.json
+      - run: npm --prefix torviello-landing/web/console ci
+      - run: npm --prefix torviello-landing/web/console run lint
+      - run: npm --prefix torviello-landing/web/console run build
+      - run: npm --prefix torviello-landing/web/console test
 
   python:
     name: python
@@ -198,10 +270,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
-      - run: uv sync --locked
-      - run: uv run python torviello-engine/packaging/torviello_package.py validate
-      - run: uv run pytest
-      - run: uv run ruff check .
+        with:
+          enable-cache: true
+          cache-dependency-glob: torviello-enforcer/uv.lock
+      - run: uv sync --locked --project torviello-enforcer
+      - run: uv run --project torviello-enforcer python torviello-engine/packaging/torviello_package.py validate
+      # The enforcer pytest suite runs once, in rules-check (the required check).
+      - run: uv run --project torviello-enforcer ruff check --config torviello-enforcer/ruff.toml .
 
   windows-installer:
     name: windows-installer
@@ -210,13 +285,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
-      - run: uv sync --locked
-      - run: uv run python torviello-engine/packaging/torviello_package.py build --profile engine
+        with:
+          enable-cache: true
+          cache-dependency-glob: torviello-enforcer/uv.lock
+      - run: uv sync --locked --project torviello-enforcer
+      - run: uv run --project torviello-enforcer python torviello-engine/packaging/torviello_package.py build --profile engine
       - run: |
           $manifest = (Get-ChildItem dist -Filter *.manifest.json | Select-Object -First 1).FullName
           $archive = (Get-ChildItem dist -Filter *.zip | Select-Object -First 1).FullName
           dotnet tool install --global wix --version 6.0.1
-          uv run python torviello-engine/packaging/torviello_package.py installer `
+          uv run --project torviello-enforcer python torviello-engine/packaging/torviello_package.py installer `
             --manifest $manifest --archive $archive --out dist/installer --wix
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -242,12 +320,11 @@ jobs:
       - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2
         with:
           tool: cargo-audit
-      # The audit disposition lives in the engine unit (ticket 0051) so the
-      # repository root keeps its fixed committed file set; the workspace
-      # lockfile stays at the root.
-      - run: cargo audit -f ../Cargo.lock
+      # The audit disposition and the workspace lockfile both live in the
+      # engine unit (ticket 0051, GOV-12.08).
+      - run: cargo audit
         working-directory: torviello-engine
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - run: npm audit --audit-level=high
+      - run: npm --prefix torviello-landing/web/console audit --audit-level=high

@@ -75,9 +75,8 @@ def _engine_log_tail(log_path: Path, lines: int = 40) -> str:
     if not content:
         return f"(engine log at {log_path} is empty)"
     tail = content[-lines:]
-    return (
-        f"engine log tail ({log_path}, last {len(tail)} of {len(content)} "
-        f"lines):\n" + "\n".join(tail)
+    return f"engine log tail ({log_path}, last {len(tail)} of {len(content)} lines):\n" + "\n".join(
+        tail
     )
 
 
@@ -396,7 +395,7 @@ def parser() -> argparse.ArgumentParser:
     arguments = argparse.ArgumentParser(description=__doc__)
     arguments.add_argument("--binary", default=str(DEFAULT_BINARY))
     arguments.add_argument("--config", default=str(DEFAULT_CONFIG))
-    arguments.add_argument("--output", default="target/benchmark/results.json")
+    arguments.add_argument("--output", default="torviello-engine/target/benchmark/results.json")
     arguments.add_argument("--summary", default=None)
     arguments.add_argument("--device", choices=devices.DEVICES, default="cpu")
     arguments.add_argument(

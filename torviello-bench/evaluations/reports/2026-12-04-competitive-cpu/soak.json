@@ -1,0 +1,20 @@
+[
+  {
+    "contender": "engine",
+    "seconds": 60,
+    "rps": 143.3342116205746,
+    "p50_ms": 13.660917,
+    "p99_ms": 19.198041999999997,
+    "errors": 0,
+    "rss_peak_bytes": 217808896
+  },
+  {
+    "contender": "bentoml",
+    "seconds": 60,
+    "rps": 94.07363723507207,
+    "p50_ms": 19.33525,
+    "p99_ms": 40.209166999999994,
+    "errors": 0,
+    "rss_peak_bytes": 722731008
+  }
+]

@@ -221,6 +221,105 @@ middle sections carry no imagery. **LP-16 supersedes LP-15(a) and (c) only**
   aspect-ratio slot; photos ship as webp at two widths with a jpg fallback.
   (f) No fabricated screenshots or benchmark visuals.
 
+## Amendment — 2026-12-03, seventh round: benchmark report page (owner direction, GOV-07.05)
+
+Owner direction: present the result of the same-host competitive inference
+benchmark (Torviello engine against TorchServe, FastAPI + torch, FastAPI + ONNX
+Runtime, LitServe, BentoML and raw runtimes) as a high-quality report with a
+non-technical and a technical view. **LP-17 amends LP-04** (the proof band shows
+the benchmark headline and a link when data is built in; the pending state
+remains only where no data exists) and **adds a second static entry**; every
+other requirement is unchanged.
+
+- **LP-17 (new) — Benchmark report page (`/benchmark/`).**
+  (a) *Data contract and gate.* The page is built only from
+  `torviello-bench/evaluations/reports/<date>-competitive-cpu/results.json`
+  (schema `torviello.bench.compete/1`), copied by `web/scripts/sync-benchmark.ts`
+  to `web/src/content/benchmark-results.json` with its sha256 in
+  `benchmark-results.sha256`. The loader (`content/benchmark-report.ts`) rejects
+  missing fields, extra fields, non-finite numbers, wrong enums, dangling
+  workload or contender references and a summary that disagrees with the
+  verdicts. `vite build` (and the dev server) FAIL when the file or hash is
+  absent, tampered with or invalid: there is no empty page and no placeholder
+  number. Synthetic data exists only as `web/tests/fixtures/benchmark-results.fixture.json`
+  (tests) and is never synced into the tree that ships.
+  (b) *Truthfulness.* Every sentence about a result, every outcome and every
+  count is derived from `verdicts` (`content/benchmark-derive.ts`); nothing
+  claims "fastest" by hand. Outcome: **win** = the verdict's `beat` flag;
+  **loss** = no beat flag and ratio below 0.95; **tie** = otherwise (within 5 %
+  or an unproven lead). The three outcomes are rendered with the same size and
+  weight, each with a word, a glyph and a border style (never colour alone).
+  Contenders excluded or with a rejected parity check are named and withheld
+  from rankings, bars hatched.
+  (c) *Provenance on screen.* The `LOCAL-ONLY` label, the run date and the host
+  head the page; the page states it is a single-machine local run with no
+  cross-hardware or production claim.
+  (d) *Two views* behind a WAI-ARIA tablist (automatic activation, roving
+  tabindex, arrow/Home/End keys; panels `role=tabpanel` + `aria-labelledby`;
+  the URL hash `#technical` opens the technical view). Both views are in the
+  document; the inactive one is `hidden`. The **plain view (default) is a story
+  deck, not a report**: `content/benchmark-story.ts` maps the validated report
+  to ordered slides (hook, the race, fair rules, the verdict, one slide per
+  workload, where it does not win, memory/start-up/size, what it does and does
+  not mean, the proof, a closing call to action). Each slide is a full-viewport
+  `<section>` with its own heading, one idea, one hero number or one simple SVG
+  picture and at most 25 words of body copy, with no jargon: the story never
+  uses rps, p50/p95/p99, parity, concurrency, RSS, median, Mann or latency, and
+  never the word "fastest". Everyday words and analogies replace them ("answers
+  every second", "when 8 people ask at the same time", a checkout queue, a
+  race). The verdict slide and its heading adapt to the outcome (faster in
+  every test / faster in N of M / did not win a test / slower in every test, the
+  zero-win case adds what happens next) and shows faster, level and slower as
+  three equal figures; the "where it doesn't win" slide appears whenever any
+  verdict is a loss or a tie and lists each with the same weight as a win;
+  contenders that sat out or were not ranked are named. The deck keeps the
+  LOCAL-ONLY label, the date and the host in a persistent strip.
+  *Deck mechanics:* slides are ordinary sections in the page flow (readable
+  without JS, one slide per page in print); scroll-snap is `proximity` only;
+  a slim progress bar, slide dots (from 768px), Previous/Next and a visible
+  "3 / 12" counter, all anchors to `#slide-<id>` so they work without JS; with
+  JS: ArrowLeft/Right, ArrowUp/Down, PageUp/Down, Home/End move between slides
+  and put focus on the slide heading, and a polite live region names the slide.
+  The keys never trap: modified keys and input fields are ignored, the ends do
+  not capture the key, and Up/Down/Page leave native scrolling alone while the
+  current slide still has unseen content. Smooth scrolling only without
+  `prefers-reduced-motion: reduce`. "See the proof" switches to the Technical
+  view. **Technical view:** host manifest, protocol,
+  contenders with versions, workloads and model ids, per-workload grouped bars
+  (zero baseline, run min-max whiskers) and a full table (rps, spread,
+  p50/p95/p99, RSS peak and idle, cold start, artifact size, parity), verdict
+  table (ratio, one-sided Mann-Whitney p, p99s, outcome), the run's own summary
+  sentence, fault-injection table (an untripped fault is shown as NOT TRIPPED),
+  reproduction (source path, schema, sha256, sync command) and limits.
+  (e) *Charts.* Inline SVG, no chart library, only `--tv-*` tokens: bars start
+  at zero on one shared scale, the engine is Torviello Orange and every rival one
+  neutral (no rainbow), values are direct text labels, the SVG is `aria-hidden`
+  because the text rows and tables carry the data, withheld rows use a hatch
+  pattern (secondary encoding). Under `prefers-reduced-motion` nothing animates:
+  the only transitions are tab colour changes, declared behind `no-preference`.
+  (f) *Routing and deployment.* `web/benchmark/index.html` is a second Vite
+  entry (relative asset base, works under any mount path); the home page links to
+  `./benchmark/`; `robots.txt` stays valid and `sitemap.xml` lists
+  `/benchmark/`; Caddy redirects `/benchmark` to `/benchmark/` and serves
+  `{path}/index.html`. The deploy contract (script interface) is unchanged: the
+  release still verifies `index.html` plus the whole `dist/` checksum manifest.
+  (g) *Structure.* New components follow LP-14: `ui/` (ViewTabs, BarCompare,
+  OutcomeBadge, DuelBars, RaceTrack, StoryIcon, DeckNav), `sections/`
+  (BenchHeader, StoryDeck, StorySlide, TechMethod, TechResults, TechStats),
+  `pages/BenchmarkPage.svelte` composes; one test beside each.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AC-LP-17a | a results file with a missing field, an extra field, NaN, a wrong label or a dangling reference | parsed, synced or built | rejected with a path-specific error; sync writes nothing; the build fails |
+| AC-LP-17b | no `benchmark-results.json` in `web/src/content` | `bun run build` | the build fails naming `sync-benchmark` |
+| AC-LP-17c | a report with a win, a tie and a loss | the story is built and rendered | the three outcomes appear as three equal figures and as same-shaped workload slides, worded from the verdicts ("1.2x faster", "no clear difference", "1.7x slower"); a where-it-doesn't-win slide lists every loss and tie |
+| AC-LP-17d | a report that is all wins, all losses, or has a contender excluded | the story is built | the verdict slide reads "Faster in every test", "Slower in every test" (with what happens next) or names the excluded contender among the runners that sat out; no slide claims "fastest"; the output never contains rps, p50, p95, p99, parity, concurrency, RSS, median, Mann or latency; every body is at most 25 words |
+| AC-LP-17e | the page | read | `LOCAL-ONLY`, date and host in the head; no cross-hardware or production claim |
+| AC-LP-17f | the tablist and the deck | operated by mouse or keyboard | ARIA state and the visible panel stay in step; `#technical` opens the technical view; the deck counter, dots, Previous/Next and the arrow, Page, Home and End keys move slide to slide with focus on the heading, never capture a key at the ends or with a modifier, and "See the proof" opens the Technical view |
+| AC-LP-17g | any width 320…1536 | rendered, both views | 0px page overflow; slides stay readable; wide tables scroll inside a focusable region; the sticky nav does not cover a slide heading after navigation |
+| AC-LP-17h | the landing page with data built in | read | the proof band shows the derived headline, three counts, the label and a link to the report |
+| AC-LP-17i | the production build | inspected | `dist/benchmark/index.html` exists with its canonical, assets relative, and `sitemap.xml` lists `/benchmark/` |
+
 ## Use cases
 
 - UC-LP-1 — A first-time visitor lands on the page, reads a one-line promise
@@ -344,6 +443,7 @@ middle sections carry no imagery. **LP-16 supersedes LP-15(a) and (c) only**
 | LP-14 | `content/landing.test.ts`, `lib/link.test.ts`, one test per component; build (scoped-style warnings), byte-near-identical screenshots at 8 widths against the pre-refactor baseline | automatic + manual review |
 | LP-15 | `Picture.test.ts`, `HeroPanel.test.ts`, `AudienceList.test.ts`, `CtaBand.test.ts`, `LandingPage.test.ts` (sizes, alt, lazy/eager); visual QA overflow at 8 widths with viewed screenshots | automatic + manual review |
 | LP-16 | `torviello-media/tests/unit/landing-provenance.test.ts` (manifest covers every file, allowed license ids, https URLs, dimensions, dates), `Picture.test.ts`, `HeroPanel.test.ts`, `CapabilityLedger.test.ts`, `Guarantees.test.ts`, `ProofBand.test.ts`, `CtaBand.test.ts`, `SiteFooter.test.ts`, `LandingPage.test.ts` (one eager image, lazy rest, sizes, alt, credits); visual QA at 8 widths with viewed screenshots | automatic + manual review |
+| LP-17 | `web/src/content/benchmark-report.test.ts`, `benchmark-derive.test.ts`, `benchmark-story.test.ts`, `web/tests/sync-benchmark.test.ts`, the component tests beside BarCompare, OutcomeBadge, ViewTabs, DuelBars, RaceTrack, StoryIcon, DeckNav, BenchHeader, StoryDeck, StorySlide, TechMethod, TechResults, TechStats, `BenchmarkPage.test.ts`, `ProofBand.test.ts`, `tests/benchmark-interaction.test.ts` (client mode), `tests/integration/seo.test.ts` (SEO-09), the 320…1440 screenshots of both views (full page and one viewport capture per width) in `evaluations/reports/2026-12-03-benchmark-page/` | automatic + screenshots |
 | Repo health | `uv run --locked pytest …`, `uv run ruff check .` (5 pre-existing only), `torviello_roles check` | automatic |
 
 Screenshots archive as evaluation evidence under

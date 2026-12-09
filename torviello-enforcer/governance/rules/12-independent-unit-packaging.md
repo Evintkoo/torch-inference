@@ -27,7 +27,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 
 ### GOV-12.03 — The repository root MUST hold only its fixed file set
 
-**Requirement:** The repository root's committed file set is fixed: license and legal files, `AGENTS.md`, `README.md`, `CODEOWNERS`, `CONTRIBUTING.md`, `SECURITY.md`, `NOTICE`, `justfile`, build manifests and lockfiles, tool configuration files, and dotfiles. New committed files or directories MUST NOT be created at the root. A new artifact MUST be placed inside the owning `torviello-*` unit; if no unit owns it, an owner decision MUST be recorded on a ticket before a home is created, and the root MUST NOT be the default.
+**Requirement:** The repository root's committed file set is fixed: license and legal files, `AGENTS.md`, `README.md`, `CODEOWNERS`, `CONTRIBUTING.md`, `SECURITY.md`, `NOTICE`, `justfile`, and the dotfiles `.gitignore`, `.editorconfig` and `.dockerignore`. Build manifests, lockfiles and tool configuration files are not part of the fixed set (GOV-12.08). New committed files or directories MUST NOT be created at the root. A new artifact MUST be placed inside the owning `torviello-*` unit; if no unit owns it, an owner decision MUST be recorded on a ticket before a home is created, and the root MUST NOT be the default.
 
 ### GOV-12.04 — Deployment and operations artifacts MUST live inside the owning unit
 
@@ -45,10 +45,15 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 
 **Requirement:** When one unit consumes an artifact owned by another unit — design assets, tokens, schemas, or other reusable content — it MUST import the artifact from the owning unit through the owning unit's declared entry point, and the import path MUST be declared in the consuming unit's build or module configuration. Re-declaring, embedding, or forking a copy of another unit's artifact in the consuming unit MUST be treated as a finding. Where a build or runtime form requires a transformation of the artifact, the owning unit MUST publish that form alongside the original, and a normative sync test in the owning unit MUST prove the forms stay equal; a stale transformed copy is a finding. Owner direction 2026-10-24: units in this modular monolith import from each other so shared assets stay synchronized at the source.
 
+### GOV-12.08 — Manifests, lockfiles and setup files MUST live in their module, never at the root
+
+**Requirement:** No build manifest, lockfile, toolchain pin or tool configuration file MAY exist at the repository root. This covers `Cargo.toml`, `Cargo.lock`, `rustfmt.toml`, `clippy.toml`, `.cargo/`, `package.json`, `package-lock.json`, `tsconfig*.json`, `eslint.config.*`, `.prettierrc*`, `pyproject.toml`, `uv.lock`, `ruff.toml`, `.python-version` and any other `*.toml` or `*.lock`. Each of them MUST sit inside the `torviello-*` unit that builds, tests or lints the code it configures, and commands that need one MUST name it (`--project`, `--manifest-path`, `--prefix`) from the `justfile`, CI and documentation (owner direction 2026-12-04: "no toml and setups in root, all should be on the modules").
+
 ## Prohibited conditions
 
 - Creating a new committed file or directory at the repository root outside the fixed file set.
 - Placing a unit's packaging manifest, version, or build command at the repository root.
+- Adding or keeping any manifest, lockfile, toolchain pin or tool configuration file (`*.toml`, `*.lock`, `package*.json`, `tsconfig*.json`, `eslint.config.*`, `.prettierrc*`, `.python-version`, `.cargo/`) at the repository root.
 - A unit README implying a package or release artifact exists when no packaging evidence is recorded.
 - Writing packaging or build output to the repository root, or committing generated outputs.
 - Letting a legacy root deployment location absorb new deployment content.

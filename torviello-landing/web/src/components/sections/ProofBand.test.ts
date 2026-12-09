@@ -48,3 +48,29 @@ test("the proof band carries one lazy, sized, described photo and still claims n
   expect(img).toMatch(/ alt="[^"]{20,}"/);
   expect(html.match(/tv-proof__value"[^>]*>[^<]*\d[^<]*</g)).toBeNull();
 });
+
+// LP-17: with benchmark data the band shows derived counts and links to the report.
+import fixture from "../../../tests/fixtures/benchmark-results.fixture.json";
+import { proofSummary } from "../../content/benchmark-derive";
+import { parseReport } from "../../content/benchmark-report";
+
+test("with benchmark data the band shows the derived headline, three counts, the label and the report link", () => {
+  const summary = proofSummary(parseReport(structuredClone(fixture)));
+  const html = render(ProofBand, { props: { metrics, picture, summary } }).html;
+  expect(html).toContain("Faster in 2 of 6 tests, level in 2, slower in 2.");
+  expect(html.match(/tv-proof__slot"/g)).toHaveLength(3);
+  expect(html).toContain("LOCAL-ONLY");
+  expect(html).toContain('href="./benchmark/"');
+  expect(html).toContain(">Read the benchmark report<");
+  expect(html).not.toContain("data-pending");
+  expect(html).not.toContain("First benchmark pending");
+});
+
+test("a band with a loss-only summary still shows a link and no win wording", () => {
+  const raw = structuredClone(fixture) as any;
+  for (const v of raw.verdicts) { v.beat = false; v.ratio = 0.5; }
+  raw.summary.cells_beat = 0;
+  const html = render(ProofBand, { props: { metrics, picture, summary: proofSummary(parseReport(raw)) } }).html;
+  expect(html).toContain("Faster in 0 of 6 tests");
+  expect(html).toContain("slower in 6");
+});

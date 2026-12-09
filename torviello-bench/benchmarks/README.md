@@ -20,7 +20,7 @@ just bench
 The equivalent commands are:
 
 ```sh
-cargo build --release --locked --no-default-features --features torchscript
+(cd torviello-engine && cargo build --release --locked --no-default-features --features torchscript)
 uv run python benchmarks/classify_bench.py \
   --requests 1000 \
   --warmup 30 \
@@ -54,7 +54,7 @@ run:
   `T_PARITY = 1e-2` (`benchlib/parity.py`; the constant is frozen).
 
 Build the accelerator binary first, for example
-`cargo build --release --locked --no-default-features --features metal`, then
+`cargo build --release --locked --no-default-features --features metal` (run inside `torviello-engine/`), then
 pass it with `--binary`. The CPU reference is rewritten only with
 `--device cpu --write-parity-reference <path>` after an approved model change.
 
@@ -81,3 +81,16 @@ in `docs/SLO.md`.
 The process-start measurement runs with a warm OS file cache on the local
 machine. It is not a post-reboot cold-start measurement; that limitation is
 recorded in the budget and the dated report.
+
+## Competitive CPU benchmark (LOCAL-ONLY)
+
+`just bench-compete` ranks the engine against FastAPI (torch and ONNX Runtime),
+LitServe, BentoML and TorchServe, plus raw runtime floors, on one quiet host.
+`benchlib/compete.py` has the steps (`manifest`, `tune`, `campaign`, `runtimes`,
+`faults`, `report`); the plan is `evaluations/plans/2026-12-03-competitive-cpu-benchmark.md`.
+Results are same-host relative rankings under AC-BENCH-08 and AC-BENCH-09.
+
+
+The campaign runs one discarded burn-in round before the five measured runs
+(`Protocol.burn_in`, plan `evaluations/plans/2026-12-04-benchmark-burn-in-and-auth-row.md`);
+burn-in rows are stored in `state.json` and never reach a verdict.

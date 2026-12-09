@@ -8,8 +8,9 @@
     "prebuild": "bun run scripts/seo-assets.ts",
     "build": "bunx --bun vite build",
     "typecheck": "bunx --bun tsc --noEmit",
-    "test": "bun test src --path-ignore-patterns 'src/console/**'",
-    "test:interaction": "SVELTE_COMPILE_MODE=client bun test tests/interaction.test.ts"
+    "test": "bun test src tests/sync-benchmark.test.ts",
+    "sync:benchmark": "bun run scripts/sync-benchmark.ts",
+    "test:interaction": "SVELTE_COMPILE_MODE=client bun test tests/interaction.test.ts tests/benchmark-interaction.test.ts"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",

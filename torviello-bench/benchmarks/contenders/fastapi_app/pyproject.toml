@@ -1,0 +1,16 @@
+# Copyright (c) 2026 Torviello.
+[project]
+name = "torviello-bench-fastapi"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "numpy",
+    "pillow",
+    "torch==2.15.0",
+    "onnxruntime",
+]
+
+[tool.uv]
+package = false

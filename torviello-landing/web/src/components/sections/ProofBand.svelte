@@ -1,13 +1,26 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- Landing redesign (ticket 0041, LP-04): the proof band. Three metric slots
-     rendered as a definition list; every value stays an em-dash marked
-     data-pending until a real benchmark run publishes, and the footnote says
-     so. ED rule: no claimed performance numbers. -->
+<!-- Landing redesign (ticket 0041, LP-04): the proof band. Without benchmark
+     data, three metric slots stay an em-dash marked data-pending and the
+     footnote says so (no claimed numbers). With benchmark data (LP-17) the
+     band shows the derived headline, the faster/level/slower counts, the
+     LOCAL-ONLY label and a link to the report page. -->
 <script lang="ts">
+  import type { ProofSummary } from "../../content/benchmark-derive";
   import type { Picture as PictureData, ProofMetric } from "../../content/types";
+  import Button from "../ui/Button.svelte";
+  import OutcomeBadge from "../ui/OutcomeBadge.svelte";
   import Picture from "../ui/Picture.svelte";
 
-  let { metrics, picture }: { metrics: readonly ProofMetric[]; picture: PictureData } = $props();
+  interface Props {
+    metrics: readonly ProofMetric[];
+    picture: PictureData;
+    /** Present only when the build carries benchmark data. */
+    summary?: ProofSummary | null;
+    /** Relative link to the report page. */
+    reportHref?: string;
+  }
+
+  let { metrics, picture, summary = null, reportHref = "./benchmark/" }: Props = $props();
 </script>
 
 <section class="tv-proof" aria-labelledby="tv-proof-title">
@@ -15,19 +28,39 @@
   <figure class="tv-proof__visual">
     <Picture {picture} sizes="(min-width: 1200px) 1200px, 100vw" />
   </figure>
-  <dl class="tv-proof__grid">
-    {#each metrics as metric (metric.label)}
-      <div class="tv-proof__slot">
-        <dt class="tv-proof__label">{metric.label}</dt>
-        <dd class="tv-proof__value" data-pending="true">—</dd>
-        <dd class="tv-proof__state">First benchmark pending</dd>
-      </div>
-    {/each}
-  </dl>
-  <p class="tv-proof__footnote">
-    No performance number is claimed until the first benchmark run publishes —
-    slots fill with real measurements only.
-  </p>
+  {#if summary}
+    <p class="tv-proof__headline">{summary.headline}</p>
+    <dl class="tv-proof__grid">
+      {#each summary.slots as slot (slot.label)}
+        <div class="tv-proof__slot">
+          <dt class="tv-proof__label">{slot.label}</dt>
+          <dd class="tv-proof__value tv-proof__value--live">{slot.value}</dd>
+          <dd class="tv-proof__state"><OutcomeBadge outcome={slot.outcome} /></dd>
+        </div>
+      {/each}
+    </dl>
+    <p class="tv-proof__footnote">
+      <strong class="tv-proof__label-tag">{summary.label}</strong> run on {summary.date}, {summary.host}. One machine,
+      not a production or cross-hardware claim. Wins, ties and losses are all in the report.
+    </p>
+    <div class="tv-proof__action">
+      <Button label="Read the benchmark report" href={reportHref} variant="ghost" icon="arrow-right" />
+    </div>
+  {:else}
+    <dl class="tv-proof__grid">
+      {#each metrics as metric (metric.label)}
+        <div class="tv-proof__slot">
+          <dt class="tv-proof__label">{metric.label}</dt>
+          <dd class="tv-proof__value" data-pending="true">—</dd>
+          <dd class="tv-proof__state">First benchmark pending</dd>
+        </div>
+      {/each}
+    </dl>
+    <p class="tv-proof__footnote">
+      No performance number is claimed until the first benchmark run publishes —
+      slots fill with real measurements only.
+    </p>
+  {/if}
 </section>
 
 <style>
@@ -96,6 +129,34 @@
     height: 9px;
     border: 1px solid currentColor;
     border-radius: 50%;
+  }
+
+  .tv-proof__headline {
+    margin: var(--tv-space-8) 0 0;
+    font-size: clamp(22px, 3vw, var(--tv-size-heading));
+    font-weight: var(--tv-weight-semibold);
+    letter-spacing: -0.02em;
+  }
+
+  .tv-proof__value--live {
+    color: var(--tv-text-primary);
+  }
+
+  .tv-proof__value--live::after {
+    content: none;
+  }
+
+  .tv-proof__state:has(.tv-outcome)::before {
+    content: none;
+  }
+
+  .tv-proof__label-tag {
+    color: var(--tv-action-primary);
+    font-family: var(--tv-font-mono);
+  }
+
+  .tv-proof__action {
+    margin-top: var(--tv-space-6);
   }
 
   .tv-proof__footnote {

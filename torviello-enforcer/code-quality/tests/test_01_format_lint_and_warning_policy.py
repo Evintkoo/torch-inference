@@ -232,16 +232,16 @@ def test_code_quality_01_format_lint_and_warning_policy() -> None:
     checks: dict[str, bool] = {}
     if "rust" in detected:
         checks["rust"] = (
-            (src("rustfmt.toml").exists() or src(".rustfmt.toml").exists())
-            and ("clippy" in cargo or src("clippy.toml").exists() or src(".clippy.toml").exists())
+            (src("torviello-engine/rustfmt.toml").exists() or src("torviello-engine/.rustfmt.toml").exists())
+            and ("clippy" in cargo or src("torviello-engine/clippy.toml").exists() or src("torviello-engine/.clippy.toml").exists())
             and "cargo fmt" in ci
             and "cargo clippy" in ci
         )
     if detected & {"typescript", "javascript", "vue", "svelte"}:
-        package = read("package.json") if src("package.json").exists() else ""
+        package = read("torviello-landing/web/console/package.json") if src("torviello-landing/web/console/package.json").exists() else ""
         checks["js/ts"] = (
             any(
-                src(name).exists()
+                src("torviello-landing/web/console/" + name).exists()
                 for name in (
                     "eslint.config.js",
                     "eslint.config.mjs",
@@ -252,11 +252,11 @@ def test_code_quality_01_format_lint_and_warning_policy() -> None:
                 )
             )
             and ('"lint"' in package or "lint:" in package)
-            and ("prettier" in package or src(".prettierrc").exists() or src("prettier.config.js").exists())
+            and ("prettier" in package or src("torviello-landing/web/console/.prettierrc").exists() or src("torviello-landing/web/console/prettier.config.js").exists())
         )
     if "python" in detected:
         checks["python"] = (
-            any(src(name).exists() for name in ("ruff.toml", ".ruff.toml", ".flake8", ".pylintrc"))
+            any(src("torviello-enforcer/" + name).exists() for name in ("ruff.toml", ".ruff.toml", ".flake8", ".pylintrc"))
             or "[tool.ruff]" in cargo
             or "[tool.black]" in cargo
             or "ruff" in ci
@@ -267,11 +267,11 @@ def test_code_quality_01_format_lint_and_warning_policy() -> None:
     missing = sorted(language for language, ok in checks.items() if not ok)
     require(not missing, f"languages without enforced lint/format configuration: {missing}")
 
-    package = json.loads(read("package.json")) if src("package.json").exists() else {}
+    package = json.loads(read("torviello-landing/web/console/package.json")) if src("torviello-landing/web/console/package.json").exists() else {}
     require("lint" in package.get("scripts", {}), "web workspace has no lint script")
     require(
         any(
-            src(name).exists()
+            src("torviello-landing/web/console/" + name).exists()
             for name in (
                 "eslint.config.js",
                 "eslint.config.mjs",

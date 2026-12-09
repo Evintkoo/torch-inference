@@ -4,7 +4,7 @@ Copyright (c) 2026 Torviello.
 
 ## Deployment profiles
 
-- `cpu` (default): `cargo build --release --no-default-features --features engine`.
+- `cpu` (default): from `torviello-engine/`, `cargo build --release --no-default-features --features engine`.
 - `persistence`: adds SQLite persistence (`--features persistence`).
 - `telemetry`: adds the OpenTelemetry propagation surface (`--features telemetry`).
 - `full`: persistence (SQLite), telemetry, and TorchScript (`--features full`).

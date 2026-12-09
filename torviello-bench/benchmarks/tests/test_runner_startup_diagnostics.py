@@ -68,9 +68,7 @@ def test_a_failed_start_reports_the_engine_log_tail(
     with pytest.raises(Exception) as excinfo:
         bench_runner.run(args)
     message = str(excinfo.value)
-    assert BOOT_LINE in message, (
-        f"engine log tail missing from the failure: {message!r}"
-    )
+    assert BOOT_LINE in message, f"engine log tail missing from the failure: {message!r}"
     assert "server.log" in message or str(output.parent) in message, (
         f"failure does not name the engine log location: {message!r}"
     )

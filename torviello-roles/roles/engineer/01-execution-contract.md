@@ -66,6 +66,7 @@ git status --short
 uv run --directory torviello-roles python -m torviello_roles show <id>
 rg -n "<symbol-or-contract>" services torviello-engine
 uptime        # before any Cargo command
+# the Cargo workspace lives in torviello-engine/: run cargo from there
 nice -n 10 cargo test -p <crate> --locked -j 2
 ```
 

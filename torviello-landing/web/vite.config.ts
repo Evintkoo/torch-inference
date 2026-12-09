@@ -2,12 +2,23 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
+import { benchmarkReport } from "./scripts/benchmark-plugin";
+
 // The Svelte plugin is imported lazily: some config bundlers drop the named
 // static import during config transformation, so resolve it at config time.
 export default defineConfig(async () => {
   const { svelte } = await import("@sveltejs/vite-plugin-svelte");
   return {
-    plugins: [svelte()],
+    plugins: [svelte(), benchmarkReport()],
+    build: {
+      // LP-17: two static entries — the landing page and the benchmark report.
+      rollupOptions: {
+        input: {
+          main: fileURLToPath(new URL("./index.html", import.meta.url)),
+          benchmark: fileURLToPath(new URL("./benchmark/index.html", import.meta.url)),
+        },
+      },
+    },
     // Relative asset base: the site must work under any mount path —
     // GitHub Pages serves the project site from /torch-inference/ (ticket
     // 0047), a VM serves it from / — without rebuilding per target.

@@ -15,7 +15,7 @@ verify:
     uv run --project torviello-enforcer python torviello-engine/packaging/torviello_package.py validate
     uv run --project torviello-enforcer python torviello-engine/contracts/tools/contracts.py check
     uv run --project torviello-enforcer python torviello-engine/contracts/tools/status_tester.py
-    uv run --project torviello-enforcer pytest
+    cd torviello-enforcer && uv run --locked pytest
     uv run --project torviello-enforcer ruff check --config torviello-enforcer/ruff.toml .
 
 coverage:
@@ -23,6 +23,10 @@ coverage:
 
 release features="engine":
     cd torviello-engine && cargo build --release --locked --no-default-features --features {{features}}
+
+# Bench-env tests: need torch and the shared pipelines, so they are not part of the enforcer suite (CI does not run them).
+test-bench-env:
+    PYTHONPATH=torviello-bench/benchmarks:torviello-bench/benchmarks/contenders/_shared nice -n 10 uv run --project torviello-bench/benchmarks/contenders/_shared pytest -c /dev/null --rootdir . torviello-bench/benchmarks/tests_bench_env
 
 bench:
     cd torviello-engine && cargo build --release --locked --no-default-features --features torchscript

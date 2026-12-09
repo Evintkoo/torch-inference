@@ -244,3 +244,15 @@ test("licensed photography fills the hero, the ledger, the guarantees, the proof
   expect(html).not.toMatch(/<img [^>]*src="[^"]*\.svg/);
   expect(html.match(/<source type="image\/webp"/g)?.length).toBeGreaterThanOrEqual(8);
 });
+
+// LP-17: with benchmark data the page links to the report and shows the derived headline.
+import fixture from "../../tests/fixtures/benchmark-results.fixture.json";
+import { parseReport } from "../content/benchmark-report";
+
+test("with benchmark data the proof band links to the report page (LP-17)", () => {
+  const withData = render(LandingPage, { props: { benchmark: parseReport(structuredClone(fixture)) } }).html;
+  const proof = withData.slice(withData.indexOf('class="tv-proof"'), withData.indexOf('id="use-cases"'));
+  expect(proof).toContain('href="./benchmark/"');
+  expect(proof).toContain("Faster in 2 of 6 tests, level in 2, slower in 2.");
+  expect(proof).not.toContain("data-pending");
+});

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "F1",
+    "edit": "flip one score in a rival response",
+    "expected": "parity reject",
+    "observed": "parity reject",
+    "tripped": true
+  },
+  {
+    "id": "F2",
+    "edit": "one-thread generator against concurrency 32",
+    "expected": "saturation_flag",
+    "observed": "saturation_flag",
+    "tripped": true
+  },
+  {
+    "id": "F3",
+    "edit": "busy loops on every core during the host gate",
+    "expected": "refused",
+    "observed": "refused",
+    "tripped": true
+  },
+  {
+    "id": "F4",
+    "edit": "change one byte of a model file",
+    "expected": "digest mismatch",
+    "observed": "digest mismatch",
+    "tripped": true
+  },
+  {
+    "id": "F5",
+    "edit": "round a rival's scores to fp16",
+    "expected": "parity reject",
+    "observed": "parity reject",
+    "tripped": true
+  },
+  {
+    "id": "F6",
+    "edit": "kill a rival during the measurement",
+    "expected": "contender_failed",
+    "observed": "contender_failed",
+    "tripped": true
+  },
+  {
+    "id": "F7",
+    "edit": "claim 'fastest' with no verdict",
+    "expected": "claim lint fail",
+    "observed": "claim lint fail",
+    "tripped": true
+  },
+  {
+    "id": "F8",
+    "edit": "give a contender 8 cores instead of 4",
+    "expected": "rejected",
+    "observed": "rejected",
+    "tripped": true
+  }
+]

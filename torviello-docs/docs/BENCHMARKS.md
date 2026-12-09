@@ -24,7 +24,7 @@ Profile before changing an algorithm or adding concurrency (PERF-01.05). The
 `profiling` build profile is the release profile (LTO, one codegen unit,
 `panic = "unwind"`) with debug info and symbols kept:
 `cargo build --profile profiling --locked --features torchscript` writes
-`target/profiling/torviello-engine`, which `perf`, `samply`, or Instruments
+`torviello-engine/target/profiling/torviello-engine`, which `perf`, `samply`, or Instruments
 can attribute to source lines (on macOS run `dsymutil` on the binary first).
 Release builds strip symbols and are not for profiling. Timings from a
 profiling run on a shared or developer host locate a bottleneck; they are not
@@ -42,7 +42,13 @@ date. A run exits non-zero when a budget fails; the CI `performance-cpu` job and
 `just bench` call the same gate. A performance claim is rejected when the
 method, hardware, model revision, workload, or measurement window is missing.
 
-Local results do not establish cross-hardware or competitor claims. A true
+A competitor claim is allowed only as a dated same-host relative ranking under
+AC-BENCH-08 and AC-BENCH-09; it never establishes a cross-hardware or runner
+claim. A competitive campaign
+runs one burn-in round first (every contender, same order and budget); it is
+recorded and reported but never enters a verdict, because campaign 1 (2026-12-03)
+showed a depressed first round in 27 of 72 cells. The beat rule and the five
+measured runs are unchanged. A true
 cold start requires a fresh page cache; record that limitation when the local
 run uses a warm cache. Regression comparison is valid only on the same hardware
 and runtime, using `--baseline` with a recorded tolerance.

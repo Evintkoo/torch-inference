@@ -66,11 +66,59 @@ Public landing page and marketing site. Brand message: The execution layer for A
   request path, a photo slot per audience row and a closing image, all
   imported from `torviello-media/assets/landing` through `Picture` (sized,
   alt text, lazy except the hero). Webfonts (Inter, JetBrains Mono) load locally via fontsource.
-- `web/src/console/` — React inference-demo scaffold inherited from the engine
+- `web/console/` — React inference-demo scaffold inherited from the engine, with its own npm tooling
   scaffold. It is not landing scope and not part of the Svelte app: it is
   excluded from this unit's `bun test` and `tsc` and is tested by the
   repository-root `npm test` (React is a root dependency). Relocation to a
   console unit awaits an owner decision.
+
+## Benchmark report page (spec LP-17)
+
+`/benchmark/` is a second static entry (`web/benchmark/index.html`,
+`web/src/benchmark-main.ts`, `web/src/pages/BenchmarkPage.svelte`) presenting the
+same-host competitive benchmark in two switchable views: a plain-language
+story deck (default, a pitch-deck-style sequence of full-viewport slides built by
+`content/benchmark-story.ts`) and the technical report. The home page's proof band links to it and shows a headline derived
+from the data.
+
+Data flow: the source of truth is
+`torviello-bench/evaluations/reports/<date>-competitive-cpu/results.json`
+(schema `torviello.bench.compete/1`). From `web/`:
+
+```
+bun run scripts/sync-benchmark.ts <path to results.json>   # validate, copy, record sha256
+bun run build                                              # fails if the data is absent or invalid
+```
+
+The script validates the file, copies it byte for byte to
+`web/src/content/benchmark-results.json` and writes
+`benchmark-results.sha256`; commit both with the report. `vite build` and the dev
+server fail when either is missing, tampered with or invalid (no empty page, no
+placeholder numbers).
+
+`web/tests/fixtures/benchmark-results.fixture.json` is SYNTHETIC test data (every
+name carries FIXTURE). Component tests and the hermetic SEO build use it (the SEO
+build reads it from a temporary directory through `BENCHMARK_RESULTS_DIR`). To
+look at the page locally, sync the fixture, run the build or dev server, and
+then delete `benchmark-results.json` and `benchmark-results.sha256` again so
+nothing synthetic can ship. Never sync the fixture for a deploy.
+
+Story deck: each slide is a section (`#slide-<id>`) with its own heading,
+scroll-snap proximity, a persistent strip (LOCAL-ONLY, date, host, progress,
+dots, Previous/Next, "3 / 12") built from anchors so it works without JS, and
+keyboard navigation (arrows, PageUp/PageDown, Home/End) that never traps scroll.
+The story builder is pure and tested for a mixed result, all wins, all losses and
+an excluded contender; its text may not use technical terms or the word
+"fastest".
+
+Structure: `content/benchmark-report.ts` (types and strict validator),
+`benchmark-derive.ts` (outcomes, headline, comparison words, footprint),
+`benchmark-story.ts` (the slides),
+`benchmark-copy.ts` (fixed words), `benchmark-source.ts` (build-side loader);
+`scripts/benchmark-plugin.ts` (Vite gate, `virtual:benchmark-report`);
+`ui/` BarCompare, OutcomeBadge, ViewTabs, DuelBars, RaceTrack, StoryIcon, DeckNav;
+`sections/` BenchHeader, StoryDeck, StorySlide, TechMethod, TechResults, TechStats. The deployed Caddyfile redirects
+`/benchmark` to `/benchmark/`; the sitemap lists both URLs.
 
 ## Packaging
 
@@ -80,12 +128,12 @@ Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packagin
 
 From `web/`:
 
-- `bun test src` (`bun run test`) — component suite (server-render semantics and class contracts); `src/console` is excluded (root `npm test`).
+- `bun test src` (`bun run test`) — component suite (server-render semantics and class contracts) plus the benchmark sync/loader suite; the React console is a separate package (`web/console`, `npm test`).
 
 From the unit root:
 
 - `bun test tests/integration` — hermetic deployment suite (contract validation plus deploy/rollback behavior against stubbed `ssh`/`rsync`/`bun`; no network) and the SEO suite, which builds into an isolated `dist-seo` and asserts the static head tags, `robots.txt`, `sitemap.xml`, JSON-LD, and byte-level sync of the published og/favicon assets with the owning units (ticket 0045, SEO-01…08).
-- `bun run test:interaction` — DOM interaction category; requires the dev
+- `bun run test:interaction` — DOM interaction category (landing and the benchmark view tabs); requires the dev
   dependencies of the stack only, runs with `SVELTE_COMPILE_MODE=client`.
 - `bun run typecheck` — `tsc --noEmit` over the app sources.
 - `bun run build` — Vite production build.

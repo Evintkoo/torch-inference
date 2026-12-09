@@ -45,7 +45,7 @@ export PYTHONPATH=torviello-engine/services/engine-py
 python3 -m torviello_engine.provision_libtorch --dest $WORK/libtorch
 export LIBTORCH=$WORK/libtorch/torch
 
-# 2. build the engine with the TorchScript backend
+# 2. build the engine with the TorchScript backend (the Cargo workspace lives in this unit, so run cargo from torviello-engine/)
 cargo build --locked --features torchscript          # add --release for deployment
 
 # 3. export a real model (torchvision MobileNetV3-Small, ImageNet weights) and its registry entry
@@ -122,10 +122,10 @@ its SHA-256 equals the registry `content_hash`.
 Run the repository checks from the root:
 
 ```sh
-uv sync --locked
-uv run pytest
-cargo test --workspace --locked
-npm ci && npm run build && npm test
+uv sync --locked --project torviello-enforcer
+uv run --project torviello-enforcer pytest
+(cd torviello-engine && cargo test --workspace --locked)
+npm --prefix torviello-landing/web/console ci && npm --prefix torviello-landing/web/console run build && npm --prefix torviello-landing/web/console test
 ```
 
 Scaffold tests are not evaluation evidence. The recorded CPU classifier report is local performance evidence only; record broader evaluation evidence in `evaluations/` after the required models, datasets, and workloads exist. Follow `GOV-06` through `GOV-10` in `../torviello-enforcer/governance/`.

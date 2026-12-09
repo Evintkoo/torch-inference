@@ -71,9 +71,11 @@ jobs:
         env:
           RUSTFLAGS: -C link-arg=-Wl,-rpath,${{ runner.temp }}/libtorch-wheel/torch/lib
         run: cargo build --release --locked --no-default-features --features metal
+        working-directory: torviello-engine
       - name: Build the accelerator binary (vulkan)
         if: matrix.profile == 'vulkan'
         run: cargo build --release --locked --no-default-features --features vulkan
+        working-directory: torviello-engine
       - name: Run 1
         run: >-
           uv run python torviello-bench/benchmarks/classify_bench.py

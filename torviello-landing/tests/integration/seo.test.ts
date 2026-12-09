@@ -16,7 +16,11 @@
 import { describe, test, expect, beforeAll, afterAll } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+
+import { syncBenchmark } from "../../web/scripts/sync-benchmark";
 
 const UNIT_ROOT = resolve(import.meta.dir, "../..");
 const WEB = join(UNIT_ROOT, "web");
@@ -34,19 +38,30 @@ const BASE = readFileSync(join(WEB, ".env"), "utf8")
 const DESIGN_FAVICON = join(UNIT_ROOT, "..", "torviello-design", "brand", "favicon.svg");
 const MEDIA_OG = join(UNIT_ROOT, "..", "torviello-media", "assets", "landing", "builders.jpg");
 
+// LP-17: the build refuses to run without benchmark data. This hermetic build
+// reads the synthetic test fixture from a temporary directory (never from
+// web/src/content), and only its isolated dist-seo output is inspected.
+const FIXTURE = join(WEB, "tests", "fixtures", "benchmark-results.fixture.json");
+const DATA_DIR = mkdtempSync(join(tmpdir(), "tv-seo-bench-"));
+
 let html = "";
+let benchHtml = "";
 beforeAll(() => {
   rmSync(OUT, { recursive: true, force: true });
+  syncBenchmark(FIXTURE, DATA_DIR);
   const res = spawnSync(REAL_BUN, ["run", "build", "--outDir", "dist-seo", "--emptyOutDir"], {
     cwd: WEB,
     encoding: "utf8",
+    env: { ...process.env, BENCHMARK_RESULTS_DIR: DATA_DIR },
   });
   if (res.status !== 0) throw new Error(`seo build failed: ${res.stderr}`);
   html = readFileSync(join(OUT, "index.html"), "utf8");
+  benchHtml = readFileSync(join(OUT, "benchmark", "index.html"), "utf8");
 });
 
 afterAll(() => {
   rmSync(OUT, { recursive: true, force: true });
+  rmSync(DATA_DIR, { recursive: true, force: true });
 });
 
 describe("SEO-01 — primary meta", () => {
@@ -118,6 +133,23 @@ describe("SEO-07 — crawler files", () => {
 
   test("favicon.svg is published at a stable URL", () => {
     expect(existsSync(join(OUT, "favicon.svg"))).toBeTrue();
+  });
+});
+
+describe("SEO-09 — benchmark report page (LP-17)", () => {
+  test("the report is a second static entry with its own canonical, robots and title", () => {
+    expect(benchHtml).toContain(`<link rel="canonical" href="${BASE}/benchmark/" />`);
+    expect(benchHtml).toMatch(/<meta name="robots" content="index, follow"\s*\/?>/);
+    expect(benchHtml).toContain("<title>Benchmark report — Torviello</title>");
+  });
+
+  test("the sitemap lists the report URL next to the home page", () => {
+    const sitemap = readFileSync(join(OUT, "sitemap.xml"), "utf8");
+    expect(sitemap).toContain(`<loc>${BASE}/benchmark/</loc>`);
+  });
+
+  test("the report's assets resolve relatively (works under any mount path)", () => {
+    expect(benchHtml).toMatch(/src="\.\.\/assets\/[^"]+\.js"/);
   });
 });
 

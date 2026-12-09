@@ -1,0 +1,90 @@
+// Copyright (c) 2026 Torviello.
+// LP-17: every sentence and outcome on the report is derived from the
+// verdicts; these tests pin a win, a tie and a loss to their wording.
+import { expect, test } from "bun:test";
+
+import fixture from "../../tests/fixtures/benchmark-results.fixture.json";
+import { parseReport } from "./benchmark-report";
+import {
+  cellsFor, comparisonWords, footprint, proofSummary, contenderName, fmtMs, fmtRps, headlineFor, outcomeOf, tally,
+} from "./benchmark-derive";
+
+const report = parseReport(structuredClone(fixture));
+const v = (w: string, c: number) => report.verdicts.find((x) => x.workload === w && x.concurrency === c)!;
+
+test("a significant lead is a win, a loss is a loss, noise is a tie", () => {
+  expect(outcomeOf(v("classify-resnet18", 1))).toBe("win");
+  expect(outcomeOf(v("detect", 1))).toBe("loss");
+  expect(outcomeOf(v("tts", 1))).toBe("tie");
+});
+
+test("an unproven lead is a tie, never a win", () => {
+  const unproven = { ...v("tts", 1), ratio: 1.2, beat: false };
+  expect(outcomeOf(unproven)).toBe("tie");
+});
+
+test("the tally counts every verdict exactly once", () => {
+  expect(tally(report.verdicts)).toEqual({ win: 2, tie: 2, loss: 2, total: 6 });
+});
+
+test("the headline is built from the tally and states wins, ties and losses", () => {
+  expect(headlineFor(report.verdicts)).toBe(
+    "Faster in 2 of 6 tests, level in 2, slower in 2.",
+  );
+  const none = report.verdicts.map((x) => ({ ...x, beat: false, ratio: 0.5 }));
+  expect(headlineFor(none)).toBe("Faster in 0 of 6 tests, level in 0, slower in 6.");
+});
+
+test("comparison words say how much faster, slower or level", () => {
+  expect(comparisonWords(v("classify-resnet18", 1), "Raw torch")).toBe("20% faster than Raw torch");
+  expect(comparisonWords(v("detect", 1), "Raw torch")).toBe("40% slower than Raw torch");
+  expect(comparisonWords(v("tts", 1), "Raw torch")).toBe("level with Raw torch");
+});
+
+test("cells list the engine first, then rivals by speed, skipping nothing that ran", () => {
+  const cells = cellsFor(report, "detect", 8);
+  expect(cells[0]!.contender).toBe("torviello");
+  expect(cells.map((c) => c.contender)).toEqual(["torviello", "torch-raw", "fastapi-torch", "litserve"]);
+});
+
+test("names and number formats", () => {
+  expect(contenderName(report, "litserve")).toBe("LitServe");
+  expect(fmtRps(1234.567)).toBe("1,235");
+  expect(fmtRps(12.345)).toBe("12.3");
+  expect(fmtRps(0.5)).toBe("0.50");
+  expect(fmtMs(1500)).toBe("1.50 s");
+  expect(fmtMs(12.34)).toBe("12.3 ms");
+});
+
+test("footprint compares the engine with the median of comparable rivals, with truthful direction", () => {
+  const rows = footprint(report);
+  expect(rows.map((r) => r.key)).toEqual(["rss_peak_mb", "cold_start_ms", "artifact_mb"]);
+  const mem = rows[0]!;
+  expect(mem.engine).toBe(410);
+  expect(mem.rival).toBe(980);
+  expect(mem.direction).toBe("better");
+  expect(mem.words).toBe("uses 58% less memory than the typical rival");
+  const worse = structuredClone(report) as any;
+  for (const c of worse.cells) if (c.contender === "torviello") c.rss_peak_mb = 2000;
+  expect(footprint(worse)[0]!.words).toBe("uses 104% more memory than the typical rival");
+});
+
+test("rejected-parity cells never feed a comparison", () => {
+  const rows = footprint(report);
+  const raw = structuredClone(report) as any;
+  for (const c of raw.cells) if (c.parity.verdict === "reject") c.rss_peak_mb = 99999;
+  expect(footprint(raw)[0]!.rival).toBe(rows[0]!.rival);
+});
+
+test("a level footprint reads 'as', not 'than'", () => {
+  const same = structuredClone(report) as any;
+  for (const c of same.cells) if (c.contender === "torviello") c.artifact_mb = 420;
+  expect(footprint(same)[2]!.words).toBe("is about the same size as the typical rival");
+});
+
+test("the proof summary carries the derived headline, the label, date and three slots", () => {
+  const s = proofSummary(report);
+  expect(s.headline).toBe("Faster in 2 of 6 tests, level in 2, slower in 2.");
+  expect(s.label).toBe("LOCAL-ONLY");
+  expect(s.slots.map((x) => x.value)).toEqual([2, 2, 2]);
+});

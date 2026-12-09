@@ -2,7 +2,7 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-/target/
+/torviello-engine/target/
 node_modules/
 /torviello-landing/web/dist/
 coverage/
@@ -27,3 +27,12 @@ coverage/
 # Generated documentation site
 /torviello-docs/target/
 /data/
+
+# Stray root build output from before the Rust workspace moved to torviello-engine (ticket 0068)
+/target/
+# Browser-automation snapshots
+/.playwright-mcp/
+# Bench ResNet-18 exports (~45 MB each): regenerated from seeded weights by
+# torviello-bench/benchmarks benchlib.variants / export_models; manifests stay tracked
+/torviello-bench/benchmarks/fixtures/models/resnet18/*.pt
+/torviello-bench/benchmarks/fixtures/models/resnet18/*.onnx

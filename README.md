@@ -85,11 +85,11 @@ Every engine requirement, feature, check, contract, domain document, evaluation,
 
 ## Checks
 
-Use [`uv`](https://docs.astral.sh/uv/) 0.13.1 or newer to manage the configured Python version and locked test tools. From the repository root, run:
+Use [`uv`](https://docs.astral.sh/uv/) 0.13.1 or newer to manage the configured Python version and locked test tools. The Python project lives in `torviello-enforcer/` (manifest, lockfile, Ruff and pytest settings). From the repository root, run:
 
 ```sh
-uv sync --locked
-uv run --locked pytest
+uv sync --locked --project torviello-enforcer
+uv run --locked --project torviello-enforcer pytest
 ```
 
 ## Readiness status

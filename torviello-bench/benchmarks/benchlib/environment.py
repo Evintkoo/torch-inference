@@ -115,7 +115,7 @@ def dependency_count() -> int:
             "--prefix",
             "none",
         ],
-        cwd=REPO_ROOT,
+        cwd=REPO_ROOT / "torviello-engine",  # the Cargo workspace lives in the engine unit
         check=False,
         capture_output=True,
         text=True,

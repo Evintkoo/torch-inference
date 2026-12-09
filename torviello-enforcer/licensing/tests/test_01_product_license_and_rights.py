@@ -227,7 +227,7 @@ def test_licensing_01_product_license_and_rights() -> None:
     require(languages(), "no product source language detected")
     require(src("LICENSE").exists(), "LICENSE is missing")
     license_text = read("LICENSE")
-    require("Apache License" in license_text or "MIT License" in license_text, "LICENSE has no recognized text")
+    require(any(name in license_text for name in ("Apache License", "MIT License", "Torviello Source-Available License")), "LICENSE has no recognized text")
     require(
         re.search(r"commercial\s+(use|license|licence|purpose)", license_text, re.I)
         or src("COMMERCIAL_LICENSE.md").exists(),
