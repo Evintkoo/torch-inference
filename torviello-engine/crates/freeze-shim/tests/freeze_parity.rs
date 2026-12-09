@@ -10,8 +10,8 @@ use torviello_freeze_shim::freeze_to;
 
 const GATE: f64 = 5e-5;
 
-/// The shipped asset (already frozen, so a freeze must not change it) and the
-/// traced channels-last export (not frozen, so freezing really rewrites it).
+/// The bench ResNet-18 that `pipelines.export_models` writes (CI exports it
+/// before the tests): traced, so freezing really rewrites it.
 fn resnet(file: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../torviello-bench/benchmarks/fixtures/models/resnet18")
@@ -56,6 +56,11 @@ fn check(file: &str, optimize: bool, name: &str) {
     std::fs::create_dir_all(&dir).expect("dir");
     let dst = dir.join("m.pt");
     freeze_to(&resnet(file), &dst, optimize).expect("freeze");
+    assert_ne!(
+        std::fs::read(&dst).expect("frozen file"),
+        std::fs::read(resnet(file)).expect("source file"),
+        "{name}: freezing did not rewrite the module"
+    );
     let mut plain = CModule::load(resnet(file)).expect("plain");
     plain.set_eval();
     let mut frozen = CModule::load(&dst).expect("frozen");
@@ -72,12 +77,10 @@ fn check(file: &str, optimize: bool, name: &str) {
 
 #[test]
 fn frozen_matches_plain_within_the_gate() {
-    check("resnet18.pt", false, "shipped-frozen");
-    check("resnet18.channels_last_traced.pt", false, "traced-frozen");
+    check("resnet18.pt", false, "frozen");
 }
 
 #[test]
 fn frozen_and_optimized_matches_plain_within_the_gate() {
-    check("resnet18.pt", true, "shipped-optimized");
-    check("resnet18.channels_last_traced.pt", true, "traced-optimized");
+    check("resnet18.pt", true, "optimized");
 }

@@ -1,7 +1,12 @@
 // Copyright (c) 2026 Torviello.
-// The only native code: load a TorchScript file, freeze it (and optionally run
-// optimize_for_inference, as torch.jit.freeze and torch.jit.optimize_for_inference
-// do in Python), save it to another file. No logic beyond those calls.
+// The only native code: load a TorchScript file, freeze it (optionally with the
+// frozen-graph optimizations: conv/batchnorm and conv/add/mul folding, as
+// torch.jit.freeze(optimize_numerics=True) does in Python), save it to another
+// file. No logic beyond those calls.
+//
+// Not optimize_for_inference: on an MKLDNN build (Linux x86) it rewrites ops to
+// MKLDNN layout with constants that do not survive save and load, so the file
+// it produces cannot be read back. It is for in-process use only.
 // Status: 0 ok, 1 load failed, 2 freeze failed, 3 save failed.
 #include <torch/csrc/jit/api/module.h>
 #include <torch/csrc/jit/passes/freeze_module.h>
@@ -16,10 +21,8 @@ extern "C" int torviello_freeze_file(const char* src, const char* dst, int optim
     }
     try {
         module.eval();
-        module = torch::jit::freeze_module(module);
-        if (optimize != 0) {
-            module = torch::jit::optimize_for_inference(module);
-        }
+        module = optimize != 0 ? torch::jit::freeze(module, std::nullopt, true)
+                               : torch::jit::freeze_module(module);
     } catch (...) {
         return 2;
     }

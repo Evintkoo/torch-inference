@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Torviello.
-//! Safe wrapper over `torch::jit::freeze_module` and `optimize_for_inference`
+//! Safe wrapper over `torch::jit::freeze_module` and `torch::jit::freeze`
 //! (ticket 0065, C5). tch 0.27 exposes neither. This is the one file of the
 //! workspace allowed the keyword (owner direction 2026-12-04, ADR 0008); files go
 //! in and out by path, so no pointer to a libtorch object crosses the boundary.
@@ -51,8 +51,10 @@ fn c_path(path: &Path) -> Result<CString, ShimError> {
 }
 
 /// Freeze the `TorchScript` module at `src` and write it to `dst`; with
-/// `optimize` also run `optimize_for_inference` (conv-batchnorm folding and
-/// friends). `dst` is overwritten; `src` is never touched.
+/// `optimize` also run the frozen-graph optimizations (conv-batchnorm and
+/// conv-add/mul folding). The result always loads back on every platform:
+/// `optimize_for_inference` is not used, because its MKLDNN rewrite (Linux x86)
+/// is not serializable. `dst` is overwritten; `src` is never touched.
 pub fn freeze_to(src: &Path, dst: &Path, optimize: bool) -> Result<(), ShimError> {
     let (src, dst) = (c_path(src)?, c_path(dst)?);
     call(&src, &dst, c_int::from(optimize))
