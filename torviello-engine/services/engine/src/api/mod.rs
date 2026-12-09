@@ -203,8 +203,7 @@ async fn record_metrics(request: Request, next: Next) -> Response {
     let correlation = request
         .extensions()
         .get::<RequestContext>()
-        .map(|context| context.request_id.clone())
-        .unwrap_or_default();
+        .map_or_else(String::new, |context| context.request_id.clone());
     #[cfg(feature = "telemetry")]
     let wall_start = std::time::SystemTime::now();
     request_started();

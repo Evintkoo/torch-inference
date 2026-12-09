@@ -98,7 +98,7 @@ async fn an_audio_session_returns_a_transcript_with_the_client_id_and_correlatio
         .as_str()
         .expect("correlation")
         .to_owned();
-    assert!(!correlation.is_empty());
+    assert_ne!(correlation, "");
 
     for index in 0..2 {
         let id = format!("a{index}");

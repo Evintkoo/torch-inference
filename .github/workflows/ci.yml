@@ -29,6 +29,13 @@ jobs:
           enable-cache: true
           cache-dependency-glob: torviello-enforcer/uv.lock
       - run: uv sync --locked --project torviello-enforcer
+      # The bench load-generator tests drive the real `oha` binary (pinned,
+      # checksum-verified release asset).
+      - name: Install oha 1.17.0
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/oha" https://github.com/hatoo/oha/releases/download/v1.17.0/oha-linux-amd64
+          echo "85c6eb98066b8c8bd513b2dd96fafd8f9863249ea653606bae1ca2e3a75c43d2  $RUNNER_TEMP/oha" | sha256sum -c -
+          install -m 0755 "$RUNNER_TEMP/oha" /usr/local/bin/oha
       - run: uv run --project torviello-enforcer python torviello-engine/contracts/tools/contracts.py check
       - run: uv run --project torviello-enforcer python torviello-engine/contracts/tools/status_tester.py
       # From the enforcer dir so its [tool.pytest.ini_options] (testpaths, pythonpath) apply; from the root pytest collects the whole repo.
@@ -202,6 +209,19 @@ jobs:
       - name: Export the bench ResNet-18 fixtures
         working-directory: torviello-bench/benchmarks/contenders/_shared
         run: uv run --locked python -m pipelines.export_models
+      # The freeze shim compiles its native part only when LIBTORCH names a
+      # libtorch with headers. On Linux torch-sys downloads one into its
+      # OUT_DIR: build once, then point LIBTORCH (and the loader) at it so the
+      # freeze-at-load tests exercise the real shim.
+      - run: cargo build --locked --features torchscript
+        working-directory: torviello-engine
+      - name: Point LIBTORCH at the downloaded runtime
+        working-directory: torviello-engine
+        run: |
+          root="$(find target/debug/build -type d -path '*/out/libtorch/libtorch' -print -quit)"
+          test -f "$root/include/torch/csrc/jit/api/module.h"
+          echo "LIBTORCH=$PWD/$root" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$PWD/$root/lib" >> "$GITHUB_ENV"
       - run: cargo llvm-cov --workspace --all-features --fail-under-lines 99 --summary-only
         working-directory: torviello-engine
 
@@ -240,7 +260,8 @@ jobs:
         run: |
           libdir="$(find target/release/build -type d -path '*/out/libtorch/libtorch/lib' -print -quit)"
           test -f "$libdir/libtorch_cpu.so"
-          echo "LD_LIBRARY_PATH=$libdir" >> "$GITHUB_ENV"
+          # Absolute: the bench step runs from the repository root, not this unit.
+          echo "LD_LIBRARY_PATH=$PWD/$libdir" >> "$GITHUB_ENV"
       - run: >-
           uv run --project torviello-enforcer python torviello-bench/benchmarks/classify_bench.py
           --requests 1000

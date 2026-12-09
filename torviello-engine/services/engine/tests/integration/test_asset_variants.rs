@@ -172,10 +172,9 @@ async fn t_cust_4_a_variant_whose_digest_differs_from_the_manifest_is_refused() 
     assert_eq!(mismatch.len(), 1, "{mismatch:?}");
     assert_eq!(mismatch[0]["level"], "WARN");
     assert_eq!(mismatch[0]["fields"]["model_id"], MODEL);
-    assert!(
-        lines
-            .events("asset_variant_selected", "variant", "fused")
-            .is_empty()
+    assert_eq!(
+        lines.events("asset_variant_selected", "variant", "fused"),
+        [] as [serde_json::Value; 0]
     );
     let _ = std::fs::remove_dir_all(&root);
 }

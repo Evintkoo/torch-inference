@@ -92,7 +92,9 @@ pub fn parse_wav(bytes: &[u8]) -> AppResult<Pcm> {
         // The common case, decoded without the per-sample format dispatch.
         // Bit-identical: a one-element sum is the element, and dividing by
         // one channel is exact.
-        data.chunks_exact(2)
+        data.as_chunks::<2>()
+            .0
+            .iter()
             .map(|sample| f32::from(i16::from_le_bytes([sample[0], sample[1]])) / 32_768.0)
             .collect::<Vec<f32>>()
     } else {
@@ -166,7 +168,7 @@ pub fn to_pcm16(samples: &[f32]) -> Vec<u8> {
     // Sized once and written in place: `flat_map(...).collect()` pushes one
     // byte at a time with a capacity check, as the iterator gives no exact size.
     let mut out = vec![0_u8; samples.len() * 2];
-    for (bytes, value) in out.chunks_exact_mut(2).zip(samples) {
+    for (bytes, value) in out.as_chunks_mut::<2>().0.iter_mut().zip(samples) {
         let clamped = if value.is_finite() {
             value.clamp(-1.0, 1.0)
         } else {
@@ -355,7 +357,7 @@ mod tests {
         let down = resample(ramp.clone(), 16_000, 8_000);
         assert_eq!(down.len(), 4);
         assert!((down[1] - 2.0).abs() < 1e-6);
-        assert!(resample(Vec::new(), 8_000, 16_000).is_empty());
+        assert_eq!(resample(Vec::new(), 8_000, 16_000), [] as [f32; 0]);
     }
 
     #[test]

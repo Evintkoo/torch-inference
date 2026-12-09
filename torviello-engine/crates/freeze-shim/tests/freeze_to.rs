@@ -11,6 +11,7 @@ fn resnet() -> PathBuf {
         .join("../../../torviello-bench/benchmarks/fixtures/models/resnet18/resnet18.pt")
 }
 
+#[cfg(shim_native)]
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("freeze-shim-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("scratch dir");

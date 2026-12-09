@@ -230,7 +230,7 @@ fn resample_rows<const C: usize>(
             let weights = &taps[span.start..span.start + span.len];
             let source = &row[span.left * C..(span.left + span.len) * C];
             let mut totals = [0.0_f32; C];
-            for (pixel, &weight) in source.chunks_exact(C).zip(weights) {
+            for (pixel, &weight) in source.as_chunks::<C>().0.iter().zip(weights) {
                 for (total, &value) in totals.iter_mut().zip(pixel) {
                     *total += value * weight;
                 }

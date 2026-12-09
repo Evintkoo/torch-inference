@@ -264,7 +264,7 @@ mod with_shim {
         assert_eq!(failed(), failures + 1);
         assert_eq!(events("asset_variant_selected"), selected);
         assert_eq!(temp_freezes(), temp, "nothing written to the temp dir");
-        assert!(cache_files(&root).is_empty());
+        assert_eq!(cache_files(&root), [] as [std::path::PathBuf; 0]);
         let _ = std::fs::remove_dir_all(&root);
     }
 

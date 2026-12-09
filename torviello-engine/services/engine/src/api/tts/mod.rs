@@ -217,7 +217,10 @@ mod tests {
                 "every chunk points into the synthesized buffer (no copy)"
             );
         }
-        assert!(stream_chunks(Vec::new()).is_empty());
+        assert_eq!(
+            stream_chunks(Vec::new()),
+            [] as [Result<Bytes, Infallible>; 0]
+        );
     }
 
     #[test]

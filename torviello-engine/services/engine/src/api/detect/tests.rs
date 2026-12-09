@@ -105,7 +105,10 @@ fn thresholds_filter_and_cap_the_result() {
         decode(&rows, &labels(), identity(), limits(0.0, 2)).len(),
         2
     );
-    assert!(decode(&rows, &labels(), identity(), limits(0.9, 10)).is_empty());
+    assert_eq!(
+        decode(&rows, &labels(), identity(), limits(0.9, 10)),
+        [] as [Detection; 0]
+    );
 }
 
 #[test]

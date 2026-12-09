@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -85,7 +86,9 @@ def _read_linux(sample_seconds: int) -> dict[str, Any]:
 
 
 def read_host(sample_seconds: int = 3) -> dict[str, Any]:
-    if os.environ.get("BENCH_LANE") == "container":
+    # Only macOS has `top -l` and `pmset`; any other host (a container, a
+    # Linux CI runner) is read from /proc/stat.
+    if os.environ.get("BENCH_LANE") == "container" or sys.platform != "darwin":
         return _read_linux(sample_seconds)
     samples = max(2, sample_seconds)
     return {

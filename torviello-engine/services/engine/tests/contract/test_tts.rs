@@ -130,7 +130,9 @@ async fn returns_24khz_pcm_whose_length_follows_the_token_count() {
         "7 tokens * 600 samples * 2 bytes"
     );
     let peak = body
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| i16::from_le_bytes([pair[0], pair[1]]).unsigned_abs())
         .max()
         .expect("samples");

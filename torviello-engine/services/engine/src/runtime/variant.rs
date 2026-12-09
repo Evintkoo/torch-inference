@@ -78,6 +78,6 @@ mod tests {
     fn plain_logs_nothing_even_on_a_mismatch() {
         let (result, events) = capture(|| verify("m", "plain", "plain", DIGEST, "sha256:other"));
         assert!(matches!(result, Err(AppError::DigestMismatch)));
-        assert!(events.is_empty());
+        assert_eq!(events, [] as [serde_json::Value; 0]);
     }
 }

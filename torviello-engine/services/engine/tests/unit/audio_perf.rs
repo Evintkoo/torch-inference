@@ -54,7 +54,7 @@ fn corpus() -> Vec<Vec<u8>> {
                 if tag == 3 {
                     // Keep floats mostly finite and in range: random bytes
                     // would be NaN or huge far too often.
-                    for sample in data.chunks_exact_mut(4) {
+                    for sample in data.as_chunks_mut::<4>().0 {
                         let value = (f32::from(sample[0]) - 128.0) / 128.0;
                         sample.copy_from_slice(&value.to_le_bytes());
                     }
@@ -151,7 +151,7 @@ fn t_aud_3_pcm16_encoding_is_identical_to_the_original() {
             .map(|byte| (f32::from(*byte) - 128.0) / 100.0),
     );
     assert_eq!(to_pcm16(&samples), reference_audio::to_pcm16(&samples));
-    assert!(to_pcm16(&[]).is_empty());
+    assert_eq!(to_pcm16(&[]), [] as [u8; 0]);
 }
 
 /// T-AUD-4 (H5): resampling at an equal rate hands the samples back without a
