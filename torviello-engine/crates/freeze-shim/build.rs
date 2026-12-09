@@ -30,6 +30,11 @@ fn main() {
         .warnings(false)
         .compile("torviello_freeze_shim");
     println!("cargo::rustc-link-search=native={}", lib.display());
+    // The shim's own test binaries load libtorch at run time: record where it
+    // is, so they run without DYLD_LIBRARY_PATH / LD_LIBRARY_PATH.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        println!("cargo::rustc-link-arg=-Wl,-rpath,{}", lib.display());
+    }
     for name in ["torch_cpu", "torch", "c10"] {
         println!("cargo::rustc-link-lib=dylib={name}");
     }

@@ -102,13 +102,28 @@ async fn send(socket: &mut WebSocket, value: &Value) -> bool {
         .is_ok()
 }
 
+/// How long a close we started waits for the client's Close reply.
+const CLOSE_GRACE: Duration = Duration::from_secs(2);
+
+/// Send Close, then finish the closing handshake (RFC 6455 §7.1.1): read
+/// until the client's Close, its disconnect, or `CLOSE_GRACE`, and only then
+/// drop the connection. Dropping at once makes a client that is still
+/// flushing a pong see a broken pipe instead of our Close (ticket 0062).
 async fn close_with(socket: &mut WebSocket, code: u16, reason: &'static str) {
-    let _ = socket
-        .send(Message::Close(Some(CloseFrame {
-            code,
-            reason: reason.into(),
-        })))
+    let close = Message::Close(Some(CloseFrame {
+        code,
+        reason: reason.into(),
+    }));
+    if socket.send(close).await.is_ok() {
+        let _ = tokio::time::timeout(CLOSE_GRACE, async {
+            while let Some(Ok(message)) = socket.recv().await {
+                if matches!(message, Message::Close(_)) {
+                    return;
+                }
+            }
+        })
         .await;
+    }
 }
 
 async fn session(

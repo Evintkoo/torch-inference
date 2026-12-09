@@ -5,7 +5,7 @@ status = "backlog"
 priority = "P2"
 owner = "engineer"
 created = "2026-11-26"
-updated = "2026-11-26"
+updated = "2026-12-09"
 requirements = ["ENG-022"]
 controls = ["GOV-07"]
 depends_on = []
@@ -26,3 +26,4 @@ Found 2026-11-26 during ticket 0060 Task 10: one 'cargo test --workspace --locke
 ## Log
 
 - 2026-11-26 — created
+- 2026-12-09 — Done in CI fix round (manual-review): close_with now sends Close then reads until the client's Close, its disconnect, or CLOSE_GRACE (2 s) before dropping the socket (RFC 6455 7.1.1). The no-pong test failed in CI run 48269917940 with the documented BrokenPipe; after the change it passed 20/20 consecutive runs locally, websocket 10/10 and websocket_shed pass.

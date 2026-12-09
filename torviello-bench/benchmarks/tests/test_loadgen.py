@@ -10,6 +10,9 @@ from benchlib.loadgen import GeneratorSaturated, LoadSpec, parse_oha, run_load
 
 class _Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    # Headers and body go out as two writes; with Nagle on, Linux delayed ACKs
+    # hold the body ~40 ms and cap 4 connections near 100 req/s.
+    disable_nagle_algorithm = True
 
     def do_POST(self) -> None:  # noqa: N802
         length = int(self.headers.get("content-length", 0))
