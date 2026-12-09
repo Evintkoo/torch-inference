@@ -30,7 +30,7 @@ export const navItems = [
 export const hero = {
   lead: "Built to",
   finale: "infer",
-  body: "Torviello is an AI-native inference engine that runs on your machine. Classify images today; speech, detection, and an assistant proxy are specified in the contract.",
+  body: "Torviello is an AI-native inference engine that runs on your machine. It classifies images, detects objects, and transcribes and synthesizes speech today; an assistant proxy is specified in the contract.",
   primary: { label: "Get Started", href: links.install, icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
   trust: ["MIT licensed", "Runs on your machine"],
@@ -80,9 +80,9 @@ export const ledgerRows = [
   { route: "POST /models/{modelId}/download", purpose: "Local acquisition with digest verification and progress events.", status: "implemented" },
   { route: "POST /models/{modelId}/load", purpose: "Load and unload with reference counting and a capacity policy.", status: "implemented" },
   { route: "POST /classify", purpose: "Image classification with ordered top-k results.", status: "implemented" },
-  { route: "POST /detect", purpose: "Object detection.", status: "specified" },
-  { route: "POST /tts", purpose: "Speech synthesis, with a streaming variant.", status: "specified" },
-  { route: "POST /stt", purpose: "Speech transcription.", status: "specified" },
+  { route: "POST /detect", purpose: "Object detection.", status: "implemented" },
+  { route: "POST /tts", purpose: "Speech synthesis, with a streaming variant.", status: "implemented" },
+  { route: "POST /stt", purpose: "Speech transcription.", status: "implemented" },
   { route: "POST /v1/chat/completions", purpose: "An optional assistant proxy.", status: "specified" },
 ] as const satisfies readonly LedgerRow[];
 

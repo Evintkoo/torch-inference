@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- Ticket 0052 (LP-03 superseded): the capability ledger — one row per
-     engine route group with its status in words. Implemented means it runs in
-     the non-production scaffold; specified means it is in the OpenAPI
+     engine route group with its status in words. Implemented means the engine
+     serves it today (engine README); specified means it is in the OpenAPI
      contract only. No performance claims. -->
 <script lang="ts">
   import type { Action, LedgerRow, Picture as PictureData } from "../../content/types";
@@ -24,8 +24,8 @@
   <div class="tv-ledger__head">
     <h2 class="tv-section__title" id="tv-ledger-title">What it serves.</h2>
     <p class="tv-ledger__legend">
-      Implemented routes run in today's non-production scaffold. Routes marked
-      in the contract are specified in the OpenAPI document and not yet built.
+      Implemented routes are served by the engine today. Routes marked in the
+      contract are specified in the OpenAPI document and not yet built.
     </p>
     <Button variant="ghost" {...contract} />
     <figure class="tv-ledger__visual">

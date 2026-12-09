@@ -3,12 +3,13 @@
      data, three metric slots stay an em-dash marked data-pending and the
      footnote says so (no claimed numbers). With benchmark data (LP-17) the
      band shows the derived headline, the faster/level/slower counts, the
-     LOCAL-ONLY label and a link to the report page. -->
+     LOCAL-ONLY label and a link to the report page. Ticket 0071 (LP-18):
+     the counts are drawn as a tally strip, one cell per test, attached to
+     the photograph's lower edge; the three counts are its key. -->
 <script lang="ts">
   import type { ProofSummary } from "../../content/benchmark-derive";
   import type { Picture as PictureData, ProofMetric } from "../../content/types";
   import Button from "../ui/Button.svelte";
-  import OutcomeBadge from "../ui/OutcomeBadge.svelte";
   import Picture from "../ui/Picture.svelte";
 
   interface Props {
@@ -25,17 +26,21 @@
 
 <section class="tv-proof" aria-labelledby="tv-proof-title">
   <h2 class="tv-section__title" id="tv-proof-title">Numbers, not claims.</h2>
-  <figure class="tv-proof__visual">
+  <figure class="tv-proof__visual" class:tv-proof__visual--tallied={summary !== null}>
     <Picture {picture} sizes="(min-width: 1200px) 1200px, 100vw" />
   </figure>
   {#if summary}
+    <div class="tv-proof__tally" aria-hidden="true">
+      {#each summary.outcomes as outcome, index (index)}
+        <span class="tv-proof__cell" data-outcome={outcome}></span>
+      {/each}
+    </div>
     <p class="tv-proof__headline">{summary.headline}</p>
-    <dl class="tv-proof__grid">
+    <dl class="tv-proof__grid tv-proof__grid--key">
       {#each summary.slots as slot (slot.label)}
-        <div class="tv-proof__slot">
+        <div class="tv-proof__slot" data-outcome={slot.outcome}>
           <dt class="tv-proof__label">{slot.label}</dt>
           <dd class="tv-proof__value tv-proof__value--live">{slot.value}</dd>
-          <dd class="tv-proof__state"><OutcomeBadge outcome={slot.outcome} /></dd>
         </div>
       {/each}
     </dl>
@@ -131,11 +136,60 @@
     border-radius: 50%;
   }
 
+  /* LP-18: the tally strip closes the photograph like a readout under a
+     screen: one cell per test, in the order faster, level, slower */
+  .tv-proof__visual--tallied {
+    border-bottom: 0;
+    border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
+  }
+
+  .tv-proof__tally {
+    display: flex;
+    gap: var(--tv-space-1);
+    height: var(--tv-space-6);
+  }
+
+  .tv-proof__cell {
+    box-sizing: border-box;
+    flex: 1 1 0;
+    min-width: 0;
+    border: 1px solid var(--tv-border-panel-strong);
+  }
+
+  .tv-proof__cell:first-child {
+    border-bottom-left-radius: var(--tv-radius-control);
+  }
+
+  .tv-proof__cell:last-child {
+    border-bottom-right-radius: var(--tv-radius-control);
+  }
+
+  .tv-proof__cell[data-outcome="win"] {
+    border-color: var(--tv-accent-secondary);
+    background: var(--tv-accent-secondary);
+  }
+
+  .tv-proof__cell[data-outcome="tie"] {
+    border-style: dashed;
+    border-color: var(--tv-text-muted);
+  }
+
+  .tv-proof__cell[data-outcome="loss"] {
+    border-color: var(--tv-accent-orange-light);
+    background: repeating-linear-gradient(
+      135deg,
+      var(--tv-accent-orange-light) 0 3px,
+      transparent 3px 6px
+    );
+  }
+
   .tv-proof__headline {
     margin: var(--tv-space-8) 0 0;
-    font-size: clamp(22px, 3vw, var(--tv-size-heading));
+    max-width: 22ch;
+    font-size: clamp(28px, 4.4vw, 56px);
     font-weight: var(--tv-weight-semibold);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
   }
 
   .tv-proof__value--live {
@@ -146,8 +200,47 @@
     content: none;
   }
 
-  .tv-proof__state:has(.tv-outcome)::before {
-    content: none;
+  /* the three counts are the strip's key: swatch, label, count on one line */
+  .tv-proof__grid--key {
+    gap: var(--tv-space-3);
+  }
+
+  .tv-proof__grid--key .tv-proof__slot {
+    display: flex;
+    align-items: baseline;
+    gap: var(--tv-space-3);
+    padding-top: var(--tv-space-3);
+  }
+
+  .tv-proof__grid--key .tv-proof__label::before {
+    content: "";
+    display: inline-block;
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+    margin-right: var(--tv-space-2);
+    border: 1px solid var(--tv-border-panel-strong);
+  }
+
+  .tv-proof__slot[data-outcome="win"] .tv-proof__label::before {
+    border-color: var(--tv-accent-secondary);
+    background: var(--tv-accent-secondary);
+  }
+
+  .tv-proof__slot[data-outcome="tie"] .tv-proof__label::before {
+    border-style: dashed;
+    border-color: var(--tv-text-muted);
+  }
+
+  .tv-proof__slot[data-outcome="loss"] .tv-proof__label::before {
+    border-color: var(--tv-accent-orange-light);
+    background: var(--tv-accent-orange-light);
+  }
+
+  .tv-proof__grid--key .tv-proof__value {
+    margin: 0 0 0 auto;
+    font-size: var(--tv-size-heading);
+    line-height: 1;
   }
 
   .tv-proof__label-tag {
@@ -170,6 +263,14 @@
   @media (min-width: 768px) {
     .tv-proof__visual {
       aspect-ratio: 3 / 1;
+    }
+
+    .tv-proof__visual--tallied {
+      aspect-ratio: 4 / 1;
+    }
+
+    .tv-proof__tally {
+      height: var(--tv-space-8);
     }
 
 

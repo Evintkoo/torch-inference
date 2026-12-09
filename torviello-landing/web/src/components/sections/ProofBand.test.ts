@@ -74,3 +74,21 @@ test("a band with a loss-only summary still shows a link and no win wording", ()
   expect(html).toContain("Faster in 0 of 6 tests");
   expect(html).toContain("slower in 6");
 });
+
+test("the tally strip draws one decorative cell per test, faster first, and the counts key it (LP-18)", () => {
+  const summary = proofSummary(parseReport(structuredClone(fixture)));
+  const html = render(ProofBand, { props: { metrics, picture, summary } }).html;
+  const strip = html.slice(html.indexOf('class="tv-proof__tally"'), html.indexOf('class="tv-proof__headline"'));
+  expect(strip).toContain('aria-hidden="true"');
+  expect([...strip.matchAll(/tv-proof__cell" data-outcome="(\w+)"/g)].map((m) => m[1])).toEqual([
+    "win", "win", "tie", "tie", "loss", "loss",
+  ]);
+  expect([...html.matchAll(/tv-proof__slot" data-outcome="(\w+)"/g)].map((m) => m[1])).toEqual(["win", "tie", "loss"]);
+  expect(html).toContain("tv-proof__visual--tallied");
+});
+
+test("without benchmark data there is no tally strip and the photograph keeps its frame", () => {
+  const html = render(ProofBand, { props: { metrics, picture } }).html;
+  expect(html).not.toContain("tv-proof__tally");
+  expect(html).not.toContain("tv-proof__visual--tallied");
+});

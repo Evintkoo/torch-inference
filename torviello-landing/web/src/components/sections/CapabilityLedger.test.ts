@@ -41,7 +41,7 @@ test("every row carries a status in words and in a data attribute, not color alo
 
 test("a legend defines both statuses and the contract link is a safe external", () => {
   const html = render(CapabilityLedger, { props }).html;
-  expect(html).toContain("non-production scaffold");
+  expect(html).toContain("served by the engine today");
   expect(html).toContain("not yet built");
   const link = html.slice(html.indexOf("tv-button--ghost"), html.indexOf(">Read the contract</a>"));
   expect(link).toContain(contractHref);

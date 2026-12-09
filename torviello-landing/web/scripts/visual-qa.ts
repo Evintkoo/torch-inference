@@ -70,6 +70,20 @@ for (const width of widths) {
     const terminalBand = document.querySelector(".tv-terminal-band");
     const proof = document.querySelector(".tv-proof");
     const proofSlots = document.querySelectorAll(".tv-proof__value[data-pending]").length;
+    // LP-17/LP-18: with benchmark data built in the band has no pending slot;
+    // it shows three keyed counts and one tally cell per test.
+    const proofKeys = document.querySelectorAll(".tv-proof__slot[data-outcome]").length;
+    const proofCells = document.querySelectorAll(".tv-proof__cell").length;
+    const proofCounted = [...document.querySelectorAll(".tv-proof__value--live")]
+      .map((value) => Number(value.textContent))
+      .reduce((sum, value) => sum + value, 0);
+    // LP-18(a): the path line sits on the hero photograph's lower edge and the
+    // stage names are inside the first viewport.
+    const visualBox = document.querySelector(".tv-hero__visual")?.getBoundingClientRect();
+    const nodeBox = document.querySelector(".tv-path__node")?.getBoundingClientRect();
+    const nameBottoms = [...document.querySelectorAll(".tv-path__name")].map((name) => name.getBoundingClientRect().bottom);
+    const nodeOnEdge = visualBox && nodeBox ? Math.round(nodeBox.top + nodeBox.height / 2 - visualBox.bottom) : 999;
+    const namesInView = nameBottoms.length === 4 && nameBottoms.every((bottom) => bottom <= window.innerHeight);
     const cta = document.querySelector(".tv-cta");
     const canvasWidth = canvas ? canvas.getBoundingClientRect().width : 0;
     const heroWidth = hero ? hero.getBoundingClientRect().width : 0;
@@ -85,6 +99,12 @@ for (const width of widths) {
     });
     const titleGaps = [...document.querySelectorAll(".tv-section__title")]
       .filter((title) => title.nextElementSibling && !title.nextElementSibling.classList.contains("tv-section__sub"))
+      // LP-18: content set beside its title (the guarantees photograph from
+      // 1024px) does not follow it, so it has no vertical gap to hold.
+      .filter(
+        (title) =>
+          (title.nextElementSibling as Element).getBoundingClientRect().left < title.getBoundingClientRect().right,
+      )
       .map((title) =>
         Math.round(
           (title.nextElementSibling as Element).getBoundingClientRect().top - title.getBoundingClientRect().bottom,
@@ -102,6 +122,11 @@ for (const width of widths) {
       terminalBand: Boolean(terminalBand),
       proof: Boolean(proof),
       proofSlots,
+      proofKeys,
+      proofCells,
+      proofCounted,
+      nodeOnEdge,
+      namesInView,
       cta: Boolean(cta),
       // LP-01: the nav wrapper must be position sticky at desktop widths.
       navSticky: topnav ? getComputedStyle(topnav).position === "sticky" : false,
@@ -132,10 +157,23 @@ for (const width of widths) {
     const heroFullWidth = report.heroWidth > 0 && report.heroWidth <= 1200;
     const cardsOk = report.cardCount === 3;
     const bandsOk = report.terminalBand && report.proof && report.cta && report.navSticky;
-    if (!heroFullWidth || !cardsOk || !bandsOk || report.proofSlots !== 3) failures += 1;
+    // Pending band: three pending slots. Band with data: three keyed counts
+    // whose sum is the number of tally cells.
+    const proofOk =
+      report.proofSlots === 3 ||
+      (report.proofSlots === 0 && report.proofKeys === 3 && report.proofCells > 0 && report.proofCells === report.proofCounted);
+    if (!heroFullWidth || !cardsOk || !bandsOk || !proofOk) failures += 1;
     out(
-      `      nav:sticky(${report.navSticky ? "ok" : "FAIL"})  hero:on-rail ${Math.round(report.heroWidth)}/${Math.round(report.canvasWidth)}(${heroFullWidth ? "ok" : "FAIL"})  audience-rows:${report.cardCount}(${cardsOk ? "ok" : "FAIL"})  proof:${report.proof ? "ok" : "FAIL"}(${report.proofSlots} pending)  terminal-band:${report.terminalBand ? "ok" : "FAIL"}  cta:${report.cta ? "ok" : "FAIL"}`,
+      `      nav:sticky(${report.navSticky ? "ok" : "FAIL"})  hero:on-rail ${Math.round(report.heroWidth)}/${Math.round(report.canvasWidth)}(${heroFullWidth ? "ok" : "FAIL"})  audience-rows:${report.cardCount}(${cardsOk ? "ok" : "FAIL"})  proof:${proofOk ? "ok" : "FAIL"}(${report.proofSlots} pending, ${report.proofKeys} keys, ${report.proofCells} cells)  terminal-band:${report.terminalBand ? "ok" : "FAIL"}  cta:${report.cta ? "ok" : "FAIL"}`,
     );
+  }
+
+  // LP-18(a), AC-LP-18a: at the 1440x900 reference the path is attached and
+  // its four stage names are in the first viewport.
+  if (width === 1440) {
+    const attachedOk = Math.abs(report.nodeOnEdge) <= 2 && report.namesInView;
+    if (!attachedOk) failures += 1;
+    out(`      hero-path: node ${report.nodeOnEdge}px from the photo edge, names in first viewport ${report.namesInView}(${attachedOk ? "ok" : "FAIL"})`);
   }
 
   out(

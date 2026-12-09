@@ -2,7 +2,9 @@
 <!-- Landing redesign, fourth round (ticket 0052, LP-02): the asymmetric hero.
      A left-aligned display promise, a right-hand column with the body copy,
      the actions and the trust list, and beneath them the request path — the
-     page's one idea. -->
+     page's one idea. Ticket 0071 (LP-18): the visual and the path are one
+     unit — the path line runs along the photograph's lower edge, and the
+     hero is sized so the stage names land in the first desktop viewport. -->
 <script lang="ts">
   import type { HeroContent, PathStage } from "../../content/types";
   import Button from "../ui/Button.svelte";
@@ -32,12 +34,12 @@
   <figure class="tv-hero__visual">
     <Picture picture={content.picture} sizes="(min-width: 1200px) 1200px, 100vw" eager />
   </figure>
-  <RequestPath {stages} />
+  <RequestPath {stages} attached />
 </section>
 
 <style>
   .tv-hero {
-    padding-top: clamp(40px, 7vw, 104px);
+    padding-top: clamp(32px, 5vw, 72px);
   }
 
   .tv-hero__top {
@@ -102,7 +104,7 @@
      aspect ratio so nothing shifts, fading into the canvas toward the path */
   .tv-hero__visual {
     aspect-ratio: 2 / 1;
-    margin: clamp(40px, 5vw, 72px) 0 0;
+    margin: clamp(32px, 4vw, 56px) 0 0;
     overflow: hidden;
     border: 1px solid var(--tv-border-panel);
     border-radius: var(--tv-radius-card);
@@ -116,6 +118,12 @@
   }
 
   @media (min-width: 1024px) {
+    .tv-hero__visual {
+      aspect-ratio: 7 / 2;
+      border-bottom: 0;
+      border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
+    }
+
     .tv-hero__top {
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
       gap: var(--tv-space-12);

@@ -2,17 +2,22 @@
 <!-- Ticket 0052: the request path, the page's one idea. Four stages from the
      engine contract; a decorative signal dot travels the line (motion only
      under no-preference). Facts are contract/README text, not a transcript,
-     and the caption says so. -->
+     and the caption says so. Ticket 0071 (LP-18): `attached` joins the path
+     to the image above it, so the stage nodes sit on the image's lower edge
+     and the caption follows the stages. -->
 <script lang="ts">
   import type { PathStage } from "../../content/types";
 
-  let { stages }: { stages: readonly PathStage[] } = $props();
+  interface Props {
+    stages: readonly PathStage[];
+    /** Join the path to the visual directly above it. */
+    attached?: boolean;
+  }
+
+  let { stages, attached = false }: Props = $props();
 </script>
 
-<figure class="tv-path">
-  <figcaption class="tv-path__caption">
-    The path of a request, as the engine contract specifies it
-  </figcaption>
+<figure class="tv-path" class:tv-path--attached={attached}>
   <div class="tv-path__track">
     <span class="tv-path__signal" aria-hidden="true"></span>
     <ol class="tv-path__stages" aria-label="Request, admission, model, result">
@@ -26,6 +31,9 @@
       {/each}
     </ol>
   </div>
+  <figcaption class="tv-path__caption">
+    The path of a request, as the engine contract specifies it
+  </figcaption>
 </figure>
 
 <style>
@@ -33,8 +41,12 @@
     margin: clamp(48px, 6vw, 96px) 0 0;
   }
 
+  .tv-path--attached {
+    margin-top: var(--tv-space-8);
+  }
+
   .tv-path__caption {
-    margin: 0 0 var(--tv-space-6);
+    margin: var(--tv-space-8) 0 0;
     color: var(--tv-text-muted);
     font-size: var(--tv-size-label);
   }
@@ -142,6 +154,11 @@
     .tv-path__stage {
       padding-left: 0;
       padding-top: var(--tv-space-8);
+    }
+
+    /* the line runs along the image's lower edge; nodes straddle it */
+    .tv-path--attached {
+      margin-top: -6px;
     }
   }
 

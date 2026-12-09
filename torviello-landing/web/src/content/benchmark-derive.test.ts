@@ -87,4 +87,5 @@ test("the proof summary carries the derived headline, the label, date and three 
   expect(s.headline).toBe("Faster in 2 of 6 tests, level in 2, slower in 2.");
   expect(s.label).toBe("LOCAL-ONLY");
   expect(s.slots.map((x) => x.value)).toEqual([2, 2, 2]);
+  expect(s.outcomes).toEqual(["win", "win", "tie", "tie", "loss", "loss"]);
 });

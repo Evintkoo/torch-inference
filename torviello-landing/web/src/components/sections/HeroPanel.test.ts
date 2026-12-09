@@ -62,7 +62,7 @@ test("copy and actions sit in their own column beside the display heading", () =
     html.indexOf('class="tv-hero__body-copy"'),
     html.indexOf('class="tv-hero__actions"'),
     html.indexOf('class="tv-hero__trust"'),
-    html.indexOf('class="tv-path"'),
+    html.indexOf('class="tv-path'),
   ];
   expect(order.every((position) => position > -1)).toBe(true);
   for (let i = 1; i < order.length; i += 1) expect(order[i - 1]).toBeLessThan(order[i]!);
@@ -72,7 +72,7 @@ test("copy and actions sit in their own column beside the display heading", () =
 
 test("the request path lists the four stages in order with a fact and evidence each", () => {
   const html = render(HeroPanel, { props: base }).html;
-  const path = html.slice(html.indexOf('class="tv-path"'));
+  const path = html.slice(html.indexOf('class="tv-path'));
   expect(path.match(/class="tv-path__stage"/g)).toHaveLength(4);
   const names = ["Request", "Admission", "Model", "Result"].map((n) => path.indexOf(`>${n}</p>`));
   expect(names.every((p) => p > -1)).toBe(true);
@@ -103,7 +103,7 @@ test("the hero visual sits between the promise and the path, eager and sized (LP
   const html = render(HeroPanel, { props: base }).html;
   const visual = html.indexOf('class="tv-hero__visual"');
   expect(visual).toBeGreaterThan(html.indexOf("</h1>"));
-  expect(visual).toBeLessThan(html.indexOf('class="tv-path"'));
+  expect(visual).toBeLessThan(html.indexOf('class="tv-path'));
   const img = html.match(/<img [^>]*>/)?.[0] ?? "";
   expect(img).toContain('loading="eager"');
   expect(img).toContain('fetchpriority="high"');
@@ -111,4 +111,12 @@ test("the hero visual sits between the promise and the path, eager and sized (LP
   expect(img).toMatch(/ height="\d+"/);
   expect(img).toMatch(/ alt="[^"]{20,}"/);
   expect(html.match(/<img /g)).toHaveLength(1);
+});
+
+test("the path is attached to the visual directly above it (LP-18)", () => {
+  const html = render(HeroPanel, { props: base }).html;
+  const between = html.slice(html.indexOf('class="tv-hero__visual"'), html.indexOf('class="tv-path'));
+  expect(html).toContain('<figure class="tv-path tv-path--attached">');
+  expect(between).toContain("</figure>");
+  expect(between).not.toContain("<figcaption");
 });

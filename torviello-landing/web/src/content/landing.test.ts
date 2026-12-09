@@ -31,8 +31,10 @@ test("external destinations are flagged external, in-page and install links are 
 });
 
 test("the ledger separates implemented routes from specified ones", () => {
-  expect(ledgerRows.filter((r) => r.status === "implemented")).toHaveLength(5);
-  expect(ledgerRows.filter((r) => r.status === "specified")).toHaveLength(4);
+  expect(ledgerRows.filter((r) => r.status === "implemented")).toHaveLength(8);
+  expect(ledgerRows.filter((r) => r.status === "specified").map((r) => r.route)).toEqual([
+    "POST /v1/chat/completions",
+  ]);
 });
 
 test("the proof metrics are labels only, with no figures (LP-04)", () => {

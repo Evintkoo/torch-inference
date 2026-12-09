@@ -228,7 +228,7 @@ test("every image has intrinsic size and meaningful alt text, and only the hero 
 test("the hero carries a real visual above the request path and the closing band an image (LP-15)", () => {
   const hero = html.slice(html.indexOf('class="tv-hero"'), html.indexOf('class="tv-session"'));
   expect(hero.indexOf('class="tv-hero__visual"')).toBeGreaterThan(-1);
-  expect(hero.indexOf('class="tv-hero__visual"')).toBeLessThan(hero.indexOf('class="tv-path"'));
+  expect(hero.indexOf('class="tv-hero__visual"')).toBeLessThan(hero.indexOf('class="tv-path'));
   const cta = html.slice(html.indexOf('class="tv-cta"'), html.indexOf('class="tv-footer"'));
   expect(cta).toContain("<img ");
 });

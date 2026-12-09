@@ -320,6 +320,51 @@ other requirement is unchanged.
 | AC-LP-17h | the landing page with data built in | read | the proof band shows the derived headline, three counts, the label and a link to the report |
 | AC-LP-17i | the production build | inspected | `dist/benchmark/index.html` exists with its canonical, assets relative, and `sitemap.xml` lists `/benchmark/` |
 
+## Amendment — 2026-12-09, eighth round: imagery tied to evidence (owner direction, GOV-07.05)
+
+Owner direction (recorded on ticket 0071): "improve landing page design". The
+sixth round put three sections in a row on the same stack (title, wide
+photograph, columns) and left the hero photograph unrelated to the request
+path under it. **LP-18 amends the composition of LP-02, LP-13 and LP-17's proof
+band and corrects LP-03's status facts**; brand tokens, section order, copy
+rules, imagery rules (LP-15, LP-16) and every other requirement are unchanged.
+
+- **LP-18 (new) — Imagery tied to evidence.**
+  (a) *Hero.* From 1024px the hero photograph and the request path are one
+  unit: the photograph has no lower border or lower corner radius, the path
+  line runs along its lower edge with the stage nodes on that edge, and the
+  path's caption follows the stages. The hero is sized so that at 1440x900 the
+  four stage names are inside the first viewport. Below 1024px the path stays
+  vertical under the photograph.
+  (b) *Guarantees.* From 1024px the four statements form a two-by-two block
+  beside the photograph (statements left, photograph right, full section
+  height); below 1024px the order is title, photograph, statements. The
+  document order (title, image, list) is the same at every width.
+  (c) *Proof band with data.* The faster, level and slower counts are drawn as
+  a tally strip attached to the photograph's lower edge: one cell per verdict,
+  ordered faster, level, slower. Faster cells are filled, level cells are
+  outlined with a dashed border, slower cells are hatched (fill pattern and
+  border, never colour alone). The strip is decorative (`aria-hidden`); the
+  derived headline carries the same counts in words and the three counts
+  render as the strip's key, each with a matching swatch. The headline is the
+  section's largest text after its title. Without data the band is unchanged
+  (LP-04): no strip, pending slots, no digits.
+  (d) *Ledger facts (amends LP-03).* The status of each row follows the engine
+  README: detection, speech synthesis and speech transcription are
+  Implemented; only the assistant proxy is In the contract. The legend reads
+  that implemented routes are served by the engine today, and the hero body
+  copy names the four implemented capabilities.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AC-LP-18a | the hero at 1440x900 | first viewport | the path line sits on the photograph's lower edge and Request, Admission, Model, Result are visible without scrolling |
+| AC-LP-18b | the hero | read | the path is marked attached, follows the visual with nothing between them, and its caption comes after the stages |
+| AC-LP-18c | the guarantees at 1024px and wider | rendered | statements and photograph share one row; title, image, list keep their document order |
+| AC-LP-18d | the proof band with a report of 2 wins, 2 ties, 2 losses | rendered | six decorative cells in the order win, win, tie, tie, loss, loss; three keyed counts; the headline in words |
+| AC-LP-18e | the proof band without data | rendered | no tally strip, three pending slots, no digits |
+| AC-LP-18f | the ledger content | read | eight implemented rows; the only specified row is `POST /v1/chat/completions` |
+| AC-LP-18g | any width 320…1536 | rendered | 0px overflow, one h1, rail and title-gap probes hold (a title with content set beside it has no gap to hold) |
+
 ## Use cases
 
 - UC-LP-1 — A first-time visitor lands on the page, reads a one-line promise
@@ -444,6 +489,7 @@ other requirement is unchanged.
 | LP-15 | `Picture.test.ts`, `HeroPanel.test.ts`, `AudienceList.test.ts`, `CtaBand.test.ts`, `LandingPage.test.ts` (sizes, alt, lazy/eager); visual QA overflow at 8 widths with viewed screenshots | automatic + manual review |
 | LP-16 | `torviello-media/tests/unit/landing-provenance.test.ts` (manifest covers every file, allowed license ids, https URLs, dimensions, dates), `Picture.test.ts`, `HeroPanel.test.ts`, `CapabilityLedger.test.ts`, `Guarantees.test.ts`, `ProofBand.test.ts`, `CtaBand.test.ts`, `SiteFooter.test.ts`, `LandingPage.test.ts` (one eager image, lazy rest, sizes, alt, credits); visual QA at 8 widths with viewed screenshots | automatic + manual review |
 | LP-17 | `web/src/content/benchmark-report.test.ts`, `benchmark-derive.test.ts`, `benchmark-story.test.ts`, `web/tests/sync-benchmark.test.ts`, the component tests beside BarCompare, OutcomeBadge, ViewTabs, DuelBars, RaceTrack, StoryIcon, DeckNav, BenchHeader, StoryDeck, StorySlide, TechMethod, TechResults, TechStats, `BenchmarkPage.test.ts`, `ProofBand.test.ts`, `tests/benchmark-interaction.test.ts` (client mode), `tests/integration/seo.test.ts` (SEO-09), the 320…1440 screenshots of both views (full page and one viewport capture per width) in `evaluations/reports/2026-12-03-benchmark-page/` | automatic + screenshots |
+| LP-18 | `HeroPanel.test.ts`, `RequestPath.test.ts` (attached path, caption order), `ProofBand.test.ts`, `content/benchmark-derive.test.ts` (tally order, key, no strip without data), `content/landing.test.ts`, `CapabilityLedger.test.ts` (status facts, legend), visual QA at 8 widths with first-viewport screenshots | automatic + manual review |
 | Repo health | `uv run --locked pytest …`, `uv run ruff check .` (5 pre-existing only), `torviello_roles check` | automatic |
 
 Screenshots archive as evaluation evidence under

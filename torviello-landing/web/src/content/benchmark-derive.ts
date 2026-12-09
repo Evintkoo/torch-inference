@@ -136,7 +136,11 @@ export interface ProofSummary {
   date: string;
   host: string;
   slots: readonly { label: string; value: number; outcome: Outcome }[];
+  /** One entry per test, wins first, then ties, then losses (the tally strip). */
+  outcomes: readonly Outcome[];
 }
+
+const OUTCOME_ORDER: readonly Outcome[] = ["win", "tie", "loss"];
 
 export function proofSummary(r: BenchmarkReport): ProofSummary {
   const t = tally(r.verdicts);
@@ -150,5 +154,6 @@ export function proofSummary(r: BenchmarkReport): ProofSummary {
       { label: "Tests level", value: t.tie, outcome: "tie" },
       { label: "Tests slower", value: t.loss, outcome: "loss" },
     ],
+    outcomes: OUTCOME_ORDER.flatMap((o) => Array.from({ length: t[o] }, () => o)),
   };
 }

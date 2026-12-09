@@ -78,7 +78,7 @@ Public landing page and marketing site. Brand message: The execution layer for A
 `web/src/benchmark-main.ts`, `web/src/pages/BenchmarkPage.svelte`) presenting the
 same-host competitive benchmark in two switchable views: a plain-language
 story deck (default, a pitch-deck-style sequence of full-viewport slides built by
-`content/benchmark-story.ts`) and the technical report. The home page's proof band links to it and shows a headline derived
+`content/benchmark-story.ts`) and the technical report. The home page's proof band links to it and shows a tally strip (one cell per test) and a headline derived
 from the data.
 
 Data flow: the source of truth is

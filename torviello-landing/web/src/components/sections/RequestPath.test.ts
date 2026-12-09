@@ -19,3 +19,11 @@ test("nodes and the travelling signal are decorative", () => {
   expect(html.match(/class="tv-path__node" aria-hidden="true"/g)).toHaveLength(4);
   expect(html).toContain('class="tv-path__signal" aria-hidden="true"');
 });
+
+test("an attached path marks itself and captions after the stages (LP-18)", () => {
+  const plain = render(RequestPath, { props: { stages: pathStages } }).html;
+  const html = render(RequestPath, { props: { stages: pathStages, attached: true } }).html;
+  expect(plain).not.toContain("tv-path--attached");
+  expect(html).toContain('<figure class="tv-path tv-path--attached">');
+  expect(html.indexOf("</ol>")).toBeLessThan(html.indexOf("<figcaption"));
+});

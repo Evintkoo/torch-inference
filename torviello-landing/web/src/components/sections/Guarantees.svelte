@@ -1,6 +1,7 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- Ticket 0052 (LP-13): four contract facts as large statements, each with
-     its evidence. -->
+     its evidence. Ticket 0071 (LP-18): from 1024px the statements sit beside
+     a portrait crop of the photograph. -->
 <script lang="ts">
   import type { Guarantee, Picture as PictureData } from "../../content/types";
   import Picture from "../ui/Picture.svelte";
@@ -24,11 +25,22 @@
 </section>
 
 <style>
+  .tv-guarantees {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "visual" "list";
+    gap: var(--tv-space-8);
+  }
+
+  .tv-guarantees > .tv-section__title {
+    grid-area: title;
+  }
 
   /* LP-16: a graded licensed photograph in a reserved aspect-ratio slot */
   .tv-guarantees__visual {
+    grid-area: visual;
     aspect-ratio: 2 / 1;
-    margin: var(--tv-space-8) 0 0;
+    margin: 0;
     overflow: hidden;
     border: 1px solid var(--tv-border-panel);
     border-radius: var(--tv-radius-card);
@@ -36,10 +48,11 @@
   }
 
   .tv-guarantees__list {
+    grid-area: list;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--tv-space-8);
-    margin: var(--tv-space-8) 0 0;
+    margin: 0;
   }
 
   .tv-guarantees__item {
@@ -64,12 +77,6 @@
     line-height: 1.55;
   }
 
-  @media (min-width: 768px) {
-    .tv-guarantees__visual {
-      aspect-ratio: 3 / 1;
-    }
-  }
-
   @media (min-width: 640px) {
     .tv-guarantees__list {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -77,9 +84,32 @@
     }
   }
 
+  @media (min-width: 768px) {
+    .tv-guarantees__visual {
+      aspect-ratio: 3 / 1;
+    }
+  }
+
+  /* LP-18: the statements read as a block beside the photograph, so this
+     section does not repeat the title / wide image / columns stack */
   @media (min-width: 1024px) {
+    .tv-guarantees {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        "title visual"
+        "list visual";
+      gap: var(--tv-space-12) var(--tv-space-16);
+    }
+
+    .tv-guarantees__visual {
+      aspect-ratio: auto;
+      min-height: 420px;
+    }
+
     .tv-guarantees__list {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      align-content: end;
+      gap: var(--tv-space-12) var(--tv-space-8);
     }
   }
 </style>
