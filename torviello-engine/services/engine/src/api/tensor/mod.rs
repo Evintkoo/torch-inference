@@ -3,7 +3,8 @@
 //!
 //! The request and response carry an explicit `{dtype, shape, data}` envelope
 //! so the contract is self-describing. Only `float32` is supported; rank and
-//! element counts are bounded before the data reaches the model.
+//! element counts are bounded before the data reaches the model. The same
+//! request and response travel as JSON or as `torviello.v1` protobuf messages.
 use std::time::Instant;
 
 use axum::body::Bytes;
@@ -13,6 +14,7 @@ use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 
+use crate::api::wire::{self, Wire, pb};
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
 use crate::runtime::{TASK_TENSOR, TensorInput};
@@ -57,13 +59,51 @@ pub fn validate(value: &TensorValue) -> AppResult<usize> {
     Ok(elements)
 }
 
+/// Decode a JSON or protobuf body into the one request shape.
+fn decode(body: Bytes, encoding: Wire) -> AppResult<TensorRequest> {
+    if encoding == Wire::Protobuf {
+        let request: pb::InferRequest = wire::decode("infer", body)?;
+        let input = request.input.ok_or(AppError::InvalidInput)?;
+        return Ok(TensorRequest {
+            model_id: wire::required(request.model_id)?,
+            input: TensorValue {
+                dtype: input.dtype,
+                shape: input.shape,
+                data: input.data,
+            },
+        });
+    }
+    serde_json::from_slice(&body).map_err(|_| AppError::InvalidInput)
+}
+
 /// Parse and validate a request body; CPU-bound, so it runs on the pool.
-fn parse(body: &[u8]) -> AppResult<TensorRequest> {
-    let request: TensorRequest =
-        serde_json::from_slice(body).map_err(|_| AppError::InvalidInput)?;
-    crate::model::validate_model_id(&request.model_id)?;
-    validate(&request.input)?;
-    Ok(request)
+fn parse(body: Bytes, encoding: Wire) -> AppResult<TensorRequest> {
+    let request = decode(body, encoding).and_then(|request| {
+        crate::model::validate_model_id(&request.model_id)?;
+        validate(&request.input)?;
+        Ok(request)
+    });
+    wire::record("infer", encoding, &request);
+    request
+}
+
+/// The response body: the envelope as JSON or as an `InferResponse`.
+fn encode(
+    response: crate::api::schemas::Envelope<TensorValue>,
+    protobuf: bool,
+) -> AppResult<Vec<u8>> {
+    if !protobuf {
+        return serde_json::to_vec(&response).map_err(|_| AppError::Internal);
+    }
+    let crate::api::schemas::Envelope { data, meta } = response;
+    Ok(prost::Message::encode_to_vec(&pb::InferResponse {
+        data: Some(pb::Tensor {
+            dtype: data.dtype,
+            shape: data.shape,
+            data: data.data,
+        }),
+        meta: Some(wire::meta(meta)),
+    }))
 }
 
 /// Parsing, inference, and serialization are each CPU-bound for large
@@ -75,15 +115,20 @@ pub async fn infer(
     body: Bytes,
 ) -> AppResult<Response> {
     let started = Instant::now();
-    let is_json = headers
+    let request_wire = if wire::is_protobuf(&headers) {
+        Wire::Protobuf
+    } else if headers
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| value.starts_with("application/json"));
-    if !is_json {
+        .is_some_and(|value| value.starts_with("application/json"))
+    {
+        Wire::Json
+    } else {
         return Err(AppError::UnsupportedMediaType);
-    }
+    };
+    let protobuf = wire::respond_protobuf(&headers, request_wire == Wire::Protobuf);
     let admission = state.pool.admit_wait("infer").await?;
-    let (admission, request) = admission.step(move || parse(&body)).await?;
+    let (admission, request) = admission.step(move || parse(body, request_wire)).await?;
     let TensorRequest { model_id, input } = request;
 
     let guard = state.models.acquire(&model_id)?;
@@ -104,7 +149,7 @@ pub async fn infer(
         return Err(AppError::Internal);
     }
     let request_id = context.request_id;
-    let json = admission
+    let encoded = admission
         .run(move || {
             let mut response = crate::api::schemas::envelope(
                 TensorValue {
@@ -119,10 +164,15 @@ pub async fn infer(
             response.meta.latency_ms =
                 u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
             response.meta.request_id = request_id;
-            serde_json::to_vec(&response).map_err(|_| AppError::Internal)
+            encode(response, protobuf)
         })
         .await?;
-    Ok(([(CONTENT_TYPE, "application/json")], json).into_response())
+    let content_type = if protobuf {
+        wire::PROTOBUF
+    } else {
+        "application/json"
+    };
+    Ok(([(CONTENT_TYPE, content_type)], encoded).into_response())
 }
 
 #[cfg(test)]

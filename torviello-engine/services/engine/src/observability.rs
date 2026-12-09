@@ -20,6 +20,7 @@ struct Metrics {
     permit_hold: HistogramVec,
     prepare_wait: HistogramVec,
     batch_size: prometheus::Histogram,
+    wire: IntCounterVec,
 }
 
 fn metrics() -> &'static Metrics {
@@ -87,6 +88,17 @@ fn metrics() -> &'static Metrics {
         registry
             .register(Box::new(batch_size.clone()))
             .expect("registers once");
+        let wire = IntCounterVec::new(
+            Opts::new(
+                "wire_requests_total",
+                "Inference request bodies by route, wire encoding, and whether they decoded into a valid request.",
+            ),
+            &["route", "wire", "outcome"],
+        )
+        .expect("static metric definition");
+        registry
+            .register(Box::new(wire.clone()))
+            .expect("wire_requests_total registers once");
         Metrics {
             requests,
             duration,
@@ -95,6 +107,7 @@ fn metrics() -> &'static Metrics {
             permit_hold,
             prepare_wait,
             batch_size,
+            wire,
         }
     })
 }
@@ -167,6 +180,16 @@ pub fn prepare_wait(route: &'static str, waited: std::time::Duration) {
         .prepare_wait
         .with_label_values(&[route])
         .observe(waited.as_secs_f64() * 1_000.0);
+}
+
+/// Count one inference request body: `route`, `wire` (json, multipart,
+/// protobuf) and `outcome` (decoded, rejected) are fixed names, so the label
+/// set stays bounded.
+pub fn wire_request(route: &'static str, wire: &'static str, outcome: &'static str) {
+    metrics()
+        .wire
+        .with_label_values(&[route, wire, outcome])
+        .inc();
 }
 
 #[must_use]

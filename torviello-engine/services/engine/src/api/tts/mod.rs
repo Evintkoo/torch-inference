@@ -15,6 +15,7 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue};
 use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 
+use crate::api::wire::{self, Wire, pb};
 use crate::api::{AppState, RequestContext};
 use crate::audio;
 use crate::error::{AppError, AppResult};
@@ -45,7 +46,23 @@ enum Format {
     Wav,
 }
 
-fn parse(headers: &HeaderMap, body: &[u8]) -> AppResult<(TtsRequest, Format)> {
+/// Decode a JSON or `SynthesizeRequest` body; any other media type is 415.
+fn decode(headers: &HeaderMap, body: &Bytes) -> AppResult<(Wire, AppResult<TtsRequest>)> {
+    if wire::is_protobuf(headers) {
+        let request =
+            wire::decode::<pb::SynthesizeRequest>("tts", body.clone()).and_then(|request| {
+                Ok(TtsRequest {
+                    text: request.text,
+                    model_id: wire::required(request.model_id)?,
+                    voice: request.voice,
+                    speed: request.speed,
+                    pitch: request.pitch,
+                    format: request.format,
+                    sample_rate: request.sample_rate,
+                })
+            });
+        return Ok((Wire::Protobuf, request));
+    }
     let is_json = headers
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
@@ -53,7 +70,19 @@ fn parse(headers: &HeaderMap, body: &[u8]) -> AppResult<(TtsRequest, Format)> {
     if !is_json {
         return Err(AppError::UnsupportedMediaType);
     }
-    let request: TtsRequest = serde_json::from_slice(body).map_err(|_| AppError::InvalidInput)?;
+    let request = serde_json::from_slice(body).map_err(|_| AppError::InvalidInput);
+    Ok((Wire::Json, request))
+}
+
+fn parse(headers: &HeaderMap, body: &Bytes) -> AppResult<(TtsRequest, Format)> {
+    let (encoding, request) = decode(headers, body)?;
+    let checked = request.and_then(check);
+    wire::record("tts", encoding, &checked);
+    checked
+}
+
+/// The one validation both wires share.
+fn check(request: TtsRequest) -> AppResult<(TtsRequest, Format)> {
     crate::model::validate_model_id(&request.model_id)?;
     let chars = request.text.chars().count();
     if request.text.trim().is_empty() {
@@ -193,7 +222,7 @@ mod tests {
     }
 
     fn check(body: &str) -> AppResult<Format> {
-        parse(&json_headers(), body.as_bytes()).map(|(_, format)| format)
+        parse(&json_headers(), &Bytes::copy_from_slice(body.as_bytes())).map(|(_, format)| format)
     }
 
     #[test]
@@ -255,7 +284,7 @@ mod tests {
         let long = format!(r#"{{"text":"{}","model_id":"m"}}"#, "a".repeat(5_001));
         assert!(matches!(check(&long), Err(AppError::PayloadTooLarge)));
         assert!(matches!(
-            parse(&HeaderMap::new(), b"{}"),
+            parse(&HeaderMap::new(), &Bytes::from_static(b"{}")),
             Err(AppError::UnsupportedMediaType)
         ));
     }

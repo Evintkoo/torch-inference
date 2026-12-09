@@ -13,11 +13,12 @@ pub use preprocess::normalize;
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::multipart::MultipartRejection;
-use axum::extract::{Extension, Multipart, State};
+use axum::extract::{Extension, FromRequest, Multipart, Request, State};
+use axum::response::{IntoResponse, Response};
 use image::{ImageReader, Limits};
 use serde::Serialize;
 
-use crate::api::schemas::Envelope;
+use crate::api::wire::{self, Wire, pb};
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
 
@@ -38,19 +39,28 @@ pub struct Prediction {
     pub score: f32,
 }
 
-#[allow(clippy::too_many_lines)]
-pub async fn classify(
-    State(state): State<AppState>,
-    Extension(context): Extension<RequestContext>,
-    multipart: Result<Multipart, MultipartRejection>,
-) -> AppResult<Json<Envelope<Vec<Classification>>>> {
-    let started = Instant::now();
-    let mut multipart = multipart.map_err(|_| AppError::UnsupportedMediaType)?;
-    let mut images: Vec<Bytes> = Vec::new();
-    let mut model_id: Option<String> = None;
-    let mut top_k: Option<u32> = None;
-    let limit = state.config.max_batch_size.clamp(1, MAX_CLASSIFY_IMAGES);
+/// The request as either wire delivers it, before validation.
+#[derive(Default)]
+struct ClassifyForm {
+    images: Vec<Bytes>,
+    model_id: Option<String>,
+    top_k: Option<u32>,
+}
 
+/// A validated request: a well-formed model ID, 1..=`limit` non-empty
+/// images, and `top_k` in 1..=`MAX_TOP_K`.
+struct ClassifyInput {
+    model_id: String,
+    images: Vec<Bytes>,
+    top_k: u32,
+}
+
+async fn read_multipart(
+    multipart: Result<Multipart, MultipartRejection>,
+    limit: usize,
+) -> AppResult<ClassifyForm> {
+    let mut multipart = multipart.map_err(|_| AppError::UnsupportedMediaType)?;
+    let mut form = ClassifyForm::default();
     while let Some(field) = multipart
         .next_field()
         .await
@@ -58,7 +68,7 @@ pub async fn classify(
     {
         match field.name().unwrap_or_default() {
             "images" => {
-                if images.len() >= limit {
+                if form.images.len() >= limit {
                     return Err(AppError::PayloadTooLarge);
                 }
                 if let Some(content_type) = field.content_type()
@@ -70,29 +80,80 @@ pub async fn classify(
                 if bytes.is_empty() {
                     return Err(AppError::InvalidInput);
                 }
-                images.push(bytes);
+                form.images.push(bytes);
             }
             "model_id" => {
                 let value = field.text().await.map_err(|_| AppError::InvalidInput)?;
-                model_id = Some(value.trim().to_owned());
+                form.model_id = Some(value.trim().to_owned());
             }
             "top_k" => {
                 let value = field.text().await.map_err(|_| AppError::InvalidInput)?;
-                top_k = Some(value.trim().parse().map_err(|_| AppError::InvalidInput)?);
+                form.top_k = Some(value.trim().parse().map_err(|_| AppError::InvalidInput)?);
             }
             _ => {}
         }
     }
+    Ok(form)
+}
 
-    let model_id = model_id.ok_or(AppError::InvalidInput)?;
+fn read_protobuf(body: Bytes, limit: usize) -> AppResult<ClassifyForm> {
+    let request: pb::ClassifyRequest = wire::decode("classify", body)?;
+    if request.images.len() > limit {
+        return Err(AppError::PayloadTooLarge);
+    }
+    Ok(ClassifyForm {
+        images: request.images,
+        model_id: wire::present(&request.model_id),
+        top_k: request.top_k,
+    })
+}
+
+/// The one validation both wires share.
+fn validate_form(form: ClassifyForm) -> AppResult<ClassifyInput> {
+    let model_id = form.model_id.ok_or(AppError::InvalidInput)?;
     crate::model::validate_model_id(&model_id)?;
-    if images.is_empty() {
+    if form.images.is_empty() || form.images.iter().any(Bytes::is_empty) {
         return Err(AppError::InvalidInput);
     }
-    let top_k = top_k.unwrap_or(5);
+    let top_k = form.top_k.unwrap_or(5);
     if !(1..=MAX_TOP_K).contains(&top_k) {
         return Err(AppError::InvalidInput);
     }
+    Ok(ClassifyInput {
+        model_id,
+        images: form.images,
+        top_k,
+    })
+}
+
+async fn read_input(request: Request, limit: usize) -> (Wire, AppResult<ClassifyInput>) {
+    if wire::is_protobuf(request.headers()) {
+        let form = match wire::body(request).await {
+            Ok(body) => read_protobuf(body, limit),
+            Err(error) => Err(error),
+        };
+        return (Wire::Protobuf, form.and_then(validate_form));
+    }
+    let multipart = Multipart::from_request(request, &()).await;
+    let form = read_multipart(multipart, limit).await;
+    (Wire::Multipart, form.and_then(validate_form))
+}
+
+pub async fn classify(
+    State(state): State<AppState>,
+    Extension(context): Extension<RequestContext>,
+    request: Request,
+) -> AppResult<Response> {
+    let started = Instant::now();
+    let limit = state.config.max_batch_size.clamp(1, MAX_CLASSIFY_IMAGES);
+    let protobuf = wire::respond_protobuf(request.headers(), wire::is_protobuf(request.headers()));
+    let (encoding, input) = read_input(request, limit).await;
+    wire::record("classify", encoding, &input);
+    let ClassifyInput {
+        model_id,
+        images,
+        top_k,
+    } = input?;
 
     let guard = state.models.acquire(&model_id)?;
     guard.require_task(crate::runtime::TASK_CLASSIFICATION)?;
@@ -106,7 +167,27 @@ pub async fn classify(
         crate::api::schemas::envelope(classifications, &model_id, &backend, Vec::new());
     response.meta.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     response.meta.request_id.clone_from(&context.request_id);
-    Ok(Json(response))
+    if !protobuf {
+        return Ok(Json(response).into_response());
+    }
+    Ok(wire::protobuf(&pb::ClassifyResponse {
+        data: response
+            .data
+            .into_iter()
+            .map(|classification| pb::Classification {
+                index: wire::count(classification.index),
+                predictions: classification
+                    .predictions
+                    .into_iter()
+                    .map(|prediction| pb::Prediction {
+                        label: prediction.label,
+                        score: prediction.score,
+                    })
+                    .collect(),
+            })
+            .collect(),
+        meta: Some(wire::meta(response.meta)),
+    }))
 }
 
 /// Decode, run, and rank a batch of images; shared by HTTP and WebSocket.

@@ -16,6 +16,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 axum = { version = "0.8", features = ["multipart", "ws"] }
 base64 = "0.22"
 prometheus = "0.14"
+prost = "0.14"
 opentelemetry = { version = "0.31", optional = true }
 opentelemetry_sdk = { version = "0.31", optional = true }
 opentelemetry-otlp = { version = "0.31", default-features = false, features = ["http-json", "trace", "metrics", "reqwest-blocking-client"], optional = true }
@@ -54,6 +55,10 @@ freeze-shim = ["torchscript", "dep:torviello-freeze-shim"]
 metal = ["torchscript"]
 vulkan = ["torchscript"]
 
+[build-dependencies]
+prost-build = "0.14"
+protox = "0.10"
+
 [dev-dependencies]
 tokio-tungstenite = "0.28"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
@@ -63,6 +68,14 @@ serde_yaml = { package = "serde_norway", version = "0.9" }
 tower = { version = "0.5", features = ["util"] }
 allocation-counter = "0.8"
 cpu-time = "1"
+
+[[test]]
+name = "protobuf"
+path = "tests/contract/test_protobuf.rs"
+
+[[test]]
+name = "protobuf_errors"
+path = "tests/contract/test_protobuf_errors.rs"
 
 [[test]]
 name = "security"

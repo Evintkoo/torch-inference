@@ -52,6 +52,24 @@ The contract requires each alias to resolve to the same handler and preserve sta
 
 `POST` and `DELETE` on `/api/v1/models` are administrative canonical routes, not aliases of the catalog read route.
 
+## Wire encodings
+
+The inference routes accept a Protocol Buffers body as well as their JSON or multipart form. The messages are published in [proto/torviello/v1/inference.proto](proto/torviello/v1/inference.proto) (package `torviello.v1`), and each operation names its messages with `x-protobuf-message` in the OpenAPI document. The versioned aliases accept the same.
+
+| Route | Request message | Response message |
+|---|---|---|
+| `POST /infer` | `InferRequest` | `InferResponse` |
+| `POST /classify` | `ClassifyRequest` | `ClassifyResponse` |
+| `POST /detect` | `DetectRequest` | `DetectResponse` |
+| `POST /stt` | `TranscribeRequest` | `TranscribeResponse` (or `text/plain` when `response_format` is `text`) |
+| `POST /tts`, `POST /tts/stream` | `SynthesizeRequest` | audio, unchanged |
+
+- **Request:** `Content-Type: application/x-protobuf` or `application/protobuf`. Validation, limits, and statuses are the same as the JSON or multipart form; an undecodable body is 400 `invalid_input`. An empty proto3 string means the field was not sent.
+- **Response:** the higher `Accept` quality between `application/x-protobuf` and `application/json` wins (`*/*` and `application/*` count for both). A tie, or no preference, keeps the request's own wire: a protobuf request gets `application/x-protobuf`, and a JSON or multipart request gets JSON.
+- **Errors:** always RFC 9457 `application/problem+json`, whatever the wire.
+- **Compatibility:** field numbers are never reused or renumbered; a breaking change needs a new package (`torviello.v2`).
+- **Observability:** `wire_requests_total{route,wire,outcome}` counts the bodies that decoded into a valid request and those that were rejected.
+
 ## Route groups and middleware
 
 Ingress order from outermost to innermost: correlation ID, request logging, authentication, rate limiting, security headers, compression.

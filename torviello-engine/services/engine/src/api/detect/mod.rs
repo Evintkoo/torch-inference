@@ -10,12 +10,13 @@ use std::time::Instant;
 
 use axum::Json;
 use axum::extract::multipart::MultipartRejection;
-use axum::extract::{Extension, Multipart, State};
+use axum::extract::{Extension, FromRequest, Multipart, Request, State};
+use axum::response::{IntoResponse, Response};
 use image::GenericImageView;
 use serde::Serialize;
 
 use crate::api::classify::{decode_image, normalize};
-use crate::api::schemas::Envelope;
+use crate::api::wire::{self, Wire, pb};
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
 use crate::runtime::{TASK_DETECTION, TensorInput};
@@ -239,10 +240,7 @@ async fn read_form(multipart: Result<Multipart, MultipartRejection>) -> AppResul
             "max_detections" => {
                 let text = field.text().await.map_err(|_| AppError::InvalidInput)?;
                 let value: u32 = text.trim().parse().map_err(|_| AppError::InvalidInput)?;
-                if !(1..=MAX_DETECTIONS).contains(&value) {
-                    return Err(AppError::InvalidInput);
-                }
-                form.max_detections = Some(value);
+                form.max_detections = Some(detection_cap(value)?);
             }
             _ => {}
         }
@@ -250,12 +248,38 @@ async fn read_form(multipart: Result<Multipart, MultipartRejection>) -> AppResul
     Ok(form)
 }
 
-fn unit_interval(text: Result<String, axum::extract::multipart::MultipartError>) -> AppResult<f32> {
-    let value: f32 = text
-        .map_err(|_| AppError::InvalidInput)?
-        .trim()
-        .parse()
-        .map_err(|_| AppError::InvalidInput)?;
+fn read_protobuf(body: axum::body::Bytes) -> AppResult<DetectForm> {
+    let request: pb::DetectRequest = wire::decode("detect", body)?;
+    Ok(DetectForm {
+        image: (!request.image.is_empty()).then_some(request.image),
+        model_id: wire::present(&request.model_id),
+        confidence: request.confidence_threshold.map(in_unit).transpose()?,
+        iou: request.iou_threshold.map(in_unit).transpose()?,
+        max_detections: request.max_detections.map(detection_cap).transpose()?,
+    })
+}
+
+async fn read_input(request: Request) -> (Wire, AppResult<DetectForm>) {
+    if wire::is_protobuf(request.headers()) {
+        let form = match wire::body(request).await {
+            Ok(body) => read_protobuf(body),
+            Err(error) => Err(error),
+        };
+        return (Wire::Protobuf, form);
+    }
+    let multipart = Multipart::from_request(request, &()).await;
+    (Wire::Multipart, read_form(multipart).await)
+}
+
+fn detection_cap(value: u32) -> AppResult<u32> {
+    if (1..=MAX_DETECTIONS).contains(&value) {
+        Ok(value)
+    } else {
+        Err(AppError::InvalidInput)
+    }
+}
+
+fn in_unit(value: f32) -> AppResult<f32> {
     if (0.0..=1.0).contains(&value) {
         Ok(value)
     } else {
@@ -263,13 +287,17 @@ fn unit_interval(text: Result<String, axum::extract::multipart::MultipartError>)
     }
 }
 
-pub async fn detect(
-    State(state): State<AppState>,
-    Extension(context): Extension<RequestContext>,
-    multipart: Result<Multipart, MultipartRejection>,
-) -> AppResult<Json<Envelope<DetectionResult>>> {
-    let started = Instant::now();
-    let form = read_form(multipart).await?;
+fn unit_interval(text: Result<String, axum::extract::multipart::MultipartError>) -> AppResult<f32> {
+    in_unit(
+        text.map_err(|_| AppError::InvalidInput)?
+            .trim()
+            .parse()
+            .map_err(|_| AppError::InvalidInput)?,
+    )
+}
+
+/// The one validation both wires share; `None` fields take their defaults.
+fn validate_form(form: DetectForm) -> AppResult<(String, axum::body::Bytes, Thresholds)> {
     let model_id = form.model_id.ok_or(AppError::InvalidInput)?;
     crate::model::validate_model_id(&model_id)?;
     let bytes = form.image.ok_or(AppError::InvalidInput)?;
@@ -278,6 +306,20 @@ pub async fn detect(
         iou: form.iou.unwrap_or(DEFAULT_IOU),
         max_detections: form.max_detections.unwrap_or(DEFAULT_MAX_DETECTIONS) as usize,
     };
+    Ok((model_id, bytes, limits))
+}
+
+pub async fn detect(
+    State(state): State<AppState>,
+    Extension(context): Extension<RequestContext>,
+    request: Request,
+) -> AppResult<Response> {
+    let started = Instant::now();
+    let protobuf = wire::respond_protobuf(request.headers(), wire::is_protobuf(request.headers()));
+    let (encoding, form) = read_input(request).await;
+    let input = form.and_then(validate_form);
+    wire::record("detect", encoding, &input);
+    let (model_id, bytes, limits) = input?;
 
     let guard = state.models.acquire(&model_id)?;
     guard.require_task(TASK_DETECTION)?;
@@ -302,7 +344,31 @@ pub async fn detect(
     );
     response.meta.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     response.meta.request_id.clone_from(&context.request_id);
-    Ok(Json(response))
+    if !protobuf {
+        return Ok(Json(response).into_response());
+    }
+    let result = response.data;
+    Ok(wire::protobuf(&pb::DetectResponse {
+        data: Some(pb::DetectionResult {
+            detection_count: wire::count(result.detection_count),
+            detections: result
+                .detections
+                .into_iter()
+                .map(|detection| pb::Detection {
+                    class_id: wire::count(detection.class_id),
+                    label: detection.label,
+                    confidence: detection.confidence,
+                    r#box: Some(pb::BoundingBox {
+                        x: detection.bounding_box.x,
+                        y: detection.bounding_box.y,
+                        width: detection.bounding_box.width,
+                        height: detection.bounding_box.height,
+                    }),
+                })
+                .collect(),
+        }),
+        meta: Some(wire::meta(response.meta)),
+    }))
 }
 
 #[allow(clippy::cast_precision_loss)]

@@ -85,6 +85,17 @@ Scenario: Additive changes preserve compatibility
     And the contract version records the additive change
 ```
 
+#### Inference routes speak Protocol Buffers on request
+
+```gherkin
+Scenario: Inference routes speak Protocol Buffers on request
+    Given a loaded model and a request body encoded as its torviello.v1 protobuf message
+    When the client posts it with Content-Type application/x-protobuf
+    Then the engine applies the same validation, limits, and statuses as the JSON or multipart form
+    And the result equals the JSON result, encoded as application/x-protobuf when Accept prefers it
+    And every error is still application/problem+json
+```
+
 #### Unknown routes return the standard envelope
 
 ```gherkin
