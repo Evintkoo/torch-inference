@@ -222,7 +222,7 @@ jobs:
           test -f "$root/include/torch/csrc/jit/api/module.h"
           echo "LIBTORCH=$PWD/$root" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$PWD/$root/lib" >> "$GITHUB_ENV"
-      - run: cargo llvm-cov --workspace --all-features --fail-under-lines 99 --summary-only
+      - run: cargo llvm-cov --workspace --all-features --fail-under-lines 99 --summary-only --show-missing-lines
         working-directory: torviello-engine
 
   performance:
