@@ -255,10 +255,9 @@ async fn t_batch_2_a_lone_request_waits_at_most_the_window_plus_a_millisecond() 
         through.push(started.elapsed().as_secs_f64() * 1_000.0);
     }
     let added = median(through) - median(single);
-    eprintln!("T-BATCH-2 added latency of a lone request: {added:.3} ms");
     assert!(
         added <= f64::from(u32::try_from(wait_us).expect("small")) / 1_000.0 + 1.0,
-        "{added}"
+        "T-BATCH-2 added latency of a lone request: {added:.3} ms"
     );
 }
 
@@ -427,11 +426,11 @@ async fn t_batch_6_a_batch_of_eight_is_not_slower_than_eight_singles_by_much() {
     let batch = time(&|| {
         infer_prepared(&guard, &all, 5).expect("batch");
     });
-    eprintln!(
+    assert!(
+        batch <= eight_singles * 1.5,
         "T-BATCH-6 batch of 8: {batch:.1} ms, 8 singles: {eight_singles:.1} ms, ratio {:.2}",
         batch / eight_singles
     );
-    assert!(batch <= eight_singles * 1.5, "{batch} vs {eight_singles}");
 }
 
 /// T-LOG-3: `batch_formed` is a debug event with size, `wait_us` and reason

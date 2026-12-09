@@ -64,7 +64,6 @@ fn check(file: &str, optimize: bool, name: &str) {
     assert_eq!(images.len(), 12);
     let (a, b) = (logits(&plain, &images), logits(&frozen, &images));
     let error = max_relative_error(&a, &b);
-    println!("{name}: max relative error {error:e}");
     assert!(error < GATE, "{name}: max relative error {error} >= {GATE}");
     // The instrument can fail: a perturbed output must exceed the gate.
     let tampered: Vec<Tensor> = b.iter().map(|t| t + 1e-2).collect();

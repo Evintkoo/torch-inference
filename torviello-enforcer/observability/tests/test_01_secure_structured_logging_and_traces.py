@@ -232,5 +232,10 @@ def test_observability_01_secure_structured_logging_and_traces() -> None:
     )
     require(re.search(r"correlation|request[_-]?id|trace[_-]?id", code, re.I), "no correlation-ID propagation")
 
-    hits = count(r"\bprintln!\s*\(|\beprintln!\s*\(|\bconsole\.(?:log|debug|info|warn|error)\s*\(|\bSystem\.out\.print|\bfmt\.Print(?:ln|f)?\s*\(|\bprint\s*\(")
+    # A Cargo build script's `println!("cargo::...")` is Cargo's instruction channel, not logging.
+    stdout_text = "\n".join(
+        re.sub(r'\bprintln!\s*\(\s*"cargo::', "", read_path(path)) if path.name == "build.rs" else read_path(path)
+        for path in source_files()
+    )
+    hits = len(re.findall(r"\bprintln!\s*\(|\beprintln!\s*\(|\bconsole\.(?:log|debug|info|warn|error)\s*\(|\bSystem\.out\.print|\bfmt\.Print(?:ln|f)?\s*\(|\bprint\s*\(", stdout_text, re.M))
     require(hits == 0, f"stdout logging remains in repository sources: {hits}")

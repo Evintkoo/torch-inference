@@ -234,7 +234,6 @@ async fn t_onnx_1_outputs_match_torchscript_within_the_parity_gate() {
         }
         worst = worst.max(worst_relative(&observed.data, &expected.data));
     }
-    eprintln!("T-ONNX-1 worst relative error vs TorchScript: {worst:e}");
     assert!(
         worst <= T_PARITY,
         "relative error {worst:e} above {T_PARITY:e}"
