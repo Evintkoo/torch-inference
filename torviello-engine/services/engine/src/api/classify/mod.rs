@@ -106,7 +106,6 @@ pub async fn classify(
         crate::api::schemas::envelope(classifications, &model_id, &backend, Vec::new());
     response.meta.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     response.meta.request_id.clone_from(&context.request_id);
-    crate::api::finish_audit(&state, audit_id, None).await;
     Ok(Json(response))
 }
 

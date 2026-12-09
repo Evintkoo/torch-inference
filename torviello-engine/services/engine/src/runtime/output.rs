@@ -34,3 +34,15 @@ pub fn softmax_rows_in_place(values: &mut Vec<f32>, columns: usize) {
         softmax_in_place(row);
     }
 }
+
+/// True when every value is finite, the same answer as
+/// `!values.iter().any(|v| !v.is_finite())`. The early-exit `any` runs one
+/// compare-and-branch per float; this folds fixed blocks without a branch so
+/// the compiler vectorizes it, and stops at the first block with a bad value.
+#[must_use]
+pub fn all_finite(values: &[f32]) -> bool {
+    const BLOCK: usize = 256;
+    values
+        .chunks(BLOCK)
+        .all(|block| block.iter().fold(true, |ok, value| ok & value.is_finite()))
+}

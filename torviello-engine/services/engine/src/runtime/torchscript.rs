@@ -228,7 +228,7 @@ impl Runtime for TorchScriptModel {
         };
         if expected != i64::try_from(input.data.len()).map_err(|_| AppError::InvalidInput)?
             || !shape_ok
-            || input.data.iter().any(|value| !value.is_finite())
+            || !super::output::all_finite(input.data)
         {
             return Err(AppError::InvalidInput);
         }
@@ -245,7 +245,7 @@ impl Runtime for TorchScriptModel {
         )
         .map_err(|_| AppError::Internal)?;
         if data.len() != rows.checked_mul(columns).ok_or(AppError::Internal)?
-            || data.iter().any(|value| !value.is_finite())
+            || !super::output::all_finite(&data)
         {
             return Err(AppError::Internal);
         }

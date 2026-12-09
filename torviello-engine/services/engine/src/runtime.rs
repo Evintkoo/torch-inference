@@ -245,6 +245,13 @@ impl ModelGuard {
         self.runtime.infer(input)
     }
 
+    /// The backend this guard's runtime executes on. Read from the runtime
+    /// the guard holds, so it takes no slot lock and builds no snapshot.
+    #[must_use]
+    pub fn backend(&self) -> &'static str {
+        self.runtime.backend()
+    }
+
     #[must_use]
     pub fn input_layout(&self) -> InputLayout {
         self.runtime.input_layout()

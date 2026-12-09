@@ -73,7 +73,7 @@ impl Runtime for LinearClassifier {
         let expected: i64 = input.shape.iter().product();
         if expected != i64::try_from(input.data.len()).map_err(|_| AppError::InvalidInput)?
             || input.data.len() != self.input_dim
-            || input.data.iter().any(|value| !value.is_finite())
+            || !super::output::all_finite(input.data)
         {
             return Err(AppError::InvalidInput);
         }

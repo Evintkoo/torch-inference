@@ -115,7 +115,7 @@ impl Runtime for OnnxModel {
             || input.shape[1] != i64::from(self.image_spec.channels)
             || input.shape[2] != i64::from(self.image_spec.height)
             || input.shape[3] != i64::from(self.image_spec.width)
-            || input.data.iter().any(|value| !value.is_finite())
+            || !super::output::all_finite(input.data)
         {
             return Err(AppError::InvalidInput);
         }
@@ -134,7 +134,7 @@ impl Runtime for OnnxModel {
         if shape.len() != 2
             || shape[1] != i64::try_from(classes).map_err(|_| AppError::Internal)?
             || logits.len() != rows.checked_mul(classes).ok_or(AppError::Internal)?
-            || logits.iter().any(|value| !value.is_finite())
+            || !super::output::all_finite(&logits)
         {
             return Err(AppError::Internal);
         }

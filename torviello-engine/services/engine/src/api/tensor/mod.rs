@@ -51,7 +51,7 @@ pub fn validate(value: &TensorValue) -> AppResult<usize> {
             return Err(AppError::PayloadTooLarge);
         }
     }
-    if elements != value.data.len() || value.data.iter().any(|item| !item.is_finite()) {
+    if elements != value.data.len() || !crate::runtime::output::all_finite(&value.data) {
         return Err(AppError::InvalidInput);
     }
     Ok(elements)

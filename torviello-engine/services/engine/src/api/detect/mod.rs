@@ -78,25 +78,27 @@ pub struct Scale {
 ///
 /// `rows` is the flattened `[N, 5 + labels.len()]` model output. Detections are
 /// ordered by confidence (ties by row index) and boxes are clamped to the image.
+///
+/// Candidates stay plain `Copy` values through the sort and suppression; a
+/// label `String` is built only for the detections that are kept.
 #[must_use]
 pub fn decode(rows: &[f32], labels: &[String], scale: Scale, limits: Thresholds) -> Vec<Detection> {
     let width = 5 + labels.len();
-    let mut candidates: Vec<(usize, Detection)> = rows
+    let mut candidates: Vec<Candidate> = rows
         .chunks_exact(width)
         .enumerate()
-        .filter_map(|(index, row)| {
-            candidate(row, labels, scale, limits.confidence).map(|c| (index, c))
-        })
+        .filter_map(|(index, row)| candidate(index, row, scale, limits.confidence))
         .collect();
-    candidates.sort_by(|left, right| {
+    // The index is unique, so this order is total and an unstable sort gives
+    // the same result as a stable one.
+    candidates.sort_unstable_by(|left, right| {
         right
-            .1
             .confidence
-            .total_cmp(&left.1.confidence)
-            .then_with(|| left.0.cmp(&right.0))
+            .total_cmp(&left.confidence)
+            .then_with(|| left.index.cmp(&right.index))
     });
-    let mut kept: Vec<Detection> = Vec::new();
-    for (_, detection) in candidates {
+    let mut kept: Vec<Candidate> = Vec::with_capacity(limits.max_detections.min(candidates.len()));
+    for detection in candidates {
         if kept.len() >= limits.max_detections {
             break;
         }
@@ -108,10 +110,29 @@ pub fn decode(rows: &[f32], labels: &[String], scale: Scale, limits: Thresholds)
             kept.push(detection);
         }
     }
-    kept
+    kept.into_iter()
+        .map(|kept| Detection {
+            class_id: kept.class_id,
+            label: labels
+                .get(kept.class_id)
+                .cloned()
+                .unwrap_or_else(|| format!("class_{}", kept.class_id)),
+            confidence: kept.confidence,
+            bounding_box: kept.bounding_box,
+        })
+        .collect()
 }
 
-fn candidate(row: &[f32], labels: &[String], scale: Scale, threshold: f32) -> Option<Detection> {
+/// A row that passed the thresholds, before suppression.
+#[derive(Debug, Clone, Copy)]
+struct Candidate {
+    index: usize,
+    class_id: usize,
+    confidence: f32,
+    bounding_box: BoundingBox,
+}
+
+fn candidate(index: usize, row: &[f32], scale: Scale, threshold: f32) -> Option<Candidate> {
     let (class_id, class_score) = row[5..].iter().copied().enumerate().fold(
         (0, f32::NEG_INFINITY),
         |best, (index, score)| {
@@ -135,12 +156,9 @@ fn candidate(row: &[f32], labels: &[String], scale: Scale, threshold: f32) -> Op
     if x2 <= x1 || y2 <= y1 {
         return None;
     }
-    Some(Detection {
+    Some(Candidate {
+        index,
         class_id,
-        label: labels
-            .get(class_id)
-            .cloned()
-            .unwrap_or_else(|| format!("class_{class_id}")),
         confidence,
         bounding_box: BoundingBox {
             x: x1,
@@ -253,7 +271,7 @@ pub async fn detect(
     guard.require_task(TASK_DETECTION)?;
     let spec = guard.image_spec().ok_or(AppError::BackendUnavailable)?;
     let backend = crate::api::backend_of(&guard);
-    let admission = state.pool.admit("detect")?;
+    let admission = state.pool.admit_wait("detect").await?;
     let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
     let result = admission
         .run(move || run(&guard, &bytes, spec, limits))

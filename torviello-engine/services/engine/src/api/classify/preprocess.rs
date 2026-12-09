@@ -24,6 +24,20 @@ use crate::runtime::layout::InputLayout;
 const SUPPORT: f32 = 1.0;
 /// Largest `u8` channel value, as an `f32`.
 const MAX_VALUE: f32 = 255.0;
+/// `UNIT[v]` is `f32::from(v) / 255.0`, computed once: the same IEEE division,
+/// so a table lookup is bit-identical to dividing per value.
+const UNIT: [f32; 256] = {
+    let mut table = [0.0; 256];
+    let mut value = 0;
+    while value < 256 {
+        #[allow(clippy::cast_precision_loss)]
+        {
+            table[value] = value as f32 / MAX_VALUE;
+        }
+        value += 1;
+    }
+    table
+};
 
 /// Reusable scratch for preprocessing a batch of images to one [`ImageSpec`].
 pub struct Preprocessor {
@@ -32,6 +46,12 @@ pub struct Preprocessor {
     /// Vertical-pass output: `width x spec.height x channels` floats.
     columns: Vec<f32>,
     weights: Vec<f32>,
+    /// Horizontal-pass weights for every output column, back to back.
+    taps: Vec<f32>,
+    /// Where each output column's weights sit in `taps`.
+    spans: Vec<Span>,
+    /// The (source width, output width) `spans` and `taps` were computed for.
+    span_key: Option<(usize, usize)>,
 }
 
 impl Preprocessor {
@@ -49,6 +69,9 @@ impl Preprocessor {
             layout,
             columns: Vec::new(),
             weights: Vec::new(),
+            taps: Vec::new(),
+            spans: Vec::new(),
+            span_key: None,
         }
     }
 
@@ -74,7 +97,7 @@ impl Preprocessor {
         if (width, height) == (new_width, new_height) {
             for (index, pixel) in pixels.chunks_exact(channels).enumerate() {
                 for (channel, value) in pixel.iter().enumerate() {
-                    target[order.at(channel, index)] = f32::from(*value) / MAX_VALUE;
+                    target[order.at(channel, index)] = UNIT[usize::from(*value)];
                 }
             }
             return Ok(());
@@ -92,50 +115,109 @@ impl Preprocessor {
     }
 
     /// Resample every column from `height` to `new_height` rows into `columns`.
+    ///
+    /// Row-major: each output row is the weighted sum of whole contiguous
+    /// source rows, so the inner loop is a straight `axpy` the compiler
+    /// vectorizes. Every output value still sums its taps from `0.0` in tap
+    /// order, the same float operations as `image`, so it is bit-identical.
     #[allow(clippy::cast_precision_loss)]
     fn vertical(&mut self, pixels: &[u8], g: Geometry) {
+        let row_len = g.width * g.channels;
         self.columns.clear();
-        self.columns
-            .resize(g.width * g.new_height * g.channels, 0.0);
+        self.columns.resize(row_len * g.new_height, 0.0);
         let ratio = g.height as f32 / g.new_height as f32;
-        for outy in 0..g.new_height {
+        for (outy, out_row) in self.columns.chunks_exact_mut(row_len).enumerate() {
             let left = weights(&mut self.weights, outy, ratio, g.height);
-            for x in 0..g.width {
-                for channel in 0..g.channels {
-                    let mut total = 0.0;
-                    for (i, weight) in self.weights.iter().enumerate() {
-                        let value = pixels[((left + i) * g.width + x) * g.channels + channel];
-                        total += f32::from(value) * weight;
-                    }
-                    self.columns[(outy * g.width + x) * g.channels + channel] = total;
+            for (i, &weight) in self.weights.iter().enumerate() {
+                let source = &pixels[(left + i) * row_len..][..row_len];
+                for (total, &value) in out_row.iter_mut().zip(source) {
+                    *total += f32::from(value) * weight;
                 }
             }
         }
     }
 
     /// Resample every row of `columns` from `width` to `new_width` pixels,
-    /// round to `u8` like `image`, and write `[0, 1]` floats channel-first.
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_precision_loss,
-        clippy::cast_sign_loss
-    )]
+    /// round to `u8` like `image`, and write `[0, 1]` floats in the layout.
+    ///
+    /// The horizontal weights depend only on the output column, so they are
+    /// computed once per call instead of once per (column, row); rows are then
+    /// walked in memory order. Per output value the taps are summed in the
+    /// same order as `image`, so it is bit-identical.
+    #[allow(clippy::cast_precision_loss)]
     fn horizontal(&mut self, g: Geometry, order: Order, target: &mut [f32]) {
         let ratio = g.width as f32 / g.new_width as f32;
+        if self.span_key != Some((g.width, g.new_width)) {
+            self.fill_spans(ratio, g);
+        }
+        match g.channels {
+            1 => resample_rows::<1>(&self.columns, &self.spans, &self.taps, g, order, target),
+            3 => resample_rows::<3>(&self.columns, &self.spans, &self.taps, g, order, target),
+            _ => resample_rows::<4>(&self.columns, &self.spans, &self.taps, g, order, target),
+        }
+    }
+
+    /// Compute the horizontal weights of every output column once; images of
+    /// the same width in one batch reuse them. Both buffers are reserved to
+    /// their bound up front: `new_width` spans, each of at most
+    /// `2 * ceil(max(ratio, 1)) + 2` taps (the Triangle support on both sides).
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    fn fill_spans(&mut self, ratio: f32, g: Geometry) {
+        self.spans.clear();
+        self.taps.clear();
+        let support = (SUPPORT * ratio.max(1.0)).ceil() as usize;
+        self.spans.reserve_exact(g.new_width);
+        self.taps.reserve_exact(g.new_width * (2 * support + 2));
+        self.weights.reserve_exact(2 * support + 2);
         for outx in 0..g.new_width {
             let left = weights(&mut self.weights, outx, ratio, g.width);
-            for y in 0..g.new_height {
-                for channel in 0..g.channels {
-                    let mut total = 0.0;
-                    for (i, weight) in self.weights.iter().enumerate() {
-                        total +=
-                            self.columns[(y * g.width + left + i) * g.channels + channel] * weight;
-                    }
-                    // `image` clamps to the channel range and rounds to nearest.
-                    let value = total.clamp(0.0, MAX_VALUE).round() as u8;
-                    target[order.at(channel, y * g.new_width + outx)] =
-                        f32::from(value) / MAX_VALUE;
+            self.spans.push(Span {
+                left,
+                start: self.taps.len(),
+                len: self.weights.len(),
+            });
+            self.taps.extend_from_slice(&self.weights);
+        }
+        self.span_key = Some((g.width, g.new_width));
+    }
+}
+
+/// One output column of the horizontal pass: its first source pixel and its
+/// taps in `Preprocessor::taps`.
+#[derive(Clone, Copy)]
+struct Span {
+    left: usize,
+    start: usize,
+    len: usize,
+}
+
+/// The horizontal pass for `C` channels (1, 3 or 4; `source_pixels` refuses
+/// the rest), so the per-channel accumulators live in registers.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn resample_rows<const C: usize>(
+    columns: &[f32],
+    spans: &[Span],
+    taps: &[f32],
+    g: Geometry,
+    order: Order,
+    target: &mut [f32],
+) {
+    let row_len = g.width * C;
+    for (y, row) in columns.chunks_exact(row_len).enumerate() {
+        let base = y * g.new_width;
+        for (outx, span) in spans.iter().enumerate() {
+            let weights = &taps[span.start..span.start + span.len];
+            let source = &row[span.left * C..(span.left + span.len) * C];
+            let mut totals = [0.0_f32; C];
+            for (pixel, &weight) in source.chunks_exact(C).zip(weights) {
+                for (total, &value) in totals.iter_mut().zip(pixel) {
+                    *total += value * weight;
                 }
+            }
+            for (channel, total) in totals.into_iter().enumerate() {
+                // `image` clamps to the channel range and rounds to nearest.
+                let value = total.clamp(0.0, MAX_VALUE).round() as u8;
+                target[order.at(channel, base + outx)] = UNIT[usize::from(value)];
             }
         }
     }

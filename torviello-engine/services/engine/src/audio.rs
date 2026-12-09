@@ -108,7 +108,7 @@ pub fn parse_wav(bytes: &[u8]) -> AppResult<Pcm> {
     };
     // Integer samples divided by a power of two are always finite; only float
     // input can carry NaN or infinity.
-    if tag == 3 && samples.iter().any(|value| !value.is_finite()) {
+    if tag == 3 && !crate::runtime::output::all_finite(&samples) {
         return Err(AppError::InvalidInput);
     }
     Ok(Pcm {
@@ -163,17 +163,18 @@ pub fn resample(samples: Vec<f32>, from: u32, to: u32) -> Vec<f32> {
 #[must_use]
 #[allow(clippy::cast_possible_truncation)]
 pub fn to_pcm16(samples: &[f32]) -> Vec<u8> {
-    samples
-        .iter()
-        .flat_map(|value| {
-            let clamped = if value.is_finite() {
-                value.clamp(-1.0, 1.0)
-            } else {
-                0.0
-            };
-            ((clamped * 32_767.0).round() as i16).to_le_bytes()
-        })
-        .collect()
+    // Sized once and written in place: `flat_map(...).collect()` pushes one
+    // byte at a time with a capacity check, as the iterator gives no exact size.
+    let mut out = vec![0_u8; samples.len() * 2];
+    for (bytes, value) in out.chunks_exact_mut(2).zip(samples) {
+        let clamped = if value.is_finite() {
+            value.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
+        bytes.copy_from_slice(&((clamped * 32_767.0).round() as i16).to_le_bytes());
+    }
+    out
 }
 
 /// Wrap mono 16-bit PCM bytes in a canonical 44-byte WAV header.
