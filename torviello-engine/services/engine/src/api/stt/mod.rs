@@ -89,7 +89,7 @@ pub async fn transcribe(
     let rate = guard.sample_rate().ok_or(AppError::BackendUnavailable)?;
     let language = guard.language().unwrap_or(UNDETERMINED).to_owned();
     let backend = crate::api::backend_of(&guard);
-    let admission = state.pool.admit("stt")?;
+    let admission = state.pool.admit_wait("stt").await?;
     let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
     let result = admission.run(move || run(&guard, &bytes, rate)).await;
     crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;

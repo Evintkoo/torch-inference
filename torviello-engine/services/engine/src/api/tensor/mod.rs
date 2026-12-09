@@ -82,7 +82,7 @@ pub async fn infer(
     if !is_json {
         return Err(AppError::UnsupportedMediaType);
     }
-    let admission = state.pool.admit("infer")?;
+    let admission = state.pool.admit_wait("infer").await?;
     let (admission, request) = admission.step(move || parse(&body)).await?;
     let TensorRequest { model_id, input } = request;
 

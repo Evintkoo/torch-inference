@@ -97,7 +97,7 @@ async fn synthesize(
     guard.require_task(TASK_SYNTHESIS)?;
     let rate = guard.sample_rate().ok_or(AppError::BackendUnavailable)?;
     let ids = text::tokenize(&request.text, guard.labels())?;
-    let admission = state.pool.admit("tts")?;
+    let admission = state.pool.admit_wait("tts").await?;
     let audit_id = crate::api::begin_audit(state, context, "inference", &request.model_id).await?;
     let result = admission
         .run(move || -> AppResult<Vec<u8>> {
