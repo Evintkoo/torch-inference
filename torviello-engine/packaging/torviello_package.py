@@ -36,6 +36,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+# The Rust workspace (Cargo.toml, Cargo.lock, target) lives in its unit (ticket 0068).
+WORKSPACE = ROOT / "torviello-engine"
 MANIFEST_PATH = ROOT / "torviello-engine" / "packaging" / "packaging.toml"
 SCHEMA = 1
 LOG = logging.getLogger("torviello.packaging")
@@ -237,8 +239,8 @@ def cargo_command(spec: dict, *, target: str | None, offline: bool, release: boo
 
 
 def build_binary(spec: dict, *, target: str | None, offline: bool) -> Path:
-    run(cargo_command(spec, target=target, offline=offline, release=True))
-    base = ROOT / "target"
+    run(cargo_command(spec, target=target, offline=offline, release=True), cwd=WORKSPACE)
+    base = WORKSPACE / "target"
     if target:
         base = base / target
     name = spec["binary"]
@@ -324,9 +326,9 @@ def command_prepare(args: argparse.Namespace) -> int:
     data = load_manifest()
     validate(data)
     spec = profile(data, args.profile)
-    run(["cargo", "fetch", "--locked"])
+    run(["cargo", "fetch", "--locked"], cwd=WORKSPACE)
     if args.profile == "full":
-        run(cargo_command(spec, target=args.target, offline=False, release=True))
+        run(cargo_command(spec, target=args.target, offline=False, release=True), cwd=WORKSPACE)
     emit(f"prepared: {args.profile} profile inputs are cached; build --offline can now reuse them")
     return 0
 

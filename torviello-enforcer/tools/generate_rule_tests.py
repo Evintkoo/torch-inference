@@ -271,7 +271,12 @@ require(not shebang_hits, f"shell-shebang scripts are prohibited (GOV-13.01): {s
 '''
 
 BUNDLES["no_println"] = r'''
-hits = count(r"\bprintln!\s*\(|\beprintln!\s*\(|\bconsole\.(?:log|debug|info|warn|error)\s*\(|\bSystem\.out\.print|\bfmt\.Print(?:ln|f)?\s*\(|\bprint\s*\(")
+# A Cargo build script's `println!("cargo::...")` is Cargo's instruction channel, not logging.
+stdout_text = "\n".join(
+    re.sub(r'\bprintln!\s*\(\s*"cargo::', "", read_path(path)) if path.name == "build.rs" else read_path(path)
+    for path in source_files()
+)
+hits = len(re.findall(r"\bprintln!\s*\(|\beprintln!\s*\(|\bconsole\.(?:log|debug|info|warn|error)\s*\(|\bSystem\.out\.print|\bfmt\.Print(?:ln|f)?\s*\(|\bprint\s*\(", stdout_text, re.M))
 require(hits == 0, f"stdout logging remains in repository sources: {hits}")
 '''
 
@@ -951,7 +956,11 @@ required = {
     "python": "uv.lock",
     "go": "go.sum",
 }
-missing = [lock for language, lock in required.items() if language in detected and not (SOURCE / lock).exists()]
+# Lockfiles live in their units, not at the root (GOV-12.08, ticket 0068).
+def unit_lock(name: str) -> bool:
+    return any(not EXCLUDED_PARTS.intersection(path.relative_to(SOURCE).parts) for path in SOURCE.rglob(name))
+
+missing = [lock for language, lock in required.items() if language in detected and not unit_lock(lock)]
 require(not missing, f"missing lockfiles for detected languages: {missing}")
 ci = workflow_text()
 require(re.search(r"audit|trivy|osv|dependabot|snyk|cargo deny", ci, re.I), "CI has no dependency-policy gate")

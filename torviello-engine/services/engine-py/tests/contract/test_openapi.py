@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-CONTRACT = Path("torviello-engine/contracts/openapi.yaml")
+CONTRACT = Path(__file__).resolve().parents[4] / "contracts" / "openapi.yaml"
 
 
 def test_contract_exists_and_declares_paths() -> None:
