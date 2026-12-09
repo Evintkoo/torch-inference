@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Torviello.
 //! A state with the reference linear classifier loaded: a real model slot with a
 //! real reference count, without libtorch.
-#![allow(dead_code)]
 
 use std::fmt::Write as _;
 

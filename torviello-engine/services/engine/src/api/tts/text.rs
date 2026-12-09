@@ -50,10 +50,9 @@ pub fn tokenize(text: &str, labels: &[String]) -> AppResult<Vec<f32>> {
     if ids.is_empty() {
         return Err(AppError::InvalidInput);
     }
+    // The loop stops at MAX_TOKENS - 1 or fewer, so with the end token the
+    // sequence is at most MAX_TOKENS long.
     ids.push(end);
-    if ids.len() > MAX_TOKENS {
-        return Err(AppError::PayloadTooLarge);
-    }
     #[allow(clippy::cast_precision_loss)]
     Ok(ids.into_iter().map(|id| id as f32).collect())
 }

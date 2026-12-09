@@ -25,3 +25,27 @@ impl LoadState {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::LoadState;
+
+    #[test]
+    fn every_state_has_its_wire_name_and_serializes_to_it() {
+        let all = [
+            (LoadState::Unloaded, "unloaded"),
+            (LoadState::Queued, "queued"),
+            (LoadState::Loading, "loading"),
+            (LoadState::Ready, "ready"),
+            (LoadState::Draining, "draining"),
+            (LoadState::Failed, "failed"),
+        ];
+        for (state, name) in all {
+            assert_eq!(state.as_str(), name);
+            assert_eq!(
+                serde_json::to_string(&state).expect("json"),
+                format!("\"{name}\"")
+            );
+        }
+    }
+}

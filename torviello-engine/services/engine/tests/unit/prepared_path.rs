@@ -5,6 +5,18 @@
 //! Real model, real engine state, real clock; nothing is simulated.
 #[path = "../support/alloc_budget.rs"]
 mod alloc_budget;
+#[cfg(feature = "torchscript")]
+#[path = "../support/engine_classify.rs"]
+mod engine_classify;
+#[cfg(feature = "torchscript")]
+#[path = "../support/engine_classify_request.rs"]
+mod engine_classify_request;
+#[cfg(feature = "torchscript")]
+#[path = "../support/engine_config.rs"]
+mod engine_config;
+#[cfg(feature = "torchscript")]
+#[path = "../support/engine_load.rs"]
+mod engine_load;
 #[path = "../support/fixtures.rs"]
 mod fixtures;
 #[path = "../support/fixtures_encode.rs"]
@@ -16,7 +28,7 @@ use allocation_counter::measure;
 use axum::body::Bytes;
 use torviello_engine::AppError;
 use torviello_engine::api::classify::decode_image;
-use torviello_engine::api::classify::prepared::{prepare_with, prepare_with_layout};
+use torviello_engine::api::classify::prepared::{prepare_with, prepare_with_layout, rank_rows};
 use torviello_engine::api::classify::preprocess::Preprocessor;
 use torviello_engine::runtime::ImageSpec;
 use torviello_engine::runtime::layout::InputLayout;
@@ -229,5 +241,109 @@ fn t_c6_2_channels_last_allocates_exactly_what_the_default_layout_does() {
             (default.count_total, default.bytes_total),
             "channels {channels}"
         );
+    }
+}
+
+/// `rank_rows` ranks each row with its own top-k, and refuses scores that do
+/// not make `rows` rows of `labels.len()` columns (or no labels at all).
+#[test]
+fn rank_rows_ranks_each_row_and_refuses_a_shape_mismatch() {
+    let labels: Vec<String> = ["a", "b", "c"]
+        .iter()
+        .map(|label| (*label).to_owned())
+        .collect();
+    let scores = [0.1, 0.7, 0.2, 0.5, 0.1, 0.4];
+    let ranked = rank_rows(&labels, &scores, 2, 2).expect("two rows");
+    let names: Vec<Vec<&str>> = ranked
+        .iter()
+        .map(|row| row.predictions.iter().map(|p| p.label.as_str()).collect())
+        .collect();
+    assert_eq!(names, [["b", "c"], ["a", "c"]]);
+    assert_eq!(ranked[1].index, 1);
+
+    assert!(matches!(
+        rank_rows(&labels, &scores, 3, 2),
+        Err(AppError::Internal)
+    ));
+    assert!(matches!(
+        rank_rows(&labels, &scores[..5], 2, 2),
+        Err(AppError::Internal)
+    ));
+    assert!(matches!(rank_rows(&[], &[], 0, 1), Err(AppError::Internal)));
+    let all = rank_rows(&labels, &scores, 2, u32::MAX).expect("top_k beyond the classes");
+    assert!(all.iter().all(|row| row.predictions.len() == 3));
+}
+
+#[cfg(feature = "torchscript")]
+mod engine {
+    use axum::Router;
+    use http_body_util::BodyExt;
+    use serde_json::Value;
+    use torviello_engine::api::{build_state, router};
+    use tower::ServiceExt;
+
+    use super::{engine_classify, engine_classify_request, engine_config, engine_load, fixtures};
+
+    async fn app(
+        prepare_slots: usize,
+        batch_max: usize,
+    ) -> (torviello_engine::api::AppState, Router) {
+        let mut config = engine_config::config();
+        config.inference_prepare_slots = prepare_slots;
+        config.inference_batch_max = batch_max;
+        config.inference_batch_wait_us = 2_000;
+        let state = build_state(config).expect("state");
+        let app = router(&state);
+        engine_load::load(&app, engine_classify::CLASSIFIER).await;
+        (state, app)
+    }
+
+    async fn classify(app: &Router, images: &[Vec<u8>]) -> (u16, Value) {
+        let body = engine_classify::classify_body(images);
+        let response = app
+            .clone()
+            .oneshot(engine_classify_request::classify_request(body))
+            .await
+            .expect("response");
+        let status = response.status().as_u16();
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
+        (status, serde_json::from_slice(&bytes).expect("json"))
+    }
+
+    /// With a prepare stage, a bad image is answered by the stage's own error
+    /// (not a shed), before any permit is taken.
+    #[tokio::test]
+    async fn a_prepare_stage_reports_a_corrupt_image_as_invalid_input() {
+        let (_state, app) = app(2, 1).await;
+        let (status, body) = classify(&app, &[b"not an image".to_vec()]).await;
+        assert_eq!(status, 400, "{body}");
+        assert_eq!(body["code"], "invalid_input");
+        let (status, body) = classify(&app, &[fixtures::png(16, 16)]).await;
+        assert_eq!(status, 200, "the stage is still usable: {body}");
+    }
+
+    /// With a batcher, the prepared tensor joins a batch, and the answer is
+    /// the one the inline path gives.
+    #[tokio::test]
+    async fn a_batcher_answers_exactly_what_the_inline_path_answers() {
+        let images = [fixtures::png(40, 30), fixtures::jpeg(64, 64)];
+        let (_inline_state, inline) = app(0, 1).await;
+        let (status, expected) = classify(&inline, &images).await;
+        assert_eq!(status, 200, "{expected}");
+
+        let (_state, batched) = app(2, 4).await;
+        let (status, actual) = classify(&batched, &images).await;
+        assert_eq!(status, 200, "{actual}");
+        assert_eq!(actual["data"], expected["data"]);
+        assert_eq!(actual["data"].as_array().expect("rows").len(), 2);
+
+        let (status, body) = classify(&batched, &[b"not an image".to_vec()]).await;
+        assert_eq!(status, 400, "{body}");
+        assert_eq!(body["code"], "invalid_input");
     }
 }

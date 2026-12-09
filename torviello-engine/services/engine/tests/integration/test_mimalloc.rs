@@ -13,6 +13,8 @@
 //! exact, (b) the library declares no allocator, and (c) the binary built with
 //! the feature starts and serves. Local experiment only: ticket 0061 stays
 //! blocked until runner evidence exists.
+#[path = "../support/process.rs"]
+mod process;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpStream;
@@ -59,8 +61,7 @@ struct Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        process::stop(&mut self.child);
         let _ = fs::remove_dir_all(&self.dir);
     }
 }

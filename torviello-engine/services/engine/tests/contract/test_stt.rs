@@ -270,3 +270,40 @@ async fn refuses_unloaded_models_and_models_of_another_task() {
     assert_eq!(status, StatusCode::CONFLICT, "{text}");
     assert_eq!(json(&text)["code"], "model.task_mismatch");
 }
+
+#[tokio::test]
+async fn duplicate_and_empty_files_are_refused_and_a_language_hint_is_ignored() {
+    let app = app();
+    load(&app, MODEL_ID).await;
+    let good = wav(1, 16_000, 0.1);
+
+    let mut twice = multipart(Some(&good), &[]);
+    twice.truncate(twice.len() - format!("--{BOUNDARY}--\r\n").len());
+    twice.extend(multipart(Some(&good), &[("model_id", MODEL_ID)]));
+    let (status, _, text) = post(&app, "/stt", twice).await;
+    assert_eq!(status.as_u16(), 400, "{text}");
+    assert_eq!(json(&text)["code"], "invalid_input", "a second file part");
+
+    let (status, _, text) = post(
+        &app,
+        "/stt",
+        multipart(Some(b""), &[("model_id", MODEL_ID)]),
+    )
+    .await;
+    assert_eq!(status.as_u16(), 400, "{text}");
+    assert_eq!(json(&text)["code"], "invalid_input", "an empty file part");
+
+    let plain = multipart(Some(&good), &[("model_id", MODEL_ID)]);
+    let (status, _, baseline) = post(&app, "/stt", plain).await;
+    assert_eq!(status.as_u16(), 200, "{baseline}");
+    let hinted = multipart(Some(&good), &[("model_id", MODEL_ID), ("language", "fr")]);
+    let (status, _, text) = post(&app, "/stt", hinted).await;
+    assert_eq!(status.as_u16(), 200, "{text}");
+    assert_eq!(json(&baseline)["data"]["text"], "hi yo");
+    assert_eq!(json(&text)["data"]["text"], "hi yo");
+    assert_eq!(
+        json(&text)["data"]["language"],
+        "en",
+        "the model's own language"
+    );
+}

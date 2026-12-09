@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Torviello.
 //! T-POOL-*: the bounded inference pool (AC-ENG-28, ENG-022, PERF-02.01/.05).
 //! Closures block on real channels and real threads; nothing is simulated.
-#[path = "../support/engine.rs"]
-mod engine;
+#[path = "../support/engine_config.rs"]
+mod engine_config;
 #[path = "../support/ref_model.rs"]
 mod ref_model;
 
@@ -162,7 +162,7 @@ fn t_pool_2_n_plus_k_concurrent_requests_shed_exactly_k() {
 #[test]
 fn t_pool_3_the_model_guard_lives_until_the_closure_ends() {
     runtime(2).block_on(async {
-        let state = ref_model::state_with_model(engine::config()).await;
+        let state = ref_model::state_with_model(engine_config::config()).await;
         let pool = InferencePool::new(1).expect("pool");
         let guard = state.models.acquire(ref_model::MODEL_ID).expect("guard");
         assert_eq!(
@@ -215,7 +215,7 @@ fn t_pool_3_the_model_guard_lives_until_the_closure_ends() {
 #[test]
 fn t_pool_4_a_dropped_request_frees_the_permit_and_the_guard() {
     runtime(2).block_on(async {
-        let state = ref_model::state_with_model(engine::config()).await;
+        let state = ref_model::state_with_model(engine_config::config()).await;
         let pool = Arc::new(InferencePool::new(1).expect("pool"));
         let guard = state.models.acquire(ref_model::MODEL_ID).expect("guard");
         let (release, gate) = mpsc::channel::<()>();
@@ -263,7 +263,7 @@ fn t_pool_4_a_dropped_request_frees_the_permit_and_the_guard() {
 #[test]
 fn t_pool_5_a_panicking_closure_is_an_internal_error_and_releases_everything() {
     runtime(2).block_on(async {
-        let state = ref_model::state_with_model(engine::config()).await;
+        let state = ref_model::state_with_model(engine_config::config()).await;
         let pool = InferencePool::new(1).expect("pool");
         let guard = state.models.acquire(ref_model::MODEL_ID).expect("guard");
         let outcome = pool
@@ -409,7 +409,7 @@ fn t_pool_8_intra_threads_reach_libtorch_on_inference_threads() {
     torviello_engine::runtime::pool::apply_intra_threads(wanted);
     assert_eq!(on_fresh_thread(), i32::try_from(wanted).expect("small"));
 
-    let mut config = engine::config();
+    let mut config = engine_config::config();
     config.inference_intra_threads = 2;
     let _state = torviello_engine::api::build_state(config).expect("state");
     assert_eq!(on_fresh_thread(), 2);
@@ -419,4 +419,42 @@ fn t_pool_8_intra_threads_reach_libtorch_on_inference_threads() {
             .expect("blocking")
     });
     assert_eq!(blocking, 2);
+}
+
+/// T-OPT-ADAPT-1: the thread count a request gets is the budget divided by the
+/// requests in flight, at least one, and zero only when adaptation is off.
+#[test]
+fn adaptive_threads_divide_the_budget_by_the_requests_in_flight() {
+    use torviello_engine::runtime::pool::adaptive_threads;
+    assert_eq!(adaptive_threads(2, 1), 2);
+    assert_eq!(adaptive_threads(2, 2), 1);
+    assert_eq!(adaptive_threads(2, 3), 1, "never below one thread");
+    assert_eq!(adaptive_threads(4, 2), 2);
+    assert_eq!(adaptive_threads(4, 3), 1);
+    assert_eq!(adaptive_threads(1, 1), 1);
+    assert_eq!(
+        adaptive_threads(0, 1),
+        0,
+        "a zero budget means adaptation is off"
+    );
+}
+
+/// T-OPT-ADAPT-2: a real pool hands each admission the share that matches how
+/// many requests hold a permit at that moment; without a budget it hands none.
+#[tokio::test]
+async fn admissions_carry_the_thread_share_for_the_load_they_found() {
+    let pool = InferencePool::new(2)
+        .expect("pool")
+        .with_adaptive_threads(2);
+    let first = pool.admit("t").expect("first");
+    assert_eq!(first.threads(), Some(2), "alone: the whole budget");
+    let second = pool.admit("t").expect("second");
+    assert_eq!(second.threads(), Some(1), "two in flight: one thread each");
+    drop(first);
+    drop(second);
+    let again = pool.admit("t").expect("again");
+    assert_eq!(again.threads(), Some(2), "alone again: the whole budget");
+
+    let plain = InferencePool::new(2).expect("pool");
+    assert_eq!(plain.admit("t").expect("plain").threads(), None);
 }

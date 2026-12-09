@@ -383,3 +383,7 @@ impl Admission {
         .map_err(|_| AppError::Internal)?
     }
 }
+
+#[cfg(test)]
+#[path = "pool_tests.rs"]
+mod tests;

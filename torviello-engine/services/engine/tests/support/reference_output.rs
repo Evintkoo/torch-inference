@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Torviello.
 //! The ORIGINAL classify output path, kept verbatim (ticket 0060, Task 5) as
 //! the reference for differential and allocation tests. Do not edit it.
-#![allow(dead_code)]
 
 pub fn softmax(logits: &[f32]) -> Vec<f32> {
     let maximum = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);

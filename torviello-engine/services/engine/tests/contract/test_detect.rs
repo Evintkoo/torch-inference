@@ -15,6 +15,9 @@ use tower::ServiceExt;
 use torviello_engine::api::{build_state, router};
 use torviello_engine::config::{Accelerators, AccessControl, Config};
 
+#[path = "../support/api_variant.rs"]
+mod api_variant;
+
 const MODEL_ID: &str = "engine-demo-detector";
 const BOUNDARY: &str = "torviello-detect-test";
 
@@ -276,4 +279,80 @@ async fn api_v1_alias_serves_the_same_route() {
     let (status, response) = post(&app, "/api/v1/detect", body).await;
     assert_eq!(status, StatusCode::OK, "{response}");
     assert_eq!(response["data"]["detection_count"], 2);
+}
+
+fn part_with_type(field: &str, content_type: &str, bytes: &[u8]) -> Vec<u8> {
+    let mut part = format!(
+        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"a\"\r\nContent-Type: {content_type}\r\n\r\n"
+    )
+    .into_bytes();
+    part.extend_from_slice(bytes);
+    part.extend_from_slice(b"\r\n");
+    part
+}
+
+fn close(mut body: Vec<u8>, model_id: &str) -> Vec<u8> {
+    body.extend_from_slice(
+        format!(
+            "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"model_id\"\r\n\r\n{model_id}\r\n--{BOUNDARY}--\r\n"
+        )
+        .as_bytes(),
+    );
+    body
+}
+
+#[tokio::test]
+async fn malformed_image_parts_are_refused_with_the_documented_codes() {
+    let app = app();
+    load(&app, MODEL_ID).await;
+    let small = png(8, 8);
+
+    let mut twice = file_part("image", &small);
+    twice.extend(file_part("image", &small));
+    let (status, body) = post(&app, "/detect", close(twice, MODEL_ID)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["code"], "invalid_input", "a second image part");
+
+    let text = part_with_type("image", "text/plain", &small);
+    let (status, body) = post(&app, "/detect", close(text, MODEL_ID)).await;
+    assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE, "{body}");
+    assert_eq!(body["code"], "unsupported_media_type");
+
+    let empty = part_with_type("image", "image/png", b"");
+    let (status, body) = post(&app, "/detect", close(empty, MODEL_ID)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["code"], "invalid_input", "an empty image part");
+}
+
+#[tokio::test]
+async fn unknown_form_fields_are_ignored() {
+    let app = app();
+    load(&app, MODEL_ID).await;
+    let with_note = multipart(
+        Some(&png(64, 64)),
+        &[("model_id", MODEL_ID), ("note", "free text")],
+    );
+    let (status, body) = post(&app, "/detect", with_note).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["detection_count"], 2);
+}
+
+#[tokio::test]
+async fn a_model_whose_output_does_not_fit_its_labels_is_an_internal_error() {
+    // The detector emits rows of 5 + 2 values; three labels make rows of 8.
+    let (_scratch, cfg) = api_variant::variant_with_assets(
+        config(),
+        &[],
+        &[(
+            MODEL_ID,
+            "labels",
+            r#"labels = ["square", "marker", "extra"]"#,
+        )],
+    );
+    let app = app_with(cfg);
+    load(&app, MODEL_ID).await;
+    let body = multipart(Some(&png(64, 64)), &[("model_id", MODEL_ID)]);
+    let (status, response) = post(&app, "/detect", body).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{response}");
+    assert_eq!(response["code"], "internal");
 }

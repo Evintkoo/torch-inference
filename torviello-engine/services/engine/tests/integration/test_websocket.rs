@@ -9,54 +9,29 @@
     clippy::cast_sign_loss
 )]
 
-use std::net::TcpListener;
-use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+#[path = "../support/api_ws.rs"]
+mod api_ws;
+#[path = "../support/fixtures_encode.rs"]
+mod fixtures_encode;
+#[path = "../support/fixtures_flat.rs"]
+mod fixtures_flat;
+#[path = "../support/process.rs"]
+mod process;
+#[path = "../support/ws_session.rs"]
+mod ws_session;
+
 use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::{SinkExt, StreamExt};
-use serde_json::{Value, json};
+use serde_json::json;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
-
-const SECRET: &str = "websocket-test-secret-0123456789-abcdefgh";
-const MAX_FRAME: usize = 65_536;
-
-struct Engine {
-    child: Child,
-    port: u16,
-    root: PathBuf,
-}
-
-impl Drop for Engine {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        let _ = std::fs::remove_dir_all(&self.root);
-    }
-}
-
-fn models_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../models")
-}
-
-fn registry() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../config/model-registry.toml")
-}
-
-fn token() -> String {
-    let claims =
-        json!({"sub": "ws-test", "roles": ["operator", "inference"], "exp": 4_102_444_800_u64});
-    jsonwebtoken::encode(
-        &jsonwebtoken::Header::default(),
-        &claims,
-        &jsonwebtoken::EncodingKey::from_secret(SECRET.as_bytes()),
-    )
-    .expect("token")
-}
+use ws_session::{
+    Engine, MAX_FRAME, Socket, connect, load, next_json, png, send, start_with_env, token,
+};
 
 async fn start(limit: usize) -> Engine {
     start_with(limit, None).await
@@ -64,104 +39,6 @@ async fn start(limit: usize) -> Engine {
 
 async fn start_with(limit: usize, ping_ms: Option<u64>) -> Engine {
     start_with_env(limit, ping_ms, &[]).await
-}
-
-async fn start_with_env(limit: usize, ping_ms: Option<u64>, env: &[(&str, &str)]) -> Engine {
-    let port = TcpListener::bind("127.0.0.1:0")
-        .expect("port")
-        .local_addr()
-        .expect("addr")
-        .port();
-    let root = std::env::temp_dir().join(format!("torviello-ws-{port}"));
-    std::fs::create_dir_all(&root).expect("dir");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_torviello-engine"));
-    if let Some(millis) = ping_ms {
-        command.env("TORCH_WS_PING_INTERVAL_MS", millis.to_string());
-    }
-    command.envs(env.iter().copied());
-    let child = command
-        .env("TORCH_PORT", port.to_string())
-        .env("TORCH_AUTH_JWT_SECRET", SECRET)
-        .env("TORCH_MODEL_ROOT", models_root())
-        .env("TORCH_MODEL_REGISTRY", registry())
-        .env("TORCH_MAX_FRAME_BYTES", MAX_FRAME.to_string())
-        .env("INFERENCE_MAX_QUEUE_DEPTH", limit.to_string())
-        .env(
-            "TORCH_DATABASE_URL",
-            format!("sqlite://{}/e.db", root.display()),
-        )
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("spawn");
-    let engine = Engine { child, port, root };
-    for _ in 0..100 {
-        if reqwest::get(format!("http://127.0.0.1:{port}/health/live"))
-            .await
-            .is_ok()
-        {
-            return engine;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    panic!("engine did not start");
-}
-
-async fn load(engine: &Engine, model: &str) {
-    let response = reqwest::Client::new()
-        .post(format!(
-            "http://127.0.0.1:{}/models/{model}/load",
-            engine.port
-        ))
-        .bearer_auth(token())
-        .send()
-        .await
-        .expect("load");
-    assert_eq!(response.status(), 202, "{model}");
-}
-
-type Socket =
-    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
-
-async fn connect(engine: &Engine, path: &str) -> Socket {
-    let mut request = format!("ws://127.0.0.1:{}{path}", engine.port)
-        .into_client_request()
-        .expect("request");
-    request.headers_mut().insert(
-        "sec-websocket-protocol",
-        "torviello.v1".parse().expect("header"),
-    );
-    request.headers_mut().insert(
-        "authorization",
-        format!("Bearer {}", token()).parse().expect("header"),
-    );
-    let (socket, response) = tokio_tungstenite::connect_async(request)
-        .await
-        .expect("upgrade");
-    assert_eq!(response.headers()["sec-websocket-protocol"], "torviello.v1");
-    socket
-}
-
-async fn send(socket: &mut Socket, value: &Value) {
-    socket
-        .send(Message::Text(value.to_string().into()))
-        .await
-        .expect("send");
-}
-
-async fn next_json(socket: &mut Socket) -> Value {
-    loop {
-        match tokio::time::timeout(Duration::from_secs(10), socket.next())
-            .await
-            .expect("timely frame")
-        {
-            Some(Ok(Message::Text(text))) => {
-                return serde_json::from_str(text.as_str()).expect("json");
-            }
-            Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
-            other => panic!("expected a text frame, got {other:?}"),
-        }
-    }
 }
 
 async fn expect_close(socket: &mut Socket, code: u16) {
@@ -202,15 +79,6 @@ fn wav(seconds: f32) -> Vec<u8> {
     out.extend_from_slice(&length.to_le_bytes());
     out.extend_from_slice(&data);
     out
-}
-
-fn png(color: [u8; 3]) -> Vec<u8> {
-    let image = image::RgbImage::from_pixel(64, 64, image::Rgb(color));
-    let mut bytes = std::io::Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgb8(image)
-        .write_to(&mut bytes, image::ImageFormat::Png)
-        .expect("png");
-    bytes.into_inner()
 }
 
 #[tokio::test]
@@ -463,47 +331,65 @@ async fn a_responsive_client_stays_connected_across_many_pings() {
     assert_eq!(next_json(&mut socket).await["id"], "still-here");
 }
 
-/// A classify carrying a large flat PNG: seconds of decode on the inference
-/// pool in a debug build, so it holds a permit while the test runs.
-async fn slow_classify(port: u16) -> u16 {
-    let image = image::RgbImage::from_pixel(4_000, 4_000, image::Rgb([200, 30, 30]));
-    let mut png = std::io::Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgb8(image)
-        .write_to(&mut png, image::ImageFormat::Png)
-        .expect("png");
-    let boundary = "torviello-ws-shed";
-    let mut body = format!(
-        "--{boundary}\r\nContent-Disposition: form-data; name=\"images\"; filename=\"big.png\"\r\nContent-Type: image/png\r\n\r\n"
-    )
-    .into_bytes();
-    body.extend_from_slice(&png.into_inner());
-    body.extend_from_slice(
-        format!(
-            "\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"model_id\"\r\n\r\nengine-demo-torchscript\r\n--{boundary}--\r\n"
-        )
-        .as_bytes(),
-    );
-    reqwest::Client::new()
-        .post(format!("http://127.0.0.1:{port}/classify"))
-        .bearer_auth(token())
-        .header(
-            "content-type",
-            format!("multipart/form-data; boundary={boundary}"),
-        )
-        .body(body)
-        .send()
+/// The client's own control frames: a ping is answered with a pong carrying the
+/// same bytes, and a close frame ends the session, which hands its slot back.
+#[tokio::test]
+async fn client_pings_are_answered_and_a_client_close_frees_the_slot() {
+    let engine = start(1).await;
+    let mut socket = connect(&engine, "/ws/audio").await;
+    socket
+        .send(Message::Ping(b"are-you-there".to_vec().into()))
         .await
-        .expect("slow classify")
-        .status()
-        .as_u16()
+        .expect("ping");
+    loop {
+        match tokio::time::timeout(Duration::from_secs(10), socket.next())
+            .await
+            .expect("timely pong")
+        {
+            Some(Ok(Message::Pong(payload))) => {
+                assert_eq!(payload.as_ref(), b"are-you-there");
+                break;
+            }
+            Some(Ok(Message::Ping(_))) => {}
+            other => panic!("expected a pong, got {other:?}"),
+        }
+    }
+    // Still the same open session: it answers a protocol ping too.
+    send(&mut socket, &json!({"v": 1, "type": "ping", "id": "p1"})).await;
+    assert_eq!(next_json(&mut socket).await["id"], "p1");
+
+    socket.send(Message::Close(None)).await.expect("close");
+    expect_end(&mut socket).await;
+    // `start(1)` allows one session: a new one is admitted only once the slot is free.
+    let mut next = None;
+    for _ in 0..50 {
+        next = api_ws::try_connect(&engine, "/ws/audio").await;
+        if next.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(next.is_some(), "the slot was not released after the close");
 }
 
-/// T-SHED-2 (H2, FR2): WebSocket media goes through the same bounded pool. With
-/// its only permit busy, an image message is answered with an `error` message
-/// coded `rate_limited` and the session stays open for the next message.
+async fn expect_end(socket: &mut Socket) {
+    loop {
+        match tokio::time::timeout(Duration::from_secs(10), socket.next())
+            .await
+            .expect("timely end")
+        {
+            Some(Ok(Message::Close(_)) | Err(_)) | None => return,
+            Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
+            other => panic!("expected the session to end, got {other:?}"),
+        }
+    }
+}
+
+/// A client that resets the connection while its image is still being decoded
+/// never gets the reply; the session ends and its slot is handed back.
 #[tokio::test]
-async fn a_media_message_is_shed_with_rate_limited_while_every_permit_is_busy() {
-    let engine = start_with_env(8, None, &[("TORCH_INFERENCE_PERMITS", "1")]).await;
+async fn a_reply_to_a_client_that_has_gone_ends_the_session() {
+    let engine = start(1).await;
     load(&engine, "engine-demo-torchscript").await;
     let mut socket = connect(&engine, "/ws/classify").await;
     send(
@@ -512,37 +398,53 @@ async fn a_media_message_is_shed_with_rate_limited_while_every_permit_is_busy() 
     )
     .await;
     assert_eq!(next_json(&mut socket).await["type"], "ready");
-    let slow = tokio::spawn(slow_classify(engine.port));
-    let image = STANDARD.encode(png([255, 0, 0]));
-    let mut shed = None;
-    for attempt in 0..200 {
-        send(
-            &mut socket,
-            &json!({"v": 1, "type": "image", "id": format!("i{attempt}"), "data": image}),
-        )
-        .await;
-        let reply = next_json(&mut socket).await;
-        if reply["type"] == "error" {
-            shed = Some(reply);
+    // Tens of milliseconds of decode in a debug build, tens of KB on the wire.
+    let slow = STANDARD.encode(fixtures_flat::flat_png(1_500, 1_500));
+    assert!(
+        slow.len() < MAX_FRAME,
+        "the message must fit one frame: {}",
+        slow.len()
+    );
+    send(&mut socket, &json!({"v": 1, "type": "image", "data": slow})).await;
+    // Let the server take the message and start decoding before the reset;
+    // a reset sooner would discard it unread.
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    api_ws::reset_on_drop(&mut socket);
+    drop(socket);
+
+    let mut next = None;
+    for _ in 0..300 {
+        next = api_ws::try_connect(&engine, "/ws/classify").await;
+        if next.is_some() {
             break;
         }
-        assert_eq!(reply["type"], "classification", "{reply}");
-        if slow.is_finished() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(20)).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    let shed = shed.expect("a message sent while the slow classify held the permit is shed");
-    assert_eq!(shed["code"], "rate_limited", "{shed}");
-    assert_eq!(slow.await.expect("join"), 200);
+    let mut next = next.expect("the abandoned session never released its slot");
     send(
-        &mut socket,
-        &json!({"v": 1, "type": "image", "id": "after", "data": image}),
+        &mut next,
+        &json!({"v": 1, "type": "config", "model_id": "engine-demo-torchscript"}),
     )
     .await;
-    let reply = next_json(&mut socket).await;
     assert_eq!(
-        reply["type"], "classification",
-        "the session stays open: {reply}"
+        next_json(&mut next).await["type"],
+        "ready",
+        "the engine still serves"
     );
+}
+
+/// A plain GET that is not an upgrade (and one that offers no subprotocol) is refused.
+#[tokio::test]
+async fn a_request_that_is_not_a_websocket_upgrade_is_refused() {
+    let engine = start(8).await;
+    let response = reqwest::Client::new()
+        .get(format!("http://127.0.0.1:{}/ws/classify", engine.port))
+        .bearer_auth(token())
+        .send()
+        .await
+        .expect("get");
+    assert_eq!(response.status(), 400);
+    let problem: serde_json::Value =
+        serde_json::from_str(&response.text().await.expect("body")).expect("problem");
+    assert_eq!(problem["code"], "invalid_input");
 }

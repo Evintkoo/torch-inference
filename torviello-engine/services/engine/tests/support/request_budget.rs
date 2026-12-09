@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Torviello.
 //! Frozen per-request allocation numbers for the metrics and authentication
 //! path (ticket 0060, Task 7). Never edit these values.
-#![allow(dead_code)]
 
 /// Measured once on the original code (HEAD 1c624e21, 2026-11-26), per call on
 /// the request thread after one warm-up, identical in three rounds:

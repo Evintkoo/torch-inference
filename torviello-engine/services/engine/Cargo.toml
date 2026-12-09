@@ -241,6 +241,10 @@ name = "prepared_path"
 path = "tests/unit/prepared_path.rs"
 
 [[test]]
+name = "prepare_log"
+path = "tests/unit/prepare_log.rs"
+
+[[test]]
 name = "prepare_engine"
 path = "tests/integration/test_prepare_engine.rs"
 required-features = ["torchscript"]

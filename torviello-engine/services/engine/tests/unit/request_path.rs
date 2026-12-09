@@ -2,8 +2,12 @@
 //! T-REQ-*: per-request allocations on the metrics and authentication path
 //! (ticket 0060, Task 7; H5). Counts are per thread and deterministic; the
 //! frozen baseline and budgets live in `support/request_budget.rs`.
-#[path = "../support/engine.rs"]
-mod engine;
+#[path = "../support/engine_app.rs"]
+mod engine_app;
+#[path = "../support/engine_config.rs"]
+mod engine_config;
+#[path = "../support/engine_get.rs"]
+mod engine_get;
 #[path = "../support/request_budget.rs"]
 mod request_budget;
 
@@ -46,15 +50,13 @@ fn bearer(token: &str) -> HeaderMap {
 }
 
 fn within(label: &str, info: &AllocationInfo, budget: u64, baseline: (u64, u64)) {
-    eprintln!(
-        "{label}: {} allocations / {} bytes (budget {budget}, baseline {} / {})",
-        info.count_total, info.bytes_total, baseline.0, baseline.1
-    );
     assert!(
         info.count_total <= budget,
-        "{label}: {} allocations over the budget {budget} (baseline {})",
+        "{label}: {} allocations / {} bytes over the budget {budget} (baseline {} / {})",
         info.count_total,
-        baseline.0
+        info.bytes_total,
+        baseline.0,
+        baseline.1
     );
 }
 
@@ -148,8 +150,8 @@ fn t_req_3_the_cached_key_debug_is_redacted() {
 /// stack, after one warm-up, allocates within the budget.
 #[test]
 fn t_req_4_a_health_request_allocates_within_the_budget() {
-    let app = engine::app();
-    let info = measure_request(&app, || engine::get("/health/live"));
+    let app = engine_app::app();
+    let info = measure_request(&app, || engine_get::get("/health/live"));
     let (budget, baseline) = request_budget::health_live();
     within("GET /health/live", &info, budget, baseline);
 }
@@ -158,7 +160,7 @@ fn t_req_4_a_health_request_allocates_within_the_budget() {
 /// allocates within the budget; a wrong token is still refused with 401.
 #[test]
 fn t_req_5_an_authenticated_request_allocates_within_the_budget() {
-    let mut config = engine::config();
+    let mut config = engine_config::config();
     config.auth_enabled = true;
     config.auth_mode = AuthMode::Local;
     let mut state = build_state(config).expect("state");

@@ -4,6 +4,8 @@
 //! broken database stops startup.
 #![cfg(feature = "persistence")]
 
+#[path = "../support/process.rs"]
+mod process;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
@@ -25,8 +27,7 @@ struct Engine(Child);
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        process::stop(&mut self.0);
     }
 }
 
@@ -58,13 +59,18 @@ impl Workspace {
     }
 
     fn spawn(&self) -> Engine {
+        self.spawn_with(&[], Stdio::null())
+    }
+
+    fn spawn_with(&self, extra_env: &[(&str, &str)], stdout: Stdio) -> Engine {
         let child = Command::new(env!("CARGO_BIN_EXE_torviello-engine"))
+            .envs(extra_env.iter().copied())
             .env("TORCH_PORT", self.port.to_string())
             .env("TORCH_AUTH_JWT_SECRET", SECRET)
             .env("TORCH_MODEL_ROOT", self.root.join("models"))
             .env("TORCH_MODEL_REGISTRY", self.root.join("registry.toml"))
             .env("TORCH_DATABASE_URL", self.database_url())
-            .stdout(Stdio::null())
+            .stdout(stdout)
             .stderr(Stdio::null())
             .spawn()
             .expect("spawn engine");
@@ -201,4 +207,64 @@ async fn a_corrupt_database_stops_startup_instead_of_serving() {
     let exit = exit.expect("engine must exit on a corrupt database");
     assert!(!exit.success());
     assert!(reqwest::get(work.url("/health/live")).await.is_err());
+}
+
+/// Run the engine until it exits on its own; its exit status and stdout log.
+async fn exits_with(
+    work: &Workspace,
+    extra_env: &[(&str, &str)],
+) -> (std::process::ExitStatus, String) {
+    let mut engine = work.spawn_with(extra_env, Stdio::piped());
+    for _ in 0..600 {
+        if let Some(status) = engine.0.try_wait().expect("wait") {
+            let mut log = String::new();
+            std::io::Read::read_to_string(&mut engine.0.stdout.take().expect("stdout"), &mut log)
+                .expect("log");
+            return (status, log);
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("engine did not exit for {extra_env:?}");
+}
+
+#[tokio::test]
+async fn a_configuration_the_engine_refuses_exits_2_and_logs_config_rejected() {
+    let work = Workspace::new("rejected");
+    let missing = work.root.join("absent.toml");
+    let missing = missing.to_str().expect("utf8");
+    for env in [
+        ("TORCH_AUTH_ENABLED", "false"),
+        ("TORCH_AUTH_ENABLED", "maybe"),
+        ("TORCH_MODEL_SOURCE_ALLOWLIST", " , "),
+        ("TORCH_CONFIG", missing),
+    ] {
+        let (status, log) = exits_with(&work, &[env]).await;
+        assert_eq!(status.code(), Some(2), "{env:?}");
+        assert!(log.contains("config_rejected"), "{env:?}: {log}");
+    }
+    assert!(reqwest::get(work.url("/health/live")).await.is_err());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn sigint_stops_the_engine_gracefully_with_a_zero_exit() {
+    let work = Workspace::new("sigint");
+    let mut engine = work.spawn_with(
+        &[("TORCH_MODEL_SOURCE_ALLOWLIST", "models.example")],
+        Stdio::null(),
+    );
+    work.wait_alive().await;
+    let sent = Command::new("kill")
+        .args(["-INT", &engine.0.id().to_string()])
+        .status()
+        .expect("kill");
+    assert!(sent.success());
+    for _ in 0..200 {
+        if let Some(status) = engine.0.try_wait().expect("wait") {
+            assert!(status.success(), "SIGINT must be a clean stop: {status:?}");
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("engine ignored SIGINT");
 }

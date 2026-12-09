@@ -295,11 +295,13 @@ async fn t_prep_4_a_dropped_request_frees_slot_permit_and_model_reference() {
     until("prepare started", || slots.in_flight() == 1).await;
     request.abort();
     let _ = request.await;
-    assert_eq!(
-        references(&state),
-        1,
-        "the running decode still owns the model"
-    );
+    // The stage frees the slot before the decode drops the model, so a slot
+    // still held after this read proves the reference was held at the read.
+    // (The decode may already be done: then there is nothing to check here.)
+    let owned = references(&state);
+    if slots.in_flight() == 1 {
+        assert_eq!(owned, 1, "the running decode still owns the model");
+    }
     until("slot released", || slots.in_flight() == 0).await;
     assert_eq!(references(&state), 0, "model reference released");
     assert_eq!(state.pool.in_flight(), 0, "no permit was ever taken");

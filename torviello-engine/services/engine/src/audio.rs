@@ -236,6 +236,20 @@ pub fn ctc_greedy(logits: &[f32], vocab: usize, labels: &[String]) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_zero_sample_rate_has_zero_duration() {
+        let pcm = Pcm {
+            samples: vec![0.0; 100],
+            sample_rate: 0,
+        };
+        assert_eq!(pcm.duration_ms(), 0);
+        let one_second = Pcm {
+            samples: vec![0.0; 8_000],
+            sample_rate: 8_000,
+        };
+        assert_eq!(one_second.duration_ms(), 1_000);
+    }
+
     fn wav(tag: u16, channels: u16, rate: u32, bits: u16, data: &[u8]) -> Vec<u8> {
         let frame = u32::from(channels) * u32::from(bits / 8);
         let mut out = b"RIFF".to_vec();

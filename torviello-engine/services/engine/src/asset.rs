@@ -77,12 +77,7 @@ impl AssetStore {
     pub fn model_dir(&self, model_id: &str) -> AppResult<PathBuf> {
         validate_model_id(model_id)?;
         let directory = self.root.join(model_id);
-        if directory.parent() != Some(self.root.as_path()) {
-            return Err(AppError::PathOutsideRoot);
-        }
-        if is_symlink(&directory)? {
-            return Err(AppError::PathOutsideRoot);
-        }
+        ensure_child(&self.root, &directory)?;
         Ok(directory)
     }
 
@@ -116,9 +111,7 @@ impl AssetStore {
         let manifest = self.manifest(model_id).ok_or(AppError::ModelNotReady)?;
         let asset = self.model_dir(model_id)?.join(ASSET_FILE);
         let canonical = fs::canonicalize(&asset).map_err(|_| AppError::ModelNotReady)?;
-        if !canonical.starts_with(&self.root) || is_symlink(&asset)? {
-            return Err(AppError::PathOutsideRoot);
-        }
+        ensure_contained(&self.root, &canonical, &asset)?;
         Ok((canonical, manifest))
     }
 
@@ -218,6 +211,26 @@ fn relative_path(relative: &str) -> AppResult<&Path> {
     Ok(path)
 }
 
+/// Defence in depth for [`AssetStore::model_dir`]: `directory` must be a
+/// direct, non-symlink child of `root`. A validated model id always passes;
+/// this still refuses if that validation is ever weakened.
+fn ensure_child(root: &Path, directory: &Path) -> AppResult<()> {
+    if directory.parent() != Some(root) || is_symlink(directory)? {
+        return Err(AppError::PathOutsideRoot);
+    }
+    Ok(())
+}
+
+/// Defence in depth for [`AssetStore::ready_asset`]: the resolved asset must
+/// lie under `root` and the asset path itself must not be a symlink (one can
+/// appear between the manifest check and this one).
+fn ensure_contained(root: &Path, canonical: &Path, asset: &Path) -> AppResult<()> {
+    if !canonical.starts_with(root) || is_symlink(asset)? {
+        return Err(AppError::PathOutsideRoot);
+    }
+    Ok(())
+}
+
 fn is_symlink(path: &Path) -> AppResult<bool> {
     match fs::symlink_metadata(path) {
         Ok(metadata) => Ok(metadata.file_type().is_symlink()),
@@ -303,197 +316,5 @@ fn unix_seconds() -> u64 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{ASSET_FILE, AssetStore, MANIFEST_FILE, digest_file, valid_digest};
-    use crate::error::AppError;
-
-    #[test]
-    fn rejects_traversal_and_absolute_paths() {
-        let root = tempdir();
-        let store = AssetStore::new(&root, 1_024).expect("store");
-        assert!(matches!(
-            store.copy_local_to_staging("../escape", "task-1"),
-            Err(AppError::PathOutsideRoot)
-        ));
-        assert!(matches!(
-            store.copy_local_to_staging("/etc/passwd", "task-1"),
-            Err(AppError::PathOutsideRoot)
-        ));
-    }
-
-    #[test]
-    fn rejects_unknown_manifest_and_short_digest() {
-        let root = tempdir();
-        let store = AssetStore::new(&root, 1_024).expect("store");
-        assert!(!store.is_ready("engine-demo-classifier"));
-        assert!(!valid_digest("sha256:abc"));
-    }
-
-    #[test]
-    fn digest_is_stable_for_the_same_bytes() {
-        let root = tempdir();
-        let path = root.join("fixture.bin");
-        std::fs::write(&path, b"fixture").expect("write");
-        let first = digest_file(&path).expect("digest");
-        let second = digest_file(&path).expect("digest");
-        assert_eq!(first, second);
-        assert_eq!(first.1, 7);
-    }
-
-    #[test]
-    fn local_sources_require_regular_files_within_bounds() {
-        let root = tempdir();
-        let store = AssetStore::new(&root, 4).expect("store");
-        std::fs::create_dir_all(root.join("directory")).expect("dir");
-        assert!(matches!(
-            store.validate_local_source("directory"),
-            Err(AppError::InvalidSource)
-        ));
-        std::fs::write(root.join("large.bin"), b"too large").expect("write");
-        assert!(matches!(
-            store.validate_local_source("large.bin"),
-            Err(AppError::ModelTooLarge)
-        ));
-        assert!(matches!(
-            store.copy_local_to_staging("missing.bin", "task-1"),
-            Err(AppError::InvalidSource)
-        ));
-        assert!(matches!(
-            store.copy_local_to_staging("large.bin", "task-1"),
-            Err(AppError::ModelTooLarge)
-        ));
-    }
-
-    #[test]
-    fn symlinked_directories_are_rejected() {
-        let root = tempdir();
-        let store = AssetStore::new(&root, 1_024).expect("store");
-        std::fs::create_dir_all(root.join("target")).expect("target");
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink(root.join("target"), root.join("link")).expect("symlink");
-            assert!(matches!(
-                store.model_dir("link"),
-                Err(AppError::PathOutsideRoot)
-            ));
-            assert!(matches!(
-                store.copy_local_to_staging("link/asset.bin", "task-1"),
-                Err(AppError::PathOutsideRoot)
-            ));
-        }
-    }
-
-    #[test]
-    fn manifests_are_validated_and_exposed() {
-        let root = tempdir();
-        let store = AssetStore::new(&root, 1_024).expect("store");
-        std::fs::write(root.join("source.bin"), b"asset").expect("write");
-        let digest = digest_file(&root.join("source.bin")).expect("digest").0;
-        let staging = store
-            .copy_local_to_staging("source.bin", "task-1")
-            .expect("staging");
-        let manifest = store.commit(&staging, "demo", &digest).expect("commit");
-        assert_eq!(manifest.size_bytes, 5);
-        assert!(store.is_ready("demo"));
-        assert_eq!(store.size_bytes("demo"), 5);
-        let (asset, loaded) = store.ready_asset("demo").expect("ready");
-        assert_eq!(std::fs::read(asset).expect("asset"), b"asset");
-        assert_eq!(loaded.digest, digest);
-        assert!(matches!(
-            store.ready_asset("missing"),
-            Err(AppError::ModelNotReady)
-        ));
-
-        let dir = store.model_dir("demo").expect("dir");
-        std::fs::write(
-            dir.join(MANIFEST_FILE),
-            r#"{"model_id":"other","digest":"sha256:bad","size_bytes":5,"activated_at":0}"#,
-        )
-        .expect("manifest");
-        assert!(!store.is_ready("demo"));
-    }
-
-    #[test]
-    fn commits_reject_outside_digest_and_size_mismatches() {
-        let root = tempdir();
-        let store = AssetStore::new(&root, 5).expect("store");
-        std::fs::write(root.join("source.bin"), b"asset").expect("write");
-        let staging = store
-            .copy_local_to_staging("source.bin", "task-1")
-            .expect("staging");
-
-        assert!(matches!(
-            store.commit(&staging, "demo", "sha256:wrong"),
-            Err(AppError::DigestMismatch)
-        ));
-        assert!(!staging.exists());
-
-        let staging = store.staging_path("task-2").expect("staging");
-        std::fs::write(&staging, b"too large").expect("write");
-        assert!(matches!(
-            store.commit(&staging, "demo", &digest_file(&staging).expect("digest").0),
-            Err(AppError::ModelTooLarge)
-        ));
-
-        let outside = tempdir().join("outside.bin");
-        std::fs::write(&outside, b"asset").expect("write");
-        assert!(matches!(
-            store.commit(&outside, "demo", "sha256:anything"),
-            Err(AppError::PathOutsideRoot)
-        ));
-    }
-
-    #[test]
-    fn staging_names_are_confined() {
-        let root = tempdir();
-        let store = AssetStore::new(&root, 1_024).expect("store");
-        assert!(store.staging_path("valid-task").is_ok());
-        for invalid in ["", "../escape", "with/slash", &"a".repeat(65)] {
-            assert!(matches!(
-                store.staging_path(invalid),
-                Err(AppError::Internal)
-            ));
-        }
-    }
-
-    #[test]
-    fn committed_assets_cannot_be_replaced_by_symlinks() {
-        let root = tempdir();
-        let store = AssetStore::new(&root, 1_024).expect("store");
-        std::fs::write(root.join("source.bin"), b"asset").expect("write");
-        let digest = digest_file(&root.join("source.bin")).expect("digest").0;
-        let directory = store.model_dir("demo").expect("dir");
-        std::fs::create_dir_all(&directory).expect("dir");
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink(root.join("source.bin"), directory.join(ASSET_FILE))
-                .expect("symlink");
-            let staging = store
-                .copy_local_to_staging("source.bin", "task-1")
-                .expect("staging");
-            assert!(matches!(
-                store.commit(&staging, "demo", &digest),
-                Err(AppError::PathOutsideRoot)
-            ));
-        }
-    }
-
-    #[test]
-    fn missing_files_and_directories_fail_closed() {
-        let root = tempdir();
-        let _store = AssetStore::new(&root, 1_024).expect("store");
-        assert!(digest_file(&root.join("missing")).is_err());
-        let file_root = root.join("file-root");
-        std::fs::write(&file_root, b"file").expect("write");
-        assert!(matches!(
-            AssetStore::new(&file_root, 1),
-            Err(AppError::Unavailable)
-        ));
-    }
-
-    fn tempdir() -> std::path::PathBuf {
-        let path = std::env::temp_dir().join(format!("torviello-asset-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&path).expect("tempdir");
-        path
-    }
-}
+#[path = "asset/unit.rs"]
+mod tests;

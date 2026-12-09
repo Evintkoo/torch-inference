@@ -6,6 +6,8 @@
 mod alloc_budget;
 #[path = "../support/fixtures.rs"]
 mod fixtures;
+#[path = "../support/fixtures_encode.rs"]
+mod fixtures_encode;
 #[path = "../support/reference_preprocess.rs"]
 mod reference_preprocess;
 

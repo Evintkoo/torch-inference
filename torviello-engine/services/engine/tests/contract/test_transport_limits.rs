@@ -156,3 +156,63 @@ async fn cors_uses_configured_origin() {
     assert_eq!(status, 204);
     assert_eq!(headers["access-control-allow-origin"], origin);
 }
+
+#[tokio::test]
+async fn compressed_bodies_declaring_more_than_the_expansion_limit_are_refused_unread() {
+    let app = app(8_000_000, 1_000, "https://console.torviello.local");
+    for encoding in ["gzip", "br", "deflate"] {
+        let (status, headers, value) = send(
+            &app,
+            Method::GET,
+            "/models",
+            Body::empty(),
+            &[
+                ("content-encoding", encoding),
+                ("content-length", "4194305"),
+            ],
+        )
+        .await;
+        assert_eq!(status, 413, "{encoding}");
+        assert_eq!(headers["content-type"], "application/problem+json");
+        assert_eq!(value["code"], "payload_too_large", "{encoding}");
+    }
+}
+
+#[tokio::test]
+async fn compressed_bodies_within_the_limit_and_other_encodings_pass_through() {
+    let app = app(8_000_000, 1_000, "https://console.torviello.local");
+    for headers in [
+        vec![("content-encoding", "gzip"), ("content-length", "4194304")],
+        vec![
+            ("content-encoding", "gzip"),
+            ("content-length", "not a number"),
+        ],
+        vec![("content-encoding", "gzip")],
+        vec![
+            ("content-encoding", "identity"),
+            ("content-length", "9999999"),
+        ],
+    ] {
+        let (status, _, value) = send(&app, Method::GET, "/models", Body::empty(), &headers).await;
+        assert_eq!(status, 200, "{headers:?} {value}");
+    }
+}
+
+#[tokio::test]
+async fn a_json_body_over_the_extractor_limit_is_payload_too_large() {
+    // The configured body limit admits 8 MB, but a JSON extractor buffers at
+    // most 2 MiB, so a larger download request is refused as too large.
+    let app = app(8_000_000, 1_000, "https://console.torviello.local");
+    let padding = "x".repeat(2 * 1_048_576 + 1);
+    let (status, headers, value) = send(
+        &app,
+        Method::POST,
+        "/models/demo/download",
+        Body::from(format!(r#"{{"note":"{padding}"}}"#)),
+        &[("content-type", "application/json")],
+    )
+    .await;
+    assert_eq!(status, 413);
+    assert_eq!(headers["content-type"], "application/problem+json");
+    assert_eq!(value["code"], "payload_too_large");
+}

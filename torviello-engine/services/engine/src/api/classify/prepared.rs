@@ -56,10 +56,12 @@ pub fn prepare_with_layout(
     let mut data = Vec::with_capacity(
         images.len() * spec.channels as usize * spec.height as usize * spec.width as usize,
     );
-    let mut preprocessor = preprocess::Preprocessor::with_layout(spec, layout);
-    for image in images {
-        preprocessor.push(&decode_image(image)?, &mut data)?;
-    }
+    preprocess::with_scratch(spec, layout, |preprocessor| {
+        for image in images {
+            preprocessor.push(&decode_image(image)?, &mut data)?;
+        }
+        Ok(())
+    })?;
     let rows = images.len();
     let batch = i64::try_from(rows).map_err(|_| AppError::PayloadTooLarge)?;
     let shape = [
@@ -80,12 +82,15 @@ pub fn prepare_with_layout(
 pub fn prepare_owned(guard: ModelGuard, images: &[Bytes]) -> AppResult<(ModelGuard, Prepared)> {
     let started = Instant::now();
     let prepared = prepare_images(&guard, images)?;
+    let bytes_in: usize = images.iter().map(Bytes::len).sum();
+    let tensor_len = prepared.data.len();
+    let micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
     tracing::debug!(
         event = "prepare_done",
         route = "classify",
-        bytes_in = images.iter().map(Bytes::len).sum::<usize>(),
-        tensor_len = prepared.data.len(),
-        micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
+        bytes_in,
+        tensor_len,
+        micros,
         "prepared"
     );
     Ok((guard, prepared))

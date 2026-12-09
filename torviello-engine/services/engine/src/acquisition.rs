@@ -137,14 +137,11 @@ impl Acquisition {
             source,
             expected,
         };
+        let snapshot = Arc::clone(&job);
         tokio::spawn(async move {
             run_job(runtime, request, job).await;
         });
-        let snapshot = self.jobs.lock().await.get(model_id).cloned();
-        match snapshot {
-            Some(job) => Ok(job.read().await.clone()),
-            None => Err(AppError::Internal),
-        }
+        Ok(snapshot.read().await.clone())
     }
 
     pub async fn state(&self, model_id: &str) -> Option<DownloadState> {
@@ -439,10 +436,9 @@ fn progress_event(job: &DownloadJob) -> Event {
         bytes_total: job.bytes_total,
         error_code: job.error_code,
     };
-    match serde_json::to_string(&payload) {
-        Ok(data) => Event::default().event(event_type).data(data),
-        Err(_) => Event::default().event("model.download_failed"),
-    }
+    // Only strings, integers and a unit enum: serialising cannot fail.
+    let data = serde_json::to_string(&payload).unwrap_or_default();
+    Event::default().event(event_type).data(data)
 }
 
 fn now_rfc3339() -> String {

@@ -4,6 +4,8 @@
 //! device" is a real one: Vulkan is not compiled into the default build, and a
 //! Vulkan build cannot execute on the libtorch tch downloads.
 
+#[path = "../support/process.rs"]
+mod process;
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -126,8 +128,7 @@ fn f2_cpu_policy_with_an_unusable_accelerator_starts_and_logs_the_reason_code() 
             break;
         }
     }
-    let _ = child.kill();
-    let _ = child.wait();
+    process::stop(&mut child);
     let _ = fs::remove_dir_all(&dir);
     let records = events(&lines);
     let fallback = records

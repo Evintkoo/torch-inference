@@ -12,6 +12,11 @@ use tower::ServiceExt;
 use torviello_engine::api::{build_state, router};
 use torviello_engine::config::{Accelerators, AccessControl, Config};
 
+#[path = "../support/api_traced.rs"]
+mod api_traced;
+#[path = "../support/api_variant.rs"]
+mod api_variant;
+
 const MODEL_ID: &str = "engine-demo-tts";
 
 fn config() -> Config {
@@ -247,4 +252,42 @@ async fn refuses_unloaded_models_and_models_of_another_task() {
     assert_eq!(status, StatusCode::CONFLICT);
     let problem: Value = serde_json::from_slice(&bytes).expect("problem");
     assert_eq!(problem["code"], "model.task_mismatch");
+}
+
+type Shape = fn(&tch::Tensor) -> tch::Tensor;
+
+#[tokio::test]
+async fn silent_or_overlong_model_output_is_an_internal_error() {
+    // Registry rate 16 kHz and a 60 second cap: 960 000 samples pass, one more does not.
+    let cases: [(&str, Shape); 2] = [
+        ("no samples", |ids| ids.slice(1, 0, 0, 1)),
+        ("one sample over the cap", |ids| {
+            ids.slice(1, 0, 1, 1).expand([1, 960_001], false)
+        }),
+    ];
+    for (name, build) in cases {
+        let module = api_traced::traced(&[1, 5], build);
+        let (_scratch, cfg) =
+            api_variant::variant_with_assets(config(), &[(MODEL_ID, &module)], &[]);
+        let app = router(&build_state(cfg).expect("state"));
+        load(&app, MODEL_ID).await;
+        let (status, headers, body) = call(&app, "/tts", "application/json", &speak("hello")).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{name}");
+        let problem: Value = serde_json::from_slice(&body).expect("problem details");
+        assert_eq!(problem["code"], "internal", "{name}");
+        assert!(
+            !headers.contains_key("x-sample-rate"),
+            "{name}: no audio headers on failure"
+        );
+    }
+    // The same harness with a model that stays within the cap is served.
+    let ok = api_traced::traced(&[1, 5], |ids| {
+        ids.slice(1, 0, 1, 1).expand([1, 960_000], false)
+    });
+    let (_scratch, cfg) = api_variant::variant_with_assets(config(), &[(MODEL_ID, &ok)], &[]);
+    let app = router(&build_state(cfg).expect("state"));
+    load(&app, MODEL_ID).await;
+    let (status, headers, _) = call(&app, "/tts", "application/json", &speak("hello")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["x-sample-rate"], "24000");
 }

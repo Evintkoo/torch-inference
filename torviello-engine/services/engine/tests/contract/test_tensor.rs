@@ -12,6 +12,11 @@ use tower::ServiceExt;
 use torviello_engine::api::{build_state, router};
 use torviello_engine::config::{Accelerators, AccessControl, Config};
 
+#[path = "../support/api_traced.rs"]
+mod api_traced;
+#[path = "../support/api_variant.rs"]
+mod api_variant;
+
 const MODEL_ID: &str = "engine-demo-affine";
 
 fn config() -> Config {
@@ -190,4 +195,22 @@ async fn refuses_unloaded_models_and_models_of_another_task() {
     let (status, response) = infer(&app, "application/json", other).await;
     assert_eq!(status, StatusCode::CONFLICT, "{response}");
     assert_eq!(response["code"], "model.task_mismatch");
+}
+
+#[tokio::test]
+async fn an_output_larger_than_the_response_limit_is_an_internal_error() {
+    // One more element than the engine returns: `MAX_ELEMENTS` + 1 copies of the input.
+    let expanding = api_traced::traced(&[1], |input| input.expand([1_048_577], false));
+    let (_scratch, cfg) =
+        api_variant::variant_with_assets(config(), &[(MODEL_ID, &expanding)], &[]);
+    let app = router(&build_state(cfg).expect("state"));
+    load(&app, MODEL_ID).await;
+    let (status, body) = infer(
+        &app,
+        "application/json",
+        request(MODEL_ID, "float32", &json!([1]), &json!([3.0])),
+    )
+    .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "{body}");
+    assert_eq!(body["code"], "internal");
 }

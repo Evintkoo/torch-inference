@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Torviello.
 //! F2: the shipped binary refuses a pool that admits nothing (ENG-022,
 //! PERF-02.01) and logs `pool_config` when it starts.
+#[path = "../support/process.rs"]
+mod process;
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
@@ -55,8 +57,7 @@ fn startup_logs_the_pool_configuration_at_info() {
             break;
         }
     }
-    let _ = child.kill();
-    let _ = child.wait();
+    process::stop(&mut child);
     let _ = fs::remove_dir_all(&dir);
     let record: serde_json::Value =
         serde_json::from_str(&found.expect("pool_config was logged")).expect("json");

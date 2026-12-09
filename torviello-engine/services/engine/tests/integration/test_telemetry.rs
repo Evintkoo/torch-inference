@@ -2,6 +2,8 @@
 //! OTLP export against a real loopback receiver and the real engine process.
 #![cfg(feature = "telemetry")]
 
+#[path = "../support/process.rs"]
+mod process;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
@@ -16,8 +18,7 @@ struct Engine(Child);
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        process::stop(&mut self.0);
     }
 }
 
@@ -149,8 +150,11 @@ fn workspace(name: &str) -> std::path::PathBuf {
     root
 }
 
+/// Poll until the engine answers. The budget is generous (60 s) because an
+/// instrumented coverage build on a loaded host can take over 10 s to start;
+/// a healthy start still returns on the first successful poll.
 async fn wait_alive(port: u16) {
-    for _ in 0..100 {
+    for _ in 0..600 {
         if reqwest::get(format!("http://127.0.0.1:{port}/health/live"))
             .await
             .is_ok()
@@ -295,5 +299,17 @@ async fn telemetry_is_off_by_default_and_a_bad_endpoint_stops_startup() {
         !exited
             .expect("a malformed endpoint must stop startup")
             .success()
+    );
+}
+
+#[tokio::test]
+async fn a_blank_endpoint_means_telemetry_off_not_a_startup_failure() {
+    let root = workspace("blank");
+    let port = free_port();
+    let mut engine = spawn(port, Some("   "), &root);
+    wait_alive(port).await;
+    assert!(
+        engine.0.try_wait().expect("wait").is_none(),
+        "a blank endpoint must not stop the engine"
     );
 }

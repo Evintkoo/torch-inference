@@ -1,4 +1,15 @@
 // Copyright (c) 2026 Torviello.
+#[cfg(feature = "torchscript")]
+#[path = "../support/engine_classify.rs"]
+mod engine_classify;
+#[cfg(feature = "torchscript")]
+#[path = "../support/engine_classify_request.rs"]
+mod engine_classify_request;
+#[path = "../support/engine_config.rs"]
+mod engine_config;
+#[path = "../support/engine_load.rs"]
+mod engine_load;
+
 use torviello_engine::error::AppError;
 use torviello_engine::persistence::{
     AuditBegin, AuditStore, JobRecord, connect, purge_older_than, used_bytes,
@@ -324,6 +335,146 @@ async fn settled_jobs_expire_with_retention_and_active_ones_do_not() {
             .expect("query")
             .is_none()
     );
+    pool.close().await;
+    std::fs::remove_dir_all(root).expect("cleanup");
+}
+
+/// A successful `POST /classify` leaves exactly one audit row for its request,
+/// begun and completed with outcome `success` (the handler used to write two).
+#[cfg(feature = "torchscript")]
+#[tokio::test]
+async fn a_successful_classify_leaves_exactly_one_completed_audit_row() {
+    use http_body_util::BodyExt;
+    use torviello_engine::api::{build_state, router};
+    use tower::ServiceExt;
+
+    let (root, url) = database_url("classify-once");
+    let mut state = build_state(engine_config::config()).expect("state");
+    let store = AuditStore::new(url.clone(), 7);
+    store.initialize().await.expect("initialize");
+    state.audit = Some(store);
+    let app = router(&state);
+    engine_load::load(&app, engine_classify::CLASSIFIER).await;
+
+    let mut image = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(24, 24, image::Rgb([9, 8, 7])))
+        .write_to(&mut image, image::ImageFormat::Png)
+        .expect("png");
+    let body = engine_classify::classify_body(&[image.into_inner()]);
+    let response = app
+        .clone()
+        .oneshot(engine_classify_request::classify_request(body))
+        .await
+        .expect("response");
+    assert_eq!(response.status(), 200);
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    let reply: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+    let request_id = reply["meta"]["request_id"].as_str().expect("request id");
+
+    let pool = connect(&url).await.expect("connect");
+    let rows: Vec<(String, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT action, outcome, model_id, error_code FROM audit_event WHERE request_id = ?1",
+    )
+    .bind(request_id)
+    .fetch_all(&pool)
+    .await
+    .expect("audit rows");
+    assert_eq!(
+        rows,
+        vec![(
+            "inference".to_owned(),
+            "success".to_owned(),
+            engine_classify::CLASSIFIER.to_owned(),
+            None
+        )]
+    );
+    let inference: (i64,) =
+        sqlx::query_as("SELECT COUNT(*) FROM audit_event WHERE action = 'inference'")
+            .fetch_one(&pool)
+            .await
+            .expect("count");
+    assert_eq!(inference.0, 1, "one inference row in the whole store");
+    pool.close().await;
+    std::fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[derive(Clone, Default)]
+struct Sink(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Sink {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("sink").extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// When the outcome cannot be recorded (here: a real `SQLite` trigger refuses
+/// every UPDATE), the action still succeeds, the row stays `pending`, and one
+/// `audit_completion_failed` error is logged with the row id.
+#[tokio::test]
+async fn an_audit_row_that_cannot_be_completed_is_logged_and_stays_pending() {
+    use torviello_engine::api::{build_state, router};
+    use tower::ServiceExt;
+
+    let (root, url) = database_url("finish-fails");
+    let mut state = build_state(engine_config::config()).expect("state");
+    let store = AuditStore::new(url.clone(), 7);
+    store.initialize().await.expect("initialize");
+    state.audit = Some(store);
+    let pool = connect(&url).await.expect("connect");
+    sqlx::query(
+        "CREATE TRIGGER refuse_updates BEFORE UPDATE ON audit_event \
+         BEGIN SELECT RAISE(ABORT, 'updates refused'); END",
+    )
+    .execute(&pool)
+    .await
+    .expect("trigger");
+
+    let sink = Sink::default();
+    let subscriber = tracing_subscriber::fmt()
+        .json()
+        .with_max_level(tracing::Level::INFO)
+        .with_writer({
+            let sink = sink.clone();
+            move || sink.clone()
+        })
+        .finish();
+    let _logging = tracing::subscriber::set_default(subscriber);
+    let response = router(&state)
+        .oneshot(
+            axum::http::Request::builder()
+                .method("POST")
+                .uri("/models/engine-demo-tensor/load")
+                .body(axum::body::Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(response.status(), 202, "the action itself succeeded");
+
+    let (id, outcome): (i64, String) =
+        sqlx::query_as("SELECT id, outcome FROM audit_event WHERE action = 'load'")
+            .fetch_one(&pool)
+            .await
+            .expect("row");
+    assert_eq!(outcome, "pending");
+    let text = String::from_utf8(sink.0.lock().expect("sink").clone()).expect("utf8");
+    let events: Vec<serde_json::Value> = text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|record| record["fields"]["event"] == "audit_completion_failed")
+        .collect();
+    assert_eq!(events.len(), 1, "{text}");
+    assert_eq!(events[0]["level"], "ERROR");
+    assert_eq!(events[0]["fields"]["audit_id"], id);
     pool.close().await;
     std::fs::remove_dir_all(root).expect("cleanup");
 }

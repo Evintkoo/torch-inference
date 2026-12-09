@@ -255,6 +255,75 @@ async fn rejects_unknown_model_and_non_multipart_requests() {
     assert_eq!(response.status(), StatusCode::UNSUPPORTED_MEDIA_TYPE);
 }
 
+/// One form part: `file` gives its filename and content type.
+fn part(name: &str, file: Option<(&str, &str)>, content: &[u8]) -> Vec<u8> {
+    let disposition = file.map_or_else(String::new, |(filename, _)| {
+        format!("; filename=\"{filename}\"")
+    });
+    let kind = file.map_or_else(String::new, |(_, kind)| format!("Content-Type: {kind}\r\n"));
+    let mut bytes = format!(
+        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"{disposition}\r\n{kind}\r\n"
+    )
+    .into_bytes();
+    bytes.extend_from_slice(content);
+    bytes.extend_from_slice(b"\r\n");
+    bytes
+}
+
+fn form(parts: &[Vec<u8>]) -> Vec<u8> {
+    let mut body = parts.concat();
+    body.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+    body
+}
+
+#[tokio::test]
+async fn refuses_oversized_batches_foreign_media_and_empty_parts() {
+    let app = app();
+    load(&app).await;
+    let image = png([9, 9, 9]);
+    let model = part("model_id", None, MODEL_ID.as_bytes());
+
+    // `max_batch_size` is 8: the ninth image is refused, the eighth is not.
+    let mut parts: Vec<Vec<u8>> = (0..8)
+        .map(|_| part("images", Some(("i.png", "image/png")), &image))
+        .collect();
+    parts.push(model.clone());
+    let (status, _, body) = send_multipart(&app, "eight", form(&parts)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"].as_array().expect("data").len(), 8);
+    parts.insert(8, part("images", Some(("i.png", "image/png")), &image));
+    let (status, _, body) = send_multipart(&app, "nine", form(&parts)).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE, "{body}");
+    assert_eq!(body["code"], "payload_too_large");
+
+    let text = form(&[
+        part("images", Some(("i.txt", "text/plain")), &image),
+        model.clone(),
+    ]);
+    let (status, _, body) = send_multipart(&app, "text", text).await;
+    assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE, "{body}");
+    assert_eq!(body["code"], "unsupported_media_type");
+
+    let empty = form(&[part("images", Some(("e.png", "image/png")), b""), model]);
+    let (status, _, body) = send_multipart(&app, "empty", empty).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["code"], "invalid_input");
+}
+
+#[tokio::test]
+async fn unknown_form_fields_are_ignored() {
+    let app = app();
+    load(&app).await;
+    let body = form(&[
+        part("note", None, b"anything at all"),
+        part("images", Some(("i.png", "image/png")), &png([255, 0, 0])),
+        part("model_id", None, MODEL_ID.as_bytes()),
+    ]);
+    let (status, _, response) = send_multipart(&app, "note", body).await;
+    assert_eq!(status, StatusCode::OK, "{response}");
+    assert_eq!(response["data"][0]["predictions"][0]["label"], "red");
+}
+
 #[cfg(feature = "persistence")]
 #[tokio::test]
 async fn successful_inference_is_audited() {

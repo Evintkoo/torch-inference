@@ -75,6 +75,27 @@ impl Preprocessor {
         }
     }
 
+    /// True when this preprocessor writes `spec` in `layout`, so its scratch
+    /// can serve another batch of the same model.
+    #[must_use]
+    pub fn serves(&self, spec: ImageSpec, layout: InputLayout) -> bool {
+        self.spec == spec && self.layout == layout
+    }
+
+    /// Release scratch buffers whose capacity exceeds `max_floats`, so one
+    /// very large upload does not keep its working memory pinned in a
+    /// long-lived thread. Smaller buffers are kept for the next batch.
+    pub fn trim(&mut self, max_floats: usize) {
+        if self.columns.capacity() > max_floats {
+            self.columns = Vec::new();
+        }
+        if self.taps.capacity() > max_floats {
+            self.taps = Vec::new();
+            self.spans = Vec::new();
+            self.span_key = None;
+        }
+    }
+
     /// Append `image`, resized and scaled to `[0, 1]`, in the layout (channel-first
     /// unless asked otherwise), to `out`.
     ///
@@ -312,6 +333,47 @@ fn source_pixels(image: &DynamicImage, channels: u32) -> AppResult<Cow<'_, [u8]>
 pub fn normalize(image: &DynamicImage, spec: ImageSpec) -> AppResult<Vec<f32>> {
     let mut out =
         Vec::with_capacity(spec.channels as usize * spec.height as usize * spec.width as usize);
-    Preprocessor::new(spec).push(image, &mut out)?;
+    with_scratch(spec, InputLayout::Nchw, |preprocessor| {
+        preprocessor.push(image, &mut out)
+    })?;
     Ok(out)
 }
+
+/// Scratch kept by each thread past one batch: 4 Mi floats (16 MiB), enough
+/// for the vertical pass of a 4096-pixel-wide RGB image at 224 rows. A batch
+/// that needed more frees it afterwards (`Preprocessor::trim`).
+const MAX_RETAINED_SCRATCH: usize = 4 * 1024 * 1024;
+
+thread_local! {
+    /// The last preprocessor this thread used. Preparation runs on the
+    /// blocking pool, whose threads outlive requests, so the resize scratch
+    /// (columns, weights) is allocated once per thread and model input rather
+    /// than once per request.
+    static SCRATCH: std::cell::RefCell<Option<Preprocessor>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Run `work` with this thread's preprocessor for `spec` in `layout`,
+/// replacing it when the last batch was for another input.
+///
+/// # Errors
+/// Whatever `work` returns.
+pub fn with_scratch<T>(
+    spec: ImageSpec,
+    layout: InputLayout,
+    work: impl FnOnce(&mut Preprocessor) -> AppResult<T>,
+) -> AppResult<T> {
+    SCRATCH.with_borrow_mut(|slot| {
+        let preprocessor = match slot {
+            Some(preprocessor) if preprocessor.serves(spec, layout) => preprocessor,
+            _ => slot.insert(Preprocessor::with_layout(spec, layout)),
+        };
+        let result = work(preprocessor);
+        preprocessor.trim(MAX_RETAINED_SCRATCH);
+        result
+    })
+}
+
+#[cfg(test)]
+#[path = "preprocess_tests.rs"]
+mod tests;

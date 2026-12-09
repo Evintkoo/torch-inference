@@ -2,7 +2,6 @@
 //! The ORIGINAL classify preprocessing, kept verbatim (ticket 0060, Task 4) as
 //! the reference for differential tests and the frozen allocation baseline.
 //! The engine no longer uses it; do not edit it.
-#![allow(dead_code)]
 
 use image::imageops::FilterType;
 use torviello_engine::AppError;

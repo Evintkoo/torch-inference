@@ -489,3 +489,5 @@ pub fn watch_config() -> AppResult<()> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod url_unit;

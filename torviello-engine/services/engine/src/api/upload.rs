@@ -51,16 +51,20 @@ mod tests {
         .into_bytes();
         body.extend_from_slice(payload);
         body.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
-        let frames: Vec<Result<Bytes, std::convert::Infallible>> = body
-            .chunks(frame)
-            .map(|piece| Ok(Bytes::copy_from_slice(piece)))
-            .collect();
+        let frames: Vec<Bytes> = body.chunks(frame).map(Bytes::copy_from_slice).collect();
+        // Yield between frames, as a socket does: the parser then hands the
+        // part back piece by piece instead of in one buffer.
+        let stream = futures_util::stream::unfold(frames.into_iter(), |mut rest| async move {
+            tokio::task::yield_now().await;
+            rest.next()
+                .map(|piece| (Ok::<_, std::convert::Infallible>(piece), rest))
+        });
         Request::builder()
             .header(
                 "content-type",
                 format!("multipart/form-data; boundary={BOUNDARY}"),
             )
-            .body(Body::from_stream(futures_util::stream::iter(frames)))
+            .body(Body::from_stream(stream))
             .expect("request")
     }
 

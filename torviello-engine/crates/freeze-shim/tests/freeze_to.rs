@@ -78,3 +78,32 @@ fn without_the_native_library_every_call_is_unavailable() {
         Err(ShimError::Unavailable)
     );
 }
+
+/// Every refusal has its own words, and none carries libtorch text or a path.
+#[test]
+fn every_error_says_what_failed_in_its_own_words() {
+    let all = [
+        (ShimError::Unavailable, "freeze shim not built"),
+        (ShimError::InvalidPath, "path not usable"),
+        (ShimError::Load, "source did not load"),
+        (ShimError::Freeze, "freeze failed"),
+        (ShimError::Save, "destination not written"),
+    ];
+    for (error, words) in all {
+        assert_eq!(error.to_string(), words);
+        let as_error: &dyn std::error::Error = &error;
+        assert!(as_error.source().is_none());
+    }
+}
+
+/// A module that loads but cannot be frozen (its forward returns itself,
+/// see `fixtures/make_returns_self.py`) is a freeze error and writes nothing.
+#[cfg(shim_native)]
+#[test]
+fn a_module_that_cannot_be_frozen_is_a_freeze_error_and_writes_nothing() {
+    let dir = scratch("unfreezable");
+    let dst = dir.join("out.pt");
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/returns_self.pt");
+    assert_eq!(freeze_to(&src, &dst, false), Err(ShimError::Freeze));
+    assert!(!dst.exists());
+}

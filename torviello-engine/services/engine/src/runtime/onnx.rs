@@ -134,7 +134,7 @@ impl Runtime for OnnxModel {
         if shape.len() != 2
             || shape[1] != i64::try_from(classes).map_err(|_| AppError::Internal)?
             || logits.len() != rows.checked_mul(classes).ok_or(AppError::Internal)?
-            || !super::output::all_finite(&logits)
+            || !super::output::all_finite(logits)
         {
             return Err(AppError::Internal);
         }
@@ -143,3 +143,7 @@ impl Runtime for OnnxModel {
         Ok(TensorOutput { data, shape })
     }
 }
+
+#[cfg(test)]
+#[path = "onnx_tests.rs"]
+mod tests;

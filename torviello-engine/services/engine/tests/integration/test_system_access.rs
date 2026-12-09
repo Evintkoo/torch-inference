@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Torviello.
 //! `GET /system` against the real engine process with real bearer tokens:
 //! the role boundary (401, 403, 200) and redaction of secrets and host paths.
+#[path = "../support/process.rs"]
+mod process;
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -18,8 +20,7 @@ struct Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        process::stop(&mut self.child);
         let _ = std::fs::remove_dir_all(&self.root);
     }
 }

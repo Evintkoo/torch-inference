@@ -263,6 +263,7 @@ fn states_have_wire_names_and_progress_events() {
 }
 
 mod download;
+mod gaps;
 mod remote;
 
 #[test]
@@ -291,11 +292,10 @@ fn huggingface_urls_are_built_from_validated_parts_only() {
         ("org/model", "main", "a\\b.pt"),
         ("org@evil/model", "main", "model.pt"),
     ] {
-        assert!(
-            matches!(
-                huggingface_url(repository, revision, file),
-                Err(AppError::InvalidSource)
-            ),
+        let rejected = huggingface_url(repository, revision, file).err();
+        assert_eq!(
+            rejected.map(|error| error.code()),
+            Some(AppError::InvalidSource.code()),
             "{repository} {revision} {file}"
         );
     }

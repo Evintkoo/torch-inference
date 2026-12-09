@@ -295,3 +295,7 @@ impl TorchScriptModel {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "torchscript_tests.rs"]
+mod tests;

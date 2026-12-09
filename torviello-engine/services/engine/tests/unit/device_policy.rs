@@ -2,10 +2,28 @@
 //! T-POL-1..4: accelerator fallback policy (ticket 0003, FR1, FR3, PERF-04.04).
 //! `probe_with` builds a real `DeviceSupport` value; nothing is mocked.
 
+#[path = "../support/engine_config.rs"]
+mod engine_config;
+#[path = "../support/ref_model.rs"]
+mod ref_model;
+#[path = "../support/rt_log.rs"]
+mod rt_log;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use torviello_engine::AppError;
+use torviello_engine::api::classify::Prepared;
+use torviello_engine::asset::AssetStore;
+use torviello_engine::asset::variant::ModelVariant;
 use torviello_engine::config::Accelerators;
+use torviello_engine::model::ModelRegistry;
+use torviello_engine::runtime::ModelManager;
+use torviello_engine::runtime::batch::Batcher;
 use torviello_engine::runtime::device::{
     BackendSupport, DeviceSupport, FallbackPolicy, Refusal, decide,
 };
+use torviello_engine::runtime::pool::InferencePool;
 use torviello_engine::runtime::probe::{Backend, ProbeInfo};
 
 fn info(backend: &'static str) -> ProbeInfo {
@@ -210,5 +228,147 @@ fn a_device_that_fails_its_probe_op_is_reported_as_device_exec_failed() {
             requested: "metal",
             reason: "device_exec_failed"
         })
+    );
+}
+
+/// The policy's wire name round-trips through its parser and its serde form.
+#[test]
+fn fallback_policy_names_round_trip() {
+    for (policy, name) in [(FallbackPolicy::Cpu, "cpu"), (FallbackPolicy::Fail, "fail")] {
+        assert_eq!(policy.as_str(), name);
+        assert_eq!(name.parse::<FallbackPolicy>(), Ok(policy));
+        assert_eq!(
+            serde_json::to_string(&policy).expect("json"),
+            format!("\"{name}\"")
+        );
+    }
+    assert!("cuda".parse::<FallbackPolicy>().is_err());
+}
+
+// The tests below run in a process with no tracing subscriber, so `tracing`
+// hands every event to the `log` fallback installed by `rt_log`: that path
+// builds each event's field values a second time, and these tests read them back.
+
+fn manager(config: &torviello_engine::config::Config) -> Result<ModelManager, AppError> {
+    let root = std::env::temp_dir().join(format!("torviello-rt-log-{}", uuid::Uuid::new_v4()));
+    let assets = Arc::new(AssetStore::new(&root, 1024).expect("store"));
+    ModelManager::new(config, assets, Arc::new(ModelRegistry::default()))
+}
+
+#[test]
+fn the_device_decision_and_its_fallback_reach_the_log() {
+    rt_log::install();
+    let mut config = engine_config::config();
+    config.accelerators.vulkan = true;
+    let manager = manager(&config).expect("cpu fallback starts");
+    let compiled = manager.device_decision().compiled.join(",");
+    assert!(
+        rt_log::lines("Device selected")
+            .iter()
+            .any(|line| line.contains(&format!("compiled=\"{compiled}\""))),
+        "{compiled}"
+    );
+    let reason = manager.device_decision().fallback_reason.expect("reason");
+    assert!(
+        rt_log::lines("Requested accelerator unavailable")
+            .iter()
+            .any(|line| line.contains(&format!("reason_code=\"{reason}\"")))
+    );
+}
+
+#[cfg(all(feature = "metal", target_os = "macos"))]
+#[test]
+fn a_selected_accelerator_logs_its_probe_classes() {
+    rt_log::install();
+    let mut config = engine_config::config();
+    config.accelerators.metal = true;
+    let manager = manager(&config).expect("metal starts on this host");
+    let class = manager.device_decision().device_name_class;
+    assert!(
+        rt_log::lines("accelerator executed the probe op")
+            .iter()
+            .any(|line| line.contains(&format!("device_class=\"{class}\"")))
+    );
+}
+
+#[test]
+fn a_shed_a_wait_that_expires_and_a_run_log_their_numbers() {
+    rt_log::install();
+    let pool = InferencePool::with_wait(1, Duration::from_millis(30), 1).expect("pool");
+    let held = pool.admit("rt-shed").expect("admit");
+    assert!(pool.admit("rt-shed").is_err());
+    assert!(
+        rt_log::lines("inference shed")
+            .iter()
+            .any(|line| line.contains("route=\"rt-shed\"") && line.contains("queue_depth=1"))
+    );
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
+    // The log is rate limited per pool, so the wait gets a pool of its own.
+    let waiting = InferencePool::with_wait(1, Duration::from_millis(30), 1).expect("pool");
+    let _busy = waiting.admit("rt-busy").expect("admit");
+    assert!(runtime.block_on(waiting.admit_wait("rt-wait")).is_err());
+    assert!(
+        rt_log::lines("inference wait expired")
+            .iter()
+            .any(|line| line.contains("route=\"rt-wait\"") && line.contains("waited_ms="))
+    );
+    drop(held);
+    let ran = runtime.block_on(pool.run("rt-run", || Ok(5_u8)));
+    assert_eq!(ran.expect("run"), 5);
+    assert!(rt_log::lines("inference finished").iter().any(
+        |line| line.contains("route=\"rt-run\"")
+            && line.contains("wait_us=")
+            && line.contains("run_us=")
+    ));
+}
+
+#[tokio::test]
+async fn a_batch_logs_its_size_and_why_it_ran() {
+    rt_log::install();
+    let state = ref_model::state_with_model(engine_config::config()).await;
+    let pool = Arc::new(InferencePool::new(2).expect("pool"));
+    for (max, reason) in [(1, "full"), (4, "timeout")] {
+        let batcher = Batcher::new(max, Duration::ZERO, 4)
+            .expect("batcher")
+            .with_pool(Arc::clone(&pool));
+        let guard = state.models.acquire(ref_model::MODEL_ID).expect("guard");
+        let prepared = Prepared {
+            data: vec![1.0, 2.0],
+            shape: [1, 1, 1, 2],
+            rows: 1,
+        };
+        let ranked = batcher.submit(guard, prepared, 1).await.expect("submit");
+        assert_eq!(ranked[0].predictions[0].label, "beta");
+        assert!(
+            rt_log::lines("batch formed")
+                .iter()
+                .any(|line| line.contains(&format!("reason=\"{reason}\""))
+                    && line.contains("size=1")),
+            "{reason}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_requested_variant_that_is_served_logs_the_digest_prefix() {
+    rt_log::install();
+    let mut config = engine_config::config();
+    config.model_variant = ModelVariant::Frozen;
+    let state = ref_model::state_with_model(config).await;
+    let digest = state
+        .assets
+        .manifest(ref_model::MODEL_ID)
+        .expect("manifest")
+        .digest;
+    let prefix = &digest["sha256:".len()..][..12];
+    assert!(
+        rt_log::lines("asset variant selected")
+            .iter()
+            .any(|line| line.contains(&format!("digest=\"{prefix}\""))
+                && line.contains("requested=\"frozen\"")),
+        "{prefix}"
     );
 }

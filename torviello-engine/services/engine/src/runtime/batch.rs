@@ -378,3 +378,7 @@ fn forward_rows(
         })
         .collect()
 }
+
+#[cfg(test)]
+#[path = "batch_tests.rs"]
+mod tests;

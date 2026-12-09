@@ -132,9 +132,8 @@ async fn session(
                     return;
                 }
                 missed += 1;
-                if socket.send(Message::Ping(Vec::new().into())).await.is_err() {
-                    return;
-                }
+                // A dead socket ends the session at the next `recv`.
+                let _ = socket.send(Message::Ping(Vec::new().into())).await;
             }
             incoming = socket.recv() => {
                 let Some(Ok(frame)) = incoming else { return };

@@ -3,7 +3,6 @@
 //! timed in per-thread CPU time (so preemption by other processes does not
 //! count) and the longest is kept. A handler that does CPU-bound work inside
 //! `poll` shows up as one long poll; work moved to `spawn_blocking` does not.
-#![allow(dead_code)]
 
 use std::future::Future;
 use std::pin::Pin;

@@ -488,4 +488,9 @@ fn now_rfc3339() -> String {
 }
 
 #[cfg(test)]
+#[path = "runtime/manager_tests.rs"]
+mod manager_tests;
+#[cfg(test)]
+pub(crate) mod test_support;
+#[cfg(test)]
 mod tests;

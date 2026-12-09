@@ -132,6 +132,37 @@ where
 mod tests {
     use super::*;
 
+    #[test]
+    fn contended_acquires_never_exceed_capacity_and_all_release() {
+        let bulkhead = Bulkhead::new(3);
+        let held = AtomicUsize::new(0);
+        let peak = AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    for _ in 0..20_000 {
+                        if let Some(permit) = bulkhead.try_acquire() {
+                            let now = held.fetch_add(1, Ordering::SeqCst) + 1;
+                            peak.fetch_max(now, Ordering::SeqCst);
+                            held.fetch_sub(1, Ordering::SeqCst);
+                            drop(permit);
+                        }
+                    }
+                });
+            }
+        });
+        let peak = peak.load(Ordering::SeqCst);
+        assert!(
+            (1..=3).contains(&peak),
+            "capacity was exceeded: peak {peak}"
+        );
+        assert_eq!(
+            bulkhead.in_flight.load(Ordering::SeqCst),
+            0,
+            "a permit leaked"
+        );
+    }
+
     #[tokio::test]
     async fn bulkhead_enforces_capacity_and_releases_on_drop() {
         let empty = Bulkhead::new(0);

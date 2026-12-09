@@ -31,17 +31,10 @@ pub async fn run(
             .acquisition
             .attach_history(crate::acquisition::History::durable(audit.clone()));
         state.audit = Some(audit.clone());
-        let mut interval =
-            tokio::time::interval(Duration::from_secs(crate::persistence::PURGE_INTERVAL_SECS));
-        interval.tick().await;
-        tokio::spawn(async move {
-            loop {
-                interval.tick().await;
-                if let Err(error) = audit.purge().await {
-                    tracing::warn!(%error, event = "audit_retention_failed", "audit retention purge failed");
-                }
-            }
-        })
+        spawn_purge(
+            audit,
+            Duration::from_secs(crate::persistence::PURGE_INTERVAL_SECS),
+        )
     };
     record_startup(env!("CARGO_PKG_VERSION"));
 
@@ -75,6 +68,25 @@ pub async fn run(
         telemetry.shutdown();
     }
     Ok(())
+}
+
+/// Purge expired audit rows every `period`, first after one period. A failed
+/// purge is logged and retried next period; it never stops the engine.
+#[cfg(feature = "persistence")]
+fn spawn_purge(
+    audit: crate::persistence::AuditStore,
+    period: Duration,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(period);
+        interval.tick().await;
+        loop {
+            interval.tick().await;
+            if let Err(error) = audit.purge().await {
+                tracing::warn!(%error, event = "audit_retention_failed", "audit retention purge failed");
+            }
+        }
+    })
 }
 
 #[cfg(test)]
@@ -150,5 +162,140 @@ mod tests {
         let _ = shutdown_tx.send(());
         handle.await.expect("joined");
         std::fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    #[derive(Clone, Default)]
+    struct Sink(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Sink {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("sink").extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A client that stops halfway through a request cannot hold shutdown
+    /// open: `run` waits the configured grace, logs it, and still returns Ok.
+    #[tokio::test]
+    async fn shutdown_gives_up_on_an_unfinished_request_after_the_grace_period() {
+        use tokio::io::AsyncWriteExt;
+
+        let root = std::env::temp_dir().join(format!("torviello-grace-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).expect("temp");
+        let database_url = format!("sqlite://{}/engine.db", root.display());
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .expect("free port")
+            .local_addr()
+            .expect("addr")
+            .port();
+        let mut settings = config(port, database_url);
+        settings.shutdown_timeout_ms = 300;
+        // Without authentication the request reaches the body reader and waits there.
+        settings.auth_enabled = false;
+
+        let sink = Sink::default();
+        std::io::Write::flush(&mut sink.clone()).expect("a sink flushes");
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::WARN)
+            .with_ansi(false)
+            .with_writer({
+                let sink = sink.clone();
+                move || sink.clone()
+            })
+            .finish();
+        let _logging = tracing::subscriber::set_default(subscriber);
+
+        let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel();
+        let handle = tokio::spawn(async move {
+            run(settings, async {
+                let _ = shutdown_rx.await;
+            })
+            .await
+            .map_err(|error| error.to_string())
+        });
+        let mut stream = loop {
+            match tokio::net::TcpStream::connect(("127.0.0.1", port)).await {
+                Ok(stream) => break stream,
+                Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
+            }
+        };
+        // Headers promise 100 body bytes; three arrive, and the client waits.
+        stream
+            .write_all(b"POST /classify HTTP/1.1\r\nhost: x\r\ncontent-length: 100\r\n\r\nabc")
+            .await
+            .expect("partial request");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+
+        let asked = std::time::Instant::now();
+        let _ = shutdown_tx.send(());
+        let outcome = tokio::time::timeout(Duration::from_secs(20), handle)
+            .await
+            .expect("run must return once the grace period is over")
+            .expect("joined");
+        assert_eq!(outcome, Ok(()));
+        let waited = asked.elapsed();
+        assert!(waited >= Duration::from_millis(300), "{waited:?}");
+        let log = String::from_utf8(sink.0.lock().expect("sink").clone()).expect("utf8");
+        assert!(log.contains("graceful shutdown timed out"), "{log}");
+        drop(stream);
+        std::fs::remove_dir_all(root).expect("cleanup");
+    }
+
+    /// The purge loop runs every period: an unusable store logs
+    /// `audit_retention_failed` on each tick and keeps going; a working
+    /// store purges without a warning.
+    #[cfg(feature = "persistence")]
+    #[test]
+    fn the_purge_loop_logs_a_failed_purge_and_keeps_running() {
+        let ((), events) = crate::runtime::test_support::capture(|| {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime");
+            runtime.block_on(async {
+                // Never initialised: purge has no pool and fails.
+                let broken = crate::persistence::AuditStore::new("sqlite::memory:", 7);
+                let task = spawn_purge(broken, Duration::from_millis(20));
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                assert!(!task.is_finished(), "a failed purge must not stop the loop");
+                task.abort();
+            });
+        });
+        let failures = events
+            .iter()
+            .filter(|event| event["fields"]["event"] == "audit_retention_failed")
+            .count();
+        assert!(failures >= 2, "one warning per tick, got {failures}");
+    }
+
+    #[cfg(feature = "persistence")]
+    #[test]
+    fn the_purge_loop_on_a_working_store_logs_no_failure() {
+        let dir = std::env::temp_dir().join(format!("torviello-purge-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let url = format!("sqlite://{}/audit.db", dir.display());
+        let ((), events) = crate::runtime::test_support::capture(|| {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("runtime");
+            runtime.block_on(async {
+                let store = crate::persistence::AuditStore::new(url, 7);
+                store.initialize().await.expect("initialize");
+                let task = spawn_purge(store, Duration::from_millis(20));
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                task.abort();
+            });
+        });
+        assert!(
+            !events
+                .iter()
+                .any(|event| event["fields"]["event"] == "audit_retention_failed"),
+            "{events:?}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

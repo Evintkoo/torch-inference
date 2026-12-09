@@ -54,11 +54,7 @@ pub async fn info(
     };
     Ok(Json(SystemInfo {
         version: env!("CARGO_PKG_VERSION"),
-        build_profile: if cfg!(debug_assertions) {
-            "debug"
-        } else {
-            "release"
-        },
+        build_profile: build_profile(cfg!(debug_assertions)),
         backend,
         device,
         precision,
@@ -93,4 +89,18 @@ fn limits(state: &AppState) -> BTreeMap<&'static str, u64> {
             u64::from(config.rate_limit_per_minute),
         ),
     ])
+}
+
+/// The build profile name reported by `/system/info`.
+fn build_profile(debug_assertions: bool) -> &'static str {
+    if debug_assertions { "debug" } else { "release" }
+}
+
+#[cfg(test)]
+mod build_profile_tests {
+    #[test]
+    fn names_both_profiles() {
+        assert_eq!(super::build_profile(true), "debug");
+        assert_eq!(super::build_profile(false), "release");
+    }
 }

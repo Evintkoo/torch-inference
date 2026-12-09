@@ -7,7 +7,7 @@ mod reference_output;
 
 use allocation_counter::measure;
 use torviello_engine::api::classify::rank;
-use torviello_engine::runtime::output::softmax_rows_in_place;
+use torviello_engine::runtime::output::{all_finite, softmax_rows_in_place};
 
 /// Deterministic xorshift values in roughly `[-20, 20)`.
 fn noise(seed: u64, count: usize) -> Vec<f32> {
@@ -116,21 +116,48 @@ fn t_out_3_the_output_path_allocates_less_than_the_original() {
     let original_rank = measure(|| {
         std::hint::black_box(reference_output::rank(&probabilities, columns, &labels, 5));
     });
-    eprintln!(
-        "softmax: {} allocations / {} bytes (original {} / {}); rank: {} / {} (original {} / {})",
-        in_place.count_total,
-        in_place.bytes_total,
-        original_softmax.count_total,
-        original_softmax.bytes_total,
-        ranked.count_total,
-        ranked.bytes_total,
-        original_rank.count_total,
-        original_rank.bytes_total
-    );
     assert_eq!(
         in_place.count_total, 0,
         "softmax in place must not allocate"
     );
-    assert!(ranked.count_total < original_rank.count_total);
-    assert!(ranked.bytes_total < original_rank.bytes_total);
+    assert!(
+        in_place.count_total < original_softmax.count_total,
+        "softmax: {} allocations vs original {}",
+        in_place.count_total,
+        original_softmax.count_total
+    );
+    assert!(
+        ranked.count_total < original_rank.count_total,
+        "rank: {} allocations vs original {}",
+        ranked.count_total,
+        original_rank.count_total
+    );
+    assert!(
+        ranked.bytes_total < original_rank.bytes_total,
+        "rank: {} bytes vs original {}",
+        ranked.bytes_total,
+        original_rank.bytes_total
+    );
+}
+
+/// `all_finite` is the branch-free form of `!any(!is_finite)`: a bad value at the
+/// first index, the last, either side of a 256-value block boundary, or none.
+#[test]
+fn all_finite_equals_the_early_exit_form_for_every_bad_position() {
+    let reference = |values: &[f32]| !values.iter().any(|value| !value.is_finite());
+    assert!(all_finite(&[]) && reference(&[]));
+    for length in [1_usize, 2, 255, 256, 257, 300, 512, 513] {
+        let clean = vec![1.5_f32; length];
+        assert!(all_finite(&clean), "clean {length}");
+        let mut positions = vec![0, length - 1];
+        positions.extend([255, 256, 257].into_iter().filter(|at| *at < length));
+        for at in positions {
+            for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+                let mut values = clean.clone();
+                values[at] = bad;
+                assert!(!all_finite(&values), "{bad} at {at} of {length}");
+                assert_eq!(all_finite(&values), reference(&values));
+            }
+        }
+    }
 }

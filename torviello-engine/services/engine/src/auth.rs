@@ -18,7 +18,12 @@ const MAX_JWKS_BYTES: usize = 1_048_576;
 const JWKS_CACHE_TTL: Duration = Duration::from_mins(5);
 const JWKS_UNKNOWN_KID_RETRY: Duration = Duration::from_secs(10);
 const JWKS_TIMEOUT: Duration = Duration::from_secs(5);
-const OIDC_ALGORITHMS: [Algorithm; 3] = [Algorithm::ES256, Algorithm::RS256, Algorithm::PS256];
+/// The token algorithms OIDC verification accepts, with the JWK algorithm each must match.
+const OIDC_ALGORITHMS: [(Algorithm, KeyAlgorithm); 3] = [
+    (Algorithm::ES256, KeyAlgorithm::ES256),
+    (Algorithm::RS256, KeyAlgorithm::RS256),
+    (Algorithm::PS256, KeyAlgorithm::PS256),
+];
 
 #[derive(Debug, Clone)]
 pub struct Principal {
@@ -155,27 +160,29 @@ impl OidcVerifier {
     }
 }
 
-fn validate_oidc_header(header: &jsonwebtoken::Header) -> AppResult<()> {
-    if !OIDC_ALGORITHMS.contains(&header.alg)
-        || header.jku.is_some()
-        || header.jwk.is_some()
-        || header.x5u.is_some()
-        || header.x5c.is_some()
-    {
-        return Err(AppError::Unauthorized);
+/// Refuse a header with an algorithm outside [`OIDC_ALGORITHMS`] or any
+/// embedded or remote key reference; return the JWK algorithm it must match.
+fn validate_oidc_header(header: &jsonwebtoken::Header) -> AppResult<KeyAlgorithm> {
+    let expected = OIDC_ALGORITHMS
+        .iter()
+        .find(|(token, _)| *token == header.alg)
+        .map(|(_, key)| *key);
+    match expected {
+        Some(key)
+            if header.jku.is_none()
+                && header.jwk.is_none()
+                && header.x5u.is_none()
+                && header.x5c.is_none() =>
+        {
+            Ok(key)
+        }
+        _ => Err(AppError::Unauthorized),
     }
-    Ok(())
 }
 
 fn verify_oidc_token(token: &str, jwk: &Jwk, settings: &OidcSettings) -> AppResult<Principal> {
     let header = decode_header(token).map_err(|_| AppError::Unauthorized)?;
-    validate_oidc_header(&header)?;
-    let expected_key_algorithm = match header.alg {
-        Algorithm::ES256 => KeyAlgorithm::ES256,
-        Algorithm::RS256 => KeyAlgorithm::RS256,
-        Algorithm::PS256 => KeyAlgorithm::PS256,
-        _ => return Err(AppError::Unauthorized),
-    };
+    let expected_key_algorithm = validate_oidc_header(&header)?;
     if jwk
         .common
         .key_algorithm
@@ -389,5 +396,7 @@ pub fn authorization_policy() -> &'static str {
     "rbac: inference, operator, admin; access_control checked at the boundary"
 }
 
+#[cfg(test)]
+mod algorithms;
 #[cfg(test)]
 mod tests;

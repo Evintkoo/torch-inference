@@ -11,6 +11,8 @@ mod engine_classify;
 mod fixtures_encode;
 #[path = "../support/fixtures_flat.rs"]
 mod fixtures_flat;
+#[path = "../support/process.rs"]
+mod process;
 
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -47,8 +49,7 @@ struct Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        process::stop(&mut self.child);
         let _ = std::fs::remove_dir_all(&self.root);
     }
 }

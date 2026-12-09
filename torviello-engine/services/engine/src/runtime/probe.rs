@@ -69,7 +69,13 @@ impl ProbeError {
 
 /// Run a one-op tensor on the backend's device and describe the device.
 pub fn probe_exec(backend: Backend) -> Result<ProbeInfo, ProbeError> {
-    if !backend.compiled() {
+    probe_exec_with(backend.compiled(), backend)
+}
+
+/// [`probe_exec`] with the compiled-in answer given, so the refusal for a
+/// backend this binary was built without is testable in any build.
+fn probe_exec_with(compiled: bool, backend: Backend) -> Result<ProbeInfo, ProbeError> {
+    if !compiled {
         return Err(ProbeError::NotCompiled);
     }
     match backend {
@@ -110,31 +116,28 @@ pub fn probe() -> DeviceSupport {
 
 #[cfg(all(feature = "metal", target_os = "macos"))]
 fn metal_exec() -> Result<ProbeInfo, ProbeError> {
-    use tch::{Device, Kind, Tensor};
-
-    if !tch::utils::has_mps() {
-        return Err(ProbeError::DeviceAbsent);
-    }
-    let sum = Tensor::f_ones([2], (Kind::Float, Device::Mps))
-        .and_then(|ones| ones.f_add(&ones))
-        .and_then(|twice| twice.f_sum(Kind::Float))
-        .and_then(|total| total.f_to_device(Device::Cpu))
-        .and_then(|total| f64::try_from(&total))
-        .map_err(|_| ProbeError::ExecutionFailed)?;
-    if (sum - 4.0).abs() > f64::EPSILON {
-        return Err(ProbeError::ExecutionFailed);
-    }
-    Ok(ProbeInfo {
-        backend: "metal",
-        device_name_class: if cfg!(target_arch = "aarch64") {
-            "apple_silicon"
-        } else {
-            "mac_gpu"
+    device_exec(
+        tch::utils::has_mps(),
+        tch::Device::Mps,
+        sum_on_device,
+        ProbeInfo {
+            backend: "metal",
+            device_name_class: mac_name_class(cfg!(target_arch = "aarch64")),
+            memory_total_mib: macos_memory_mib(),
+            driver_class: "libtorch_mps",
+            precision: "fp32",
         },
-        memory_total_mib: macos_memory_mib(),
-        driver_class: "libtorch_mps",
-        precision: "fp32",
-    })
+    )
+}
+
+/// Class bucket for a Mac GPU: Apple silicon, or any other Mac GPU.
+#[cfg(all(feature = "metal", target_os = "macos"))]
+fn mac_name_class(apple_silicon: bool) -> &'static str {
+    if apple_silicon {
+        "apple_silicon"
+    } else {
+        "mac_gpu"
+    }
 }
 
 #[cfg(not(all(feature = "metal", target_os = "macos")))]
@@ -156,30 +159,129 @@ fn macos_memory_mib() -> Option<u64> {
 
 #[cfg(feature = "vulkan")]
 fn vulkan_exec() -> Result<ProbeInfo, ProbeError> {
-    use tch::{Device, Kind, Tensor};
+    device_exec(
+        tch::utils::has_vulkan(),
+        tch::Device::Vulkan,
+        sum_on_host,
+        ProbeInfo {
+            backend: "vulkan",
+            device_name_class: "vulkan_gpu",
+            memory_total_mib: None,
+            driver_class: "libtorch_vulkan",
+            precision: "fp32",
+        },
+    )
+}
 
-    if !tch::utils::has_vulkan() {
+/// The one-op proof shared by every backend: refuse an absent device, then
+/// require `run(device)` (two ones added and summed on it) to give exactly 4.
+#[cfg(any(all(feature = "metal", target_os = "macos"), feature = "vulkan"))]
+fn device_exec(
+    available: bool,
+    device: tch::Device,
+    run: impl FnOnce(tch::Device) -> Result<f64, tch::TchError>,
+    info: ProbeInfo,
+) -> Result<ProbeInfo, ProbeError> {
+    if !available {
         return Err(ProbeError::DeviceAbsent);
     }
-    let sum = Tensor::f_ones([2], (Kind::Float, Device::Vulkan))
+    let sum = run(device).map_err(|_| ProbeError::ExecutionFailed)?;
+    if (sum - 4.0).abs() > f64::EPSILON {
+        return Err(ProbeError::ExecutionFailed);
+    }
+    Ok(info)
+}
+
+/// `ones(2) + ones(2)`, summed on `device`, read back on the CPU (Metal).
+#[cfg(all(feature = "metal", target_os = "macos"))]
+fn sum_on_device(device: tch::Device) -> Result<f64, tch::TchError> {
+    use tch::{Device, Kind, Tensor};
+    Tensor::f_ones([2], (Kind::Float, device))
+        .and_then(|ones| ones.f_add(&ones))
+        .and_then(|twice| twice.f_sum(Kind::Float))
+        .and_then(|total| total.f_to_device(Device::Cpu))
+        .and_then(|total| f64::try_from(&total))
+}
+
+/// `ones(2) + ones(2)` on `device`, moved to the CPU and summed there (Vulkan
+/// has no sum kernel in libtorch 2.15).
+#[cfg(feature = "vulkan")]
+fn sum_on_host(device: tch::Device) -> Result<f64, tch::TchError> {
+    use tch::{Device, Kind, Tensor};
+    Tensor::f_ones([2], (Kind::Float, device))
         .and_then(|ones| ones.f_add(&ones))
         .and_then(|twice| twice.f_to_device(Device::Cpu))
         .and_then(|twice| twice.f_sum(Kind::Float))
         .and_then(|total| f64::try_from(&total))
-        .map_err(|_| ProbeError::ExecutionFailed)?;
-    if (sum - 4.0).abs() > f64::EPSILON {
-        return Err(ProbeError::ExecutionFailed);
-    }
-    Ok(ProbeInfo {
-        backend: "vulkan",
-        device_name_class: "vulkan_gpu",
-        memory_total_mib: None,
-        driver_class: "libtorch_vulkan",
-        precision: "fp32",
-    })
 }
 
 #[cfg(not(feature = "vulkan"))]
 fn vulkan_exec() -> Result<ProbeInfo, ProbeError> {
     Err(ProbeError::NotCompiled)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_backend_not_compiled_in_is_refused_before_any_device_call() {
+        for backend in [Backend::Metal, Backend::Vulkan] {
+            assert_eq!(
+                probe_exec_with(false, backend),
+                Err(ProbeError::NotCompiled)
+            );
+        }
+    }
+
+    #[cfg(any(all(feature = "metal", target_os = "macos"), feature = "vulkan"))]
+    fn info() -> ProbeInfo {
+        ProbeInfo {
+            backend: "test",
+            device_name_class: "test_gpu",
+            memory_total_mib: None,
+            driver_class: "test",
+            precision: "fp32",
+        }
+    }
+
+    #[cfg(any(all(feature = "metal", target_os = "macos"), feature = "vulkan"))]
+    #[test]
+    fn the_one_op_proof_needs_a_present_device_a_run_and_the_exact_sum() {
+        let cpu = tch::Device::Cpu;
+        // A run that would succeed: only the absence check can refuse here.
+        assert_eq!(
+            device_exec(false, cpu, |_| Ok(4.0), info()),
+            Err(ProbeError::DeviceAbsent)
+        );
+        let failed = |_| Err(tch::TchError::Kind("no kernel".to_owned()));
+        assert_eq!(
+            device_exec(true, cpu, failed, info()),
+            Err(ProbeError::ExecutionFailed)
+        );
+        assert_eq!(
+            device_exec(true, cpu, |_| Ok(3.0), info()),
+            Err(ProbeError::ExecutionFailed)
+        );
+        assert_eq!(device_exec(true, cpu, |_| Ok(4.0), info()), Ok(info()));
+        // The device given is the one handed to the run.
+        assert_eq!(
+            device_exec(true, cpu, |d| Ok(if d == cpu { 4.0 } else { 0.0 }), info()),
+            Ok(info())
+        );
+    }
+
+    #[cfg(all(feature = "metal", target_os = "macos"))]
+    #[test]
+    fn the_metal_proof_sums_to_four_and_names_the_gpu_class() {
+        assert_eq!(sum_on_device(tch::Device::Cpu).ok(), Some(4.0));
+        assert_eq!(mac_name_class(true), "apple_silicon");
+        assert_eq!(mac_name_class(false), "mac_gpu");
+    }
+
+    #[cfg(feature = "vulkan")]
+    #[test]
+    fn the_vulkan_proof_sums_to_four_on_the_host() {
+        assert_eq!(sum_on_host(tch::Device::Cpu).ok(), Some(4.0));
+    }
 }

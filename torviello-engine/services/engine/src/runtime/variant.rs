@@ -41,3 +41,43 @@ pub(super) fn verify(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::verify;
+    use crate::error::AppError;
+    use crate::runtime::test_support::capture;
+
+    const DIGEST: &str = "sha256:0123456789abcdef0123456789abcdef";
+
+    #[test]
+    fn a_matching_variant_logs_its_digest_prefix_once() {
+        let (result, events) = capture(|| verify("m", "frozen", "frozen", DIGEST, DIGEST));
+        assert!(result.is_ok());
+        assert_eq!(events.len(), 1, "exactly one event, got {events:?}");
+        let event = &events[0];
+        assert_eq!(event["fields"]["event"], "asset_variant_selected");
+        assert_eq!(event["fields"]["digest"], "0123456789ab");
+        assert_eq!(event["fields"]["requested"], "frozen");
+    }
+
+    #[test]
+    fn a_short_digest_is_logged_whole() {
+        let (_, events) = capture(|| verify("m", "frozen", "frozen", "sha256:abc", "sha256:abc"));
+        assert_eq!(events[0]["fields"]["digest"], "abc");
+    }
+
+    #[test]
+    fn a_mismatch_of_a_requested_variant_is_logged_and_refused() {
+        let (result, events) = capture(|| verify("m", "frozen", "frozen", DIGEST, "sha256:other"));
+        assert!(matches!(result, Err(AppError::DigestMismatch)));
+        assert_eq!(events[0]["fields"]["event"], "asset_digest_mismatch");
+    }
+
+    #[test]
+    fn plain_logs_nothing_even_on_a_mismatch() {
+        let (result, events) = capture(|| verify("m", "plain", "plain", DIGEST, "sha256:other"));
+        assert!(matches!(result, Err(AppError::DigestMismatch)));
+        assert!(events.is_empty());
+    }
+}

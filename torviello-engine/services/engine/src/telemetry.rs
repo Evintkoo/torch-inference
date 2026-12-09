@@ -182,6 +182,92 @@ impl Telemetry {
 mod tests {
     use super::*;
     use opentelemetry::trace::TraceContextExt;
+    use std::io::{BufRead, Read, Write};
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn the_traceparent_carrier_exposes_exactly_its_keys() {
+        let carrier = Headers(HashMap::from([("traceparent", "00-x".to_owned())]));
+        assert_eq!(carrier.keys(), ["traceparent"]);
+        assert_eq!(carrier.get("traceparent"), Some("00-x"));
+        assert_eq!(carrier.get("tracestate"), None);
+    }
+
+    /// Loopback OTLP collector that keeps every request body it receives.
+    fn collector() -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("listener");
+        let base = format!("http://{}", listener.local_addr().expect("addr"));
+        let bodies = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&bodies);
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { return };
+                let mut reader = std::io::BufReader::new(stream.try_clone().expect("clone"));
+                let mut head = String::new();
+                let mut length = 0_usize;
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).expect("header line");
+                    if line.trim().is_empty() {
+                        break;
+                    }
+                    if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                        length = value.trim().parse().expect("length");
+                    }
+                    head.push_str(&line);
+                }
+                let mut body = vec![0_u8; length];
+                reader.read_exact(&mut body).expect("body");
+                kept.lock()
+                    .expect("bodies")
+                    .push(format!("{head}\r\n{}", String::from_utf8_lossy(&body)));
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}",
+                );
+            }
+        });
+        (base, bodies)
+    }
+
+    #[test]
+    fn a_server_error_is_exported_as_an_error_span_and_a_success_is_not() {
+        let (base, bodies) = collector();
+        let telemetry = build(&base).expect("telemetry");
+        let record = |status: u16, route: &'static str| RequestRecord {
+            method: "GET",
+            route,
+            status,
+            correlation_id: "corr-1",
+            traceparent: None,
+            started: SystemTime::now(),
+            elapsed: Duration::from_millis(5),
+        };
+        telemetry.record(&record(503, "/boom"));
+        telemetry.record(&record(200, "/fine"));
+        telemetry.shutdown();
+        let spans = bodies
+            .lock()
+            .expect("bodies")
+            .iter()
+            .find(|body| body.starts_with("POST /v1/traces"))
+            .cloned()
+            .expect("a trace export reached the collector");
+        let compact: String = spans.split_whitespace().collect();
+        assert!(
+            compact.contains("\"message\":\"503\",\"code\":2"),
+            "{spans}"
+        );
+        assert!(
+            compact.contains("GET/boom") && compact.contains("GET/fine"),
+            "{spans}"
+        );
+        assert_eq!(
+            compact.matches("\"code\":2").count(),
+            1,
+            "only the 503 is an error: {spans}"
+        );
+    }
 
     #[test]
     fn endpoints_must_be_plain_http_or_https_urls() {

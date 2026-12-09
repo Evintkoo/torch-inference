@@ -235,11 +235,14 @@ mod tests {
             parse(r#"{"v":1,"type":"close"}"#, Kind::Detect),
             Ok(Client::Close)
         );
-        let Ok(Client::Media { data, options, .. }) = parse(&audio(""), Kind::Audio) else {
-            panic!("media");
-        };
-        assert_eq!(data, vec![0, 1, 2]);
-        assert_eq!(options, Options::default());
+        assert_eq!(
+            parse(&audio(""), Kind::Audio),
+            Ok(Client::Media {
+                id: None,
+                data: vec![0, 1, 2],
+                options: Options::default()
+            })
+        );
     }
 
     #[test]
@@ -250,19 +253,18 @@ mod tests {
                 Kind::Detect,
             )
         };
-        let Ok(Client::Media { options, .. }) =
-            image(r#","top_k":3,"confidence_threshold":0.5,"iou_threshold":1,"max_detections":9"#)
-        else {
-            panic!("options");
-        };
         assert_eq!(
-            options,
-            Options {
-                top_k: Some(3),
-                confidence: Some(0.5),
-                iou: Some(1.0),
-                max_detections: Some(9)
-            }
+            image(r#","top_k":3,"confidence_threshold":0.5,"iou_threshold":1,"max_detections":9"#),
+            Ok(Client::Media {
+                id: None,
+                data: vec![0, 1, 2],
+                options: Options {
+                    top_k: Some(3),
+                    confidence: Some(0.5),
+                    iou: Some(1.0),
+                    max_detections: Some(9)
+                }
+            })
         );
         for bad in [
             r#","top_k":0"#,

@@ -192,14 +192,10 @@ fn t_aud_4_the_audio_paths_allocate_less() {
     let original_decoded = measure(|| {
         std::hint::black_box(reference_audio::parse_wav(&file).expect("wav"));
     });
-    eprintln!(
-        "to_pcm16 {} vs {}, resample(equal) {} vs {}, parse_wav {} vs {} allocations",
-        encoded.count_total,
-        original_encoded.count_total,
-        identity.count_total,
-        original_identity.count_total,
+    assert!(
+        decoded.count_total <= original_decoded.count_total,
+        "parse_wav {} allocations vs original {}",
         decoded.count_total,
         original_decoded.count_total
     );
-    assert!(decoded.count_total <= original_decoded.count_total);
 }

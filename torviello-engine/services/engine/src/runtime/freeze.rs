@@ -138,3 +138,7 @@ fn freeze(source: &Path, target: &Path) -> bool {
 fn freeze(_source: &Path, _target: &Path) -> bool {
     false
 }
+
+#[cfg(test)]
+#[path = "freeze_tests.rs"]
+mod tests;

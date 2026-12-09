@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Torviello.
 //! Verifies that the packaged service emits one JSON startup record.
 
+#[path = "../support/process.rs"]
+mod process;
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
@@ -41,8 +43,7 @@ fn startup_emits_structured_json_with_correlation_id() {
         }
     }
 
-    let _ = child.kill();
-    let _ = child.wait();
+    process::stop(&mut child);
     let _ = fs::remove_dir_all(&models);
 
     let record: serde_json::Value =

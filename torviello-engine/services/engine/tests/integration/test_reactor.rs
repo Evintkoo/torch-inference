@@ -2,10 +2,22 @@
 #![cfg(feature = "torchscript")]
 //! AC-ENG-28 / ENG-022: inference never runs on a reactor thread, health
 //! answers while a long inference is running (T-REACT-*, T-PROBE-1; H1, F1).
-#[path = "../support/engine.rs"]
-mod engine;
-#[path = "../support/fixtures.rs"]
-mod fixtures;
+#[path = "../support/engine_classify.rs"]
+mod engine_classify;
+#[path = "../support/engine_classify_request.rs"]
+mod engine_classify_request;
+#[path = "../support/engine_config.rs"]
+mod engine_config;
+#[path = "../support/engine_get.rs"]
+mod engine_get;
+#[path = "../support/engine_load.rs"]
+mod engine_load;
+#[path = "../support/engine_multipart.rs"]
+mod engine_multipart;
+#[path = "../support/fixtures_encode.rs"]
+mod fixtures_encode;
+#[path = "../support/fixtures_flat.rs"]
+mod fixtures_flat;
 #[path = "../support/poll_timer.rs"]
 mod poll_timer;
 
@@ -53,7 +65,7 @@ async fn slow_then_probe(
     let probe = {
         let (app, clock) = (app.clone(), Arc::clone(&clock));
         tokio::spawn(async move {
-            let code = status(&app, engine::get("/health/live")).await;
+            let code = status(&app, engine_get::get("/health/live")).await;
             assert_eq!(code, StatusCode::OK);
             clock.fetch_add(1, Ordering::SeqCst) + 1
         })
@@ -64,14 +76,13 @@ async fn slow_then_probe(
 /// H1 for one route: load `model`, send `request`, and require that health
 /// finished first and that no poll of either request future ran over `T_POLL`.
 async fn assert_off_reactor(route: &str, model: &str, request: Request<Body>) {
-    let state = torviello_engine::api::build_state(engine::config()).expect("state");
+    let state = torviello_engine::api::build_state(engine_config::config()).expect("state");
     let app = torviello_engine::api::router(&state)
         .layer(axum::middleware::from_fn(poll_timer::time_polls));
-    engine::load(&app, model).await;
+    engine_load::load(&app, model).await;
     poll_timer::reset();
     let (slow, probe) = slow_then_probe(app, &state.pool, request).await;
     let longest = poll_timer::max_poll();
-    eprintln!("{route}: longest poll {longest:?}");
     assert!(
         probe < slow && longest <= poll_timer::T_POLL,
         "H1 violated on {route}: health finished {probe} and {route} {slow} (health must be first); longest poll {longest:?} vs T_POLL {:?}: inference ran on the reactor",
@@ -89,7 +100,7 @@ async fn t_react_0_the_detector_flags_a_handler_that_blocks_its_poll() {
     let _turn = TURN.lock().await;
     let app = axum::Router::new()
         .route(
-            "/block",
+            "/health/live",
             axum::routing::get(|| async {
                 // The CPU-bound stand-in: spin for longer than T_POLL on the reactor.
                 let until = cpu_time::ThreadTime::now();
@@ -101,7 +112,10 @@ async fn t_react_0_the_detector_flags_a_handler_that_blocks_its_poll() {
         )
         .layer(axum::middleware::from_fn(poll_timer::time_polls));
     poll_timer::reset();
-    assert_eq!(status(&app, engine::get("/block")).await, StatusCode::OK);
+    assert_eq!(
+        status(&app, engine_get::get("/health/live")).await,
+        StatusCode::OK
+    );
     assert!(
         poll_timer::max_poll() > poll_timer::T_POLL,
         "a handler that burns {:?} inside one poll must be flagged, saw {:?}",
@@ -113,11 +127,11 @@ async fn t_react_0_the_detector_flags_a_handler_that_blocks_its_poll() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn t_react_1_health_answers_before_a_long_classify_completes() {
     let _turn = TURN.lock().await;
-    let body = engine::classify_body(&[fixtures::flat_png(BIG_SIDE, BIG_SIDE)]);
+    let body = engine_classify::classify_body(&[fixtures_flat::flat_png(BIG_SIDE, BIG_SIDE)]);
     assert_off_reactor(
         "classify",
-        engine::CLASSIFIER,
-        engine::classify_request(body),
+        engine_classify::CLASSIFIER,
+        engine_classify_request::classify_request(body),
     )
     .await;
 }
@@ -125,14 +139,14 @@ async fn t_react_1_health_answers_before_a_long_classify_completes() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn t_react_2_health_answers_before_a_long_detect_completes() {
     let _turn = TURN.lock().await;
-    let body = engine::multipart(
+    let body = engine_multipart::multipart(
         "image",
         "image/png",
-        &fixtures::flat_png(BIG_SIDE, BIG_SIDE),
-        &[("model_id", engine::DETECTOR)],
+        &fixtures_flat::flat_png(BIG_SIDE, BIG_SIDE),
+        &[("model_id", engine_multipart::DETECTOR)],
     );
-    let request = engine::post("/detect", &engine::multipart_type(), &body);
-    assert_off_reactor("detect", engine::DETECTOR, request).await;
+    let request = engine_multipart::post("/detect", &engine_multipart::multipart_type(), &body);
+    assert_off_reactor("detect", engine_multipart::DETECTOR, request).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
@@ -141,14 +155,14 @@ async fn t_react_3_health_answers_before_a_long_transcription_completes() {
     // Two minutes at 1 kHz: a 240 KB upload (its multipart scan stays well
     // under T_POLL even in a debug build) that is resampled to 1.92 million
     // samples at 16 kHz and run through the model, real CPU work.
-    let body = engine::multipart(
+    let body = engine_multipart::multipart(
         "file",
         "audio/wav",
-        &engine::wav(1_000, 120),
-        &[("model_id", engine::RECOGNIZER)],
+        &engine_multipart::wav(1_000, 120),
+        &[("model_id", engine_multipart::RECOGNIZER)],
     );
-    let request = engine::post("/stt", &engine::multipart_type(), &body);
-    assert_off_reactor("stt", engine::RECOGNIZER, request).await;
+    let request = engine_multipart::post("/stt", &engine_multipart::multipart_type(), &body);
+    assert_off_reactor("stt", engine_multipart::RECOGNIZER, request).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
@@ -158,10 +172,10 @@ async fn t_react_4_health_answers_before_a_long_tensor_inference_completes() {
     let data = vec!["0.5"; 512 * 512].join(",");
     let body = format!(
         r#"{{"model_id":"{}","input":{{"dtype":"float32","shape":[512,512],"data":[{data}]}}}}"#,
-        engine::AFFINE
+        engine_multipart::AFFINE
     );
-    let request = engine::post("/infer", "application/json", body.as_bytes());
-    assert_off_reactor("infer", engine::AFFINE, request).await;
+    let request = engine_multipart::post("/infer", "application/json", body.as_bytes());
+    assert_off_reactor("infer", engine_multipart::AFFINE, request).await;
 }
 
 /// T-SHED-1 (H2, FR2): with every permit held, each inference route answers
@@ -169,68 +183,70 @@ async fn t_react_4_health_answers_before_a_long_tensor_inference_completes() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn t_shed_1_every_inference_route_sheds_with_429_when_the_pool_is_full() {
     let _turn = TURN.lock().await;
-    let mut config = engine::config();
+    let mut config = engine_config::config();
     config.inference_permits = 1;
     config.max_loaded_models = 5;
     let state = torviello_engine::api::build_state(config).expect("state");
     let app = torviello_engine::api::router(&state);
     for model in [
-        engine::CLASSIFIER,
-        engine::DETECTOR,
-        engine::RECOGNIZER,
-        engine::AFFINE,
+        engine_classify::CLASSIFIER,
+        engine_multipart::DETECTOR,
+        engine_multipart::RECOGNIZER,
+        engine_multipart::AFFINE,
         "engine-demo-tts",
     ] {
-        engine::load(&app, model).await;
+        engine_load::load(&app, model).await;
     }
     let held = state.pool.admit("test-hold").expect("the only permit");
-    let png = fixtures::flat_png(8, 8);
+    let png = fixtures_flat::flat_png(8, 8);
     let requests = [
         (
             "/classify",
-            engine::classify_request(engine::classify_body(std::slice::from_ref(&png))),
+            engine_classify_request::classify_request(engine_classify::classify_body(
+                std::slice::from_ref(&png),
+            )),
         ),
         (
             "/detect",
-            engine::post(
+            engine_multipart::post(
                 "/detect",
-                &engine::multipart_type(),
-                &engine::multipart(
+                &engine_multipart::multipart_type(),
+                &engine_multipart::multipart(
                     "image",
                     "image/png",
                     &png,
-                    &[("model_id", engine::DETECTOR)],
+                    &[("model_id", engine_multipart::DETECTOR)],
                 ),
             ),
         ),
         (
             "/stt",
-            engine::post(
+            engine_multipart::post(
                 "/stt",
-                &engine::multipart_type(),
-                &engine::multipart(
+                &engine_multipart::multipart_type(),
+                &engine_multipart::multipart(
                     "file",
                     "audio/wav",
-                    &engine::wav(16_000, 1),
-                    &[("model_id", engine::RECOGNIZER)],
+                    &engine_multipart::wav(16_000, 1),
+                    &[("model_id", engine_multipart::RECOGNIZER)],
                 ),
             ),
         ),
         (
             "/infer",
-            engine::post(
+            engine_multipart::post(
                 "/infer",
                 "application/json",
                 format!(
                     r#"{{"model_id":"{}","input":{{"dtype":"float32","shape":[1],"data":[1.0]}}}}"#,
-                    engine::AFFINE
+                    engine_multipart::AFFINE
                 )
                 .as_bytes(),
             ),
         ),
         (
             "/tts",
-            engine::post(
+            engine_multipart::post(
                 "/tts",
                 "application/json",
                 br#"{"text":"hi","model_id":"engine-demo-tts"}"#,
@@ -256,7 +272,9 @@ async fn t_shed_1_every_inference_route_sheds_with_429_when_the_pool_is_full() {
     drop(held);
     let response = app
         .clone()
-        .oneshot(engine::classify_request(engine::classify_body(&[png])))
+        .oneshot(engine_classify_request::classify_request(
+            engine_classify::classify_body(&[png]),
+        ))
         .await
         .expect("response");
     assert_eq!(

@@ -108,3 +108,7 @@ impl History {
         None
     }
 }
+
+#[cfg(all(test, feature = "persistence"))]
+#[path = "history_unit.rs"]
+mod unit;
