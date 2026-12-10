@@ -37,10 +37,18 @@ class Engine:
     extra_grid = (Config(2, 2, adaptive=True),)
 
     def __init__(
-        self, binary: Path | None = None, auth: bool = False, variant: str | None = None
+        self,
+        binary: Path | None = None,
+        auth: bool = False,
+        variant: str | None = None,
+        extra_env: dict[str, str] | None = None,
     ) -> None:
-        """`variant` is a lever arm (`levers.REQUIRED_ENV`): the same engine row plus one flag."""
+        """`variant` is a lever arm (`levers.REQUIRED_ENV`): the same engine row plus one flag.
+
+        `extra_env` is applied last (the concurrency lane pins its queue limits this way).
+        """
         self.variant = variant
+        self.extra_env = extra_env or {}
         self.binary = binary or levers.arm_binary(variant)
         self.auth = auth
         self.sheds_when_full = (
@@ -86,6 +94,7 @@ class Engine:
         }
         env |= levers.arm_env(self.variant, config)
         env["TORCH_AUTH_JWT_SECRET"] = BENCH_SECRET  # noqa: S105
+        env |= self.extra_env
         if not self.auth:
             # The engine cannot disable auth. Its documented open-instance setting makes every
             # route public, so no token is verified per request (rivals have no auth either).

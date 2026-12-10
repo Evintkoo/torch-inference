@@ -22,6 +22,7 @@ from benchlib import (
     container,
     faults,
     hostgate,
+    lane,
     levers,
     report,
     runtimes,
@@ -335,6 +336,7 @@ def main(argv: list[str] | None = None) -> None:
             run.set_defaults(workloads=LEVER_WORKLOADS)
             run.add_argument("--max-wait-hours", type=float, default=24.0, dest="max_wait_hours")
             run.add_argument("--arms", nargs="+", choices=list(LEVERS), default=default_arms())
+    lane.add_parser(sub)
     args = parser.parse_args(argv)
     args.fn(args)
 

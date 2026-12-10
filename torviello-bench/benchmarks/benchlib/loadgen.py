@@ -20,6 +20,11 @@ class GeneratorSaturated(RuntimeError):
     """The load generator, not the server, may be the bottleneck."""
 
 
+def generator_threads_for(clients: int) -> int:
+    """Lane scaling of the generator's threads: 1 up to 2 clients, 2 at 8, 4 from 32 (FR-5)."""
+    return 1 if clients <= 2 else 2 if clients < 32 else 4
+
+
 @dataclass(frozen=True)
 class LoadSpec:
     url: str
