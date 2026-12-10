@@ -4,8 +4,6 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use serde::Serialize;
-
 use crate::asset::variant::ModelVariant;
 use crate::asset::{AssetStore, digest_file};
 use crate::config::Config;
@@ -32,101 +30,19 @@ mod reference;
 mod state;
 #[cfg(feature = "torchscript")]
 mod torchscript;
+mod types;
 mod variant;
 
 pub use state::LoadState;
+pub use types::{
+    ImageSpec, ModelSlot, ONNX_FORMAT, REFERENCE_FORMAT, Runtime, TASK_CLASSIFICATION,
+    TASK_DETECTION, TASK_SYNTHESIS, TASK_TENSOR, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT,
+    TensorInput, TensorOutput,
+};
 
-/// Reference adapter format. It is a small linear classifier, not `TorchScript`.
-pub const REFERENCE_FORMAT: &str = "torviello-tensor-v1";
-/// `TorchScript` format executed through libtorch on CPU.
-pub const TORCHSCRIPT_FORMAT: &str = "torchscript";
-/// ONNX Runtime format (feature `onnx`), classification only.
-pub const ONNX_FORMAT: &str = "onnx";
-/// Task names the adapters serve.
-pub const TASK_CLASSIFICATION: &str = "classification";
-pub const TASK_DETECTION: &str = "detection";
-pub const TASK_TRANSCRIPTION: &str = "stt";
-pub const TASK_TENSOR: &str = "tensor";
-pub const TASK_SYNTHESIS: &str = "tts";
 const MAX_INPUT_DIM: usize = 4_096;
 const MAX_CLASSES: usize = 1_024;
 const DRAIN_POLL_MS: u64 = 10;
-
-#[derive(Debug, Clone, Serialize)]
-pub struct ModelSlot {
-    pub model_id: String,
-    pub state: LoadState,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub backend: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub device: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub precision: Option<String>,
-    pub references: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub loaded_at: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error_code: Option<&'static str>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ImageSpec {
-    pub channels: u32,
-    pub height: u32,
-    pub width: u32,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct TensorInput<'a> {
-    pub data: &'a [f32],
-    pub shape: &'a [i64],
-}
-
-#[derive(Debug, Clone)]
-pub struct TensorOutput {
-    pub data: Vec<f32>,
-    pub shape: Vec<i64>,
-}
-
-pub trait Runtime: Send + Sync {
-    fn backend(&self) -> &'static str {
-        "cpu"
-    }
-
-    fn device(&self) -> &'static str {
-        "cpu"
-    }
-
-    fn format(&self) -> &'static str;
-
-    /// Task the loaded model serves; routes refuse models of another task.
-    fn task(&self) -> &'static str {
-        "classification"
-    }
-
-    fn labels(&self) -> &[String];
-
-    fn image_spec(&self) -> Option<ImageSpec> {
-        None
-    }
-
-    /// Sample rate in Hz for audio models.
-    fn sample_rate(&self) -> Option<u32> {
-        None
-    }
-
-    /// Language an audio model transcribes.
-    fn language(&self) -> Option<&str> {
-        None
-    }
-
-    fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput>;
-
-    /// Memory order the classifier's image input must be written in.
-    fn input_layout(&self) -> InputLayout {
-        InputLayout::Nchw
-    }
-}
 
 struct SlotInner {
     state: LoadState,

@@ -11,19 +11,13 @@ use crate::runtime::layout::InputLayout;
 
 mod access;
 mod envvars;
+mod perf;
 mod schema;
 
 pub use access::{Accelerators, AccessControl, AuthMode};
-use envvars::{default_allowlist, default_permits, env_allowlist, env_bool, env_parse};
+use envvars::{default_allowlist, env_allowlist, env_bool, env_parse};
+use perf::FilePerf;
 use schema::validate_against_schema;
-
-/// Hard ceilings for the inference pool settings.
-const MAX_INFERENCE_PERMITS: usize = 1_024;
-const MAX_QUEUE_WAIT_MS: u64 = 10_000;
-const MAX_INTRA_THREADS: usize = 1_024;
-const MAX_BATCH_ROWS: usize = 64;
-const MAX_BATCH_WAIT_US: u64 = 50_000;
-const MAX_BATCH_QUEUE: usize = 4_096;
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -161,6 +155,7 @@ impl Config {
 
     #[allow(clippy::too_many_lines)]
     fn assemble(file: FileConfig) -> AppResult<Self> {
+        let file_perf = FilePerf::from(&file);
         let host = env::var("TORCH_HOST")
             .ok()
             .or(file.host)
@@ -200,30 +195,7 @@ impl Config {
         let max_queue_depth = env_parse("INFERENCE_MAX_QUEUE_DEPTH")?
             .or(file.max_queue_depth)
             .unwrap_or(32);
-        let inference_permits = env_parse("TORCH_INFERENCE_PERMITS")?
-            .or(file.inference_permits)
-            .unwrap_or_else(default_permits);
-        let inference_queue_wait_ms = env_parse("TORCH_INFERENCE_QUEUE_WAIT_MS")?
-            .or(file.inference_queue_wait_ms)
-            .unwrap_or(0);
-        let inference_prepare_slots = env_parse("TORCH_PREPARE_SLOTS")?
-            .or(file.inference_prepare_slots)
-            .unwrap_or(0);
-        let inference_batch_max = env_parse("TORCH_BATCH_MAX")?
-            .or(file.inference_batch_max)
-            .unwrap_or(1);
-        let inference_batch_wait_us = env_parse("TORCH_BATCH_WAIT_US")?
-            .or(file.inference_batch_wait_us)
-            .unwrap_or(0);
-        let inference_batch_queue = env_parse("TORCH_BATCH_QUEUE")?
-            .or(file.inference_batch_queue)
-            .unwrap_or_else(|| inference_batch_max.saturating_mul(inference_permits));
-        let inference_intra_threads = env_parse("TORCH_INTRA_THREADS")?
-            .or(file.inference_intra_threads)
-            .unwrap_or(0);
-        let inference_adaptive_threads = env_bool("TORCH_ADAPTIVE_THREADS")?
-            .or(file.inference_adaptive_threads)
-            .unwrap_or(false);
+        let perf = perf::load(&file_perf)?;
         let freeze_at_load = env_bool("TORCH_FREEZE_AT_LOAD")?
             .or(file.freeze_at_load)
             .unwrap_or(false);
@@ -311,14 +283,14 @@ impl Config {
             timeout_ms,
             retention_max_age_days,
             max_queue_depth,
-            inference_permits,
-            inference_queue_wait_ms,
-            inference_prepare_slots,
-            inference_batch_max,
-            inference_batch_wait_us,
-            inference_batch_queue,
-            inference_intra_threads,
-            inference_adaptive_threads,
+            inference_permits: perf.permits,
+            inference_queue_wait_ms: perf.queue_wait_ms,
+            inference_prepare_slots: perf.prepare_slots,
+            inference_batch_max: perf.batch_max,
+            inference_batch_wait_us: perf.batch_wait_us,
+            inference_batch_queue: perf.batch_queue,
+            inference_intra_threads: perf.intra_threads,
+            inference_adaptive_threads: perf.adaptive_threads,
             freeze_at_load,
             model_variant,
             inference_input_layout,
@@ -369,15 +341,7 @@ impl Config {
             || self.max_body_bytes == 0
             || self.max_batch_size == 0
             || self.max_queue_depth == 0
-            || !(1..=MAX_INFERENCE_PERMITS).contains(&self.inference_permits)
-            || self.inference_queue_wait_ms > MAX_QUEUE_WAIT_MS
-            || self.inference_prepare_slots > self.inference_permits.saturating_mul(4)
-            || !(1..=MAX_BATCH_ROWS).contains(&self.inference_batch_max)
-            || self.inference_batch_wait_us > MAX_BATCH_WAIT_US
-            || !(1..=MAX_BATCH_QUEUE).contains(&self.inference_batch_queue)
-            || (self.inference_batch_max > 1 && self.inference_prepare_slots == 0)
-            || self.inference_intra_threads > MAX_INTRA_THREADS
-            || (self.inference_adaptive_threads && self.inference_intra_threads == 0)
+            || !self.perf().is_valid()
             || (self.freeze_at_load && !cfg!(feature = "freeze-shim"))
             || self.timeout_ms == 0
             || self.retention_max_age_days == 0
