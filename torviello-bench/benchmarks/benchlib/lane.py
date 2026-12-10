@@ -172,6 +172,16 @@ def zero_check(cell: RunCell, shed_delta: int) -> list[str]:
     return found
 
 
+def require_zero(cells: Mapping[tuple[str, int], RunCell]) -> None:
+    """FR-4/H3 (F2): any failed, shed or 429 engine request stops the lane in phase `check_shed`.
+
+    A rival's errors are not checked here: they set `rival_failed` in the verdict (FR-2).
+    """
+    for (name, clients), found in cells.items():
+        if name == "engine" and (violations := zero_check(found, found.shed)):
+            raise LaneStopped(f"engine c={clients}: {'; '.join(violations)}", "check_shed")
+
+
 def parse_shed_total(text: str) -> int:
     """Sum of `inference_shed_total` over its route labels in Prometheus text."""
     pattern = re.compile(r"^inference_shed_total(?:\{[^}]*\})?\s+([0-9.]+)", re.MULTILINE)
@@ -363,10 +373,7 @@ def lane_workload(
         done = run_round(lambda r=run: collect_round(arms, tuned, workload, r, seconds, golden))
         for key, cell in done.items():
             runs.setdefault(key, []).append(cell)
-            for violation in zero_check(cell, cell.shed):
-                LOG.info(
-                    lane_line("lane_fail", phase="check_shed", reason=violation.split(":")[0][:60])
-                )
+        require_zero(done)
     cls = workload_class(workload.id)
     return {
         clients: lane_verdict(

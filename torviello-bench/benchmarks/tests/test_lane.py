@@ -274,3 +274,19 @@ def test_t_lane_12_a_battery_host_is_refused_before_any_measurement() -> None:
     logged.clear()
     assert lane.run_preflight(limits, {**quiet, "power": parse_power(AC)}, logged.append) == 0
     assert logged == []
+
+
+def test_t_lane_02_a_failed_or_shed_engine_request_stops_the_lane_in_phase_check_shed() -> None:
+    clean = {("engine", 32): cell(1000.0), ("fastapi-torch", 32): cell(900.0)}
+    lane.require_zero(clean)  # does not raise
+    # F2: a shed delta on the engine stops the lane, exit 1, phase check_shed
+    shed = {**clean, ("engine", 128): cell(1000.0, shed=3)}
+    with pytest.raises(lane.LaneStopped, match="shed") as stopped:
+        lane.require_zero(shed)
+    assert (stopped.value.phase, stopped.value.exit_code) == ("check_shed", 1)
+    failed = {**clean, ("engine", 8): cell(1000.0, errors=1)}
+    with pytest.raises(lane.LaneStopped, match="failed") as stopped:
+        lane.require_zero(failed)
+    assert (stopped.value.phase, stopped.value.exit_code) == ("check_shed", 1)
+    # a rival's errors are flagged by `rival_failed`, they do not stop the lane (FR-2)
+    lane.require_zero({**clean, ("fastapi-torch", 128): cell(100.0, errors=9)})
