@@ -8,30 +8,25 @@ the orchestration (`cmd_lane`), which needs a quiet host and live contenders.
 from __future__ import annotations
 
 import argparse
-import http.client
 import json
 import logging
 import math
 import re
-import sys
-import tempfile
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
-from pathlib import Path
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from benchlib import hostgate
-from benchlib.contenders.base import Config, Handle
 from benchlib.frozen import T_CELL_MAX
-from benchlib.loadgen import GeneratorSaturated, LoadSpec, generator_threads_for, run_load
-from benchlib.stats import latin_square, median
+from benchlib.loadgen import GeneratorSaturated, generator_threads_for
+from benchlib.stats import median
 
 __all__ = [
     "generator_threads_for"
 ]  # re-exported: the lane's generator scaling table lives in loadgen
 
 if TYPE_CHECKING:
-    from benchlib.workloads import Workload
+    pass
 
 LOG = logging.getLogger(__name__)
 
@@ -109,6 +104,8 @@ class CellVerdict:
     fastest_rival: str
     rival_failed: bool
     latency: str = "p99"
+    meets_bar: bool = False  # the bar held; `won` additionally needs 7 runs (no verdict from fewer)
+    informational: bool = False
 
 
 def workload_class(workload_id: str) -> str:
@@ -125,12 +122,19 @@ def lane_verdict(
     rivals: Mapping[str, Sequence[RunCell]],
     *,
     p95: bool = False,
+    informational: bool = False,
 ) -> CellVerdict:
-    """FR-2: median and every run against the class bar; the rival is fixed by its median."""
+    """FR-2: median and every run against the class bar; the rival is fixed by its median.
+
+    `informational` (a baseline of fewer than 7 runs) reports the numbers but never `won`.
+    """
     if cls not in CLASS_BARS:
         raise ValueError(f"unknown class {cls!r}")
-    if not rivals or any(len(s) != LANE_RUNS for s in (engine, *rivals.values())):
+    sizes = {len(s) for s in (engine, *rivals.values())}
+    if not informational and (not rivals or sizes != {LANE_RUNS}):
         raise ValueError(f"every series needs exactly {LANE_RUNS} runs and a rival")
+    if not rivals or len(sizes) != 1 or min(sizes) < 1:
+        raise ValueError("every series needs the same number of runs and a rival")
     bar = CLASS_BARS[cls]
     fastest = max(rivals, key=lambda name: median([r.ok_rps for r in rivals[name]]))
     rival = rivals[fastest]
@@ -141,7 +145,7 @@ def lane_verdict(
     p99_ratio = median([tail(e) for e in engine]) / median([tail(r) for r in rival])
     spread = _spread([e.rps for e in engine])
     clean = all(not e.errors and not e.shed and not e.http_429 for e in engine)
-    won = (
+    meets_bar = (
         clean
         and spread <= T_LANE_SPREAD  # FR-3: an unstable cell counts as not won
         and median(ratios) >= bar.ratio_median
@@ -154,10 +158,12 @@ def lane_verdict(
         min(ratios),
         p99_ratio,
         spread,
-        won,
+        meets_bar and not informational,
         fastest,
         any(r.errors for s in rivals.values() for r in s),
         "p95" if p95 else "p99",
+        meets_bar,
+        informational,
     )
 
 
@@ -190,10 +196,11 @@ def parse_shed_total(text: str) -> int:
 
 
 # Fields a log line may carry: numbers, booleans and a few short identifiers; never content.
-TEXT_FIELDS = frozenset({"event", "reason", "phase", "workload", "contender", "latency"})
+TEXT_FIELDS = frozenset({"event", "reason", "phase", "workload", "contender", "latency", "class"})
 LOG_FIELDS = TEXT_FIELDS | {
     "concurrency", "run", "attempt", "rps", "p50_ms", "p95_ms", "p99_ms", "ok", "errors", "shed",
     "http_429", "in_band", "rps_ratio", "p99_ratio", "won", "ratio_median", "ratio_min",
+    "clients", "ratio_rps", "ratio_p99", "p99_ratio_median", "spread", "samples", "load1",
 }  # fmt: skip
 MAX_LINE_BYTES = 512
 
@@ -286,168 +293,30 @@ def run_preflight(
     return 0
 
 
-# ---- orchestration (needs live contenders; not unit-tested) -------------------------------
-
-
-def shed_total(handle: Handle) -> int:
-    connection = http.client.HTTPConnection("127.0.0.1", handle.port, timeout=5)
-    try:
-        connection.request("GET", "/metrics")
-        return parse_shed_total(connection.getresponse().read().decode("utf-8", "replace"))
-    finally:
-        connection.close()
-
-
-def measure_one(
-    contender: Any, handle: Handle, workload: Workload, clients: int, seconds: int
-) -> RunCell:
-    """One cell for one contender; the engine also reports its shed delta."""
-    # imported here: the harness's torch-side modules are absent from the enforcer test env
-    from benchlib.measure import ContenderFailed, path_for
-    from benchlib.workloads import request_for
-
-    request = request_for(workload, 0)
-    spec = LoadSpec(
-        handle.base_url + path_for(contender, request.route),
-        request.body,
-        request.content_type,
-        clients,
-        warmup_s=2,
-        measure_s=seconds,
-        headers=dict(handle.headers),
-        generator_threads=generator_threads_for(clients),
-    )
-    is_engine = contender.id.startswith("engine")
-    before = shed_total(handle) if is_engine else 0
-    result = run_load(spec)
-    if handle.process.poll() is not None:
-        raise ContenderFailed(f"{handle.name} exited during {workload.id} c={clients}")
-    shed = shed_total(handle) - before if is_engine else 0
-    return RunCell(
-        result.rps, result.p50_ms, result.p95_ms, result.p99_ms, result.ok, result.errors, shed
-    )
-
-
-def collect_round(
-    arms: Mapping[str, Any],
-    tuned: Mapping[str, Config],
-    workload: Workload,
-    run: int,
-    seconds: Mapping[int, int],
-    golden: Any,
-) -> dict[tuple[str, int], RunCell]:
-    """One paired run: every arm in Latin-square order, a fresh process each, five concurrencies."""
-    from benchlib.measure import parity_gate
-
-    cells: dict[tuple[str, int], RunCell] = {}
-    for name in latin_square(sorted(arms), run):
-        with tempfile.TemporaryDirectory() as directory:
-            handle = arms[name].start(Path(directory), tuned[name], [workload.model_id])
-            try:
-                gate = parity_gate(arms[name], handle, workload, golden)
-                if gate.verdict != "pass":
-                    raise LaneStopped(f"{name} {workload.id} refused: {gate.reason}", "parity")
-                for clients in LANE_CONCURRENCIES:
-                    cells[name, clients] = measure_one(
-                        arms[name], handle, workload, clients, seconds[clients]
-                    )
-            finally:
-                arms[name].stop(handle)
-    return cells
-
-
-def lane_workload(
-    arms: Mapping[str, Any], tuned: Mapping[str, Config], workload: Workload, golden: Any
-) -> dict[int, CellVerdict]:
-    """Burn-in (sets the cell lengths), then 7 paired runs, then a verdict per concurrency."""
-    burn = run_round(
-        lambda: collect_round(
-            arms, tuned, workload, 0, dict.fromkeys(LANE_CONCURRENCIES, MIN_CELL_S), golden
-        )
-    )
-    seconds, p95 = {}, {}
-    for clients in LANE_CONCURRENCIES:
-        rivals = [c.rps for (name, k), c in burn.items() if k == clients and name != "engine"]
-        seconds[clients], p95[clients] = cell_seconds(rivals)
-    runs: dict[tuple[str, int], list[RunCell]] = {}
-    for run in range(1, LANE_RUNS + 1):
-        done = run_round(lambda r=run: collect_round(arms, tuned, workload, r, seconds, golden))
-        for key, cell in done.items():
-            runs.setdefault(key, []).append(cell)
-        require_zero(done)
-    cls = workload_class(workload.id)
-    return {
-        clients: lane_verdict(
-            cls,
-            runs["engine", clients],
-            {n: runs[n, clients] for n in arms if n != "engine"},
-            p95=p95[clients],
-        )
-        for clients in LANE_CONCURRENCIES
-    }
-
-
-def crosscheck_workload(engine: Any, tuned: Config, workload: Workload, golden: Any) -> None:
-    """H11a: oha and the independent generator agree within T_XCHECK on ResNet-18 (median of 7)."""
-    from benchlib.crosscheck import agree, independent_rps
-    from benchlib.measure import parity_gate, path_for
-    from benchlib.workloads import request_for
-
-    request = request_for(workload, 0)
-    with tempfile.TemporaryDirectory() as directory:
-        handle = engine.start(Path(directory), tuned, [workload.model_id])
-        try:
-            if parity_gate(engine, handle, workload, golden).verdict != "pass":
-                raise LaneStopped("engine refused by the parity gate", "parity")
-            url = handle.base_url + path_for(engine, request.route)
-            for clients in CROSSCHECK_CONCURRENCIES:
-                spec = LoadSpec(url, request.body, request.content_type, clients, 2, MIN_CELL_S)
-                spec = replace(spec, generator_threads=generator_threads_for(clients))
-                oha = [run_load(spec).rps for _ in range(LANE_RUNS)]
-                other = [
-                    independent_rps(url, request.body, request.content_type, clients, MIN_CELL_S)
-                    for _ in range(LANE_RUNS)
-                ]
-                if not agree(median(oha), median(other), log=LOG.error):
-                    raise LaneStopped(f"generators disagree at c={clients}", "crosscheck")
-        finally:
-            engine.stop(handle)
+def runs_arg(text: str) -> int:
+    """`--runs`: 1 to 7; fewer than 7 is an informational baseline with no verdict (Task 4)."""
+    if not text.isdigit() or not 1 <= int(text) <= LANE_RUNS:
+        raise argparse.ArgumentTypeError(f"--runs takes 1 to {LANE_RUNS}")
+    return int(text)
 
 
 def cmd_lane(args: argparse.Namespace) -> None:
-    from benchlib import compete, tuning
-    from benchlib.contenders.engine import Engine
+    from benchlib import lane_live  # imported here: it needs the torch-side harness modules
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
-    limits = hostgate.HostLimits.from_env()
-    code = run_preflight(limits)
-    if args.preflight or code:
-        sys.exit(code)
-    out = compete.report_dir(args.report)
-    tuned = tuning.load(out / "tuned.json")
-    arms = {"engine": Engine(extra_env=LANE_ENGINE_ENV)} | {
-        rival: compete.FACTORIES[rival]() for rival in compete.RIVALS
-    }
-    results: dict[str, Any] = {}
-    try:
-        if args.crosscheck:
-            (resnet,) = compete.select_workloads(["w2-classify-resnet18"])
-            crosscheck_workload(arms["engine"], tuned["engine"][resnet.id], resnet, compete.golden)
-            return
-        for workload in compete.select_workloads(args.workloads):
-            by_id = {name: tuned[name][workload.id] for name in arms}
-            verdicts = lane_workload(arms, by_id, workload, compete.golden)
-            results[workload.id] = {str(k): v.__dict__ for k, v in verdicts.items()}
-    except LaneStopped as stopped:
-        LOG.error(lane_line("lane_fail", phase=stopped.phase))
-        sys.exit(stopped.exit_code)
-    (out / "lane_results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
-    compete.emit(f"wrote {out / 'lane_results.json'}")
+    lane_live.cmd_lane(args)
 
 
 def add_parser(sub: Any) -> None:
     lane = sub.add_parser("lane", help="1/2/8/32/128-client lane with class verdicts")
     lane.add_argument("--preflight", action="store_true", help="check the host and stop")
-    lane.add_argument("--crosscheck", action="store_true", help="oha vs independent generator")
-    lane.add_argument("--workloads", nargs="+", help="workload ids (default: all)")
+    lane.add_argument("--workloads", nargs="+", help="ids, prefixes (w7) or w7,w8 (default: all)")
+    lane.add_argument("--runs", type=runs_arg, default=LANE_RUNS, help="7 = verdict; fewer = info")
+    lane.add_argument("--frozen-from", nargs="+", default=[], help="report dirs with frozen.json")
+    live = lane.add_mutually_exclusive_group()
+    live.add_argument("--crosscheck", action="store_true", help="oha vs independent generator")
+    live.add_argument("--control", choices=("same", "slowed"), help="engine vs engine (T-LANE-10)")
+    live.add_argument(
+        "--slowed", choices=("gross", "graded"), help="must read as a loss (T-LANE-06)"
+    )
+    live.add_argument("--calibrate-graded", action="store_true", help="freeze the 1.15x arm")
     lane.set_defaults(fn=cmd_lane)

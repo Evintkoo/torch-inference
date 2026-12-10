@@ -290,3 +290,48 @@ def test_t_lane_02_a_failed_or_shed_engine_request_stops_the_lane_in_phase_check
     assert (stopped.value.phase, stopped.value.exit_code) == ("check_shed", 1)
     # a rival's errors are flagged by `rival_failed`, they do not stop the lane (FR-2)
     lane.require_zero({**clean, ("fastapi-torch", 128): cell(100.0, errors=9)})
+
+
+def test_t_lane_01_fewer_than_seven_runs_are_informational_and_never_won() -> None:
+    engine, rival = series([1000.0] * 3), {"fastapi-torch": series([800.0] * 3)}
+    with pytest.raises(ValueError, match="7"):
+        lane.lane_verdict("compute", engine, rival)
+    info = lane.lane_verdict("compute", engine, rival, informational=True)
+    assert info.informational and info.meets_bar and info.won is False  # no verdict from 3 runs
+    assert info.ratio_median == pytest.approx(1.25)
+    full = verdict("compute", COMPUTE_WON, 10.0)
+    assert full.won and full.meets_bar and not full.informational
+    with pytest.raises(ValueError, match="same number"):
+        lane.lane_verdict("compute", engine, {"r": series([800.0] * 2)}, informational=True)
+
+
+def test_t_lane_04_the_plan_event_fields_are_allowed_and_still_closed() -> None:
+    line = lane.lane_line(
+        "lane_aa", workload="w2-classify-resnet18", clients=8, ratio_rps=1.0, ratio_p99=0.99,
+        in_band=True,
+    )  # fmt: skip
+    assert json.loads(line)["clients"] == 8
+    verdict_line = lane.lane_line(
+        "lane_verdict", **{"class": "compute"}, workload="w2", clients=2, ratio_median=1.1,
+        ratio_min=1.05, p99_ratio_median=0.9, spread=0.02, won=True,
+    )  # fmt: skip
+    assert json.loads(verdict_line)["class"] == "compute"
+    with pytest.raises(ValueError, match="field"):
+        lane.lane_line("lane_cell", path="x")
+
+
+def test_t_lane_12_the_cli_takes_runs_up_to_seven_and_the_live_modes() -> None:
+    parser = argparse.ArgumentParser()
+    lane.add_parser(parser.add_subparsers())
+    assert parser.parse_args(["lane"]).runs == lane.LANE_RUNS
+    assert parser.parse_args(["lane", "--runs", "3"]).runs == 3
+    for bad in ("0", "8", "x"):
+        with pytest.raises(SystemExit):
+            parser.parse_args(["lane", "--runs", bad])
+    args = parser.parse_args(["lane", "--frozen-from", "a", "b", "--workloads", "w7,w8"])
+    assert (args.frozen_from, args.workloads) == (["a", "b"], ["w7,w8"])
+    assert parser.parse_args(["lane", "--control", "same"]).control == "same"
+    assert parser.parse_args(["lane", "--slowed", "gross"]).slowed == "gross"
+    assert parser.parse_args(["lane", "--calibrate-graded"]).calibrate_graded is True
+    with pytest.raises(SystemExit):  # one live mode at a time
+        parser.parse_args(["lane", "--crosscheck", "--control", "same"])
