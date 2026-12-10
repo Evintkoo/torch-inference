@@ -16,12 +16,13 @@ import re
 import sys
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from benchlib import hostgate
 from benchlib.contenders.base import Config, Handle
+from benchlib.frozen import T_CELL_MAX
 from benchlib.loadgen import GeneratorSaturated, LoadSpec, generator_threads_for, run_load
 from benchlib.stats import latin_square, median
 
@@ -39,10 +40,10 @@ LANE_RUNS = T_LANE_RUNS = 7
 T_LANE_SPREAD = 0.10
 T_SAMPLES = 1000
 T_AA_LO, T_AA_HI = 0.97, 1.03
-T_CELL_MAX = 120
 MIN_CELL_S = 12
 MAX_VOIDS = 6
 EXIT_FAILED, EXIT_REFUSED = 1, 2
+CROSSCHECK_CONCURRENCIES = (1, 2, 8, 32)  # ResNet-18 only: about 100 rps, within Python threads
 
 # Literal, never derived from results (FR-2): w1..w6 are the demo models plus ResNet-18.
 CELL_CLASS: Mapping[str, str] = {
@@ -386,6 +387,33 @@ def lane_workload(
     }
 
 
+def crosscheck_workload(engine: Any, tuned: Config, workload: Workload, golden: Any) -> None:
+    """H11a: oha and the independent generator agree within T_XCHECK on ResNet-18 (median of 7)."""
+    from benchlib.crosscheck import agree, independent_rps
+    from benchlib.measure import parity_gate, path_for
+    from benchlib.workloads import request_for
+
+    request = request_for(workload, 0)
+    with tempfile.TemporaryDirectory() as directory:
+        handle = engine.start(Path(directory), tuned, [workload.model_id])
+        try:
+            if parity_gate(engine, handle, workload, golden).verdict != "pass":
+                raise LaneStopped("engine refused by the parity gate", "parity")
+            url = handle.base_url + path_for(engine, request.route)
+            for clients in CROSSCHECK_CONCURRENCIES:
+                spec = LoadSpec(url, request.body, request.content_type, clients, 2, MIN_CELL_S)
+                spec = replace(spec, generator_threads=generator_threads_for(clients))
+                oha = [run_load(spec).rps for _ in range(LANE_RUNS)]
+                other = [
+                    independent_rps(url, request.body, request.content_type, clients, MIN_CELL_S)
+                    for _ in range(LANE_RUNS)
+                ]
+                if not agree(median(oha), median(other), log=LOG.error):
+                    raise LaneStopped(f"generators disagree at c={clients}", "crosscheck")
+        finally:
+            engine.stop(handle)
+
+
 def cmd_lane(args: argparse.Namespace) -> None:
     from benchlib import compete, tuning
     from benchlib.contenders.engine import Engine
@@ -401,6 +429,10 @@ def cmd_lane(args: argparse.Namespace) -> None:
     }
     results: dict[str, Any] = {}
     try:
+        if args.crosscheck:
+            (resnet,) = compete.select_workloads(["w2-classify-resnet18"])
+            crosscheck_workload(arms["engine"], tuned["engine"][resnet.id], resnet, compete.golden)
+            return
         for workload in compete.select_workloads(args.workloads):
             by_id = {name: tuned[name][workload.id] for name in arms}
             verdicts = lane_workload(arms, by_id, workload, compete.golden)
@@ -415,5 +447,6 @@ def cmd_lane(args: argparse.Namespace) -> None:
 def add_parser(sub: Any) -> None:
     lane = sub.add_parser("lane", help="1/2/8/32/128-client lane with class verdicts")
     lane.add_argument("--preflight", action="store_true", help="check the host and stop")
+    lane.add_argument("--crosscheck", action="store_true", help="oha vs independent generator")
     lane.add_argument("--workloads", nargs="+", help="workload ids (default: all)")
     lane.set_defaults(fn=cmd_lane)
