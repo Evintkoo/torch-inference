@@ -418,6 +418,7 @@ def cmd_lane(args: argparse.Namespace) -> None:
     from benchlib import compete, tuning
     from benchlib.contenders.engine import Engine
 
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     limits = hostgate.HostLimits.from_env()
     code = run_preflight(limits)
     if args.preflight or code:
