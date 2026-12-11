@@ -26,6 +26,7 @@ def test_t_lane_07_frozen_json_is_written_once_and_hash_checked(tmp_path) -> Non
     [
         ({"cell_seconds": {"w1/c1": 121}}, "120 s"),
         ({"cell_seconds": {"w7/c1": 601}}, "600 s"),
+        ({"cell_seconds": {"w7/c1": 59}}, "60 s"),  # FR-11: a real-model cell lasts at least 60 s
         ({"T_RAW_LAT": 0.96, "S": 0.0}, "0.95"),
         ({"T_RAW_LAT": 0.9}, "S"),  # not min(0.95, max(0.85, 1 - 0.75 S)) of the recorded S
         ({"T_LIMIT": []}, "T_LIMIT"),

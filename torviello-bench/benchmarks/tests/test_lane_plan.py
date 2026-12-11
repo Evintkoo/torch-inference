@@ -28,6 +28,11 @@ def test_durations_come_from_the_slowest_named_arm_and_are_capped_per_kind() -> 
     assert plan == {1: (13, False), 8: (120, True)}  # 1000 / 80 = 12.5; 200 s needed: capped, p95
     real = lane_plan.durations_for(burn, (8,), ["a", "b"], "w7-detect-real")
     assert real == {8: (200, False)}  # the real-model ceiling is 600 s
+    fast = lane_plan.durations_for(burn, (1,), ["engine"], "w7-detect-real")
+    assert fast == {1: (60, False)}  # FR-11: a real-model cell lasts at least 60 s
+    assert lane_plan.durations_for(burn, (1,), ["engine"], "w2-classify-resnet18") == {
+        1: (12, False)
+    }
 
 
 def full_plan(seconds: int = 20, p95: tuple[int, ...] = ()) -> dict[int, tuple[int, bool]]:

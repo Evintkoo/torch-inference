@@ -18,6 +18,7 @@ from benchlib.lane import (
     LANE_CONCURRENCIES,
     LANE_RUNS,
     MAX_VOIDS,
+    MIN_CELL_S,
     AaResult,
     CellVerdict,
     LaneStopped,
@@ -61,9 +62,10 @@ def durations_for(
     """Seconds per cell from the slowest of `names` in a burn-in round; the cap is per kind."""
     real = workload_id.split("-")[0] in frozen.REAL_WORKLOADS
     cap = frozen.T_CELL_MAX_REAL if real else frozen.T_CELL_MAX
+    floor = frozen.MIN_CELL_REAL_S if real else MIN_CELL_S
     return {
         clients: cell_seconds(
-            [c.rps for (name, k), c in burn.items() if k == clients and name in names], cap
+            [c.rps for (name, k), c in burn.items() if k == clients and name in names], cap, floor
         )
         for clients in concurrencies
     }

@@ -13,6 +13,7 @@ T_CELL_MAX = 120
 
 # FR-13 / X8: frozen values and the ceilings the plan wrote before the first run.
 T_CELL_MAX_REAL, T_RAW_LAT_CEILING = 600, 0.95
+MIN_CELL_REAL_S = 60  # FR-11: a real-model cell lasts at least this long
 REAL_WORKLOADS = ("w7", "w8", "w9")
 
 
@@ -24,6 +25,8 @@ def _check_frozen_values(values: Mapping[str, Any]) -> None:
         if seconds > (T_CELL_MAX_REAL if real else T_CELL_MAX):
             ceiling = T_CELL_MAX_REAL if real else T_CELL_MAX
             raise ValueError(f"{cell_key}: {seconds} s is above its {ceiling} s ceiling")
+        if real and seconds < MIN_CELL_REAL_S:
+            raise ValueError(f"{cell_key}: {seconds} s is below its {MIN_CELL_REAL_S} s floor")
     if (raw := values.get("T_RAW_LAT")) is not None:
         if raw > T_RAW_LAT_CEILING:
             raise ValueError(f"T_RAW_LAT {raw} is above its {T_RAW_LAT_CEILING} ceiling")

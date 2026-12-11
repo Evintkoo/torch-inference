@@ -106,6 +106,7 @@ class CellVerdict:
     latency: str = "p99"
     meets_bar: bool = False  # the bar held; `won` additionally needs 7 runs (no verdict from fewer)
     informational: bool = False
+    shed: int = 0  # engine `inference_shed_total` deltas and HTTP 429s over the runs (FR-4)
 
 
 def workload_class(workload_id: str) -> str:
@@ -164,6 +165,7 @@ def lane_verdict(
         "p95" if p95 else "p99",
         meets_bar,
         informational,
+        sum(e.shed + e.http_429 for e in engine),
     )
 
 
@@ -244,15 +246,18 @@ def aa_gate(
     return result
 
 
-def cell_seconds(rival_rps: Sequence[float], cap: int = T_CELL_MAX) -> tuple[int, bool]:
-    """Seconds for a cell: at least 12 and enough for T_SAMPLES of the slowest contender.
+def cell_seconds(
+    rival_rps: Sequence[float], cap: int = T_CELL_MAX, floor: int = MIN_CELL_S
+) -> tuple[int, bool]:
+    """Seconds for a cell: at least `floor` (12; 60 for real models) and enough for
+    T_SAMPLES of the slowest contender.
 
     The bool is True when the cap forces p95 (the report labels the cell).
     """
     slowest = min(rival_rps)
     if slowest <= 0:
         return cap, True
-    need = max(MIN_CELL_S, math.ceil(T_SAMPLES / slowest))
+    need = max(floor, math.ceil(T_SAMPLES / slowest))
     return (cap, True) if need > cap else (need, False)
 
 
@@ -301,6 +306,10 @@ def runs_arg(text: str) -> int:
 
 
 def cmd_lane(args: argparse.Namespace) -> None:
+    if args.report_md:  # pure: reads the report dir, starts nothing
+        from benchlib import compete, lane_report
+
+        raise SystemExit(lane_report.write_report(compete.report_dir(args.report)))
     from benchlib import lane_live  # imported here: it needs the torch-side harness modules
 
     lane_live.cmd_lane(args)
@@ -313,6 +322,7 @@ def add_parser(sub: Any) -> None:
     lane.add_argument("--runs", type=runs_arg, default=LANE_RUNS, help="7 = verdict; fewer = info")
     lane.add_argument("--frozen-from", nargs="+", default=[], help="report dirs with frozen.json")
     live = lane.add_mutually_exclusive_group()
+    live.add_argument("--report-md", action="store_true", help="write report.md from the results")
     live.add_argument("--crosscheck", action="store_true", help="oha vs independent generator")
     live.add_argument("--control", choices=("same", "slowed"), help="engine vs engine (T-LANE-10)")
     live.add_argument(

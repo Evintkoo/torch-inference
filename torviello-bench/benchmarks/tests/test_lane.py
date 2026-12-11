@@ -213,12 +213,23 @@ def test_t_lane_08_no_cli_flag_waives_the_gate() -> None:
         assert not any(word in option for word in ("aa", "waive", "skip", "force", "ignore"))
 
 
+def test_a_verdict_counts_the_engine_sheds_and_429s_of_the_cell() -> None:
+    engine = series([1000.0] * 7)
+    engine[2] = RunCell(1000.0, 5, 9, 10, 1000, 0, shed=2, http_429=1)
+    found = lane.lane_verdict("compute", engine, {"r": series([900.0] * 7)})
+    assert found.shed == 3
+    assert not found.won  # FR-4: a shed engine request fails the cell
+
+
 def test_t_lane_09_every_p99_rests_on_one_thousand_samples() -> None:
     assert lane.cell_seconds([5000.0, 4000.0], cap=120) == (12, False)  # floor of 12 s
     assert lane.cell_seconds([100.0, 80.0], cap=120) == (13, False)  # 1000 / 80 = 12.5 -> 13
     assert lane.cell_seconds([20.0, 50.0], cap=120) == (50, False)
     assert lane.cell_seconds([5.0, 50.0], cap=120) == (120, True)  # 200 s needed: capped, p95
     assert lane.cell_seconds([0.0], cap=120) == (120, True)
+    assert lane.cell_seconds([5000.0], cap=600, floor=60) == (60, False)  # FR-11 real-model floor
+    assert lane.cell_seconds([10.0], cap=600, floor=60) == (100, False)
+    assert lane.cell_seconds([1.0], cap=600, floor=60) == (600, True)
     stat = lane.lane_verdict(
         "compute", series([1000.0] * 7), {"r": series([900.0] * 7)}, p95=True
     ).latency
