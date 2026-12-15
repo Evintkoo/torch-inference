@@ -5,10 +5,10 @@ use std::time::Instant;
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::extract::{MatchedPath, Request, State};
+use axum::extract::{DefaultBodyLimit, MatchedPath, Request, State};
 use axum::http::header::{
     ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN,
-    ACCESS_CONTROL_REQUEST_METHOD, CONTENT_ENCODING, CONTENT_LENGTH, ORIGIN, VARY,
+    ACCESS_CONTROL_REQUEST_METHOD, CACHE_CONTROL, CONTENT_ENCODING, CONTENT_LENGTH, ORIGIN, VARY,
 };
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
@@ -172,6 +172,9 @@ pub fn router(state: &AppState) -> Router {
         .route("/api/v1/detect", post(detect::detect))
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
+        // axum's extractors (Bytes, Json, Multipart) otherwise stop at their own
+        // 2 MiB default; the configured limit, enforced below, is the only cap.
+        .layer(DefaultBodyLimit::max(max_body_bytes))
         .layer(middleware::from_fn(move |request, next| {
             enforce_limits(max_body_bytes, decompression_max, request, next)
         }))
@@ -250,6 +253,13 @@ async fn authorize_request(
     }
     let matched = request.extensions().get::<MatchedPath>().cloned();
     let path = matched.as_ref().map_or("unmatched", MatchedPath::as_str);
+    // A browser preflight carries no credentials. One from the configured
+    // origin is answered here, after the rate limiter and before auth; it
+    // never reaches a handler.
+    if let Some(response) = preflight(&state.config.cors_allowed_origin, &request) {
+        tracing::debug!(event = "cors_preflight", route = path);
+        return response;
+    }
     let principal = match authenticate_request(&state, request.headers(), path).await {
         Ok(principal) => principal,
         Err(error) => return error.into_response(),
@@ -292,6 +302,8 @@ async fn enforce_limits(
     request: Request,
     next: Next,
 ) -> Response {
+    let matched = request.extensions().get::<MatchedPath>().cloned();
+    let route = matched.as_ref().map_or("unmatched", MatchedPath::as_str);
     if let Some(encoding) = request.headers().get(CONTENT_ENCODING) {
         let encoding = encoding.to_str().unwrap_or_default();
         if matches!(encoding, "gzip" | "br" | "deflate")
@@ -302,12 +314,24 @@ async fn enforce_limits(
                 .and_then(|value| value.parse::<u64>().ok())
                 .is_some_and(|length| length > decompression_max)
         {
+            tracing::info!(
+                event = "body_limit_exceeded",
+                route,
+                limit_bytes = decompression_max,
+                reason = "declared_compressed"
+            );
             return AppError::PayloadTooLarge.into_response();
         }
     }
 
     let (parts, body) = request.into_parts();
     let Ok(bytes) = to_bytes(body, max_body_bytes).await else {
+        tracing::info!(
+            event = "body_limit_exceeded",
+            route,
+            limit_bytes = max_body_bytes,
+            reason = "body"
+        );
         return AppError::PayloadTooLarge.into_response();
     };
     next.run(Request::from_parts(parts, Body::from(bytes)))
@@ -330,24 +354,50 @@ async fn apply_cors(cors_origin: &str, request: Request, next: Next) -> Response
         next.run(request).await
     };
     if origin.as_deref() == Some(cors_origin) {
-        if let Ok(value) = HeaderValue::from_str(cors_origin) {
-            response
-                .headers_mut()
-                .insert(ACCESS_CONTROL_ALLOW_ORIGIN, value);
-        }
-        response.headers_mut().insert(
-            ACCESS_CONTROL_ALLOW_METHODS,
-            HeaderValue::from_static("GET, POST, DELETE"),
-        );
-        response.headers_mut().insert(
-            ACCESS_CONTROL_ALLOW_HEADERS,
-            HeaderValue::from_static("authorization, content-type, idempotency-key"),
-        );
-        response
-            .headers_mut()
-            .append(VARY, HeaderValue::from_static("Origin"));
+        cors_headers(&mut response, cors_origin);
     }
     response
+}
+
+fn cors_headers(response: &mut Response, cors_origin: &str) {
+    if let Ok(value) = HeaderValue::from_str(cors_origin) {
+        response
+            .headers_mut()
+            .insert(ACCESS_CONTROL_ALLOW_ORIGIN, value);
+    }
+    response.headers_mut().insert(
+        ACCESS_CONTROL_ALLOW_METHODS,
+        HeaderValue::from_static("GET, POST, DELETE"),
+    );
+    response.headers_mut().insert(
+        ACCESS_CONTROL_ALLOW_HEADERS,
+        HeaderValue::from_static("authorization, content-type, idempotency-key"),
+    );
+    response
+        .headers_mut()
+        .append(VARY, HeaderValue::from_static("Origin"));
+}
+
+/// The 204 for a CORS preflight (OPTIONS with Access-Control-Request-Method)
+/// from the configured origin; `None` for anything else, which then goes
+/// through auth as usual. An empty configured origin matches nothing.
+fn preflight(cors_origin: &str, request: &Request) -> Option<Response> {
+    let origin = request.headers().get(ORIGIN)?.to_str().ok()?;
+    if cors_origin.is_empty()
+        || origin != cors_origin
+        || request.method() != Method::OPTIONS
+        || !request
+            .headers()
+            .contains_key(ACCESS_CONTROL_REQUEST_METHOD)
+    {
+        return None;
+    }
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    cors_headers(&mut response, cors_origin);
+    response
+        .headers_mut()
+        .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Some(response)
 }
 
 async fn not_found() -> AppError {
