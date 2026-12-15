@@ -23,7 +23,7 @@ opentelemetry-otlp = { version = "0.31", default-features = false, features = ["
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
+sha2 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"], optional = true }
 mimalloc = { version = "0.1.52", default-features = false, optional = true }
 tch = { version = "0.27", optional = true }
@@ -268,6 +268,10 @@ path = "tests/unit/cors_preflight_log.rs"
 [[test]]
 name = "asset_digest_log"
 path = "tests/unit/asset_digest_log.rs"
+
+[[test]]
+name = "digest_impl_log"
+path = "tests/unit/digest_impl_log.rs"
 
 [[test]]
 name = "prepare_engine"

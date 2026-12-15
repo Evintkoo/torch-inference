@@ -37,6 +37,7 @@ pub async fn run(
         )
     };
     record_startup(env!("CARGO_PKG_VERSION"));
+    crate::asset::announce_digest();
 
     let listener = TcpListener::bind(bind_address).await?;
 

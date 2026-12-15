@@ -216,8 +216,7 @@ fn valid_sha256(value: &str) -> bool {
 
 #[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    let digest = Sha256::digest(bytes);
-    format!("sha256:{digest:x}")
+    crate::asset::hex_digest(&Sha256::digest(bytes))
 }
 
 pub fn verify_integrity(expected: &str, bytes: &[u8]) -> AppResult<()> {

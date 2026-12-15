@@ -406,3 +406,35 @@ async fn lifecycle_actions_are_audited() {
         ]
     );
 }
+
+#[tokio::test]
+async fn a_byte_flipped_after_commit_fails_the_load_digest_check() {
+    // T-HASH-03 (F5): the asset keeps its length, so the manifest cache still
+    // serves the entry; only the digest computed at load can see the change.
+    let (fixture, state) = Fixture::new(&["fixture-a"], 2, false);
+    let app = app(&state);
+    json(
+        &app,
+        Method::POST,
+        "/models/fixture-a/download",
+        Some(json!({"source": {"scheme": "local", "path": "seed/fixture-a.json"}})),
+    )
+    .await;
+    assert_eq!(wait_terminal(&app, "fixture-a").await["state"], "ready");
+
+    let asset = fixture
+        .root
+        .join("models")
+        .join("fixture-a")
+        .join(torviello_engine::asset::ASSET_FILE);
+    let mut bytes = std::fs::read(&asset).expect("asset");
+    bytes[0] ^= 0x01;
+    std::fs::write(&asset, &bytes).expect("flip one byte");
+    assert_eq!(bytes.len(), MODEL_BYTES.len());
+
+    let (status, body) = json(&app, Method::POST, "/models/fixture-a/load", None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], "model.digest_mismatch");
+    let (_, catalog) = json(&app, Method::GET, "/models/fixture-a", None).await;
+    assert_eq!(catalog["data"]["load_state"], "failed");
+}

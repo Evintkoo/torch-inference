@@ -3461,7 +3461,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_norway",
- "sha2 0.10.9",
+ "sha2 0.11.1",
  "sqlx",
  "tch",
  "thiserror 2.0.21",
