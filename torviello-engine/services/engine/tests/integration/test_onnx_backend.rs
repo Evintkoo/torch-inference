@@ -88,11 +88,12 @@ fn bench_asset(file: &str) -> PathBuf {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    let hex: String = Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    format!("sha256:{hex}")
+    use std::fmt::Write as _;
+    let mut hex = String::from("sha256:");
+    for byte in Sha256::digest(bytes) {
+        let _ = write!(hex, "{byte:02x}");
+    }
+    hex
 }
 
 struct Fixture {
