@@ -6,6 +6,7 @@ use std::time::Instant;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::{DefaultBodyLimit, MatchedPath, Request, State};
+use axum::handler::Handler;
 use axum::http::header::{
     ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN,
     ACCESS_CONTROL_REQUEST_METHOD, CACHE_CONTROL, CONTENT_ENCODING, CONTENT_LENGTH, ORIGIN, VARY,
@@ -13,7 +14,7 @@ use axum::http::header::{
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, post};
+use axum::routing::{MethodRouter, delete, get, post};
 
 use crate::acquisition::Acquisition;
 use crate::asset::AssetStore;
@@ -135,26 +136,35 @@ pub fn router(state: &AppState) -> Router {
         .route("/health/ready", get(health::readiness))
         .route("/models", get(catalog::list_models))
         .route("/models/{modelId}", get(catalog::get_model))
-        .route("/models/{modelId}/download", post(models::download))
+        .route(
+            "/models/{modelId}/download",
+            posted(models::download, max_body_bytes),
+        )
         .route("/models/{modelId}/status", get(models::download_status))
         .route(
             "/models/{modelId}/download/progress",
             get(models::download_progress),
         )
-        .route("/models/{modelId}/load", post(models::load))
-        .route("/models/{modelId}/unload", post(models::unload))
+        .route(
+            "/models/{modelId}/load",
+            posted(models::load, max_body_bytes),
+        )
+        .route(
+            "/models/{modelId}/unload",
+            posted(models::unload, max_body_bytes),
+        )
         .route("/metrics", get(metrics::metrics_handler))
         .route("/docs", get(docs::scalar))
         .route("/openapi.yaml", get(docs::openapi))
         .route("/assets/scalar.js", get(docs::scalar_js))
         .route("/system", get(system::info))
         .route("/system/logs", get(not_implemented).delete(not_implemented))
-        .route("/tts", post(tts::speak))
-        .route("/tts/stream", post(tts::stream))
-        .route("/stt", post(stt::transcribe))
-        .route("/infer", post(tensor::infer))
-        .route("/classify", post(classify::classify))
-        .route("/detect", post(detect::detect))
+        .route("/tts", posted(tts::speak, max_body_bytes))
+        .route("/tts/stream", posted(tts::stream, max_body_bytes))
+        .route("/stt", posted(stt::transcribe, max_body_bytes))
+        .route("/infer", posted(tensor::infer, max_body_bytes))
+        .route("/classify", posted(classify::classify, max_body_bytes))
+        .route("/detect", posted(detect::detect, max_body_bytes))
         .route("/v1/chat/completions", post(not_implemented))
         .route(
             "/api/v1/models",
@@ -165,16 +175,16 @@ pub fn router(state: &AppState) -> Router {
         .route("/ws/classify", get(ws::classify))
         .route("/ws/detect", get(ws::detect))
         .route("/api/v1/health", get(health::health))
-        .route("/api/v1/tts", post(tts::speak))
-        .route("/api/v1/tts/stream", post(tts::stream))
-        .route("/api/v1/stt", post(stt::transcribe))
-        .route("/api/v1/classify", post(classify::classify))
-        .route("/api/v1/detect", post(detect::detect))
+        .route("/api/v1/tts", posted(tts::speak, max_body_bytes))
+        .route("/api/v1/tts/stream", posted(tts::stream, max_body_bytes))
+        .route("/api/v1/stt", posted(stt::transcribe, max_body_bytes))
+        .route(
+            "/api/v1/classify",
+            posted(classify::classify, max_body_bytes),
+        )
+        .route("/api/v1/detect", posted(detect::detect, max_body_bytes))
         .fallback(not_found)
         .method_not_allowed_fallback(method_not_allowed)
-        // axum's extractors (Bytes, Json, Multipart) otherwise stop at their own
-        // 2 MiB default; the configured limit, enforced below, is the only cap.
-        .layer(DefaultBodyLimit::max(max_body_bytes))
         .layer(middleware::from_fn(move |request, next| {
             enforce_limits(max_body_bytes, decompression_max, request, next)
         }))
@@ -190,6 +200,18 @@ pub fn router(state: &AppState) -> Router {
             state.clone(),
             authorize_request,
         ))
+}
+
+/// A POST route whose body extractors (Bytes, Json, Multipart) read up to the
+/// configured limit instead of axum's own 2 MiB default; `enforce_limits` is
+/// the only cap. The layer sits on body routes only, so GET requests carry no
+/// extra per-request cost (T-REQ-4, T-REQ-5).
+fn posted<H, T>(handler: H, max_body_bytes: usize) -> MethodRouter<AppState>
+where
+    H: Handler<T, AppState>,
+    T: 'static,
+{
+    post(handler).layer(DefaultBodyLimit::max(max_body_bytes))
 }
 
 async fn record_metrics(request: Request, next: Next) -> Response {
