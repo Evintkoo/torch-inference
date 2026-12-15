@@ -187,7 +187,86 @@ def _summary(book: Workbook, meta: dict[str, Any]) -> None:
         cell.font, cell.alignment = BODY_FONT, Alignment(wrap_text=True, vertical="top")
 
 
-def build(results_path: Path, inventory_path: Path, out: Path) -> None:
+CONC_COLUMNS = [
+    ("eval_id", "Eval ID", 9, None),
+    ("name", "Process", 34, None),
+    ("clients", "Concurrent clients", 10, "0"),
+    ("rps", "Throughput (req/s)", 12, "#,##0.0"),
+    ("p50_ms", "Latency p50 (ms)", 11, "0.000"),
+    ("p95_ms", "Latency p95 (ms)", 11, "0.000"),
+    ("p99_ms", "Latency p99 (ms)", 11, "0.000"),
+    ("ok", "2xx", 9, "#,##0"),
+    ("errors", "Non-2xx / errors", 9, "#,##0"),
+    ("engine_cores", "Engine CPU (cores)", 10, "0.00"),
+    ("cpu_ms_per_request", "Engine CPU per request (ms)", 12, "0.000"),
+    ("rss_peak_mib", "RSS peak (MiB)", 10, "0.0"),
+    ("rss_delta_mib", "RSS peak - start (MiB)", 11, "0.0"),
+    ("generator_busy", "Load generator busy", 10, "0%"),
+    ("load_avg_1m", "Host load 1m", 9, "0.0"),
+    ("notes", "Notes", 40, None),
+]
+SIZE_COLUMNS = [
+    ("sweep", "Sweep", 44, None),
+    ("name", "Step", 16, None),
+    ("size", "Size", 10, "#,##0.000"),
+    ("unit", "Unit", 11, None),
+    ("body_bytes", "Request bytes", 12, "#,##0"),
+    ("iterations", "N", 6, "0"),
+    ("wall_ms_p50", "Wall p50 (ms)", 11, "0.000"),
+    ("wall_ms_p95", "Wall p95 (ms)", 11, "0.000"),
+    ("cpu_ms_per_op", "Engine CPU per op (ms)", 12, "0.000"),
+    ("cpu_util_pct", "Engine CPU util (% of 1 core)", 12, "0.0"),
+    ("rss_peak_mib", "RSS peak (MiB)", 10, "0.0"),
+    ("rss_delta_mib", "RSS peak - before (MiB)", 11, "0.0"),
+    ("statuses", "Result statuses", 14, None),
+]
+
+
+def _rows(sheet: Any, columns: list[tuple[str, str, int, str | None]], records: list[dict[str, Any]],
+          extra: list[tuple[str, int, str, Any]], name: str) -> None:  # fmt: skip
+    """Write `records` under `columns`, then formula columns `extra` = (title, width, format, f(row))."""
+    _header(sheet, [c[1] for c in columns] + [e[0] for e in extra], [c[2] for c in columns] + [e[1] for e in extra])
+    for row, record in enumerate(records, start=2):
+        for column, (key, _, _, fmt) in enumerate(columns, start=1):
+            value = record.get(key)
+            if isinstance(value, dict):
+                value = ", ".join(f"{k}x{v}" for k, v in sorted(value.items()))
+            cell = sheet.cell(row=row, column=column, value=value)
+            cell.font = INPUT_FONT if fmt else BODY_FONT
+            if fmt:
+                cell.number_format = fmt
+        for offset, (_, _, fmt, formula) in enumerate(extra, start=len(columns) + 1):
+            cell = sheet.cell(row=row, column=offset, value=formula(row, len(records) + 1))
+            cell.number_format, cell.font = fmt, BODY_FONT
+    _table(sheet, name, len(records), len(columns) + len(extra))
+
+
+def _scaling(book: Workbook, scaling: dict[str, Any]) -> None:
+    conc = book.create_sheet("Scaling - concurrency")
+    # A = Eval ID, C = clients, D = throughput. Speedup = rps / rps of the same Eval ID at 1 client.
+    def speedup(r: int, last: int) -> str:
+        base = f"SUMIFS($D$2:$D${last},$A$2:$A${last},A{r},$C$2:$C${last},1)"
+        return f"=IF({base}>0,D{r}/{base},\"\")"
+
+    _rows(conc, CONC_COLUMNS, scaling["concurrency"], [
+        ("Speedup vs 1 client", 10, "0.00", speedup),
+        ("Scaling efficiency (speedup / clients)", 12, "0%", lambda r, _: f'=IF(ISNUMBER(Q{r}),Q{r}/C{r},"")'),
+    ], "ScalingConcurrency")  # fmt: skip
+    size = book.create_sheet("Scaling - input size")
+    # A = sweep, C = size, G = wall p50, I = CPU. Ratios against the sweep's first step (MATCH finds it).
+    def first(col: str, r: int, last: int) -> str:
+        return f"INDEX(${col}$2:${col}${last},MATCH(A{r},$A$2:$A${last},0))"
+
+    _rows(size, SIZE_COLUMNS, scaling["input_size"], [
+        ("Size vs first step", 10, "0.00", lambda r, last: f"=IF({first('C', r, last)}>0,C{r}/{first('C', r, last)},\"\")"),
+        ("Wall vs first step", 10, "0.00", lambda r, last: f"=IF({first('G', r, last)}>0,G{r}/{first('G', r, last)},\"\")"),
+        ("CPU vs first step", 10, "0.00", lambda r, last: f"=IF({first('I', r, last)}>0,I{r}/{first('I', r, last)},\"\")"),
+        ("CPU scaling exponent (log CPU ratio / log size ratio)", 14, "0.00",
+         lambda r, _: f'=IF(AND(ISNUMBER(N{r}),ISNUMBER(P{r})),IF(AND(N{r}>1,P{r}>0),LN(P{r})/LN(N{r}),""),"")'),
+    ], "ScalingInputSize")  # fmt: skip
+
+
+def build(results_path: Path, inventory_path: Path, out: Path, scaling_path: Path | None = None) -> None:
     results = json.loads(results_path.read_text())
     inventory = json.loads(inventory_path.read_text())
     book = Workbook()
@@ -195,6 +274,8 @@ def build(results_path: Path, inventory_path: Path, out: Path) -> None:
     _evaluation(book, results["processes"])
     _inventory(book, inventory, len(results["processes"]))
     _stages(book, results["stages"])
+    if scaling_path and scaling_path.exists():
+        _scaling(book, json.loads(scaling_path.read_text()))
     for sheet in book.worksheets:
         for row in sheet.iter_rows():
             for cell in row:

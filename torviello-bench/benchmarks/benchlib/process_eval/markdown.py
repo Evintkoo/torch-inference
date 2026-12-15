@@ -8,6 +8,7 @@ same formulas as the workbook's cells.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 
@@ -29,7 +30,63 @@ def _statuses(statuses: dict[str, int]) -> str:
     return ", ".join(f"{key} ×{count}" for key, count in sorted(statuses.items()))
 
 
-def render(results: dict[str, Any], inventory: list[dict[str, Any]]) -> str:
+def scaling_sections(scaling: dict[str, Any]) -> list[str]:
+    """Concurrency and input-size tables with the workbook's derived columns."""
+    meta = scaling["meta"]
+    parts = [
+        "## Scaling — concurrency",
+        "",
+        f"`oha` closed loop, {meta['warmup_s']} s warmup + {meta['measure_s']} s measured per level; the engine "
+        "queues instead of shedding (`TORCH_INFERENCE_QUEUE_WAIT_MS=2000`). Speedup = throughput / throughput "
+        "at 1 client; efficiency = speedup / clients. Requests still in flight when the window closes are not "
+        "counted as errors.",
+        "",
+    ]
+    base = {row["eval_id"]: row["rps"] for row in scaling["concurrency"] if row["clients"] == 1}
+    rows = []
+    for row in scaling["concurrency"]:
+        one = base.get(row["eval_id"])
+        speedup = row["rps"] / one if one else None
+        rows.append([
+            row["eval_id"], _cell(row["name"]), _cell(row["clients"], 0), _cell(row["rps"], 1),
+            _cell(row["p50_ms"], 3), _cell(row["p95_ms"], 3), _cell(row["p99_ms"], 3),
+            _cell(row["errors"], 0), _cell(row["engine_cores"], 2), _cell(row["cpu_ms_per_request"], 3),
+            _cell(row["rss_peak_mib"], 1), _cell(speedup, 2),
+            _cell(100 * speedup / row["clients"], 0) if speedup else "—", _cell(row["notes"]),
+        ])  # fmt: skip
+    parts += [
+        _table(["ID", "Process", "Clients", "Req/s", "p50 ms", "p95 ms", "p99 ms", "Errors", "Engine cores",
+                "CPU ms/req", "RSS peak", "Speedup", "Efficiency %", "Notes"], rows),  # fmt: skip
+        "",
+        "## Scaling — input size",
+        "",
+        "One client; each step measured like the Evaluation sheet. Ratios are against the sweep's first "
+        "step; the exponent is log(CPU ratio) / log(size ratio) (1 = linear, 0 = flat).",
+        "",
+    ]
+    first: dict[str, dict[str, Any]] = {}
+    rows = []
+    for row in scaling["input_size"]:
+        head = first.setdefault(row["sweep"], row)
+        size_ratio = row["size"] / head["size"] if head["size"] else None
+        wall_ratio = row["wall_ms_p50"] / head["wall_ms_p50"] if head["wall_ms_p50"] else None
+        cpu_ratio = row["cpu_ms_per_op"] / head["cpu_ms_per_op"] if head["cpu_ms_per_op"] else None
+        exponent = (
+            math.log(cpu_ratio) / math.log(size_ratio)
+            if size_ratio and size_ratio > 1 and cpu_ratio and cpu_ratio > 0 else None
+        )  # fmt: skip
+        rows.append([
+            _cell(row["sweep"]), _cell(row["name"]), _cell(row["body_bytes"], 0), _cell(row["iterations"], 0),
+            _cell(row["wall_ms_p50"], 3), _cell(row["wall_ms_p95"], 3), _cell(row["cpu_ms_per_op"], 3),
+            _cell(row["rss_peak_mib"], 1), _cell(size_ratio, 2), _cell(wall_ratio, 2), _cell(cpu_ratio, 2),
+            _cell(exponent, 2), _cell(_statuses(row["statuses"])),
+        ])  # fmt: skip
+    parts.append(_table(["Sweep", "Step", "Bytes", "N", "Wall p50 ms", "Wall p95 ms", "CPU ms/op", "RSS peak",
+                         "Size ×", "Wall ×", "CPU ×", "CPU exponent", "Statuses"], rows))  # fmt: skip
+    return parts + [""]
+
+
+def render(results: dict[str, Any], inventory: list[dict[str, Any]], scaling: dict[str, Any] | None = None) -> str:
     meta, processes, stages = results["meta"], results["processes"], results["stages"]
     by_id = {row["process_id"]: row for row in processes}
     parts = [
@@ -88,6 +145,10 @@ def render(results: dict[str, Any], inventory: list[dict[str, Any]]) -> str:
             stage_rows,
         ),  # fmt: skip
         "",
+    ]
+    if scaling:
+        parts += scaling_sections(scaling)
+    parts += [
         "## Inventory",
         "",
         "Measured columns come from the Eval row named in *Eval*; for a *Stage* row they are the "

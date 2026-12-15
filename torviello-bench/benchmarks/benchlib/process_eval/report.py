@@ -58,10 +58,11 @@ def main() -> None:
     staged = out / ".workbook-input.json"
     staged.write_text(json.dumps(results))
     try:
-        workbook.build(staged, out / "inventory.json", out / "engine-process-evaluation.xlsx")
+        workbook.build(staged, out / "inventory.json", out / "engine-process-evaluation.xlsx", out / "scaling.json")
     finally:
         staged.unlink()
-    (out / "engine-process-evaluation.md").write_text(markdown.render(results, inventory))
+    scaling = json.loads((out / "scaling.json").read_text()) if (out / "scaling.json").exists() else None
+    (out / "engine-process-evaluation.md").write_text(markdown.render(results, inventory, scaling))
 
 
 if __name__ == "__main__":

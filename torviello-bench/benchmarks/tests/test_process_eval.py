@@ -113,3 +113,41 @@ def test_markdown_carries_every_row_and_escapes_pipes() -> None:
     assert "| 2.000 |" in text  # outside stages = 5.0 - (1000 + 2000) / 1000
     assert "| P001 |" in text and "| P002 |" in text
     assert "- **E01** — note" in text
+
+
+def _scaling_fixture() -> dict:
+    def conc(clients: int, rps: float) -> dict:
+        return {"eval_id": "E30", "name": "live", "clients": clients, "rps": rps, "p50_ms": 1.0, "p95_ms": 1.0,
+                "p99_ms": 1.0, "ok": 10, "errors": 0, "engine_cores": 1.0, "cpu_ms_per_request": 0.1,
+                "rss_peak_mib": 50.0, "rss_delta_mib": 0.0, "generator_busy": 0.1, "load_avg_1m": 1.0, "notes": ""}  # fmt: skip
+
+    def size(value: float, cpu: float) -> dict:
+        return {"sweep": "audio", "name": f"{value} s", "size": value, "unit": "seconds", "body_bytes": 10,
+                "iterations": 5, "wall_ms_p50": cpu, "wall_ms_p95": cpu, "cpu_ms_per_op": cpu, "cpu_util_pct": 50.0,
+                "rss_peak_mib": 50.0, "rss_delta_mib": 0.0, "statuses": {"200": 5}}  # fmt: skip
+
+    return {"meta": {"warmup_s": 1, "measure_s": 4}, "concurrency": [conc(1, 100.0), conc(4, 300.0)],
+            "input_size": [size(1, 2.0), size(4, 8.0)]}  # fmt: skip
+
+
+def test_scaling_markdown_derives_speedup_efficiency_and_exponent() -> None:
+    from benchlib.process_eval import markdown
+
+    text = "\n".join(markdown.scaling_sections(_scaling_fixture()))
+    assert "| 3.00 | 75 |" in text  # 300 / 100 req/s at 4 clients
+    assert "| 4.00 | 4.00 | 4.00 | 1.00 |" in text  # CPU grew as size: exponent 1
+
+
+def test_scaling_sheets_reference_the_one_client_row_and_first_step(tmp_path: Path) -> None:
+    result = sampler.ProcessResult(
+        "E01", "start", "Lifecycle", 1, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 20.0,
+        10.0, 12.0, 11.0, 2.0, {"ok": 1}, 1.0,
+    )  # fmt: skip
+    (tmp_path / "r.json").write_text(json.dumps({"meta": {"summary_rows": []}, "processes": [result.row()], "stages": []}))
+    (tmp_path / "i.json").write_text(json.dumps([]))
+    (tmp_path / "s.json").write_text(json.dumps(_scaling_fixture()))
+    workbook.build(tmp_path / "r.json", tmp_path / "i.json", tmp_path / "w.xlsx", tmp_path / "s.json")
+    book = openpyxl.load_workbook(tmp_path / "w.xlsx")
+    speedup = book["Scaling - concurrency"]["Q3"].value
+    assert "SUMIFS($D$2:$D$3,$A$2:$A$3,A3,$C$2:$C$3,1)" in speedup
+    assert book["Scaling - input size"]["O3"].value.count("MATCH(A3,$A$2:$A$3,0)") == 2
