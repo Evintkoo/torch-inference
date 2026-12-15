@@ -39,7 +39,7 @@ def _level_note(row: dict[str, Any]) -> str:
     note = row["notes"]
     if row.get("valid", True) or "invalid" in note:
         return note
-    return "; ".join(part for part in ("invalid: host load above the limit", note) if part)
+    return "; ".join(part for part in ("invalid: other processes used the CPU", note) if part)
 
 
 def scaling_sections(scaling: dict[str, Any]) -> list[str]:

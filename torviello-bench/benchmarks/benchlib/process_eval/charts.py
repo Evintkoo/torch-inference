@@ -282,7 +282,7 @@ def build(out: Path) -> list[str]:
         cpus = scaling["meta"].get("logical_cpus", 10)
         note = f" Host load at start {load:.0f} on {cpus} CPUs."
         if any(not row.get("valid", True) for row in conc):
-            note += " Hollow = level ran above the host load limit (invalid)."
+            note += " Hollow = other processes used more than 2 cores during that level (invalid)."
         written += _small_multiples(media, "05-scaling-throughput", conc, "rps", "Throughput vs concurrent clients",
                                     "Requests per second (oha closed loop)." + note, lambda v, _=None: f"{v:,.0f}" if v >= 10 else f"{v:,.1f}")
         written += _small_multiples(media, "06-scaling-latency-p95", conc, "p95_ms", "p95 latency vs concurrent clients",

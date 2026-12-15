@@ -205,6 +205,7 @@ CONC_COLUMNS = [
     ("load_avg_1m", "Host load 1m", 9, "0.0"),
     ("statuses", "Status codes", 16, None),
     ("valid", "Valid (host load within limit)", 10, None),
+    ("foreign_cores", "Other processes (cores)", 10, "0.00"),
     ("notes", "Notes", 40, None),
 ]
 SIZE_COLUMNS = [

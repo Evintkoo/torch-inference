@@ -216,13 +216,30 @@ def test_scaling_level_keeps_status_histogram() -> None:
     assert parse_oha(report).errors == 4  # the shared parser still counts them as failures
 
 
-def test_level_marked_invalid_when_load_rises() -> None:
-    """T-GATE-03: a level whose closing 1-minute load exceeds the limit is kept but marked invalid."""
+def test_level_marked_invalid_when_other_processes_use_the_cpu() -> None:
+    """T-GATE-03: interference is CPU used by processes other than the engine and the load generator.
+
+    The sweep's own work must not count: at 32 clients the engine and oha alone push the
+    1-minute load past 20 on 10 cores, which is not interference (found by the first real run).
+    """
     from benchlib.process_eval import scaling
 
-    assert scaling.classify_level(load_end=25.0, limit=20.0).valid is False
-    assert scaling.classify_level(load_end=19.9, limit=20.0).valid is True
-    assert "load 25.0 > 20.0" in scaling.classify_level(load_end=25.0, limit=20.0).note
+    # 9.5 cores busy system-wide, all of it the engine (6.0) and oha (3.0): 0.5 foreign, valid.
+    assert scaling.foreign_cores(busy_s=9.5 * 4, engine_s=6.0 * 4, generator_s=3.0 * 4, window_s=4.0) == pytest.approx(0.5)
+    assert scaling.classify_level(foreign=0.5, limit=2.0).valid is True
+    # 3.5 cores of other work during the window: invalid, kept with a note.
+    verdict = scaling.classify_level(foreign=3.5, limit=2.0)
+    assert verdict.valid is False and "other processes used 3.5 cores > 2.0" in verdict.note
+    # Accounting noise never makes a negative share.
+    assert scaling.foreign_cores(busy_s=1.0, engine_s=1.0, generator_s=0.5, window_s=1.0) == 0.0
+
+
+def test_system_busy_seconds_reads_this_host() -> None:
+    from benchlib.process_eval import scaling
+
+    first = scaling.system_busy_seconds()
+    sum(i * i for i in range(200_000))  # some CPU on this process
+    assert scaling.system_busy_seconds() > first
 
 
 def test_invalid_levels_are_left_out_of_speedup() -> None:
@@ -233,3 +250,35 @@ def test_invalid_levels_are_left_out_of_speedup() -> None:
     text = "\n".join(markdown.scaling_sections(data))
     row = next(line for line in text.splitlines() if line.startswith("| E30 | live | 4 |"))
     assert row.count("—") >= 2 and "invalid" in row
+
+
+def _run(tmp: Path, name: str, values: dict[str, tuple[float, float]]) -> Path:
+    path = tmp / name
+    path.mkdir()
+    processes = [{"process_id": pid, "name": pid, "wall_ms_p50": w, "cpu_ms_per_op": c} for pid, (w, c) in values.items()]
+    (path / "results.json").write_text(json.dumps({"meta": {}, "processes": processes}))
+    return path
+
+
+def test_band_is_twice_the_a_a_spread_with_a_five_percent_floor(tmp_path: Path) -> None:
+    from benchlib.process_eval import compare
+
+    a = compare.rows(_run(tmp_path, "a", {"E1": (10.0, 1.0), "E2": (10.0, 1.0)}))
+    b = compare.rows(_run(tmp_path, "b", {"E1": (11.0, 1.0), "E2": (10.1, 1.0)}))
+    frozen = compare.band(a, b)
+    assert frozen["E1"]["wall_ms_p50"]["band"] == pytest.approx(2 * 1.0 / 10.5)
+    assert frozen["E2"]["wall_ms_p50"]["band"] == 0.05  # 2 x 1% is under the floor
+    assert frozen["E1"]["cpu_ms_per_op"]["mean"] == 1.0
+
+
+def test_verdict_flags_only_rows_beyond_their_band_and_missing_rows(tmp_path: Path) -> None:
+    from benchlib.process_eval import compare
+
+    a = compare.rows(_run(tmp_path, "a", {"E1": (10.0, 1.0), "E2": (10.0, 1.0), "E3": (1.0, 1.0)}))
+    frozen = compare.band(a, a)  # zero spread: the 5% floor applies
+    after = compare.rows(_run(tmp_path, "after", {"E1": (10.4, 0.5), "E2": (10.6, 1.0)}))
+    result = {(r["process_id"], r["metric"]): r for r in compare.verdict(frozen, [after])}
+    assert not result[("E1", "wall_ms_p50")]["regressed"]  # +4% inside 5%
+    assert result[("E2", "wall_ms_p50")]["regressed"]  # +6% beyond 5%
+    assert not result[("E1", "cpu_ms_per_op")]["regressed"] and result[("E1", "cpu_ms_per_op")]["ratio"] == 0.5
+    assert result[("E3", "wall_ms_p50")]["regressed"] and result[("E3", "wall_ms_p50")]["after"] is None

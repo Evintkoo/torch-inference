@@ -27,6 +27,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+import psutil
+
 from benchlib.loadgen import OHA, generator_threads_for, parse_oha
 from benchlib.process_eval import inputs
 from benchlib.process_eval.run import (
@@ -36,7 +38,6 @@ from benchlib.process_eval.run import (
     DEMO_DET,
     DEMO_STT,
     DEMO_TTS,
-    MAX_LOAD,
     RESNET,
     Http,
     add_gate_args,
@@ -50,6 +51,8 @@ from benchlib.process_eval.sampler import MIB, RssSampler, cpu_seconds, measure
 LEVELS = (1, 2, 4, 8, 16, 32, 64)
 QUEUE_ENV = {"TORCH_INFERENCE_QUEUE_WAIT_MS": "2000", "INFERENCE_MAX_QUEUE_DEPTH": "100000"}
 GENERATOR_BUSY_LIMIT = 0.85
+# Cores other processes may use during a measured window before the level is invalid.
+MAX_FOREIGN_CORES = 2.0
 
 
 @dataclass(frozen=True)
@@ -93,6 +96,7 @@ class ConcurrencyRow:
     generator_busy: float
     load_avg_1m: float
     notes: str = ""
+    foreign_cores: float = 0.0
     statuses: dict[str, int] = field(default_factory=dict)
     valid: bool = True
 
@@ -108,10 +112,23 @@ def statuses_of(report: dict[str, Any]) -> dict[str, int]:
     return {str(code): int(count) for code, count in report.get("statusCodeDistribution", {}).items()}
 
 
-def classify_level(load_end: float, limit: float) -> LevelVerdict:
-    """A level is kept either way; one that closed above the load limit is invalid and left out of speedup."""
-    if load_end > limit:
-        return LevelVerdict(False, f"invalid: load {load_end:.1f} > {limit:.1f}")
+def system_busy_seconds() -> float:
+    """CPU seconds this host has spent not idle since boot, all cores summed."""
+    times = psutil.cpu_times()
+    return sum(times) - times.idle - getattr(times, "iowait", 0.0)
+
+
+def foreign_cores(busy_s: float, engine_s: float, generator_s: float, window_s: float) -> float:
+    """Cores used during a window by processes other than the engine and the load generator."""
+    if window_s <= 0:
+        return 0.0
+    return max(0.0, (busy_s - engine_s - generator_s) / window_s)
+
+
+def classify_level(foreign: float, limit: float) -> LevelVerdict:
+    """A level is kept either way; one where other processes used more than `limit` cores is invalid."""
+    if foreign > limit:
+        return LevelVerdict(False, f"invalid: other processes used {foreign:.1f} cores > {limit:.1f}")
     return LevelVerdict(True, "")
 
 
@@ -137,7 +154,7 @@ def _oha(url: str, route: Route, clients: int, seconds: float, headers: dict[str
 
 
 def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[int, ...],
-                max_load: float = MAX_LOAD) -> list[ConcurrencyRow]:
+                max_foreign: float = MAX_FOREIGN_CORES) -> list[ConcurrencyRow]:
     rows = []
     with tempfile.TemporaryDirectory() as scratch:
         for route in routes():
@@ -151,11 +168,18 @@ def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[in
                 print(f"scaling: {route.eval_id} c={clients}", flush=True)
                 _oha(url, route, clients, warmup_s, headers, body_path)
                 rss0, cpu0 = engine.ps.memory_info().rss, cpu_seconds(engine.ps)
+                system0 = system_busy_seconds()
+                children0, self0 = resource.getrusage(resource.RUSAGE_CHILDREN), resource.getrusage(resource.RUSAGE_SELF)
                 with RssSampler(engine.ps) as sampler:
                     started = time.perf_counter()
                     report, busy = _oha(url, route, clients, measure_s, headers, body_path)
                     window = time.perf_counter() - started
                 cpu = cpu_seconds(engine.ps) - cpu0
+                # oha (a child) and this harness (its RSS sampler thread) are the sweep's own load too.
+                children, self1 = resource.getrusage(resource.RUSAGE_CHILDREN), resource.getrusage(resource.RUSAGE_SELF)
+                generator = sum(getattr(after, f) - getattr(before, f) for after, before in
+                                ((children, children0), (self1, self0)) for f in ("ru_utime", "ru_stime"))  # fmt: skip
+                foreign = foreign_cores(system_busy_seconds() - system0, cpu, generator, window)
                 # A closed-loop window ends with up to C requests in flight; oha reports those as
                 # "aborted due to deadline". They are not engine failures, so they are not counted.
                 aborted = int(report.get("errorDistribution", {}).pop("aborted due to deadline", 0))
@@ -163,7 +187,7 @@ def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[in
                 load = parse_oha(report)
                 total = load.ok + load.errors
                 load_end = os.getloadavg()[0]
-                verdict = classify_level(load_end, max_load)
+                verdict = classify_level(foreign, max_foreign)
                 notes = [verdict.note] if verdict.note else []
                 if busy > GENERATOR_BUSY_LIMIT:
                     notes.append(f"generator {busy:.0%} busy: throughput may be generator-bound")
@@ -173,7 +197,7 @@ def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[in
                     route.eval_id, route.name, clients, load.rps, load.p50_ms, load.p95_ms, load.p99_ms,
                     load.ok, load.errors, cpu / window, cpu * 1000 / (total + aborted) if total + aborted else 0.0,
                     sampler.peak / MIB, (sampler.peak - rss0) / MIB, round(busy, 3),
-                    load_end, "; ".join(notes), statuses, verdict.valid,
+                    load_end, "; ".join(notes), statuses, verdict.valid, round(foreign, 2),
                 ))  # fmt: skip
     return rows
 
@@ -243,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-n", type=int, default=60)
     parser.add_argument("--warmup", type=int, default=5)
     add_gate_args(parser)
+    parser.add_argument("--max-foreign-cores", type=float, default=MAX_FOREIGN_CORES,
+                        help="a level is invalid if other processes used more cores than this")
     args = parser.parse_args(argv)
     host = gate(args)
     if host is None:
@@ -260,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
         for model in ALL_MODELS:
             client.call("POST", f"/models/{model}/load", headers=engine.headers)
         size_rows = input_size(engine, args.n, args.warmup)
-        concurrency_rows = concurrency(engine, args.warmup_s, args.measure_s, levels, args.max_load)
+        concurrency_rows = concurrency(engine, args.warmup_s, args.measure_s, levels, args.max_foreign_cores)
     finally:
         terminate(engine.process)
         meta["load_avg_at_end"] = os.getloadavg()
