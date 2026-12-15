@@ -84,6 +84,13 @@ decode and resize take 21.9 ms. For the 1 MB `/infer`, the forward is 2.2 ms of 
 so JSON decoding of the tensor dominates that route. Client wall for E52 was 6.9 ms in this run against
 18.6 ms in the main run; the cause of that gap (host contention or the prepare-slot path) was not isolated.
 
+## Performance review and plan
+
+The weak points this evaluation exposes are ranked, checked against the source, and assigned an owner in
+[`performance-review.md`](performance-review.md). The fixes are planned, test-first with falsifiable
+hypotheses, in [`../../plans/2026-12-15-engine-weak-point-improvements.md`](../../plans/2026-12-15-engine-weak-point-improvements.md)
+(ticket 0076).
+
 ## Charts
 
 ![Wall time per process](media/01-wall-time-per-process.png)
