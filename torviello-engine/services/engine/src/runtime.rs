@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use crate::asset::variant::ModelVariant;
-use crate::asset::{AssetStore, digest_file};
+use crate::asset::{AssetStore, digest_asset};
 use crate::config::Config;
 use crate::error::{AppError, AppResult};
 use crate::model::{ModelRecord, ModelRegistry};
@@ -317,7 +317,7 @@ impl ModelManager {
             (self.intra_threads, self.layout, self.variant.as_str());
         let freeze = self.freeze_at_load && record.format == TORCHSCRIPT_FORMAT;
         let loaded = tokio::task::spawn_blocking(move || -> AppResult<Arc<dyn Runtime>> {
-            let (digest, _) = digest_file(&path)?;
+            let (digest, _) = digest_asset(&path, &record.id, "load")?;
             variant::verify(&record.id, variant, &served, &digest, &manifest.digest)?;
             let path = if freeze {
                 freeze::frozen_copy(&record.id, &path, &digest)?

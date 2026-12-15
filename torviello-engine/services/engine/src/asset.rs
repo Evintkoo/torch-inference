@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Torviello.
 //! Confined, digest-verified model asset store for ENG-005.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -19,6 +20,9 @@ pub const STAGING_DIR: &str = ".staging";
 pub const ASSET_FILE: &str = "asset.bin";
 pub const MANIFEST_FILE: &str = "manifest.json";
 const COPY_BUFFER_BYTES: usize = 65_536;
+/// A manifest modified more recently than this is never cached: a same-length
+/// rewrite within the file system's timestamp granularity could keep its stamp.
+const CACHE_MIN_AGE: Duration = Duration::from_secs(2);
 const MAX_TASK_ID_BYTES: usize = 64;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -32,10 +36,64 @@ pub struct Manifest {
     pub variants: BTreeMap<String, VariantAsset>,
 }
 
+/// What a cached manifest was read under. Two metadata calls rebuild it; any
+/// difference sends the lookup back to the file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Stamp {
+    asset_len: u64,
+    manifest_len: u64,
+    manifest_mtime: SystemTime,
+    #[cfg(unix)]
+    manifest_ino: u64,
+    #[cfg(unix)]
+    manifest_ctime: (i64, i64),
+}
+
+impl Stamp {
+    /// `None` unless the asset is a regular file and the manifest exists.
+    fn of(directory: &Path) -> Option<Self> {
+        let asset = fs::symlink_metadata(directory.join(ASSET_FILE)).ok()?;
+        if !asset.is_file() {
+            return None;
+        }
+        let manifest = fs::metadata(directory.join(MANIFEST_FILE)).ok()?;
+        Some(Self {
+            asset_len: asset.len(),
+            manifest_len: manifest.len(),
+            manifest_mtime: manifest.modified().ok()?,
+            #[cfg(unix)]
+            manifest_ino: std::os::unix::fs::MetadataExt::ino(&manifest),
+            #[cfg(unix)]
+            manifest_ctime: (
+                std::os::unix::fs::MetadataExt::ctime(&manifest),
+                std::os::unix::fs::MetadataExt::ctime_nsec(&manifest),
+            ),
+        })
+    }
+
+    fn settled(&self) -> bool {
+        self.manifest_mtime
+            .elapsed()
+            .is_ok_and(|age| age >= CACHE_MIN_AGE)
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Cached {
+    stamp: Stamp,
+    manifest: Manifest,
+}
+
 #[derive(Debug, Clone)]
 pub struct AssetStore {
     root: PathBuf,
     max_bytes: u64,
+    /// Validated manifests by model id, shared by clones. Every lookup checks
+    /// the stamp, so an out-of-band edit is seen on the next request.
+    cache: Arc<RwLock<HashMap<String, Cached>>>,
+    /// Uncached manifest reads (a real counter for the cache tests).
+    #[cfg(test)]
+    reads: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl AssetStore {
@@ -47,7 +105,13 @@ impl AssetStore {
         if is_symlink(&staging)? {
             return Err(AppError::PathOutsideRoot);
         }
-        Ok(Self { root, max_bytes })
+        Ok(Self {
+            root,
+            max_bytes,
+            cache: Arc::default(),
+            #[cfg(test)]
+            reads: Arc::default(),
+        })
     }
 
     #[must_use]
@@ -81,9 +145,48 @@ impl AssetStore {
         Ok(directory)
     }
 
+    /// The validated manifest of a ready model. Served from the cache while the
+    /// asset length and the manifest's length, mtime, inode and ctime are
+    /// unchanged; otherwise read, parsed and validated as before.
     #[must_use]
     pub fn manifest(&self, model_id: &str) -> Option<Manifest> {
         let directory = self.model_dir(model_id).ok()?;
+        let Some(stamp) = Stamp::of(&directory) else {
+            self.forget(model_id);
+            return None;
+        };
+        if let Ok(cache) = self.cache.read()
+            && let Some(hit) = cache.get(model_id).filter(|hit| hit.stamp == stamp)
+        {
+            return Some(hit.manifest.clone());
+        }
+        let manifest = Self::read_manifest(&directory, model_id);
+        #[cfg(test)]
+        self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        match &manifest {
+            Some(found) if stamp.settled() => {
+                if let Ok(mut cache) = self.cache.write() {
+                    cache.insert(
+                        model_id.to_owned(),
+                        Cached {
+                            stamp,
+                            manifest: found.clone(),
+                        },
+                    );
+                }
+            }
+            _ => self.forget(model_id),
+        }
+        manifest
+    }
+
+    fn forget(&self, model_id: &str) {
+        if let Ok(mut cache) = self.cache.write() {
+            cache.remove(model_id);
+        }
+    }
+
+    fn read_manifest(directory: &Path, model_id: &str) -> Option<Manifest> {
         let text = fs::read_to_string(directory.join(MANIFEST_FILE)).ok()?;
         let manifest: Manifest = serde_json::from_str(&text).ok()?;
         if manifest.model_id != model_id || !valid_digest(&manifest.digest) {
@@ -154,7 +257,7 @@ impl AssetStore {
         if !staging.starts_with(&self.root) {
             return Err(AppError::PathOutsideRoot);
         }
-        let (digest, size_bytes) = digest_file(staging)?;
+        let (digest, size_bytes) = digest_asset(staging, model_id, "commit")?;
         if size_bytes > self.max_bytes {
             return Err(AppError::ModelTooLarge);
         }
@@ -182,6 +285,7 @@ impl AssetStore {
         let payload = serde_json::to_vec(&manifest).map_err(|_| AppError::Internal)?;
         fs::write(&manifest_tmp, payload).map_err(|_| AppError::Internal)?;
         replace_file(&manifest_tmp, &directory.join(MANIFEST_FILE))?;
+        self.forget(model_id);
         Ok(manifest)
     }
 
@@ -275,6 +379,23 @@ fn write_bounded(reader: &mut File, destination: &Path, max_bytes: u64) -> AppRe
     }
     writer.flush().map_err(|_| AppError::Internal)?;
     Ok(())
+}
+
+/// [`digest_file`] plus one `asset_digest` debug event: the model, the bytes
+/// hashed, how long it took and in which phase (`load` or `commit`). No path.
+pub fn digest_asset(path: &Path, model_id: &str, phase: &'static str) -> AppResult<(String, u64)> {
+    let started = std::time::Instant::now();
+    let result = digest_file(path);
+    if let Ok((_, bytes)) = &result {
+        tracing::debug!(
+            event = "asset_digest",
+            model_id,
+            bytes,
+            micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
+            phase
+        );
+    }
+    result
 }
 
 pub fn digest_file(path: &Path) -> AppResult<(String, u64)> {
