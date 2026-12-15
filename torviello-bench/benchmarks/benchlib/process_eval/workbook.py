@@ -152,9 +152,9 @@ STAGE_COLUMNS = [
     ("samples", "Samples", 9, "0"),
     ("wall_ms_p50", "Client wall p50 (ms)", 12, "0.000"),
     ("prepare_us_p50", "Decode+preprocess p50 (us)", 14, "0"),
-    ("wait_us_p50", "Admitted to forward start p50 (us)", 14, "0"),
-    ("run_us_p50", "Work inside permit p50 (us)", 12, "0"),
-    ("run_us_p95", "Work inside permit p95 (us)", 12, "0"),
+    ("wait_us_p50", "Admitted to permit work p50 (us)", 14, "0"),
+    ("run_us_p50", "Permit work p50 (us)", 12, "0"),
+    ("run_us_p95", "Permit work p95 (us)", 12, "0"),
 ]
 
 

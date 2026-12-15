@@ -135,7 +135,9 @@ def render(results: dict[str, Any], inventory: list[dict[str, Any]], scaling: di
     ]
     parts += [f"- **{row['process_id']}** — {row['notes']}" for row in processes if row.get("notes")]
     parts += ["", "## Stages", "", "Engine debug-log split of inference requests (separate run, "
-              "`TORCH_PREPARE_SLOTS=4`). Times in µs except wall.", ""]  # fmt: skip
+              "`TORCH_PREPARE_SLOTS=4`). Times in µs except wall. Permit work is the forward (plus decode on detect "
+              "and stt, plus encoding on tts). On `/infer` the forward runs before the permit step, so its wait covers "
+              "parse + forward and its permit work is response encoding.", ""]  # fmt: skip
     stage_rows = []
     for stage in stages:
         logged = sum(stage.get(key) or 0 for key in ("prepare_us_p50", "wait_us_p50", "run_us_p50"))
@@ -148,7 +150,7 @@ def render(results: dict[str, Any], inventory: list[dict[str, Any]], scaling: di
     parts += [
         _table(
             ["ID", "Route", "Samples", "Client wall p50 ms", "Decode+preprocess p50",
-             "Admitted→forward start p50", "Work inside permit p50", "Work inside permit p95",
+             "Admitted to permit work p50", "Permit work p50", "Permit work p95",
              "Outside logged stages p50 ms"],
             stage_rows,
         ),  # fmt: skip

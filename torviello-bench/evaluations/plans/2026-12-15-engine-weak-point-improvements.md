@@ -13,7 +13,7 @@ the allocator to ticket 0061.
 
 **Goal:** Remove the two request-path defects that cap performance (2 MiB body cap, refused CORS preflight)
 and cut the measured fixed costs (model-load hashing, per-request manifest reads, large-image decode, JSON
-tensor pre-forward work, small-request overhead), each proven by a re-run of the same per-process evaluation
+tensor request cost, small-request overhead), each proven by a re-run of the same per-process evaluation
 on a quiet host with no row regressing.
 
 **Architecture:** The evaluation harness (`benchlib/process_eval`) is the instrument; it first gains a host
@@ -79,7 +79,7 @@ are allowed (they are validated identifiers).
 ## Scope
 
 In: W1 body limit, W2 preflight, W3 hashing, W4 manifest reads, W5 large-image decode, W6 JSON tensor
-pre-forward cost, W7 small-request fixed overhead, W11 instrument (host gate, status capture, A/A baseline),
+request cost, W7 small-request fixed overhead, W11 instrument (host gate, status capture, A/A baseline),
 and the before/after evaluation.
 
 Out, with owner and reason:
@@ -133,7 +133,7 @@ where a task says so and the preflight approves it.
 | **W3: sha2 0.11 (in the lock, runtime CPU detection)** | **Chosen:** same crate family, no new crate, the digest string format is pinned by a test |
 | W3: cache "already verified" by mtime and skip re-hash | Rejected: mtime is forgeable by anyone who can write the file, which is exactly the threat |
 | W4: `spawn_blocking` around the loop only | Rejected alone: unblocks the reactor but keeps the CPU |
-| **W4: in-memory manifest cache, refreshed on commit/delete, validated per lookup by one metadata call (asset length, manifest mtime and length)** | **Chosen:** keeps out-of-band edits visible (fault F4) and removes the read and parse |
+| **W4: in-memory manifest cache, refreshed on commit, validated per lookup by two metadata calls (asset length; manifest inode, mtime, ctime, length)** | **Chosen:** keeps out-of-band edits visible (fault F4) and removes the read and parse |
 | W5: SIMD resize (e.g. `fast_image_resize`) | Considered after Q2 only if resize dominates; breaks bit identity, so default off |
 | W5: libjpeg-turbo DCT-scaled decode | Considered after Q2 only if decode dominates; C dependency, needs preflight approval; default off |
 | W6: a faster float parser crate | Deferred to the Q3 result; only adopted if Q3 shows parse dominates and the gain is ≥ `T_STEP` |
@@ -164,7 +164,7 @@ where a task says so and the preflight approves it.
 
 ## Requirements
 
-- **FR-1** Every route MUST accept a body up to `max_body_bytes` and MUST answer a larger one with 413 and the JSON error envelope.
+- **FR-1** Every route MUST accept a body up to `max_body_bytes` and MUST answer a larger one with 413 and the problem-details body (`application/problem+json`, `code: "payload_too_large"`), as `enforce_limits` does today.
 - **FR-2** An OPTIONS request carrying `Origin` and `Access-Control-Request-Method` from an allowed origin MUST get 204 with `Access-Control-Allow-Origin`, `-Methods`, `-Headers` and MUST NOT reach a handler; any other OPTIONS MUST keep today's behaviour.
 - **FR-3** The engine MUST verify the asset SHA-256 on every load; the digest string MUST be byte-identical to today's format.
 - **FR-4** `GET /models`, `/system` and readiness MUST reflect an out-of-band change to a manifest or asset on the next request.
@@ -188,7 +188,7 @@ count, and some proofs share no code with the engine (`shasum`, the harness's ow
 | H4 | Hashing is the main load cost and hardware hashing cuts it (W3) | Q1: `asset_digest` micros vs E16 CPU; then sha2 0.11; 44.6 MB file | digest µs, E16 CPU ms p50, digest string | digest speedup < `T_HASH`, or E16 CPU drop < 0.8 × the Q1 hash share, or any digest string differs from `shasum -a 256` |
 | H5 | The catalog stops reading files (W4) | E33 vs E34 CPU per request; fs read counter in a unit test | CPU ratio; reads per request | E33/E34 CPU > `T_CATALOG`, or > 0 manifest reads per steady-state request, or F4 shows stale data |
 | H6 | Large-image prep halves behind the flag, accuracy holds (W5) | Q2 split; lever per Q2; E54 with flag on; agreement on the corpus | prepare p50; top-1 agreement | prepare p50 > 0.5 × baseline, or agreement < `T_TOP1`, or flag-off outputs not bit-identical |
-| H7 | JSON tensor pre-forward drops (W6) | Q3 profile; fixes; E58, E59 | pre-forward (`wait_us`) p50 | E59 > 0.8 × baseline, or a shipped fix gains < `T_STEP` on its row |
+| H7 | JSON tensor requests get cheaper (W6) | Q3 splits parse, forward, encode and hops; fixes; E58, E59 | engine CPU per request | E59 > 0.8 × baseline, or a shipped fix gains < `T_STEP` on its row |
 | H8 | Small-request CPU drops (W7) | Q4 profile; fixes; E50, E33, E63 | engine CPU per request | E50 > 0.8 × baseline, or a shipped fix gains < `T_STEP` |
 | H9 | Nothing else regresses | full evaluation twice after, against the A/A band | per-row p50 wall, CPU | any row worse than baseline by more than its band |
 
@@ -208,8 +208,8 @@ count, and some proofs share no code with the engine (`shasum`, the harness's ow
 | ID | Single edit | Expected phase | Status | Exit code |
 |---|---|---|---|---|
 | F1 | start 12 `yes > /dev/null` spinners, then `scaling.py` | `host_gate` | refused, nothing measured | 3 |
-| F2 | body of `max_body_bytes + 1` to `/infer` | `enforce_limits` | 413, JSON envelope `payload_too_large` | n/a |
-| F3 | preflight from an origin not in `cors_origin` | `authorize_request` | 401, no ACAO | n/a |
+| F2 | body of `max_body_bytes + 1` to `/infer` | `enforce_limits` | 413, `application/problem+json`, `code: payload_too_large` | n/a |
+| F3 | preflight from an origin other than `cors_allowed_origin` | `authorize_request` | 401, no ACAO | n/a |
 | F4 | rewrite a ready model's manifest with a different `size_bytes` after startup | catalog lookup | `GET /models` shows `absent` for it on the next request | n/a |
 | F5 | flip one byte of `model.pt` after commit | load digest check | load fails `asset_digest_mismatch`, slot `failed` | n/a |
 | F6 | mutation: change `digest_file` to hash all but the last byte (scratch copy) | T-HASH-02 | test fails | non-zero |
@@ -222,7 +222,7 @@ count, and some proofs share no code with the engine (`shasum`, the harness's ow
 |---|---|---|---|---|
 | limit 16 MiB | POST 3.1 MB JSON to `/infer` | 200 | FR-1 | T-BODY-01 |
 | limit 16 MiB | POST 3.1 MB PNG multipart to `/classify` | 200 | FR-1 | T-BODY-02 |
-| limit 1 MiB | POST 1 MiB + 1 | 413 JSON | FR-1 | T-BODY-03 |
+| limit 1 MiB | POST 1 MiB + 1 | 413 problem+json | FR-1 | T-BODY-03 |
 | auth on, origin allowed | preflight `/classify` | 204 + CORS headers, handler not called | FR-2 | T-CORS-01, T-CORS-03 |
 | auth on | OPTIONS without request-method | 401 | FR-2 | T-CORS-02 |
 | known 3-byte vector "abc" | `digest_file` | `sha256:ba7816bf…15ad` | FR-3 | T-HASH-02 |
@@ -266,7 +266,7 @@ Owner-authored files are never overwritten (`2026-12-08-lever-campaign/state.jso
 
 - D1: W2 preflight is answered only for allowed origins; others fall through to auth (401), as today.
 - D2: W3 uses sha2 0.11; if T-HASH-02 cannot be made to pass with it, fall back to `ring::digest` (already in the lock) in the same task.
-- D3: W4 cache lives in `AssetStore`, keyed by model id, validated by `symlink_metadata(asset).len()` and the manifest's `(mtime, len)`.
+- D3: W4 cache lives in `AssetStore`, keyed by model id, validated by `symlink_metadata(asset).len()` and the manifest's `(ino, mtime, ctime, len)` (inode and ctime under `cfg(unix)`); a manifest modified less than 2 s ago is never cached. There is no asset delete path today (`DELETE /models/{id}` is not implemented, `api/mod.rs:163`), so only commit refreshes the cache.
 - D4: W5 lever choice follows Q2: decode share ≥ 60% of prepare → scaled decode; resize share ≥ 60% → SIMD resize; otherwise neither, and the proof log records it.
 - D5: W6 keeps the input finiteness check in `validate` (the API boundary) and removes only the second input scan in `TorchScriptModel::infer` for inputs marked validated; the output scan stays.
 - D6: Baselines are two full evaluations at quiet load, same binary, at least 10 minutes apart.
@@ -305,7 +305,7 @@ The existing repository guard for source/test mapping applies; new files get the
 
 - **Tests:** T-GATE-01, T-GATE-02, T-GATE-03.
 - **Modifies:** `scaling.py`, `run.py`.
-- **Interfaces:** `host_gate(limit: float = 20.0, sustain_s: int = 0) -> None` (raises `HostBusy`, CLI exits 3); `concurrency()` rows gain `statuses: dict[str, int]`, `load_avg_1m_end: float`, `valid: bool`.
+- **Interfaces:** reuse `benchlib.hostgate.check(HostLimits(max_load1=args.max_load, max_cpu_busy_pct=args.max_cpu_busy))` (raises `HostBusy`; CLI exits 3; flags `--max-load 20 --max-cpu-busy 60`); `concurrency()` rows gain `statuses: dict[str, int]`, `load_avg_1m_end: float`, `valid: bool`.
 - [ ] Add tests → run → expect FAIL.
 - [ ] Implement → run → expect PASS; run F1 by hand and record the exit code.
 - [ ] Commit: `feat(bench): refuse a busy host and keep status codes in the scaling sweep`
@@ -323,7 +323,7 @@ The existing repository guard for source/test mapping applies; new files get the
 ### Task 3: Answer CORS preflight before auth (W2)
 
 - **Tests:** T-CORS-01..04, T-LOG-03.
-- **Modifies:** `src/api/mod.rs` (`fn preflight(origin: &CorsOrigin, request: &Request) -> Option<Response>` called first in `authorize_request`).
+- **Modifies:** `src/api/mod.rs` (`fn preflight(cors_origin: &str, request: &Request) -> Option<Response>` called in `authorize_request` after the rate-limit check and before `authenticate_request`; `fn cors_headers` extracted from `apply_cors` so both share header values).
 - [ ] Add tests (auth on) → expect FAIL.
 - [ ] Implement → expect PASS.
 - [ ] Commit: `fix(engine): answer CORS preflight for allowed origins before authentication`
@@ -365,7 +365,7 @@ The existing repository guard for source/test mapping applies; new files get the
 
 - **Tests:** T-TEN-01, T-TEN-02, plus one test per shipped fix named in the proof log.
 - **Modifies:** `src/api/tensor/mod.rs`, `src/runtime/torchscript.rs`, and whatever Q3/Q4 name.
-- [ ] Q3: `sample <pid> 10` while the harness drives E58 at 1 client; write **Q3: where the 363 µs before the forward goes**.
+- [ ] Q3: `sample <pid> 10` while the harness drives E58 at 1 client; write **Q3: how E58 and E59 split into parse, forward, encode and the three blocking hops**.
 - [ ] Q4: same for E50 and E33 at 4 clients; write **Q4: top five frames by self time outside the forward**.
 - [ ] Remove the second input scan (D5), test-first (T-TEN-01, F8).
 - [ ] For each Q3/Q4 item expected to gain ≥ `T_STEP`: test → implement → measure its row → keep only if ≥ `T_STEP`; commit each as `perf(engine): <what>`.
@@ -401,7 +401,7 @@ The existing repository guard for source/test mapping applies; new files get the
 
 ### `torviello-bench/benchmarks/tests/test_process_eval.py`
 
-- `test_host_gate_refuses_above_limit` (T-GATE-01): `host_gate(limit=0.0)` reads the real `os.getloadavg` (always above 0) and raises `HostBusy`; the CLI `main([...])` with `--max-load 0` returns 3. No mock.
+- `test_host_gate_refuses_above_limit` (T-GATE-01): `hostgate.check(HostLimits(max_load1=-1.0))` reads the real host and raises `HostBusy`; the CLI `main([...])` with `--max-load 0` returns 3. No mock.
 - `test_scaling_level_keeps_status_histogram` (T-GATE-02): `parse_oha` on a captured oha JSON with 200 and 429 → `statuses == {"200": n1, "429": n2}`.
 - `test_level_marked_invalid_when_load_rises` (T-GATE-03): `classify_level(load_end=25.0, limit=20.0).valid is False`.
 
@@ -409,7 +409,7 @@ The existing repository guard for source/test mapping applies; new files get the
 
 - `t_body_01_infer_accepts_body_under_configured_limit`: limit 16 MiB; 3.1 MB JSON tensor (shape [1, 786432]) → 200.
 - `t_body_02_classify_multipart_accepts_large_png`: 3.1 MB PNG → 200.
-- `t_body_03_over_limit_is_413_envelope`: limit 1 MiB; 1 MiB + 1 → 413, `content-type: application/json`, `error.code == "payload_too_large"`.
+- `t_body_03_over_limit_is_413_envelope`: limit 1 MiB; 1 MiB + 1 → 413, `content-type: application/problem+json`, top-level `code == "payload_too_large"`. Also rewrite the existing `a_json_body_over_the_extractor_limit_is_payload_too_large` (8 MiB limit, 2 MiB + 1 body), which this change makes pass with 200/4xx-from-handler: send `max + 1` instead.
 - `t_cors_01_allowed_preflight_is_204_with_headers`: auth on; `Origin` allowed, `Access-Control-Request-Method: POST` → 204, ACAO equals the origin.
 - `t_cors_02_bare_options_still_requires_auth`: no request-method header → 401.
 - `t_cors_03_preflight_never_runs_a_handler`: a route-level counter (test router) stays 0.
@@ -423,7 +423,7 @@ The existing repository guard for source/test mapping applies; new files get the
 - `t_cache_01_repeat_lookup_reads_no_file`: read counter (test-only hook on `AssetStore`) is 0 on the second `manifest()` call.
 - `t_cache_02_commit_refreshes_entry`.
 - `t_cache_03_out_of_band_manifest_edit_is_seen`: F4.
-- `t_cache_04_deleted_asset_is_absent`.
+- `t_cache_04_out_of_band_removal_is_absent`: remove `manifest.json` and `model.pt` by hand; `is_ready` is false; a clone of the store sees the same cache.
 
 ### `torviello-engine/services/engine/src/api/classify/preprocess_tests.rs` (and `scaled_decode_tests.rs` if created)
 
@@ -440,3 +440,188 @@ The existing repository guard for source/test mapping applies; new files get the
 ### Log capture (same files as the emitters)
 
 - T-LOG-01 `digest_impl` at startup; T-LOG-02 `asset_digest` fields; T-LOG-03 `cors_preflight`; T-LOG-04 `body_limit_exceeded`; T-LOG-05 `image_decode` — each asserts the event name, level and that no field contains a path or body bytes.
+
+---
+
+# Part 3: Solution designs
+
+Designed on 2026-12-15 by three read-only passes over the source; nothing was built or run. Paths are under
+`torviello-engine/services/engine/` unless stated. Line numbers are anchors; re-locate by symbol.
+
+## Task 1 (W11): harness gate and status codes
+
+- Reuse `benchlib/hostgate.py` (already used by `compete.py`, `campaign.py`, `levers.py`), not a new gate.
+  `scaling.py` and `run.py` call `hostgate.check(HostLimits(max_load1=args.max_load, max_cpu_busy_pct=args.max_cpu_busy))`
+  before starting the engine; `HostBusy` prints `host_gate refused …` and exits 3. The returned host record goes into
+  `meta["host_gate"]`. The default load limit is 20 (the repository rule), not `HostLimits`' 5, because this
+  evaluation measures the engine alone and the main run was valid at 12-14.
+- Per level: read `os.getloadavg()[0]` after the measured window; `valid = load_end <= max_load`; invalid levels stay
+  in `scaling.json` with `valid: false` and are drawn hollow in the charts and excluded from speedup.
+- Status codes: in `concurrency()`, copy `report.get("statusCodeDistribution", {})` into the row as `statuses`
+  before `parse_oha`. `LoadResult` is not changed (the competitive benchmark uses it).
+
+## Task 2 (W1): body limit
+
+```rust
+// src/api/mod.rs, in router(), directly above the enforce_limits layer (~175)
+use axum::extract::DefaultBodyLimit;
+.layer(DefaultBodyLimit::max(max_body_bytes))
+```
+
+- `DefaultBodyLimit` is a request extension read at extraction time (`axum-core-0.5.6/src/ext_traits/request.rs:316-329`).
+  `enforce_limits` already buffers to `max_body_bytes` and re-wraps the body keeping the extensions, so the two limits
+  are equal and the extractor's can no longer fire. `max` is chosen over `disable` so that a cap survives if
+  `enforce_limits` is ever moved.
+- Routes fixed: `/infer`, `/tts`, `/tts/stream` (`Bytes`); `/classify`, `/detect`, `/stt` and their `/api/v1` twins
+  (`Multipart`); `/models/{id}/download` (`Json`). Protobuf bodies (`wire::body`, `usize::MAX`) and `/ws/*` are unchanged.
+- No decompression layer exists, so a decompressed body cannot exceed the cap today; if one is added it must sit
+  outside `enforce_limits`.
+- `T-LOG-04`: an `info` event `body_limit_exceeded` with `route` and `limit_bytes` at the two `PayloadTooLarge` returns.
+
+## Task 3 (W2): preflight
+
+```rust
+// src/api/mod.rs: extract the header block of apply_cors (~331-348) unchanged
+fn cors_headers(response: &mut Response, cors_origin: &str, origin: Option<&str>) { /* existing lines */ }
+
+fn preflight(cors_origin: &str, request: &Request) -> Option<Response> {
+    let origin = request.headers().get(ORIGIN)?.to_str().ok()?;
+    if cors_origin.is_empty() || origin != cors_origin || request.method() != Method::OPTIONS
+        || !request.headers().contains_key(ACCESS_CONTROL_REQUEST_METHOD) {
+        return None;
+    }
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    cors_headers(&mut response, cors_origin, Some(origin));
+    response.headers_mut().insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Some(response)
+}
+// in authorize_request: after the rate-limit check, before authenticate_request
+if let Some(response) = preflight(&state.config.cors_allowed_origin, &request) {
+    tracing::debug!(event = "cors_preflight", route = path, allowed = true);
+    return response;
+}
+```
+
+- After the rate limiter, so preflights stay throttled. An empty configured origin never matches.
+- The branch returns from the outermost layer: no handler, `record_metrics`, `apply_cors` or `enforce_limits` runs,
+  so preflights stop appearing in `http_requests_total`. That is intended and noted in the changelog.
+- T-CORS-03 proves "no handler" without mocks: with auth on, send the preflight, then scrape `/metrics` (a public
+  route) and assert there is no `path="/classify"` series, and no `x-request-id` on the 204.
+- The contract test helper in `tests/contract/test_transport_limits.rs` gains an `auth: bool` parameter;
+  with `auth_enabled: true` and no key configured, every non-preflight request gets 401.
+
+## Task 4 (W3): hashing
+
+- `Cargo.toml:26`: `sha2 = "0.10"` → `sha2 = "0.11"`. It resolves to 0.11.1, already locked (pulled by `lzma-rust2`
+  and sqlx). It needs rustc 1.88, and the toolchain is 1.96.1.
+- 0.11's output (`hybrid_array::Array`) has no `LowerHex`, so the formatting at `asset.rs:~296` changes:
+
+```rust
+use std::fmt::Write as _;
+let digest = hasher.finalize();
+let mut hex = String::with_capacity(71);
+hex.push_str("sha256:");
+for byte in digest.iter() { let _ = write!(hex, "{byte:02x}"); }
+Ok((hex, size))
+```
+
+- Backend report for `digest_impl` (safe std macros, allowed under `unsafe_code = "forbid"`):
+
+```rust
+pub fn digest_backend() -> &'static str {
+    #[cfg(target_arch = "aarch64")]
+    if std::arch::is_aarch64_feature_detected!("sha2") { return "hardware"; }
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    if is_x86_feature_detected!("sha") && is_x86_feature_detected!("sse4.1") { return "hardware"; }
+    "software"
+}
+```
+
+  It mirrors sha2's private `cpufeatures` choice. It would misreport only under `--cfg sha2_backend="soft"`, which the
+  event's doc comment says.
+- Q1 first: `asset_digest` (debug, `model_id`, `bytes`, `micros`, `phase`) on 0.10, measured on E16. Stop the lever if
+  the share is under 25%.
+- Fallback (D2): `ring::digest::Context::new(&SHA256)` with the same hex loop. `ring` 0.17.14 is in the lock but would
+  be a new direct dependency, so it needs preflight approval.
+
+## Task 5 (W4): manifest cache
+
+```rust
+// src/asset.rs: AssetStore is Clone and shared as Arc<AssetStore>; the cache is shared across clones
+#[derive(Debug, Clone, PartialEq)]
+struct Stamp { asset_len: u64, manifest_len: u64, manifest_mtime: SystemTime,
+               #[cfg(unix)] manifest_ino: u64, #[cfg(unix)] manifest_ctime: i64 }
+#[derive(Debug, Clone)]
+struct Cached { stamp: Stamp, manifest: Manifest }
+// new fields on AssetStore
+cache: Arc<RwLock<HashMap<String, Cached>>>,
+#[cfg(test)] reads: Arc<AtomicUsize>,   // real counter of uncached reads, not a mock
+```
+
+`manifest(model_id)` flow:
+
+1. Get `model_dir`, `symlink_metadata(asset)` (must be a file) and `metadata(manifest.json)`, and build the `Stamp`.
+2. Under the read lock, if the stored stamp equals the current one, return a clone. That costs two `stat` calls and no
+   read or parse.
+3. Otherwise do today's read, parse and validate. On `Some`, insert, unless the manifest mtime is less than 2 s old.
+   On `None`, remove the entry.
+4. Any I/O error or a poisoned lock falls back to the uncached path. The cache never turns an error into success.
+
+- `commit_inner` (~183) removes the entry after replacing the manifest. The inode changes on every commit, because
+  commit renames the file into place.
+- Test note: `src/asset/unit.rs:112` rewrites a manifest in place right after a commit. That is the same-second,
+  same-length case, so T-CACHE-03 exercises it on purpose.
+
+## Task 6 (W5): decode
+
+- **Q2 instrumentation.** In `prepare_with_layout` (`api/classify/prepared.rs:~55-62`), time `decode_image` and
+  `preprocessor.push` separately. Add `decode_us` and `resize_us` to `Prepared` and to the `prepare_done` event.
+  `push` also covers the `to_rgb8` conversion for non-RGB8 input. `prepare_done` fires only when prepare slots are
+  configured, so Q2 runs with `TORCH_PREPARE_SLOTS=4`, as Phase B already does.
+- **Decode-dominant branch (D4).**
+  - No pure-Rust reduced-scale decode is available. zune-jpeg 0.5.15 has a fixed 8x8 IDCT and no scale option, and
+    `jpeg-decoder` is not in the registry.
+  - The lever is the `turbojpeg` crate, which wraps libjpeg-turbo and supports 1/2, 1/4 and 1/8 scaling. It needs a C
+    toolchain (cmake and nasm), which is preflight item 5.
+  - Pick the largest factor whose output is still at least the model input on both sides, then run today's exact
+    Triangle resize. Only JPEG with the flag on takes this path. PNG and anything turbojpeg refuses fall back (F7).
+- **Resize-dominant branch (D4).**
+  - The weights are already cached (`preprocess.rs:~190-210`). The cost is the vertical pass (`~140-150`): about
+    4.6 taps per output, `u8→f32` multiply-add over full rows, about 3 M operations per channel at 1024².
+  - Bit-identical options:
+    1. A 256-entry `u8→f32` lookup table.
+    2. Parallel output rows. Each output is independent, so results stay identical. It competes with intra-op
+       threads, so measure it at E55 concurrency as well as at one client.
+  - Both keep T-DEC-01 green.
+
+## Task 7 (W6, W7): JSON tensors and fixed overhead
+
+- **`/infer` path, in order.**
+  1. Middleware: metrics, `no_store`, CORS, `enforce_limits` copy, rate mutex, JWT verify, `correlation_id` (a UUID).
+  2. Admission.
+  3. Hop 1, parse: `serde_json` to `Vec<f32>`, validate, then `all_finite`.
+  4. Slot mutex.
+  5. Hop 2, `guard.infer`: shape check, a second `all_finite`, `from_slice` copy, forward, output copy, output scan.
+  6. Hop 3, envelope encode: a second UUID at `schemas/mod.rs:56`, then `serde_json::to_vec`.
+  7. `tch::set_num_threads` runs on a hop only when adaptive threads are on (`pool.rs:313-319`). That is off by
+     default, so it costs nothing in the measured runs.
+- **Q3 instrumentation.** Debug events on each `step` (`step_us` with `name = parse | infer`), next to the existing
+  `inference_timing`, which then covers only `encode`.
+- **Ranked candidates, to be confirmed by Q3 and Q4 before any change.**
+  1. Merge hops 1 and 2 into one blocking task on `/infer`. That saves one `spawn_blocking` round trip. The permit is
+     already held, so there is no fairness change.
+  2. Reuse the request's correlation id in the envelope instead of generating a second UUID.
+  3. Make a single input finiteness scan, as in D5, below.
+- **D5.** `TensorInput` gains `pub validated: bool`, with constructors `TensorInput::new` (false) and
+  `TensorInput::validated` (true). All struct-literal sites change to `::new`, and the compiler finds every one:
+  `batch.rs:362`, `detect/mod.rs:390`, `tts:134`, `stt:174`, `classify/prepared.rs:108`, `tensor/mod.rs:140` and
+  `runtime/tests.rs`. Only `/infer` uses `::validated`. `torchscript.rs:~231` becomes
+  `!input.validated && !all_finite(input.data)`. The output scan stays.
+- **Q4 recipe.**
+  1. Run `nm` on the release binary first. If it is stripped, rebuild once with `CARGO_PROFILE_RELEASE_STRIP=false`
+     and `debug=1`, at `-j 2` under `nice`.
+  2. With the harness driving E50 and then E33 at 4 clients, run `sample <pid> 10 -file q4-<row>.txt`.
+  3. Take the top five from the "Sort by top of stack" section.
+  4. Expect these frames: `jsonwebtoken`/`hmac`, `multer`, `serde_json::ser`, `prometheus::…with_label_values`,
+     `uuid::v4`/`getentropy`, `malloc`.
+- **Rule.** A fix ships only if it gains at least `T_STEP` on its own row.

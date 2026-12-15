@@ -35,7 +35,7 @@ Markdown copy of `engine-process-evaluation.xlsx`, generated from `results.json`
 | Host load (1/5/15 min) | start (12.5, 17.7, 37.5); end (12.4, 16.7, 35.7) |
 | Inventory | 168 processes. Direct: 32; Not in this build (feature off): 14; Not measured (needs network, OIDC issuer or config change): 9; Split out on the Stages sheet (engine debug log): 19; Stage of the Eval row (cost inside its totals): 85; Unwired: no runtime path calls it: 9 |
 | Method | Black-box: the release binary is started with the bench's own engine assets (6 demo models + seeded ResNet-18), HS256 auth on, rate limit raised. Each operation runs N times sequentially on one keep-alive connection after a warmup. Wall = client round trip. Engine CPU = engine user+system time delta over the window / N. CPU util = that delta / window wall (100% = one core). RSS sampled every 2 ms; delta = peak minus RSS at window start. |
-| Stages sheet | A second engine with RUST_LOG=torviello_engine=debug and TORCH_PREPARE_SLOTS=4 replays the inference rows; its inference_timing (wait_us = admitted to forward start, run_us = work inside the permit: for classify with prepare slots that is forward + softmax + top-k; for other routes it also includes decode) and prepare_done (classify decode to tensor) events split each request. Phase B is a separate engine run, so its client wall differs from the Evaluation sheet's. Debug logging is never on for the Evaluation sheet. |
+| Stages sheet | A second engine with RUST_LOG=torviello_engine=debug and TORCH_PREPARE_SLOTS=4 replays the inference rows; its inference_timing (wait_us = admitted to the start of the permit work, run_us = the permit work: for classify with prepare slots that is forward + softmax + top-k; for detect, stt and tts it also includes decode; On /infer the forward runs before the permit step, so its wait covers parse + forward and its permit work is response encoding.) and prepare_done (classify decode to tensor) events split each request. Phase B is a separate engine run, so its client wall differs from the Evaluation sheet's. Debug logging is never on for the Evaluation sheet. |
 | Reading the Inventory sheet | Direct = the Eval row measures exactly this process. Stage = the process runs inside the Eval row; its cost is part of that row, not separable without a rebuild. Green cells are looked up from the Evaluation sheet by Eval ID. |
 | Not measured | OIDC (needs an issuer), https/Hugging Face acquisition (network), persistence and telemetry (not compiled in), metal/vulkan/onnx/freeze-shim (not compiled in), unwired code. |
 | Caveat | Single host, single run; not a release decision or a competitive claim. |
@@ -144,9 +144,9 @@ Notes per row:
 
 ## Stages
 
-Engine debug-log split of inference requests (separate run, `TORCH_PREPARE_SLOTS=4`). Times in µs except wall.
+Engine debug-log split of inference requests (separate run, `TORCH_PREPARE_SLOTS=4`). Times in µs except wall. Permit work is the forward (plus decode on detect and stt, plus encoding on tts). On `/infer` the forward runs before the permit step, so its wait covers parse + forward and its permit work is response encoding.
 
-| ID | Route | Samples | Client wall p50 ms | Decode+preprocess p50 | Admitted→forward start p50 | Work inside permit p50 | Work inside permit p95 | Outside logged stages p50 ms |
+| ID | Route | Samples | Client wall p50 ms | Decode+preprocess p50 | Admitted to permit work p50 | Permit work p50 | Permit work p95 | Outside logged stages p50 ms |
 |---|---|---|---|---|---|---|---|---|
 | E50 | /classify | 100 | 0.169 | 4 | 2 | 16 | 20 | 0.147 |
 | E51 | /classify | 50 | 0.216 | 28 | 2 | 20 | 29 | 0.166 |

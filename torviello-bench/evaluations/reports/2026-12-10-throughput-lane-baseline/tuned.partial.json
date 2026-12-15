@@ -1,0 +1,18 @@
+{
+  "engine": {
+    "w1-classify-demo": {
+      "workers": 2,
+      "threads": 1,
+      "adaptive": false,
+      "rps": 21526.5,
+      "default_rps": 22878.3,
+      "spread": 0.05,
+      "tried": {
+        "1x1": 22878.3,
+        "1x2": 19303.1,
+        "2x1": 21526.5,
+        "2x2a": 21363.1
+      }
+    }
+  }
+}

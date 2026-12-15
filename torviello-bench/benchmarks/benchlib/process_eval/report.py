@@ -36,8 +36,9 @@ def summary_rows(meta: dict[str, object], inventory: list[dict[str, object]]) ->
                    "time delta over the window / N. CPU util = that delta / window wall (100% = one core). RSS sampled "
                    "every 2 ms; delta = peak minus RSS at window start."),
         ("Stages sheet", "A second engine with RUST_LOG=torviello_engine=debug and TORCH_PREPARE_SLOTS=4 replays the "
-                         "inference rows; its inference_timing (wait_us = admitted to forward start, run_us = work inside the permit: for classify "
-                         "with prepare slots that is forward + softmax + top-k; for other routes it also includes decode) and "
+                         "inference rows; its inference_timing (wait_us = admitted to the start of the permit work, run_us = the permit work: for classify "
+                         "with prepare slots that is forward + softmax + top-k; for detect, stt and tts it also includes decode; "
+                         "On /infer the forward runs before the permit step, so its wait covers parse + forward and its permit work is response encoding.) and "
                          "prepare_done (classify decode to tensor) events split each request. Phase B is a separate engine "
                          "run, so its client wall differs from the Evaluation sheet's. Debug logging is never on for the Evaluation sheet."),
         ("Reading the Inventory sheet", "Direct = the Eval row measures exactly this process. Stage = the process runs "

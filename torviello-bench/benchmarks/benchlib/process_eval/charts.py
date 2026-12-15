@@ -142,8 +142,8 @@ def _lifecycle(media: Path, rows: list[dict[str, Any]]) -> list[str]:
 
 STAGE_PARTS = [
     ("prepare_us_p50", "Decode + preprocess"),
-    ("wait_us_p50", "Admitted to forward start"),
-    ("run_us_p50", "Work inside permit"),
+    ("wait_us_p50", "Admitted to permit work"),
+    ("run_us_p50", "Permit work (forward; decode on detect/stt)"),
     ("outside", "Outside logged stages: HTTP, auth, parse, respond"),
 ]
 
@@ -177,7 +177,8 @@ def _stages(media: Path, stages: list[dict[str, Any]], names: dict[str, str]) ->
     _clean(ax)
     fig.subplots_adjust(left=0.40, right=0.94, top=1 - 0.8 / height, bottom=0.75 / height)
     _title(fig, "Where an inference request spends its time",
-           "Share of client p50 wall time per stage (engine debug-log run). Number at right = p50 wall.")
+           "Share of client p50 wall time per stage (engine debug-log run). Number at right = p50 wall.\n"
+           "On /infer the forward runs before the permit step, so its wait covers parse + forward and its permit work is response encoding.")
     return _save(fig, media, "04-inference-stage-shares")
 
 
