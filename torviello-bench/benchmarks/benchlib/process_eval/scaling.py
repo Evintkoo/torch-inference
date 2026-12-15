@@ -157,7 +157,7 @@ def size_steps() -> list[SizeStep]:
     steps = []
     for count in (1, 2, 4, 8):
         images = [inputs.image(224, 224, "JPEG", seed=s) for s in range(count)]
-        steps.append(SizeStep("Images per /classify request (ResNet-18, 224x224 JPEG)", f"{count} images", count,
+        steps.append(SizeStep("Images per /classify request (ResNet-18, 224x224 JPEG)", f"{count} image{'s' if count > 1 else ''}", count,
                               "images", "POST", "/classify", inputs.classify(RESNET, images)))  # fmt: skip
     for side in (64, 128, 224, 512, 1024):
         steps.append(SizeStep("Image resolution on /classify (ResNet-18, 1 JPEG)", f"{side}x{side}", side * side / 1e6,

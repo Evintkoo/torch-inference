@@ -2,6 +2,26 @@
 
 Markdown copy of `engine-process-evaluation.xlsx`, generated from `results.json` and `inventory.json` by `benchlib.process_eval.report`. Findings and context are in [README.md](README.md). Wall = client round trip; CPU = engine user+system time; CPU util is in percent of one core; RSS in MiB.
 
+## Charts
+
+![wall time per process](media/01-wall-time-per-process.png)
+
+![engine cpu per process](media/02-engine-cpu-per-process.png)
+
+![lifecycle wall vs cpu](media/03-lifecycle-wall-vs-cpu.png)
+
+![inference stage shares](media/04-inference-stage-shares.png)
+
+![scaling throughput](media/05-scaling-throughput.png)
+
+![scaling latency p95](media/06-scaling-latency-p95.png)
+
+![scaling engine cores](media/07-scaling-engine-cores.png)
+
+![scaling memory](media/08-scaling-memory.png)
+
+![scaling input size](media/09-scaling-input-size.png)
+
 ## Summary
 
 | Item | Value |
@@ -139,6 +159,97 @@ Engine debug-log split of inference requests (separate run, `TORCH_PREPARE_SLOTS
 | E60 | /stt | 50 | 0.284 | — | 7 | 35 | 84 | 0.242 |
 | E61 | /stt | 20 | 0.361 | — | 4 | 112 | 153 | 0.245 |
 | E63 | /tts | 50 | 0.345 | — | 6 | 101 | 142 | 0.238 |
+
+## Scaling — concurrency
+
+`oha` closed loop, 1.0 s warmup + 4.0 s measured per level; the engine queues instead of shedding (`TORCH_INFERENCE_QUEUE_WAIT_MS=2000`). Speedup = throughput / throughput at 1 client; efficiency = speedup / clients. Requests still in flight when the window closes are not counted as errors.
+
+| ID | Process | Clients | Req/s | p50 ms | p95 ms | p99 ms | Errors | Engine cores | CPU ms/req | RSS peak | Speedup | Efficiency % | Notes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E30 | GET /health/live | 1 | 2,774.8 | 0.166 | 0.867 | 2.894 | 0 | 0.20 | 0.075 | 107.9 | 1.00 | 100 | — |
+| E30 | GET /health/live | 2 | 6,597.5 | 0.129 | 0.754 | 3.085 | 0 | 0.36 | 0.057 | 48.8 | 2.38 | 119 | — |
+| E30 | GET /health/live | 4 | 16,311.1 | 0.167 | 0.599 | 1.303 | 0 | 1.14 | 0.071 | 45.6 | 5.88 | 147 | — |
+| E30 | GET /health/live | 8 | 22,312.0 | 0.227 | 0.818 | 2.022 | 0 | 1.73 | 0.079 | 46.1 | 8.04 | 101 | — |
+| E30 | GET /health/live | 16 | 18,496.1 | 0.308 | 1.839 | 11.546 | 0 | 1.35 | 0.074 | 48.8 | 6.67 | 42 | — |
+| E30 | GET /health/live | 32 | 25,770.1 | 0.676 | 2.906 | 11.281 | 0 | 1.82 | 0.073 | 53.7 | 9.29 | 29 | — |
+| E30 | GET /health/live | 64 | 23,973.1 | 1.468 | 7.394 | 24.415 | 0 | 1.59 | 0.067 | 63.2 | 8.64 | 13 | — |
+| E33 | GET /models (auth + catalog) | 1 | 708.8 | 0.623 | 3.126 | 13.270 | 0 | 0.32 | 0.496 | 63.6 | 1.00 | 100 | — |
+| E33 | GET /models (auth + catalog) | 2 | 1,824.7 | 0.804 | 2.050 | 6.340 | 0 | 0.74 | 0.415 | 44.5 | 2.57 | 129 | — |
+| E33 | GET /models (auth + catalog) | 4 | 3,427.7 | 0.747 | 2.441 | 8.956 | 0 | 1.48 | 0.452 | 45.4 | 4.84 | 121 | — |
+| E33 | GET /models (auth + catalog) | 8 | 3,624.3 | 1.381 | 4.853 | 16.146 | 0 | 1.74 | 0.498 | 47.0 | 5.11 | 64 | — |
+| E33 | GET /models (auth + catalog) | 16 | 2,887.2 | 4.326 | 14.522 | 37.745 | 0 | 1.43 | 0.501 | 49.6 | 4.07 | 25 | — |
+| E33 | GET /models (auth + catalog) | 32 | 2,123.1 | 10.691 | 41.245 | 70.601 | 0 | 0.98 | 0.476 | 54.9 | 3.00 | 9 | — |
+| E33 | GET /models (auth + catalog) | 64 | 2,186.3 | 21.729 | 62.904 | 135.762 | 0 | 1.10 | 0.516 | 65.5 | 3.08 | 5 | — |
+| E50 | POST /classify demo 32x32 | 1 | 1,461.4 | 0.423 | 1.475 | 4.694 | 0 | 0.44 | 0.317 | 62.1 | 1.00 | 100 | — |
+| E50 | POST /classify demo 32x32 | 2 | 3,001.8 | 0.349 | 1.466 | 9.884 | 0 | 0.70 | 0.237 | 46.5 | 2.05 | 103 | — |
+| E50 | POST /classify demo 32x32 | 4 | 5,639.9 | 0.344 | 1.441 | 10.666 | 0 | 1.10 | 0.198 | 47.8 | 3.86 | 96 | — |
+| E50 | POST /classify demo 32x32 | 8 | 7,137.7 | 0.415 | 3.333 | 13.216 | 0 | 1.33 | 0.195 | 49.7 | 4.88 | 61 | — |
+| E50 | POST /classify demo 32x32 | 16 | 12,549.3 | 0.509 | 4.015 | 13.192 | 0 | 2.19 | 0.181 | 53.5 | 8.59 | 54 | — |
+| E50 | POST /classify demo 32x32 | 32 | 7,632.6 | 1.959 | 15.665 | 37.934 | 0 | 1.45 | 0.194 | 60.0 | 5.22 | 16 | — |
+| E50 | POST /classify demo 32x32 | 64 | 6,438.5 | 4.726 | 31.139 | 90.028 | 0 | 1.30 | 0.204 | 72.4 | 4.41 | 7 | — |
+| E52 | POST /classify ResNet-18 224x224 | 1 | 21.5 | 41.132 | 90.646 | 149.522 | 0 | 1.00 | 47.135 | 149.9 | 1.00 | 100 | — |
+| E52 | POST /classify ResNet-18 224x224 | 2 | 24.7 | 69.628 | 163.644 | 240.130 | 0 | 1.40 | 58.321 | 160.8 | 1.15 | 58 | — |
+| E52 | POST /classify ResNet-18 224x224 | 4 | 31.1 | 86.227 | 311.478 | 603.102 | 0 | 1.98 | 65.754 | 199.9 | 1.45 | 36 | — |
+| E52 | POST /classify ResNet-18 224x224 | 8 | 53.9 | 121.047 | 302.063 | 469.788 | 0 | 3.77 | 72.238 | 255.5 | 2.51 | 31 | — |
+| E52 | POST /classify ResNet-18 224x224 | 16 | 37.9 | 307.288 | 1,606.987 | 1,734.066 | 0 | 2.92 | 78.053 | 311.2 | 1.77 | 11 | — |
+| E52 | POST /classify ResNet-18 224x224 | 32 | 64.6 | 517.426 | 763.182 | 864.764 | 0 | 4.18 | 66.518 | 285.9 | 3.01 | 9 | — |
+| E52 | POST /classify ResNet-18 224x224 | 64 | 54.7 | 1,268.472 | 2,736.213 | 2,941.885 | 35 | 2.76 | 50.908 | 302.1 | 2.54 | 4 | 35 non-2xx/errored of 155 |
+| E57 | POST /detect demo 64x64 | 1 | 1,253.9 | 0.516 | 1.818 | 5.652 | 0 | 0.44 | 0.360 | 247.6 | 1.00 | 100 | — |
+| E57 | POST /detect demo 64x64 | 2 | 3,275.8 | 0.342 | 1.231 | 7.598 | 0 | 0.76 | 0.238 | 51.8 | 2.61 | 131 | — |
+| E57 | POST /detect demo 64x64 | 4 | 3,991.5 | 0.388 | 2.197 | 11.963 | 0 | 0.88 | 0.227 | 52.9 | 3.18 | 80 | — |
+| E57 | POST /detect demo 64x64 | 8 | 9,682.6 | 0.391 | 1.510 | 10.766 | 0 | 1.91 | 0.198 | 55.1 | 7.72 | 97 | — |
+| E57 | POST /detect demo 64x64 | 16 | 11,645.3 | 0.563 | 5.448 | 16.033 | 0 | 2.19 | 0.191 | 57.6 | 9.29 | 58 | — |
+| E57 | POST /detect demo 64x64 | 32 | 11,660.8 | 1.570 | 10.782 | 21.345 | 0 | 2.16 | 0.188 | 63.1 | 9.30 | 29 | — |
+| E57 | POST /detect demo 64x64 | 64 | 14,506.0 | 3.274 | 11.384 | 22.020 | 0 | 2.83 | 0.198 | 74.1 | 11.57 | 18 | — |
+| E58 | POST /infer [1,1024] | 1 | 953.3 | 0.624 | 2.372 | 8.716 | 0 | 0.46 | 0.489 | 74.5 | 1.00 | 100 | — |
+| E58 | POST /infer [1,1024] | 2 | 1,287.3 | 0.641 | 4.753 | 20.759 | 0 | 0.55 | 0.432 | 57.4 | 1.35 | 68 | — |
+| E58 | POST /infer [1,1024] | 4 | 3,267.0 | 0.523 | 3.671 | 13.388 | 0 | 1.21 | 0.373 | 51.1 | 3.43 | 86 | — |
+| E58 | POST /infer [1,1024] | 8 | 2,925.7 | 0.736 | 11.703 | 30.841 | 0 | 0.98 | 0.349 | 53.1 | 3.07 | 38 | — |
+| E58 | POST /infer [1,1024] | 16 | 3,992.2 | 1.430 | 15.798 | 38.996 | 0 | 1.27 | 0.332 | 56.3 | 4.19 | 26 | — |
+| E58 | POST /infer [1,1024] | 32 | 4,525.9 | 4.363 | 20.606 | 44.739 | 0 | 1.47 | 0.329 | 62.7 | 4.75 | 15 | — |
+| E58 | POST /infer [1,1024] | 64 | 3,508.6 | 10.967 | 57.000 | 127.680 | 0 | 1.16 | 0.338 | 75.7 | 3.68 | 6 | — |
+| E60 | POST /stt demo 1 s | 1 | 729.4 | 0.427 | 3.337 | 16.306 | 0 | 0.23 | 0.324 | 74.0 | 1.00 | 100 | — |
+| E60 | POST /stt demo 1 s | 2 | 2,267.3 | 0.373 | 2.210 | 11.487 | 0 | 0.54 | 0.247 | 26.7 | 3.11 | 155 | — |
+| E60 | POST /stt demo 1 s | 4 | 4,810.2 | 0.381 | 2.090 | 11.075 | 0 | 0.93 | 0.199 | 28.7 | 6.59 | 165 | — |
+| E60 | POST /stt demo 1 s | 8 | 5,689.9 | 0.395 | 4.180 | 18.180 | 0 | 1.09 | 0.193 | 30.8 | 7.80 | 98 | — |
+| E60 | POST /stt demo 1 s | 16 | 12,130.4 | 0.536 | 3.858 | 14.848 | 0 | 2.01 | 0.172 | 34.8 | 16.63 | 104 | — |
+| E60 | POST /stt demo 1 s | 32 | 10,274.6 | 1.760 | 11.127 | 24.051 | 0 | 1.72 | 0.172 | 42.5 | 14.09 | 44 | — |
+| E60 | POST /stt demo 1 s | 64 | 12,873.5 | 3.616 | 12.678 | 26.063 | 0 | 2.22 | 0.178 | 58.4 | 17.65 | 28 | — |
+| E63 | POST /tts demo | 1 | 1,288.8 | 0.534 | 1.385 | 4.486 | 0 | 0.59 | 0.460 | 66.2 | 1.00 | 100 | — |
+| E63 | POST /tts demo | 2 | 2,637.8 | 0.452 | 1.499 | 7.627 | 0 | 0.99 | 0.383 | 41.0 | 2.05 | 102 | — |
+| E63 | POST /tts demo | 4 | 4,675.7 | 0.459 | 1.936 | 10.670 | 0 | 1.59 | 0.348 | 36.2 | 3.63 | 91 | — |
+| E63 | POST /tts demo | 8 | 5,480.8 | 0.582 | 6.592 | 15.992 | 0 | 1.64 | 0.314 | 38.4 | 4.25 | 53 | — |
+| E63 | POST /tts demo | 16 | 4,228.5 | 1.097 | 15.893 | 42.692 | 0 | 1.36 | 0.327 | 40.9 | 3.28 | 21 | — |
+| E63 | POST /tts demo | 32 | 4,620.6 | 2.378 | 24.046 | 92.011 | 0 | 1.36 | 0.307 | 46.7 | 3.59 | 11 | — |
+| E63 | POST /tts demo | 64 | 5,068.6 | 6.300 | 40.017 | 117.603 | 0 | 1.53 | 0.305 | 57.3 | 3.93 | 6 | — |
+
+## Scaling — input size
+
+One client; each step measured like the Evaluation sheet. Ratios are against the sweep's first step; the exponent is log(CPU ratio) / log(size ratio) (1 = linear, 0 = flat).
+
+| Sweep | Step | Bytes | N | Wall p50 ms | Wall p95 ms | CPU ms/op | RSS peak | Size × | Wall × | CPU × | CPU exponent | Statuses |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Images per /classify request (ResNet-18, 224x224 JPEG) | 1 image | 45,968 | 60 | 64.294 | 173.895 | 45.516 | 130.1 | 1.00 | 1.00 | 1.00 | — | 200 ×60 |
+| Images per /classify request (ResNet-18, 224x224 JPEG) | 2 images | 91,715 | 60 | 82.364 | 161.732 | 115.649 | 134.1 | 2.00 | 1.28 | 2.54 | 1.35 | 200 ×60 |
+| Images per /classify request (ResNet-18, 224x224 JPEG) | 4 images | 183,250 | 15 | 153.865 | 268.390 | 252.610 | 189.3 | 4.00 | 2.39 | 5.55 | 1.24 | 200 ×15 |
+| Images per /classify request (ResNet-18, 224x224 JPEG) | 8 images | 365,963 | 15 | 278.702 | 370.685 | 487.809 | 288.2 | 8.00 | 4.33 | 10.72 | 1.14 | 200 ×15 |
+| Image resolution on /classify (ResNet-18, 1 JPEG) | 64x64 | 4,665 | 60 | 48.569 | 178.322 | 46.127 | 274.9 | 1.00 | 1.00 | 1.00 | — | 200 ×60 |
+| Image resolution on /classify (ResNet-18, 1 JPEG) | 128x128 | 15,626 | 60 | 63.994 | 400.004 | 45.401 | 123.6 | 4.00 | 1.32 | 0.98 | -0.01 | 200 ×60 |
+| Image resolution on /classify (ResNet-18, 1 JPEG) | 224x224 | 45,975 | 60 | 48.830 | 244.708 | 48.110 | 112.2 | 12.25 | 1.01 | 1.04 | 0.02 | 200 ×60 |
+| Image resolution on /classify (ResNet-18, 1 JPEG) | 512x512 | 236,202 | 15 | 141.893 | 622.215 | 52.518 | 115.7 | 64.00 | 2.92 | 1.14 | 0.03 | 200 ×15 |
+| Image resolution on /classify (ResNet-18, 1 JPEG) | 1024x1024 | 941,180 | 15 | 90.081 | 153.344 | 69.514 | 122.9 | 256.00 | 1.85 | 1.51 | 0.07 | 200 ×15 |
+| Audio length on /stt (demo CTC, 16 kHz WAV) | 1 s | 32,332 | 60 | 0.542 | 1.429 | 0.306 | 124.9 | 1.00 | 1.00 | 1.00 | — | 200 ×60 |
+| Audio length on /stt (demo CTC, 16 kHz WAV) | 5 s | 160,332 | 60 | 0.697 | 1.188 | 0.595 | 125.0 | 5.00 | 1.29 | 1.95 | 0.41 | 200 ×60 |
+| Audio length on /stt (demo CTC, 16 kHz WAV) | 10 s | 320,332 | 60 | 1.130 | 9.634 | 0.918 | 125.0 | 10.00 | 2.08 | 3.00 | 0.48 | 200 ×60 |
+| Audio length on /stt (demo CTC, 16 kHz WAV) | 30 s | 960,332 | 60 | 2.174 | 3.075 | 2.121 | 125.5 | 30.00 | 4.01 | 6.93 | 0.57 | 200 ×60 |
+| Audio length on /stt (demo CTC, 16 kHz WAV) | 60 s | 1,920,332 | 60 | 4.375 | 6.317 | 3.624 | 129.2 | 60.00 | 8.07 | 11.84 | 0.60 | 200 ×60 |
+| Tensor size on /infer (affine, JSON float32) | 1,024 values | 21,191 | 60 | 0.752 | 1.730 | 0.478 | 129.5 | 1.00 | 1.00 | 1.00 | — | 200 ×60 |
+| Tensor size on /infer (affine, JSON float32) | 16,384 values | 337,754 | 60 | 4.337 | 8.487 | 3.004 | 129.6 | 16.00 | 5.77 | 6.28 | 0.66 | 200 ×60 |
+| Tensor size on /infer (affine, JSON float32) | 65,536 values | 1,350,794 | 60 | 14.465 | 61.528 | 10.310 | 129.6 | 64.00 | 19.24 | 21.57 | 0.74 | 200 ×60 |
+| Tensor size on /infer (affine, JSON float32) | 81,920 values | 1,688,187 | 60 | 14.392 | 27.846 | 12.632 | 129.6 | 80.00 | 19.15 | 26.43 | 0.75 | 200 ×60 |
+| Text length on /tts (demo) | 11 chars | 54 | 60 | 0.543 | 0.916 | 0.378 | 118.0 | 1.00 | 1.00 | 1.00 | — | 200 ×60 |
+| Text length on /tts (demo) | 47 chars | 90 | 60 | 0.723 | 0.962 | 0.565 | 118.0 | 4.27 | 1.33 | 1.49 | 0.28 | 200 ×60 |
+| Text length on /tts (demo) | 191 chars | 234 | 60 | 2.109 | 6.436 | 1.710 | 118.0 | 17.36 | 3.88 | 4.52 | 0.53 | 200 ×60 |
 
 ## Inventory
 

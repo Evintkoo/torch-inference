@@ -151,3 +151,31 @@ def test_scaling_sheets_reference_the_one_client_row_and_first_step(tmp_path: Pa
     speedup = book["Scaling - concurrency"]["Q3"].value
     assert "SUMIFS($D$2:$D$3,$A$2:$A$3,A3,$C$2:$C$3,1)" in speedup
     assert book["Scaling - input size"]["O3"].value.count("MATCH(A3,$A$2:$A$3,0)") == 2
+
+
+def test_markdown_lists_each_chart_as_its_own_paragraph() -> None:
+    from benchlib.process_eval import markdown
+
+    results = {"meta": {"summary_rows": []}, "processes": [], "stages": []}
+    text = markdown.render(results, [], None, ["01-wall-time.png", "05-scaling-throughput.png"])
+    assert "![wall time](media/01-wall-time.png)\n\n![scaling throughput](media/05-scaling-throughput.png)\n" in text
+
+
+def test_charts_render_png_and_svg_for_every_figure(tmp_path: Path) -> None:
+    pytest.importorskip("matplotlib")
+    from benchlib.process_eval import charts
+
+    def result(pid: str, wall: float) -> dict:
+        return sampler.ProcessResult(pid, pid, "A", 1, wall, wall, wall, wall, wall, wall, wall / 2, 50.0,
+                                     10.0, 12.0, 11.0, 2.0, {"200": 1}, 1.0).row()  # fmt: skip
+
+    processes = [result(pid, wall) for pid, wall in (("E01", 290.0), ("E03", 117.0), ("E10", 1.4),
+                                                     ("E16", 231.0), ("E20", 0.5), ("E27", 217.0))]  # fmt: skip
+    stage = {"eval_id": "E01", "route": "/x", "samples": 2, "wall_ms_p50": 5.0,
+             "prepare_us_p50": 1000.0, "wait_us_p50": 3.0, "run_us_p50": 2000.0, "run_us_p95": 2500.0}  # fmt: skip
+    (tmp_path / "results.json").write_text(json.dumps({"meta": {}, "processes": processes, "stages": [stage]}))
+    scaling = _scaling_fixture() | {"meta": {"load_avg_at_start": [3.0, 3.0, 3.0]}}
+    (tmp_path / "scaling.json").write_text(json.dumps(scaling))
+    written = charts.build(tmp_path)
+    assert len(written) == 18  # 9 figures x (png, svg)
+    assert all((tmp_path / "media" / name).stat().st_size > 1000 for name in written)

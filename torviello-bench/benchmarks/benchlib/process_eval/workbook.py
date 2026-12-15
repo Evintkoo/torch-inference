@@ -266,7 +266,25 @@ def _scaling(book: Workbook, scaling: dict[str, Any]) -> None:
     ], "ScalingInputSize")  # fmt: skip
 
 
-def build(results_path: Path, inventory_path: Path, out: Path, scaling_path: Path | None = None) -> None:
+def _charts(book: Workbook, images: list[Path]) -> None:
+    """Embed the rendered charts (PNG) one under another, scaled to about 1000 px wide."""
+    from openpyxl.drawing.image import Image
+
+    sheet = book.create_sheet("Charts", 1)
+    sheet.cell(row=1, column=1, value="Charts (rendered from this workbook's data; SVG copies in media/)").font = Font(
+        name=FONT, bold=True, size=12
+    )
+    row = 3
+    for path in images:
+        picture = Image(str(path))
+        scale = min(1.0, 1000 / picture.width)
+        picture.width, picture.height = int(picture.width * scale), int(picture.height * scale)
+        sheet.add_image(picture, f"A{row}")
+        row += int(picture.height / 20) + 3  # default row height is 20 px
+
+
+def build(results_path: Path, inventory_path: Path, out: Path, scaling_path: Path | None = None,
+          images: list[Path] | None = None) -> None:  # fmt: skip
     results = json.loads(results_path.read_text())
     inventory = json.loads(inventory_path.read_text())
     book = Workbook()
@@ -276,6 +294,8 @@ def build(results_path: Path, inventory_path: Path, out: Path, scaling_path: Pat
     _stages(book, results["stages"])
     if scaling_path and scaling_path.exists():
         _scaling(book, json.loads(scaling_path.read_text()))
+    if images:
+        _charts(book, images)
     for sheet in book.worksheets:
         for row in sheet.iter_rows():
             for cell in row:

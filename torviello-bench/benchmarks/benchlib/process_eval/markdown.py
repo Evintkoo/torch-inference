@@ -26,6 +26,11 @@ def _table(headers: list[str], rows: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
+def _alt(name: str) -> str:
+    """`05-scaling-throughput.png` -> `scaling throughput`."""
+    return name.split("-", 1)[1].rsplit(".", 1)[0].replace("-", " ")
+
+
 def _statuses(statuses: dict[str, int]) -> str:
     return ", ".join(f"{key} ×{count}" for key, count in sorted(statuses.items()))
 
@@ -86,7 +91,8 @@ def scaling_sections(scaling: dict[str, Any]) -> list[str]:
     return parts + [""]
 
 
-def render(results: dict[str, Any], inventory: list[dict[str, Any]], scaling: dict[str, Any] | None = None) -> str:
+def render(results: dict[str, Any], inventory: list[dict[str, Any]], scaling: dict[str, Any] | None = None,
+           images: list[str] | None = None) -> str:  # fmt: skip
     meta, processes, stages = results["meta"], results["processes"], results["stages"]
     by_id = {row["process_id"]: row for row in processes}
     parts = [
@@ -97,6 +103,8 @@ def render(results: dict[str, Any], inventory: list[dict[str, Any]], scaling: di
         "[README.md](README.md). Wall = client round trip; CPU = engine user+system time; "
         "CPU util is in percent of one core; RSS in MiB.",
         "",
+        *(["## Charts", "", *[line for name in images or [] for line in (f"![{_alt(name)}](media/{name})", "")]]
+          if images else []),
         "## Summary",
         "",
         _table(["Item", "Value"], [[_cell(k), _cell(v)] for k, v in meta["summary_rows"]]),

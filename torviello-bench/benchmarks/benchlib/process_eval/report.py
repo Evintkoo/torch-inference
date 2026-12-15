@@ -13,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from benchlib.process_eval import mapping, markdown, workbook
+from benchlib.process_eval import charts, mapping, markdown, workbook
 
 
 def summary_rows(meta: dict[str, object], inventory: list[dict[str, object]]) -> list[tuple[str, str]]:
@@ -55,14 +55,15 @@ def main() -> None:
     (out / "inventory.json").write_text(json.dumps(inventory, indent=2))
     results = json.loads((out / "results.json").read_text())
     results["meta"]["summary_rows"] = summary_rows(results["meta"], inventory)
+    images = [out / "media" / name for name in charts.build(out) if name.endswith(".png")]
     staged = out / ".workbook-input.json"
     staged.write_text(json.dumps(results))
     try:
-        workbook.build(staged, out / "inventory.json", out / "engine-process-evaluation.xlsx", out / "scaling.json")
+        workbook.build(staged, out / "inventory.json", out / "engine-process-evaluation.xlsx", out / "scaling.json", images)
     finally:
         staged.unlink()
     scaling = json.loads((out / "scaling.json").read_text()) if (out / "scaling.json").exists() else None
-    (out / "engine-process-evaluation.md").write_text(markdown.render(results, inventory, scaling))
+    (out / "engine-process-evaluation.md").write_text(markdown.render(results, inventory, scaling, [i.name for i in images]))
 
 
 if __name__ == "__main__":
