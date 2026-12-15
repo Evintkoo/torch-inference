@@ -46,6 +46,32 @@ pub struct ImageSpec {
 pub struct TensorInput<'a> {
     pub data: &'a [f32],
     pub shape: &'a [i64],
+    /// The API boundary already checked every value is finite, so a backend
+    /// may skip its own input scan. Only [`TensorInput::validated`] sets it.
+    pub validated: bool,
+}
+
+impl<'a> TensorInput<'a> {
+    /// An input whose values have not been checked; backends scan it.
+    #[must_use]
+    pub const fn new(data: &'a [f32], shape: &'a [i64]) -> Self {
+        Self {
+            data,
+            shape,
+            validated: false,
+        }
+    }
+
+    /// An input whose values the caller has already checked to be finite
+    /// (`/infer` validates at the API boundary).
+    #[must_use]
+    pub const fn validated(data: &'a [f32], shape: &'a [i64]) -> Self {
+        Self {
+            data,
+            shape,
+            validated: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

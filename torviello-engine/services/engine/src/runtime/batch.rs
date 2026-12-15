@@ -357,13 +357,7 @@ fn forward_rows(
             .collect();
         &joined
     };
-    let output = forward(
-        &head.guard,
-        TensorInput {
-            data,
-            shape: &shape,
-        },
-    )?;
+    let output = forward(&head.guard, TensorInput::new(data, &shape))?;
     let labels = head.guard.labels();
     let columns = labels.len();
     if columns == 0 || output.data.len() != total * columns {

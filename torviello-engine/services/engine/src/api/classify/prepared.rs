@@ -53,12 +53,43 @@ pub fn prepare_with_layout(
     layout: InputLayout,
     images: &[Bytes],
 ) -> AppResult<Prepared> {
+    prepare_timed(spec, layout, images).map(|(prepared, _)| prepared)
+}
+
+/// Time spent in the two halves of prepare, summed over the batch (Q2).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PrepareTimes {
+    /// Compressed bytes to pixels (`decode_image`).
+    pub decode_us: u64,
+    /// Pixels to normalized floats (resize, colour conversion, layout).
+    pub resize_us: u64,
+}
+
+fn micros_since(started: Instant) -> u64 {
+    u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX)
+}
+
+/// [`prepare_with_layout`] that also reports how long decode and resize took.
+///
+/// # Errors
+/// As [`prepare_images`].
+pub fn prepare_timed(
+    spec: ImageSpec,
+    layout: InputLayout,
+    images: &[Bytes],
+) -> AppResult<(Prepared, PrepareTimes)> {
     let mut data = Vec::with_capacity(
         images.len() * spec.channels as usize * spec.height as usize * spec.width as usize,
     );
+    let mut times = PrepareTimes::default();
     preprocess::with_scratch(spec, layout, |preprocessor| {
         for image in images {
-            preprocessor.push(&decode_image(image)?, &mut data)?;
+            let started = Instant::now();
+            let decoded = decode_image(image)?;
+            times.decode_us = times.decode_us.saturating_add(micros_since(started));
+            let started = Instant::now();
+            preprocessor.push(&decoded, &mut data)?;
+            times.resize_us = times.resize_us.saturating_add(micros_since(started));
         }
         Ok(())
     })?;
@@ -70,7 +101,7 @@ pub fn prepare_with_layout(
         i64::from(spec.height),
         i64::from(spec.width),
     ];
-    Ok(Prepared { data, shape, rows })
+    Ok((Prepared { data, shape, rows }, times))
 }
 
 /// [`prepare_images`] for a blocking closure that owns the model reference
@@ -81,16 +112,22 @@ pub fn prepare_with_layout(
 /// As [`prepare_images`].
 pub fn prepare_owned(guard: ModelGuard, images: &[Bytes]) -> AppResult<(ModelGuard, Prepared)> {
     let started = Instant::now();
-    let prepared = prepare_images(&guard, images)?;
+    let (prepared, times) = prepare_timed(
+        guard.image_spec().ok_or(AppError::BackendUnavailable)?,
+        guard.input_layout(),
+        images,
+    )?;
     let bytes_in: usize = images.iter().map(Bytes::len).sum();
     let tensor_len = prepared.data.len();
-    let micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+    let micros = micros_since(started);
     tracing::debug!(
         event = "prepare_done",
         route = "classify",
         bytes_in,
         tensor_len,
         micros,
+        decode_us = times.decode_us,
+        resize_us = times.resize_us,
         "prepared"
     );
     Ok((guard, prepared))
@@ -105,10 +142,7 @@ pub fn infer_prepared(
     prepared: &Prepared,
     top_k: u32,
 ) -> AppResult<Vec<Classification>> {
-    let output = guard.infer(TensorInput {
-        data: &prepared.data,
-        shape: &prepared.shape,
-    })?;
+    let output = guard.infer(TensorInput::new(&prepared.data, &prepared.shape))?;
     rank_rows(guard.labels(), &output.data, prepared.rows, top_k)
 }
 

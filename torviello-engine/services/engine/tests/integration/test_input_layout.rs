@@ -50,10 +50,7 @@ fn logits(state: &AppState, images: &[Bytes]) -> TensorOutput {
     let guard = state.models.acquire(MODEL).expect("guard");
     let prepared = prepare_images(&guard, images).expect("prepare");
     guard
-        .infer(TensorInput {
-            data: &prepared.data,
-            shape: &prepared.shape,
-        })
+        .infer(TensorInput::new(&prepared.data, &prepared.shape))
         .expect("infer")
 }
 
@@ -65,10 +62,7 @@ async fn t_c6_3_the_default_layout_is_the_original_path_bit_for_bit() {
     let images = images();
     let original = prepare_with(guard.image_spec().expect("spec"), &images).expect("original");
     let want = guard
-        .infer(TensorInput {
-            data: &original.data,
-            shape: &original.shape,
-        })
+        .infer(TensorInput::new(&original.data, &original.shape))
         .expect("infer");
     let got = logits(&state, &images);
     let bits = |values: &[f32]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();

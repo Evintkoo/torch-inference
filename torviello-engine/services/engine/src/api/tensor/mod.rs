@@ -106,6 +106,10 @@ fn encode(
     }))
 }
 
+fn micros_since(started: Instant) -> u64 {
+    u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX)
+}
+
 /// Parsing, inference, and serialization are each CPU-bound for large
 /// tensors, so all three run on the inference pool under one permit.
 pub async fn infer(
@@ -128,7 +132,13 @@ pub async fn infer(
     };
     let protobuf = wire::respond_protobuf(&headers, request_wire == Wire::Protobuf);
     let admission = state.pool.admit_wait("infer").await?;
-    let (admission, request) = admission.step(move || parse(body, request_wire)).await?;
+    let admitted = Instant::now();
+    let (admission, (request, parse_us)) = admission
+        .step(move || {
+            let begun = Instant::now();
+            parse(body, request_wire).map(|request| (request, micros_since(begun)))
+        })
+        .await?;
     let TensorRequest { model_id, input } = request;
 
     let guard = state.models.acquire(&model_id)?;
@@ -137,20 +147,21 @@ pub async fn infer(
     let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
     let result = admission
         .step(move || {
-            guard.infer(TensorInput {
-                data: &input.data,
-                shape: &input.shape,
-            })
+            let begun = Instant::now();
+            guard
+                .infer(TensorInput::validated(&input.data, &input.shape))
+                .map(|output| (output, micros_since(begun)))
         })
         .await;
     crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
-    let (admission, output) = result?;
+    let (admission, (output, infer_us)) = result?;
     if output.data.len() > MAX_ELEMENTS || output.shape.len() > MAX_RANK {
         return Err(AppError::Internal);
     }
     let request_id = context.request_id;
-    let encoded = admission
+    let (encoded, encode_us) = admission
         .run(move || {
+            let begun = Instant::now();
             let mut response = crate::api::schemas::envelope(
                 TensorValue {
                     dtype: DTYPE.to_owned(),
@@ -164,9 +175,18 @@ pub async fn infer(
             response.meta.latency_ms =
                 u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
             response.meta.request_id = request_id;
-            encode(response, protobuf)
+            encode(response, protobuf).map(|encoded| (encoded, micros_since(begun)))
         })
         .await?;
+    // Q3: the work inside each blocking step; the rest of `total_us` is the
+    // hand-offs between them (and the audit, when persistence is on).
+    tracing::debug!(
+        event = "infer_steps",
+        parse_us,
+        infer_us,
+        encode_us,
+        total_us = micros_since(admitted)
+    );
     let content_type = if protobuf {
         wire::PROTOBUF
     } else {

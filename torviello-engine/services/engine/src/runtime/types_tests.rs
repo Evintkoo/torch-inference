@@ -42,10 +42,7 @@ fn moved_runtime_types_keep_their_public_paths() {
     };
     assert_eq!(spec, spec);
     let out = Bare
-        .infer(TensorInput {
-            data: &[1.0, 2.0],
-            shape: &[2],
-        })
+        .infer(TensorInput::new(&[1.0, 2.0], &[2]))
         .expect("echo");
     assert_eq!((out.data, out.shape), (vec![1.0, 2.0], vec![2]));
     assert_eq!(Bare.backend(), "cpu");

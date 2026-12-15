@@ -83,10 +83,7 @@ fn a_loaded_model_reports_itself_and_answers_a_softmax_with_a_thread_cap_applied
     );
     let data = vec![0.25_f32; 3 * 32 * 32];
     let output = runtime
-        .infer(TensorInput {
-            data: &data,
-            shape: &[1, 3, 32, 32],
-        })
+        .infer(TensorInput::new(&data, &[1, 3, 32, 32]))
         .expect("infer");
     assert_eq!(output.shape, [1, 5]);
     assert!((output.data.iter().sum::<f32>() - 1.0).abs() < 1e-5);
@@ -98,20 +95,14 @@ fn an_input_that_does_not_fit_the_model_is_invalid() {
     let data = vec![0.0_f32; 3 * 32 * 32];
     for shape in [[1_i64, 3, 32, 31], [0, 3, 32, 32], [1, 1, 32, 32]] {
         assert!(matches!(
-            runtime.infer(TensorInput {
-                data: &data,
-                shape: &shape
-            }),
+            runtime.infer(TensorInput::new(&data, &shape)),
             Err(AppError::InvalidInput)
         ));
     }
     let mut nan = data.clone();
     nan[7] = f32::NAN;
     assert!(matches!(
-        runtime.infer(TensorInput {
-            data: &nan,
-            shape: &[1, 3, 32, 32]
-        }),
+        runtime.infer(TensorInput::new(&nan, &[1, 3, 32, 32])),
         Err(AppError::InvalidInput)
     ));
 }
@@ -121,10 +112,7 @@ fn a_model_whose_output_width_differs_from_the_label_count_answers_internal() {
     let runtime = load(&spec(&["red", "green", "blue"]), &demo(), size(), 0).expect("load");
     let data = vec![0.5_f32; 3 * 32 * 32];
     assert!(matches!(
-        runtime.infer(TensorInput {
-            data: &data,
-            shape: &[1, 3, 32, 32]
-        }),
+        runtime.infer(TensorInput::new(&data, &[1, 3, 32, 32])),
         Err(AppError::Internal)
     ));
 }

@@ -171,10 +171,7 @@ pub(crate) fn run(
     let duration_ms = source.duration_ms();
     let samples = audio::resample(source.samples, source.sample_rate, rate);
     let length = i64::try_from(samples.len()).map_err(|_| AppError::PayloadTooLarge)?;
-    let output = guard.infer(TensorInput {
-        data: &samples,
-        shape: &[1, length],
-    })?;
+    let output = guard.infer(TensorInput::new(&samples, &[1, length]))?;
     let labels = guard.labels();
     Ok((
         audio::ctc_greedy(&output.data, labels.len(), labels),

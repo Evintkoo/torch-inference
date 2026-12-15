@@ -131,10 +131,7 @@ async fn synthesize(
     let result = admission
         .run(move || -> AppResult<Vec<u8>> {
             let length = i64::try_from(ids.len()).map_err(|_| AppError::PayloadTooLarge)?;
-            let output = guard.infer(TensorInput {
-                data: &ids,
-                shape: &[1, length],
-            })?;
+            let output = guard.infer(TensorInput::new(&ids, &[1, length]))?;
             if output.data.is_empty() || output.data.len() > MAX_OUTPUT_SECONDS * rate as usize {
                 return Err(AppError::Internal);
             }

@@ -368,3 +368,29 @@ async fn synthesis_answers_the_same_audio_on_both_wires() {
         assert_eq!(reply.body, twin.body, "{path} {format:?}");
     }
 }
+
+/// T-TEN-01 (F8): `/infer` marks its input validated, so the model skips its
+/// own input scan; the API boundary must therefore refuse a non-finite value.
+/// Only the protobuf wire can carry NaN and infinity.
+#[tokio::test]
+async fn a_non_finite_infer_input_is_refused_at_the_api_boundary() {
+    let app = app();
+    load(&app, AFFINE).await;
+    for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        let request = pb::InferRequest {
+            model_id: AFFINE.to_owned(),
+            input: Some(pb::Tensor {
+                dtype: "float32".to_owned(),
+                shape: vec![1, 3],
+                data: vec![1.0, bad, 2.0],
+            }),
+        };
+        let reply = send(
+            &app,
+            protobuf_request("/infer", request.encode_to_vec(), Some("application/json")),
+        )
+        .await;
+        assert_eq!(reply.status, StatusCode::BAD_REQUEST, "{bad}");
+        assert_eq!(reply.json()["code"], "invalid_input", "{bad}");
+    }
+}

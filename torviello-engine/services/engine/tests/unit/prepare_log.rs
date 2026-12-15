@@ -84,4 +84,10 @@ async fn prepare_owned_logs_prepare_done_at_debug_with_its_sizes() {
     assert_eq!(fields["tensor_len"], prepared.data.len());
     assert_eq!(prepared.data.len(), 2 * 3 * 32 * 32);
     assert!(fields["micros"].is_u64());
+    // Q2: the two halves are reported and never exceed the whole.
+    let (decode, resize) = (
+        fields["decode_us"].as_u64().expect("decode_us"),
+        fields["resize_us"].as_u64().expect("resize_us"),
+    );
+    assert!(decode + resize <= fields["micros"].as_u64().expect("micros"));
 }

@@ -224,7 +224,7 @@ async fn t_onnx_1_outputs_match_torchscript_within_the_parity_gate() {
         .collect();
     cases.push(([image(1), image(2)].concat(), vec![2, 3, SIDE, SIDE]));
     for (data, shape) in &cases {
-        let input = TensorInput { data, shape };
+        let input = TensorInput::new(data, shape);
         let expected = torchscript.infer(input).expect("ts infer");
         let observed = onnx.infer(input).expect("onnx infer");
         assert_eq!(observed.shape, expected.shape, "same output shape");
@@ -238,10 +238,7 @@ async fn t_onnx_1_outputs_match_torchscript_within_the_parity_gate() {
         worst <= T_PARITY,
         "relative error {worst:e} above {T_PARITY:e}"
     );
-    let wrong = TensorInput {
-        data: &[0.0; 4],
-        shape: &[1, 2, 2],
-    };
+    let wrong = TensorInput::new(&[0.0; 4], &[1, 2, 2]);
     assert!(matches!(onnx.infer(wrong), Err(AppError::InvalidInput)));
 }
 

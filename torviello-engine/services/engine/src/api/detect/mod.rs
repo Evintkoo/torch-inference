@@ -387,10 +387,7 @@ pub(crate) fn run(
         i64::from(spec.height),
         i64::from(spec.width),
     ];
-    let output = guard.infer(TensorInput {
-        data: &input,
-        shape: &shape,
-    })?;
+    let output = guard.infer(TensorInput::new(&input, &shape))?;
     let labels = guard.labels();
     whole_rows(output.data.len(), labels.len())?;
     let scale = Scale {

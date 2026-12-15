@@ -228,7 +228,7 @@ impl Runtime for TorchScriptModel {
         };
         if expected != i64::try_from(input.data.len()).map_err(|_| AppError::InvalidInput)?
             || !shape_ok
-            || !super::output::all_finite(input.data)
+            || (!input.validated && !super::output::all_finite(input.data))
         {
             return Err(AppError::InvalidInput);
         }

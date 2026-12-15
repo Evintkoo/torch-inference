@@ -59,10 +59,10 @@ fn load_head(
 }
 
 fn input(data: &[f32], shape: &[i64]) -> TensorInput<'static> {
-    TensorInput {
-        data: Box::leak(data.to_vec().into_boxed_slice()),
-        shape: Box::leak(shape.to_vec().into_boxed_slice()),
-    }
+    TensorInput::new(
+        Box::leak(data.to_vec().into_boxed_slice()),
+        Box::leak(shape.to_vec().into_boxed_slice()),
+    )
 }
 
 #[test]
