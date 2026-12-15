@@ -299,3 +299,27 @@ def test_verdict_flags_only_rows_beyond_their_band_and_missing_rows(tmp_path: Pa
     assert result[("E2", "wall_ms_p50")]["regressed"]  # +6% beyond 5%
     assert not result[("E1", "cpu_ms_per_op")]["regressed"] and result[("E1", "cpu_ms_per_op")]["ratio"] == 0.5
     assert result[("E3", "wall_ms_p50")]["regressed"] and result[("E3", "wall_ms_p50")]["after"] is None
+
+
+def test_interleaved_claims_only_separated_rows_and_flags_separated_regressions(tmp_path: Path) -> None:
+    """H9 (interleaved): a row is faster or slower only when every new run is beyond every old run;
+    a regression is a separated slowdown of more than 5% on the medians."""
+    from benchlib.process_eval import compare
+
+    old = [_run(tmp_path, f"old-{i}", {"E1": (10.0 + i, 1.0), "E2": (10.0, 1.0 + i / 10), "E3": (1.0, 1.0)})
+           for i in range(3)]  # fmt: skip
+    new = [_run(tmp_path, f"new-{i}", {"E1": (5.0 + i, 1.0), "E2": (10.0, 1.5 + i / 10), "E3": (1.0 + i, 1.0)})
+           for i in range(3)]  # fmt: skip
+    result = {(r["process_id"], r["metric"]): r
+              for r in compare.interleaved([compare.rows(p) for p in old], [compare.rows(p) for p in new])}  # fmt: skip
+    e1 = result[("E1", "wall_ms_p50")]
+    assert (e1["old_median"], e1["new_median"], e1["ratio"]) == (11.0, 6.0, pytest.approx(6.0 / 11.0))
+    assert e1["outcome"] == "faster" and not e1["regressed"]
+    e2 = result[("E2", "cpu_ms_per_op")]  # new 1.5..1.7 vs old 1.0..1.2: separated, +45%
+    assert e2["outcome"] == "slower" and e2["regressed"]
+    e3 = result[("E3", "wall_ms_p50")]  # new 1..3 overlaps old 1: no claim either way
+    assert e3["outcome"] == "overlap" and not e3["regressed"]
+    out = tmp_path / "interleaved.json"
+    args = ["interleaved", str(out), "--old", *map(str, old), "--new", *map(str, new)]
+    assert compare.main(args) == 1  # E2 regressed
+    assert json.loads(out.read_text())[0]["process_id"] == "E1"

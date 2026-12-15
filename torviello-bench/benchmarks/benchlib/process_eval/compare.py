@@ -3,9 +3,14 @@
 
   python -m benchlib.process_eval.compare band <baseline-a> <baseline-b> <band.json>
   python -m benchlib.process_eval.compare verdict <band.json> <after-a> [<after-b>] <verdict.json>
+  python -m benchlib.process_eval.compare interleaved <out.json> --old <run>... --new <run>...
 
 The band is frozen once from two baseline runs: per row and metric, max(5%, 2 x |a - b| / mean(a, b)).
 A row regresses when the after value (mean of the after runs) exceeds the baseline mean by more than its band.
+
+`interleaved` compares old and new binaries run alternately on the same host, so slow drift in background load
+hits both. A row is `faster` or `slower` only when every new run is beyond every old run (otherwise `overlap`,
+no claim); it regresses when it is `slower` and the median ratio exceeds 1 + FLOOR.
 """
 
 from __future__ import annotations
@@ -62,6 +67,34 @@ def verdict(frozen: dict[str, dict[str, Any]], after: list[dict[str, dict[str, A
     return out
 
 
+def _median(values: list[float]) -> float:
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def interleaved(old: list[dict[str, dict[str, Any]]], new: list[dict[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+    """One record per row and metric present in every run: medians, ratio new/old, outcome and regression."""
+    common = set.intersection(*(set(run) for run in old + new))
+    out = []
+    for pid in sorted(common):
+        for metric in METRICS:
+            before = [float(run[pid][metric]) for run in old]
+            after = [float(run[pid][metric]) for run in new]
+            old_median, new_median = _median(before), _median(after)
+            ratio = new_median / old_median if old_median > 0 else 1.0
+            if max(after) < min(before):
+                outcome = "faster"
+            elif min(after) > max(before):
+                outcome = "slower"
+            else:
+                outcome = "overlap"
+            out.append({"process_id": pid, "name": old[0][pid]["name"], "metric": metric, "old": before,
+                        "new": after, "old_median": old_median, "new_median": new_median, "ratio": ratio,
+                        "outcome": outcome, "regressed": outcome == "slower" and ratio > 1 + FLOOR})  # fmt: skip
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["band"] and len(args) == 4:
@@ -76,6 +109,16 @@ def main(argv: list[str] | None = None) -> int:
         for r in bad:
             print(f"regressed {r['process_id']} {r['metric']}: ratio {r['ratio']} > 1 + {r['band']:.3f}")
         return 1 if bad else 0
+    if args[:1] == ["interleaved"] and "--old" in args and "--new" in args:
+        old_at, new_at = args.index("--old"), args.index("--new")
+        old_paths, new_paths = args[old_at + 1 : new_at], args[new_at + 1 :]
+        if args[1:old_at] and old_paths and new_paths:
+            result = interleaved([rows(Path(p)) for p in old_paths], [rows(Path(p)) for p in new_paths])
+            Path(args[1]).write_text(json.dumps(result, indent=2))
+            bad = [r for r in result if r["regressed"]]
+            for r in bad:
+                print(f"regressed {r['process_id']} {r['metric']}: median ratio {r['ratio']:.3f}, every run slower")
+            return 1 if bad else 0
     print(__doc__)
     return 2
 
