@@ -9,6 +9,7 @@ release decision and not a competitive claim.
 | File | Contents |
 |---|---|
 | `engine-process-evaluation.xlsx` | **Summary** (method, host, binary, load), **Inventory** (168 processes with source `path:line`, trigger, feature gate, the Eval row that measures it, and its measured cost pulled from Evaluation by formula), **Evaluation** (63 measured operations), **Stages** (engine-reported split of inference requests) |
+| `engine-process-evaluation.md` | The same four tables as Markdown (generated from the same JSON) |
 | `inventory.json` | The 168-process inventory with `eval_id` and `measurement` kind |
 | `results.json` | Raw measurements and run metadata |
 | `engine-phase-a.log` | Engine log of the main measurement run (info level) |

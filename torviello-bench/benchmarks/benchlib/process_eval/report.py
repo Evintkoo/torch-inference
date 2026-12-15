@@ -3,8 +3,8 @@
 
   python -m benchlib.process_eval.report <report dir> <raw inventory json>
 
-Reads `<report dir>/results.json` (written by `run`), writes `inventory.json` and
-`engine-process-evaluation.xlsx` next to it.
+Reads `<report dir>/results.json` (written by `run`), writes `inventory.json`,
+`engine-process-evaluation.xlsx` and its Markdown copy `engine-process-evaluation.md` next to it.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from benchlib.process_eval import mapping, workbook
+from benchlib.process_eval import mapping, markdown, workbook
 
 
 def summary_rows(meta: dict[str, object], inventory: list[dict[str, object]]) -> list[tuple[str, str]]:
@@ -61,6 +61,7 @@ def main() -> None:
         workbook.build(staged, out / "inventory.json", out / "engine-process-evaluation.xlsx")
     finally:
         staged.unlink()
+    (out / "engine-process-evaluation.md").write_text(markdown.render(results, inventory))
 
 
 if __name__ == "__main__":

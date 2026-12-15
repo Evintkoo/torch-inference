@@ -89,3 +89,27 @@ def test_workbook_lookups_reference_the_evaluation_rows(tmp_path: Path) -> None:
     assert book["Evaluation"]["A2"].value == "E01"
     lookup = book["Inventory"]["J2"].value
     assert "INDEX(Evaluation!" in lookup and "MATCH(H2,Evaluation!$A$2:$A$2,0)" in lookup
+
+
+def test_markdown_carries_every_row_and_escapes_pipes() -> None:
+    from benchlib.process_eval import markdown
+
+    result = sampler.ProcessResult(
+        "E01", "a|b", "Lifecycle", 1, 4.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 20.0,
+        10.0, 12.0, 11.0, 2.0, {"200": 3}, 1.0, notes="note",
+    )  # fmt: skip
+    stage = {"eval_id": "E01", "route": "/x", "samples": 2, "wall_ms_p50": 5.0,
+             "prepare_us_p50": 1000.0, "wait_us_p50": None, "run_us_p50": 2000.0, "run_us_p95": 2500.0}  # fmt: skip
+    results = {"meta": {"summary_rows": [("k", "v")]}, "processes": [result.row()], "stages": [stage]}
+    inventory = [
+        {"id": "P001", "area": "S", "process": "p", "description": "d", "source": "x.rs:1",
+         "feature_gate": "none", "eval_id": "E01", "measurement": "Direct"},
+        {"id": "P002", "area": "S", "process": "q", "description": "d", "source": "y.rs:2",
+         "feature_gate": "none", "eval_id": "", "measurement": "Unwired"},
+    ]  # fmt: skip
+    text = markdown.render(results, inventory)
+    assert "a\\|b" in text and "200 ×3" in text
+    assert "| 250.0 |" in text  # ops/s = 1000 / mean 4.0
+    assert "| 2.000 |" in text  # outside stages = 5.0 - (1000 + 2000) / 1000
+    assert "| P001 |" in text and "| P002 |" in text
+    assert "- **E01** — note" in text
