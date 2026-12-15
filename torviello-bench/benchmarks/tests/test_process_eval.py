@@ -237,9 +237,13 @@ def test_level_marked_invalid_when_other_processes_use_the_cpu() -> None:
 def test_system_busy_seconds_reads_this_host() -> None:
     from benchlib.process_eval import scaling
 
+    import time
+
     first = scaling.system_busy_seconds()
-    sum(i * i for i in range(200_000))  # some CPU on this process
-    assert scaling.system_busy_seconds() > first
+    deadline = time.process_time() + 0.3  # 0.3 s of CPU on this process, well above the counters' tick
+    while time.process_time() < deadline:
+        pass
+    assert scaling.system_busy_seconds() - first >= 0.2
 
 
 def test_invalid_levels_are_left_out_of_speedup() -> None:
