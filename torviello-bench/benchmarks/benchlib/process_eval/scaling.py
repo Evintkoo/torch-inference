@@ -227,7 +227,7 @@ def size_steps() -> list[SizeStep]:
     for seconds in (1, 5, 10, 30, 60):
         steps.append(SizeStep("Audio length on /stt (demo CTC, 16 kHz WAV)", f"{seconds} s", seconds, "seconds",
                               "POST", "/stt", inputs.stt(DEMO_STT, inputs.wav(float(seconds)))))  # fmt: skip
-    # 81,920 values is about 1.7 MB of JSON; a larger body meets the 2 MiB extractor limit (413).
+    # 81,920 values is about 1.7 MB of JSON, kept under 2 MiB so the old binary (extractor default 2 MiB, fixed in 21983166) can run the same sweep.
     for elements in (1024, 16384, 65536, 81920):
         steps.append(SizeStep("Tensor size on /infer (affine, JSON float32)", f"{elements:,} values", elements,
                               "values", "POST", "/infer", inputs.tensor(DEMO_AFFINE, [1, elements])))  # fmt: skip
