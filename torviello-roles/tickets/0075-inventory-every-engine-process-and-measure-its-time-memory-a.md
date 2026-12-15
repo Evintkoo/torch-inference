@@ -1,7 +1,7 @@
 +++
 id = "0075"
 title = "Inventory every engine process and measure its time, memory and CPU"
-status = "in_progress"
+status = "review"
 priority = "P2"
 owner = "engineer"
 created = "2026-12-15"
@@ -25,3 +25,5 @@ An Excel workbook in torviello-bench/evaluations/reports lists every engine proc
 
 - 2026-12-15 — created
 - 2026-12-15 — Harness torviello-bench/benchmarks/benchlib/process_eval added (run, sampler, inputs, mapping, workbook, report); 9 unit tests pass (tests/test_process_eval.py). 168-process inventory derived from services/engine/src. Found: prebuilt target/release binary is stale (Dec 4); torch 2.8 libs segfault the 2.15-built binary on unload (ABI mismatch, not an engine bug); axum 2 MiB extractor default caps /infer (413 plain text) and multipart (400 invalid_input) below INFERENCE_MAX_BODY_BYTES. Measurement deferred: host load 65-100 on 10 CPUs (> 2x limit); owner chose to wait for a quiet host and rebuild HEAD.
+- 2026-12-15 — Rebuilt engine at 3ff20016 (release, --no-default-features --features torchscript, libtorch 2.15.0, 5m23s, sha256 ec57b66a...9144c17). Full run at load 12.4-14.5 (< 20): 63 Eval rows, all statuses as expected; workbook recalculates with 0 errors over 1145 formulas; 9 unit tests pass. Inventory citations independently re-checked: 167 OK, P164 corrected. Defects reproduced on HEAD: CORS preflight 401 without CORS headers (auth before CORS); axum 2 MiB extractor default refuses bodies below INFERENCE_MAX_BODY_BYTES (413 plain text on /infer, 400 on multipart). Report: torviello-bench/evaluations/reports/2026-12-15-engine-process-eval.
+- 2026-12-15 — status -> review

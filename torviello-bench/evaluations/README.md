@@ -19,6 +19,10 @@ Every critical requirement resolves to recorded evaluation evidence.
 - [plans/2026-12-03-competitive-cpu-benchmark.md](plans/2026-12-03-competitive-cpu-benchmark.md) — 📋 PLANNED (ticket 0063): same-host competitive CPU benchmark of the engine against TorchServe, FastAPI+torch, FastAPI+ONNX Runtime, LitServe and BentoML, and the bounded work to beat the fastest. Local-only; no result exists yet.
 - [plans/2026-12-03-engine-performance-optimization.md](plans/2026-12-03-engine-performance-optimization.md) — 📋 PLANNED (ticket 0065): profile-driven rounds to make the engine beat the fastest rival on every required cell, with a regression guard and a stop rule. Runs after campaign 1.
 
+## Reports
+
+- [reports/2026-12-15-engine-process-eval/](reports/2026-12-15-engine-process-eval/README.md) — ticket 0075: 168-process engine inventory with the wall time, engine CPU and RSS of every externally reachable process (`engine-process-evaluation.xlsx`); harness `benchmarks/benchlib/process_eval`.
+
 ## Status
 
 CPU classifier evidence is recorded in

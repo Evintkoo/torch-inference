@@ -152,15 +152,15 @@ STAGE_COLUMNS = [
     ("samples", "Samples", 9, "0"),
     ("wall_ms_p50", "Client wall p50 (ms)", 12, "0.000"),
     ("prepare_us_p50", "Decode+preprocess p50 (us)", 14, "0"),
-    ("wait_us_p50", "Permit wait p50 (us)", 12, "0"),
-    ("run_us_p50", "Forward run p50 (us)", 12, "0"),
-    ("run_us_p95", "Forward run p95 (us)", 12, "0"),
+    ("wait_us_p50", "Admitted to forward start p50 (us)", 14, "0"),
+    ("run_us_p50", "Work inside permit p50 (us)", 12, "0"),
+    ("run_us_p95", "Work inside permit p95 (us)", 12, "0"),
 ]
 
 
 def _stages(book: Workbook, stages: list[dict[str, Any]]) -> None:
     sheet = book.create_sheet("Stages")
-    extra = "Everything else p50 (ms): HTTP, auth, parse, response"
+    extra = "Outside the logged stages p50 (ms): HTTP, auth, multipart/JSON parse, response"
     _header(sheet, [c[1] for c in STAGE_COLUMNS] + [extra], [c[2] for c in STAGE_COLUMNS] + [20])
     for row, stage in enumerate(stages, start=2):
         for column, (key, _, _, fmt) in enumerate(STAGE_COLUMNS, start=1):
