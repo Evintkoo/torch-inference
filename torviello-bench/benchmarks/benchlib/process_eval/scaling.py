@@ -23,7 +23,7 @@ import resource
 import subprocess
 import tempfile
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import KW_ONLY, asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -96,6 +96,7 @@ class ConcurrencyRow:
     generator_busy: float
     load_avg_1m: float
     notes: str = ""
+    _: KW_ONLY  # the level verdict is passed by name (T-GATE-04)
     foreign_cores: float = 0.0
     statuses: dict[str, int] = field(default_factory=dict)
     valid: bool = True
@@ -197,7 +198,8 @@ def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[in
                     route.eval_id, route.name, clients, load.rps, load.p50_ms, load.p95_ms, load.p99_ms,
                     load.ok, load.errors, cpu / window, cpu * 1000 / (total + aborted) if total + aborted else 0.0,
                     sampler.peak / MIB, (sampler.peak - rss0) / MIB, round(busy, 3),
-                    load_end, "; ".join(notes), statuses, verdict.valid, round(foreign, 2),
+                    load_end, "; ".join(notes),
+                    statuses=statuses, valid=verdict.valid, foreign_cores=round(foreign, 2),
                 ))  # fmt: skip
     return rows
 

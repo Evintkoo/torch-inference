@@ -216,6 +216,19 @@ def test_scaling_level_keeps_status_histogram() -> None:
     assert parse_oha(report).errors == 4  # the shared parser still counts them as failures
 
 
+def test_level_verdict_fields_cannot_be_passed_by_position() -> None:
+    """T-GATE-04: the sweep once passed statuses, valid and foreign cores by position after a field
+    was inserted, so `valid` held 1.32 and `statuses` held True (found in the baseline sweep).
+    The three verdict fields are keyword-only, and a row built by keyword keeps them in place."""
+    from benchlib.process_eval import scaling
+
+    measured = ("E30", "GET /health/live", 1, 10.0, 0.1, 0.2, 0.3, 40, 0, 0.5, 0.02, 300.0, 0.0, 0.3, 4.0, "")
+    with pytest.raises(TypeError):
+        scaling.ConcurrencyRow(*measured, {"200": 40}, True, 1.32)  # type: ignore[misc]
+    row = scaling.ConcurrencyRow(*measured, statuses={"200": 40}, valid=False, foreign_cores=1.32)
+    assert (row.statuses, row.valid, row.foreign_cores) == ({"200": 40}, False, 1.32)
+
+
 def test_level_marked_invalid_when_other_processes_use_the_cpu() -> None:
     """T-GATE-03: interference is CPU used by processes other than the engine and the load generator.
 
