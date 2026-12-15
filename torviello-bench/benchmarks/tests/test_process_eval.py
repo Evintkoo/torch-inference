@@ -145,11 +145,20 @@ def test_scaling_sheets_reference_the_one_client_row_and_first_step(tmp_path: Pa
     )  # fmt: skip
     (tmp_path / "r.json").write_text(json.dumps({"meta": {"summary_rows": []}, "processes": [result.row()], "stages": []}))
     (tmp_path / "i.json").write_text(json.dumps([]))
-    (tmp_path / "s.json").write_text(json.dumps(_scaling_fixture()))
+    scaling = _scaling_fixture()
+    scaling["concurrency"][1] |= {"valid": False, "statuses": {"200": 8, "429": 2}}
+    (tmp_path / "s.json").write_text(json.dumps(scaling))
     workbook.build(tmp_path / "r.json", tmp_path / "i.json", tmp_path / "w.xlsx", tmp_path / "s.json")
     book = openpyxl.load_workbook(tmp_path / "w.xlsx")
-    speedup = book["Scaling - concurrency"]["Q3"].value
-    assert "SUMIFS($D$2:$D$3,$A$2:$A$3,A3,$C$2:$C$3,1)" in speedup
+    sheet = book["Scaling - concurrency"]
+    headers = [cell.value for cell in sheet[1]]
+    valid = openpyxl.utils.get_column_letter(headers.index("Valid (host load within limit)") + 1)
+    assert sheet[f"{valid}2"].value == "yes" and sheet[f"{valid}3"].value == "no"
+    assert sheet.cell(row=3, column=headers.index("Status codes") + 1).value == "200x8, 429x2"
+    speedup = sheet.cell(row=3, column=headers.index("Speedup vs 1 client") + 1).value
+    # An invalid level gets no speedup, and only a valid 1-client row can be the base.
+    assert f'IF({valid}3<>"yes",""' in speedup
+    assert f'SUMIFS($D$2:$D$3,$A$2:$A$3,A3,$C$2:$C$3,1,${valid}$2:${valid}$3,"yes")' in speedup
     assert book["Scaling - input size"]["O3"].value.count("MATCH(A3,$A$2:$A$3,0)") == 2
 
 
@@ -175,7 +184,52 @@ def test_charts_render_png_and_svg_for_every_figure(tmp_path: Path) -> None:
              "prepare_us_p50": 1000.0, "wait_us_p50": 3.0, "run_us_p50": 2000.0, "run_us_p95": 2500.0}  # fmt: skip
     (tmp_path / "results.json").write_text(json.dumps({"meta": {}, "processes": processes, "stages": [stage]}))
     scaling = _scaling_fixture() | {"meta": {"load_avg_at_start": [3.0, 3.0, 3.0]}}
+    scaling["concurrency"][1]["valid"] = False  # the hollow-marker branch is drawn too
     (tmp_path / "scaling.json").write_text(json.dumps(scaling))
     written = charts.build(tmp_path)
     assert len(written) == 18  # 9 figures x (png, svg)
     assert all((tmp_path / "media" / name).stat().st_size > 1000 for name in written)
+
+
+def test_host_gate_refuses_above_limit(tmp_path: Path) -> None:
+    """T-GATE-01 (F1): a load limit no host can meet refuses before any engine starts; exit code 3."""
+    from benchlib import hostgate
+    from benchlib.process_eval import run, scaling
+
+    with pytest.raises(hostgate.HostBusy):
+        hostgate.check(hostgate.HostLimits(max_load1=-1.0))
+    for module in (scaling, run):
+        out = tmp_path / module.__name__.rsplit(".", 1)[-1]
+        code = module.main(["--binary", str(tmp_path / "no-such-engine"), "--out", str(out), "--max-load", "-1"])
+        assert code == 3
+        assert not out.exists()  # nothing measured, nothing written
+
+
+def test_scaling_level_keeps_status_histogram() -> None:
+    """T-GATE-02: every status code oha saw is kept per level, 2xx and not."""
+    from benchlib.loadgen import parse_oha
+    from benchlib.process_eval import scaling
+
+    report = {"summary": {"requestsPerSec": 10.0}, "latencyPercentiles": {"p50": 0.001, "p95": 0.002, "p99": 0.003},
+              "statusCodeDistribution": {"200": 31, "429": 4}, "errorDistribution": {}}  # fmt: skip
+    assert scaling.statuses_of(report) == {"200": 31, "429": 4}
+    assert parse_oha(report).errors == 4  # the shared parser still counts them as failures
+
+
+def test_level_marked_invalid_when_load_rises() -> None:
+    """T-GATE-03: a level whose closing 1-minute load exceeds the limit is kept but marked invalid."""
+    from benchlib.process_eval import scaling
+
+    assert scaling.classify_level(load_end=25.0, limit=20.0).valid is False
+    assert scaling.classify_level(load_end=19.9, limit=20.0).valid is True
+    assert "load 25.0 > 20.0" in scaling.classify_level(load_end=25.0, limit=20.0).note
+
+
+def test_invalid_levels_are_left_out_of_speedup() -> None:
+    from benchlib.process_eval import markdown
+
+    data = _scaling_fixture()
+    data["concurrency"][1] |= {"valid": False, "statuses": {"200": 10}}
+    text = "\n".join(markdown.scaling_sections(data))
+    row = next(line for line in text.splitlines() if line.startswith("| E30 | live | 4 |"))
+    assert row.count("—") >= 2 and "invalid" in row

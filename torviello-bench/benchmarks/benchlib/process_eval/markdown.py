@@ -35,6 +35,13 @@ def _statuses(statuses: dict[str, int]) -> str:
     return ", ".join(f"{key} ×{count}" for key, count in sorted(statuses.items()))
 
 
+def _level_note(row: dict[str, Any]) -> str:
+    note = row["notes"]
+    if row.get("valid", True) or "invalid" in note:
+        return note
+    return "; ".join(part for part in ("invalid: host load above the limit", note) if part)
+
+
 def scaling_sections(scaling: dict[str, Any]) -> list[str]:
     """Concurrency and input-size tables with the workbook's derived columns."""
     meta = scaling["meta"]
@@ -47,17 +54,19 @@ def scaling_sections(scaling: dict[str, Any]) -> list[str]:
         "counted as errors.",
         "",
     ]
-    base = {row["eval_id"]: row["rps"] for row in scaling["concurrency"] if row["clients"] == 1}
+    # A level that closed above the host load limit is shown but left out of speedup (and so of efficiency).
+    base = {row["eval_id"]: row["rps"] for row in scaling["concurrency"]
+            if row["clients"] == 1 and row.get("valid", True)}  # fmt: skip
     rows = []
     for row in scaling["concurrency"]:
-        one = base.get(row["eval_id"])
+        one = base.get(row["eval_id"]) if row.get("valid", True) else None
         speedup = row["rps"] / one if one else None
         rows.append([
             row["eval_id"], _cell(row["name"]), _cell(row["clients"], 0), _cell(row["rps"], 1),
             _cell(row["p50_ms"], 3), _cell(row["p95_ms"], 3), _cell(row["p99_ms"], 3),
             _cell(row["errors"], 0), _cell(row["engine_cores"], 2), _cell(row["cpu_ms_per_request"], 3),
             _cell(row["rss_peak_mib"], 1), _cell(speedup, 2),
-            _cell(100 * speedup / row["clients"], 0) if speedup else "—", _cell(row["notes"]),
+            _cell(100 * speedup / row["clients"], 0) if speedup else "—", _cell(_level_note(row)),
         ])  # fmt: skip
     parts += [
         _table(["ID", "Process", "Clients", "Req/s", "p50 ms", "p95 ms", "p99 ms", "Errors", "Engine cores",

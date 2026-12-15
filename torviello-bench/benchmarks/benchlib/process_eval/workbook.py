@@ -203,6 +203,8 @@ CONC_COLUMNS = [
     ("rss_delta_mib", "RSS peak - start (MiB)", 11, "0.0"),
     ("generator_busy", "Load generator busy", 10, "0%"),
     ("load_avg_1m", "Host load 1m", 9, "0.0"),
+    ("statuses", "Status codes", 16, None),
+    ("valid", "Valid (host load within limit)", 10, None),
     ("notes", "Notes", 40, None),
 ]
 SIZE_COLUMNS = [
@@ -243,14 +245,22 @@ def _rows(sheet: Any, columns: list[tuple[str, str, int, str | None]], records: 
 
 def _scaling(book: Workbook, scaling: dict[str, Any]) -> None:
     conc = book.create_sheet("Scaling - concurrency")
-    # A = Eval ID, C = clients, D = throughput. Speedup = rps / rps of the same Eval ID at 1 client.
-    def speedup(r: int, last: int) -> str:
-        base = f"SUMIFS($D$2:$D${last},$A$2:$A${last},A{r},$C$2:$C${last},1)"
-        return f"=IF({base}>0,D{r}/{base},\"\")"
+    # A = Eval ID, C = clients, D = throughput. Speedup = rps / rps of the same Eval ID at 1 valid client;
+    # a level that closed above the host load limit (Valid = "no") gets no speedup. Runs from before the
+    # host gate have no `valid` field and count as valid.
+    keys = [c[0] for c in CONC_COLUMNS]
+    ok = get_column_letter(1 + keys.index("valid"))
+    gain = get_column_letter(len(CONC_COLUMNS) + 1)
 
-    _rows(conc, CONC_COLUMNS, scaling["concurrency"], [
+    def speedup(r: int, last: int) -> str:
+        base = f'SUMIFS($D$2:$D${last},$A$2:$A${last},A{r},$C$2:$C${last},1,${ok}$2:${ok}${last},"yes")'
+        return f'=IF({ok}{r}<>"yes","",IF({base}>0,D{r}/{base},""))'
+
+    records = [row | {"valid": "yes" if row.get("valid", True) else "no"} for row in scaling["concurrency"]]
+    _rows(conc, CONC_COLUMNS, records, [
         ("Speedup vs 1 client", 10, "0.00", speedup),
-        ("Scaling efficiency (speedup / clients)", 12, "0%", lambda r, _: f'=IF(ISNUMBER(Q{r}),Q{r}/C{r},"")'),
+        ("Scaling efficiency (speedup / clients)", 12, "0%",
+         lambda r, _: f'=IF(ISNUMBER({gain}{r}),{gain}{r}/C{r},"")'),
     ], "ScalingConcurrency")  # fmt: skip
     size = book.create_sheet("Scaling - input size")
     # A = sweep, C = size, G = wall p50, I = CPU. Ratios against the sweep's first step (MATCH finds it).

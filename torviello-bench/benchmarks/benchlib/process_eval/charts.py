@@ -194,6 +194,11 @@ def _small_multiples(media: Path, name: str, rows: list[dict[str, Any]], key: st
         series.sort(key=lambda r: r["clients"])
         xs, ys = [r["clients"] for r in series], [r[key] for r in series]
         ax.plot(xs, ys, color=SERIES[0], marker="o", markersize=4.5, markeredgecolor=SURFACE, markeredgewidth=1.5)
+        # A level that closed above the host load limit is drawn hollow: shown, but not a valid measurement.
+        bad = [(x, y) for x, y, r in zip(xs, ys, series, strict=True) if not r.get("valid", True)]
+        if bad:
+            ax.plot(*zip(*bad, strict=True), linestyle="none", marker="o", markersize=6, markerfacecolor=SURFACE,
+                    markeredgecolor=SERIES[0], markeredgewidth=1.5)  # fmt: skip
         ax.set_xscale("log", base=2)
         ax.set_xticks(xs, [str(x) for x in xs], fontsize=7)
         ax.xaxis.set_minor_formatter(NullFormatter())
@@ -273,8 +278,11 @@ def build(out: Path) -> list[str]:
     if scaling_path.exists():
         scaling = json.loads(scaling_path.read_text())
         load = scaling["meta"].get("load_avg_at_start", [0])[0]
-        note = f" Host load at start {load:.0f} on 10 CPUs."
         conc = scaling["concurrency"]
+        cpus = scaling["meta"].get("logical_cpus", 10)
+        note = f" Host load at start {load:.0f} on {cpus} CPUs."
+        if any(not row.get("valid", True) for row in conc):
+            note += " Hollow = level ran above the host load limit (invalid)."
         written += _small_multiples(media, "05-scaling-throughput", conc, "rps", "Throughput vs concurrent clients",
                                     "Requests per second (oha closed loop)." + note, lambda v, _=None: f"{v:,.0f}" if v >= 10 else f"{v:,.1f}")
         written += _small_multiples(media, "06-scaling-latency-p95", conc, "p95_ms", "p95 latency vs concurrent clients",

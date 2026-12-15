@@ -36,11 +36,17 @@ from typing import Any
 import psutil
 from websockets.sync.client import connect as ws_connect
 
-from benchlib import engine_assets
+from benchlib import engine_assets, hostgate
 from benchlib.contenders.base import descendants, free_port, spawn, terminate, wait_live
 from benchlib.paths import DEFAULT_CONFIG, REPO_ROOT
 from benchlib.process_eval import inputs
-from benchlib.process_eval.sampler import MIB, ProcessResult, cpu_seconds, measure, percentile
+from benchlib.process_eval.sampler import (
+    MIB,
+    ProcessResult,
+    cpu_seconds,
+    measure,
+    percentile,
+)
 from benchlib.protocol import make_jwt
 
 SECRET = "bench-secret-0123456789-abcdefghijklmnop"  # noqa: S105 (loopback benchmark only)
@@ -553,7 +559,27 @@ def host_meta(binary: Path, libtorch: str) -> dict[str, Any]:
     }
 
 
-def main() -> None:
+# The repository CPU rule: stop above 2 x logical CPUs. This evaluation measures the engine alone, so the
+# competitive benchmark's stricter HostLimits default (5) does not apply.
+MAX_LOAD = 20.0
+MAX_CPU_BUSY = 60.0
+
+
+def add_gate_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--max-load", type=float, default=MAX_LOAD, help="refuse to start above this 1-minute load")
+    parser.add_argument("--max-cpu-busy", type=float, default=MAX_CPU_BUSY, help="refuse above this CPU busy %%")
+
+
+def gate(args: argparse.Namespace) -> dict[str, Any] | None:
+    """The host record, or None after printing why the host is refused (the caller exits 3)."""
+    try:
+        return hostgate.check(hostgate.HostLimits(max_load1=args.max_load, max_cpu_busy_pct=args.max_cpu_busy))
+    except hostgate.HostBusy as busy:
+        print(f"host_gate refused: {busy}", flush=True)
+        return None
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -563,11 +589,16 @@ def main() -> None:
     parser.add_argument("--restarts", type=int, default=5)
     parser.add_argument("--load-cycles", type=int, default=5)
     parser.add_argument("--build", default="", help="the cargo command that produced --binary")
-    args = parser.parse_args()
+    add_gate_args(parser)
+    args = parser.parse_args(argv)
+    host = gate(args)
+    if host is None:
+        return 3
     args.binary = args.binary.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     meta = host_meta(args.binary, args.libtorch_lib)
     meta["build"] = args.build
+    meta["host_gate"] = host | {"max_load": args.max_load, "max_cpu_busy": args.max_cpu_busy}
     root = Path(tempfile.mkdtemp(prefix="process-eval-"))
     results: list[ProcessResult] = []
     try:
@@ -607,7 +638,8 @@ def main() -> None:
     )
     shutil.rmtree(root, ignore_errors=True)
     print(f"wrote {args.out / 'results.json'}", flush=True)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

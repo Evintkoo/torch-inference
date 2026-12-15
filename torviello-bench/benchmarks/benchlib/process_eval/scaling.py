@@ -23,15 +23,27 @@ import resource
 import subprocess
 import tempfile
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from benchlib.loadgen import OHA, generator_threads_for, parse_oha
 from benchlib.process_eval import inputs
 from benchlib.process_eval.run import (
-    ALL_MODELS, DEMO_AFFINE, DEMO_CLS, DEMO_DET, DEMO_STT, DEMO_TTS, RESNET, Http, host_meta,
-    start_engine, terminate,
+    ALL_MODELS,
+    DEMO_AFFINE,
+    DEMO_CLS,
+    DEMO_DET,
+    DEMO_STT,
+    DEMO_TTS,
+    MAX_LOAD,
+    RESNET,
+    Http,
+    add_gate_args,
+    gate,
+    host_meta,
+    start_engine,
+    terminate,
 )  # fmt: skip
 from benchlib.process_eval.sampler import MIB, RssSampler, cpu_seconds, measure
 
@@ -81,6 +93,26 @@ class ConcurrencyRow:
     generator_busy: float
     load_avg_1m: float
     notes: str = ""
+    statuses: dict[str, int] = field(default_factory=dict)
+    valid: bool = True
+
+
+@dataclass(frozen=True)
+class LevelVerdict:
+    valid: bool
+    note: str
+
+
+def statuses_of(report: dict[str, Any]) -> dict[str, int]:
+    """Every HTTP status oha saw in one level, 2xx and not (the shared LoadResult keeps only totals)."""
+    return {str(code): int(count) for code, count in report.get("statusCodeDistribution", {}).items()}
+
+
+def classify_level(load_end: float, limit: float) -> LevelVerdict:
+    """A level is kept either way; one that closed above the load limit is invalid and left out of speedup."""
+    if load_end > limit:
+        return LevelVerdict(False, f"invalid: load {load_end:.1f} > {limit:.1f}")
+    return LevelVerdict(True, "")
 
 
 def _oha(url: str, route: Route, clients: int, seconds: float, headers: dict[str, str],
@@ -104,7 +136,8 @@ def _oha(url: str, route: Route, clients: int, seconds: float, headers: dict[str
     return json.loads(done.stdout), busy
 
 
-def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[int, ...]) -> list[ConcurrencyRow]:
+def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[int, ...],
+                max_load: float = MAX_LOAD) -> list[ConcurrencyRow]:
     rows = []
     with tempfile.TemporaryDirectory() as scratch:
         for route in routes():
@@ -126,9 +159,12 @@ def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[in
                 # A closed-loop window ends with up to C requests in flight; oha reports those as
                 # "aborted due to deadline". They are not engine failures, so they are not counted.
                 aborted = int(report.get("errorDistribution", {}).pop("aborted due to deadline", 0))
+                statuses = statuses_of(report)
                 load = parse_oha(report)
                 total = load.ok + load.errors
-                notes = []
+                load_end = os.getloadavg()[0]
+                verdict = classify_level(load_end, max_load)
+                notes = [verdict.note] if verdict.note else []
                 if busy > GENERATOR_BUSY_LIMIT:
                     notes.append(f"generator {busy:.0%} busy: throughput may be generator-bound")
                 if load.errors:
@@ -137,7 +173,7 @@ def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[in
                     route.eval_id, route.name, clients, load.rps, load.p50_ms, load.p95_ms, load.p99_ms,
                     load.ok, load.errors, cpu / window, cpu * 1000 / (total + aborted) if total + aborted else 0.0,
                     sampler.peak / MIB, (sampler.peak - rss0) / MIB, round(busy, 3),
-                    os.getloadavg()[0], "; ".join(notes),
+                    load_end, "; ".join(notes), statuses, verdict.valid,
                 ))  # fmt: skip
     return rows
 
@@ -195,7 +231,7 @@ def input_size(engine: Any, n: int, warmup: int) -> list[dict[str, Any]]:
     return rows
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
@@ -206,11 +242,16 @@ def main() -> None:
     parser.add_argument("--levels", default=",".join(map(str, LEVELS)))
     parser.add_argument("-n", type=int, default=60)
     parser.add_argument("--warmup", type=int, default=5)
-    args = parser.parse_args()
+    add_gate_args(parser)
+    args = parser.parse_args(argv)
+    host = gate(args)
+    if host is None:
+        return 3
     args.binary = args.binary.resolve()
     levels = tuple(int(level) for level in args.levels.split(","))
     meta = host_meta(args.binary, args.libtorch_lib) | {
         "levels": levels, "warmup_s": args.warmup_s, "measure_s": args.measure_s, "engine_env": QUEUE_ENV,
+        "host_gate": host | {"max_load": args.max_load, "max_cpu_busy": args.max_cpu_busy},
     }  # fmt: skip
     root = Path(tempfile.mkdtemp(prefix="process-scaling-"))
     engine = start_engine(args.binary, root / "scaling", args.libtorch_lib, QUEUE_ENV)
@@ -219,7 +260,7 @@ def main() -> None:
         for model in ALL_MODELS:
             client.call("POST", f"/models/{model}/load", headers=engine.headers)
         size_rows = input_size(engine, args.n, args.warmup)
-        concurrency_rows = concurrency(engine, args.warmup_s, args.measure_s, levels)
+        concurrency_rows = concurrency(engine, args.warmup_s, args.measure_s, levels, args.max_load)
     finally:
         terminate(engine.process)
         meta["load_avg_at_end"] = os.getloadavg()
@@ -230,7 +271,8 @@ def main() -> None:
         "input_size": size_rows,
     }, indent=2))  # fmt: skip
     print(f"wrote {args.out / 'scaling.json'}", flush=True)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
