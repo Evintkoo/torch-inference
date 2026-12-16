@@ -1,0 +1,29 @@
+09:48:38 gate refused: load1 132.47 > 20.0; cpu_busy 99.2% > 60.0%
+09:58:39 gate refused: load1 73.88 > 20.0; cpu_busy 100.0% > 60.0%
+10:08:40 gate refused: load1 28.49 > 20.0; cpu_busy 72.62% > 60.0%
+10:18:49 gate refused: cpu_busy 64.22% > 60.0%
+10:21:16 run benchlib.process_eval.run --binary /Users/evintleovonzko/.cache/torviello/baseline/torviello-engine-ec57b66a --out ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after-h0/old-1 --build cargo build --release --locked --no-default-features --features torchscript -j 2 at 3ff20016
+phase A: lifecycle
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py", line 645, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py", line 606, in main
+    results += lifecycle(args.binary, root, args.libtorch_lib, args.restarts)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py", line 151, in lifecycle
+    engine = start_engine(binary, root / f"life{index}", libtorch, {})
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py", line 78, in start_engine
+    model_root, registry = engine_assets.build(work)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/engine_assets.py", line 47, in build
+    shutil.copyfile(resnet, directory / "asset.bin")
+  File "/Users/evintleovonzko/.local/share/uv/python/cpython-3.12-macos-aarch64-none/lib/python3.12/shutil.py", line 260, in copyfile
+    with open(src, 'rb') as fsrc:
+         ^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/fixtures/models/resnet18/resnet18.pt'
+10:21:22 exit 1
+10:21:22 STOP: evaluation ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after-h0/old-1 failed with exit 1
