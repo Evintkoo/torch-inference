@@ -30,7 +30,7 @@ openpyxl, matplotlib); oha 1.17.0; macOS `sample` for profiles.
 **Spec:** none; derived from this conversation (owner: "now we need another iteration of designing, planning,
 executing, testing, benchmarking", then `/engine-improvement-iteration`) and the reports above.
 
-**Status:** 📋 PLANNED (ticket 0078). Nothing here has been run. Host load was 87 / 73 / 73 when this plan was
+**Status:** 🚧 WIP (ticket 0078; plan approved and D1–D3 answered 2026-12-16). Nothing here has been run. Host load was 87 / 73 / 73 when this plan was
 written, so no spike could run; every number below comes from iteration 1's evidence on disk.
 
 ## What the operator does
@@ -211,7 +211,9 @@ The repo `AGENTS.md` (CPU rule, root rule, tickets, no committed shell scripts) 
 | Bisect method | the three saved binaries interleaved; rebuild only to split `49df9ea1`'s change set further |
 | Report location | A: `reports/<date>-engine-process-eval-2/`; B: `reports/<date>-engine-iteration-2-proofs/` |
 | Baseline binary | `ec57b66a`, the binary the 2026-12-15 evaluation measured; "current engine" is `89114de5` |
-| D2, D3 | owner's, in the preflight gate; each has a stated ending if declined |
+| D1 | owner pauses Docker; the run starts when the host gate passes (owner, 2026-12-16) |
+| D2 | yes: reuse the commit digest while the asset stamp is unchanged; Task 5 runs (owner, 2026-12-16) |
+| D3 | (b): revalidate the catalog at most every 250 ms; Task 6 runs (owner, 2026-12-16) |
 
 ## File Structure
 
