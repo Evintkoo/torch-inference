@@ -542,7 +542,10 @@ fn flip_first_byte(path: &Path) {
     use std::io::{Seek, SeekFrom, Write};
     // Let the ctime clock move on before the in-place write.
     std::thread::sleep(std::time::Duration::from_millis(20));
-    let mut file = std::fs::File::options().write(true).open(path).expect("open");
+    let mut file = std::fs::File::options()
+        .write(true)
+        .open(path)
+        .expect("open");
     file.seek(SeekFrom::Start(0)).expect("seek");
     file.write_all(b"X").expect("write");
 }
@@ -555,7 +558,13 @@ fn an_unchanged_asset_reuses_its_digest_at_load() {
     let (path, committed) = settled_asset(&store, &root);
     let before = hashes(&store);
     for _ in 0..3 {
-        assert_eq!(store.digest_for_load(&path, "demo", true).expect("digest").0, committed);
+        assert_eq!(
+            store
+                .digest_for_load(&path, "demo", true)
+                .expect("digest")
+                .0,
+            committed
+        );
     }
     assert_eq!(hashes(&store) - before, 1);
 }
@@ -594,7 +603,10 @@ fn restoring_the_mtime_after_a_write_still_forces_a_rehash() {
         .set_modified(settled)
         .expect("restore mtime");
     let before = hashes(&store);
-    let digest = store.digest_for_load(&path, "demo", true).expect("digest").0;
+    let digest = store
+        .digest_for_load(&path, "demo", true)
+        .expect("digest")
+        .0;
     assert_eq!(hashes(&store) - before, 1);
     assert_ne!(digest, committed.digest);
 }
@@ -607,7 +619,13 @@ fn the_digest_cache_flag_off_hashes_every_load() {
     let (path, committed) = settled_asset(&store, &root);
     let before = hashes(&store);
     for _ in 0..3 {
-        assert_eq!(store.digest_for_load(&path, "demo", false).expect("digest").0, committed);
+        assert_eq!(
+            store
+                .digest_for_load(&path, "demo", false)
+                .expect("digest")
+                .0,
+            committed
+        );
     }
     assert_eq!(hashes(&store) - before, 3);
 }
@@ -643,15 +661,21 @@ fn lookups_inside_the_window_make_no_stat_call() {
     let root = tempdir();
     let store = AssetStore::new(&root, 1_024)
         .expect("store")
-        .with_revalidation(std::time::Duration::from_secs(3_600));
+        .with_revalidation(std::time::Duration::from_hours(1));
     let committed = commit_bytes(&store, &root, "demo", b"asset");
-    backdate(&store.model_dir("demo").expect("dir").join(MANIFEST_FILE), 60);
+    backdate(
+        &store.model_dir("demo").expect("dir").join(MANIFEST_FILE),
+        60,
+    );
     assert_eq!(store.manifest("demo").as_ref(), Some(&committed));
     let (before_stats, before_reads) = (stats(&store), reads(&store));
     for _ in 0..5 {
         assert_eq!(store.manifest("demo").as_ref(), Some(&committed));
     }
-    assert_eq!((stats(&store) - before_stats, reads(&store) - before_reads), (0, 0));
+    assert_eq!(
+        (stats(&store) - before_stats, reads(&store) - before_reads),
+        (0, 0)
+    );
 }
 
 #[test]
@@ -660,7 +684,9 @@ fn a_change_is_served_stale_inside_the_window_and_seen_after_it() {
     // served, and the first lookup after the window sees the change.
     let root = tempdir();
     let window = std::time::Duration::from_millis(200);
-    let store = AssetStore::new(&root, 1_024).expect("store").with_revalidation(window);
+    let store = AssetStore::new(&root, 1_024)
+        .expect("store")
+        .with_revalidation(window);
     commit_bytes(&store, &root, "demo", b"asset");
     let dir = store.model_dir("demo").expect("dir");
     backdate(&dir.join(MANIFEST_FILE), 60);

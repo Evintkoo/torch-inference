@@ -67,21 +67,28 @@ fn a_reused_digest_logs_asset_digest_reused_at_debug_without_the_path() {
             Ok(())
         }
     }
-    let root = std::env::temp_dir().join(format!("torviello-digest-reuse-{}", uuid::Uuid::new_v4()));
+    let root =
+        std::env::temp_dir().join(format!("torviello-digest-reuse-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&root).expect("root");
     std::fs::write(root.join("secret-source-name.bin"), b"asset").expect("write");
     let store = torviello_engine::asset::AssetStore::new(&root, 1_024).expect("store");
-    let digest = digest_file(&root.join("secret-source-name.bin")).expect("digest").0;
-    let staging = store.copy_local_to_staging("secret-source-name.bin", "task-demo").expect("staging");
+    let digest = digest_file(&root.join("secret-source-name.bin"))
+        .expect("digest")
+        .0;
+    let staging = store
+        .copy_local_to_staging("secret-source-name.bin", "task-demo")
+        .expect("staging");
     store.commit(&staging, "demo", &digest).expect("commit");
     let (path, _) = store.ready_asset("demo").expect("ready");
     std::fs::File::options()
         .write(true)
         .open(&path)
         .expect("open")
-        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(60))
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_mins(1))
         .expect("backdate");
-    store.digest_for_load(&path, "demo", true).expect("first load hashes");
+    store
+        .digest_for_load(&path, "demo", true)
+        .expect("first load hashes");
     let sink = Sink::default();
     let subscriber = tracing_subscriber::fmt()
         .json()
@@ -92,7 +99,9 @@ fn a_reused_digest_logs_asset_digest_reused_at_debug_without_the_path() {
         })
         .finish();
     let reused = tracing::subscriber::with_default(subscriber, || {
-        store.digest_for_load(&path, "demo", true).expect("second load reuses")
+        store
+            .digest_for_load(&path, "demo", true)
+            .expect("second load reuses")
     });
     assert_eq!(reused.0, digest);
     let text = String::from_utf8(sink.0.lock().expect("sink").clone()).expect("utf8");
@@ -100,12 +109,23 @@ fn a_reused_digest_logs_asset_digest_reused_at_debug_without_the_path() {
         .lines()
         .map(|line| serde_json::from_str::<serde_json::Value>(line).expect("json"))
         .collect();
-    let reuse: Vec<_> = events.iter().filter(|e| e["fields"]["event"] == "asset_digest_reused").collect();
+    let reuse: Vec<_> = events
+        .iter()
+        .filter(|e| e["fields"]["event"] == "asset_digest_reused")
+        .collect();
     assert_eq!(reuse.len(), 1, "{text}");
-    assert!(events.iter().all(|e| e["fields"]["event"] != "asset_digest"), "{text}");
+    assert!(
+        events
+            .iter()
+            .all(|e| e["fields"]["event"] != "asset_digest"),
+        "{text}"
+    );
     assert_eq!(reuse[0]["level"], "DEBUG");
     assert_eq!(reuse[0]["fields"]["model_id"], "demo");
     assert_eq!(reuse[0]["fields"]["bytes"], 5);
     assert_eq!(reuse[0]["fields"]["phase"], "load");
-    assert!(!text.contains("secret-source-name") && !text.contains("asset.bin"), "{text}");
+    assert!(
+        !text.contains("secret-source-name") && !text.contains("asset.bin"),
+        "{text}"
+    );
 }

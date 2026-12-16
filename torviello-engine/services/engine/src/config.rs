@@ -20,6 +20,7 @@ use perf::FilePerf;
 use schema::validate_against_schema;
 
 #[derive(Debug, Clone)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Config {
     pub host: String,
     pub port: u16,

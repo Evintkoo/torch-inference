@@ -121,6 +121,9 @@ impl AssetStamp {
     }
 }
 
+/// Load digests by asset path: the stamp they were computed under, the digest, the byte count.
+type LoadDigests = HashMap<PathBuf, (AssetStamp, String, u64)>;
+
 #[derive(Debug, Clone)]
 pub struct AssetStore {
     root: PathBuf,
@@ -131,7 +134,7 @@ pub struct AssetStore {
     /// A cached entry checked less than this long ago is served without a stat call.
     revalidate: Duration,
     /// Load digests by asset path, with the stamp they were computed under.
-    digests: Arc<RwLock<HashMap<PathBuf, (AssetStamp, String, u64)>>>,
+    digests: Arc<RwLock<LoadDigests>>,
     /// Uncached manifest reads (a real counter for the cache tests).
     #[cfg(test)]
     reads: Arc<std::sync::atomic::AtomicUsize>,
@@ -180,17 +183,32 @@ impl AssetStore {
     ///
     /// # Errors
     /// As [`digest_asset`].
-    pub fn digest_for_load(&self, path: &Path, model_id: &str, reuse: bool) -> AppResult<(String, u64)> {
-        let stamp = if reuse { AssetStamp::of(path).filter(AssetStamp::settled) } else { None };
+    pub fn digest_for_load(
+        &self,
+        path: &Path,
+        model_id: &str,
+        reuse: bool,
+    ) -> AppResult<(String, u64)> {
+        let stamp = if reuse {
+            AssetStamp::of(path).filter(AssetStamp::settled)
+        } else {
+            None
+        };
         if let Some(stamp) = &stamp
             && let Ok(digests) = self.digests.read()
             && let Some((_, digest, bytes)) = digests.get(path).filter(|hit| &hit.0 == stamp)
         {
-            tracing::debug!(event = "asset_digest_reused", model_id, bytes = *bytes, phase = "load");
+            tracing::debug!(
+                event = "asset_digest_reused",
+                model_id,
+                bytes = *bytes,
+                phase = "load"
+            );
             return Ok((digest.clone(), *bytes));
         }
         #[cfg(test)]
-        self.hashes.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.hashes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let (digest, bytes) = digest_asset(path, model_id, "load")?;
         // Stamp taken before hashing: a write during the hash leaves a stale stamp, never a stale digest.
         if let Some(stamp) = stamp
