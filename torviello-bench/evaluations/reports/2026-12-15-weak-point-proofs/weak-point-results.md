@@ -2,25 +2,45 @@
 
 Ticket 0076. This report gives the result of every weak point found by the [2026-12-15 performance review](../2026-12-15-engine-process-eval/performance-review.md) and compares every evaluated process on the old and the new engine binary.
 
+> **Warning: possible slowdown, not settled.** Several request paths the fixes did not change measured slower on the new binary: E30, E50, E52, E58 and E59 by +10% to +28% (overlapping runs), and most input-size sweep steps by +20% to +50% (single runs, a busier host for the new one). None of it is proven, and none of it is ruled out. See *Every process, old vs new* and *Scaling with input size* below. A controlled interleaved rerun on a quiet host is needed before merge.
+
+## Weak points: result
+
+| ID | Weak point | Old | New | Result | Commits |
+|---|---|---|---|---|---|
+| W1 | Body limit stuck at 2 MiB | 3.1 MB `/infer` JSON → 413 (plain text); 3.1 MB PNG on `/classify` → 400 | both → **200** with a 16 MiB limit; limit + 1 byte → 413 with the JSON envelope | **Fixed** | 21983166, 0f44af2f |
+| W2 | CORS preflight refused | E75: 401 ×500 | E75: **204 ×500**, with CORS headers, no handler run | **Fixed** | 21983166 |
+| W3 | Model load and download spend most CPU hashing | E16 load 94.5 ms, CPU 92.8 ms; E27 download 130 ms, CPU 120 ms | E16 **34.1 ms**, CPU 33.2 ms (-64%); E27 **49.2 ms**, CPU 40.7 ms (-66%). Digest 94.9 → 29.5 ms (3.2×) | **Improved**; target partly met (CPU −64% against a −76% bar) | 20506286 |
+| W4 | `GET /models` costs far more than one entry | E33 CPU 0.128 ms/request; reads manifests from disk every request | E33 CPU **0.077 ms** (-40%); no file read on a cache hit; E33/E34 = 1.72 | **Improved**; target partly met (ratio above 1.5) | 08b8ca38 |
+| W5 | Large images spend most prepare time in decode | E54 20.4 ms; decode is 84–90% of prepare | E54 21.7 ms (overlap) | **Blocked**: needs turbojpeg (not approved) and an image corpus (not supplied) | — |
+| W6 | JSON tensor requests dominated by JSON work | E59 CPU 4.62 ms | E59 CPU 5.89 ms (overlap). Q3: parse 1.77 ms + encode 0.99 ms vs forward 0.055 ms | **Not fixed**: needs a new JSON number parser; one duplicate scan removed | 6380791c |
+| W7 | Small requests mostly overhead | E50 CPU 0.061 ms | E50 CPU 0.068 ms (overlap). Q4: no frame outside the forward above 10% | **Not fixed**: no single cost worth cutting | — |
+| W8 | More CPU per image with several images or clients | — | — | Out of this plan: ticket 0072 (batching, threads) | — |
+| W9 | Overload shed at once instead of queued | — | — | Out of this plan: model lifecycle and admission plan | — |
+| W10 | Memory stays high after a burst | — | — | Out of this plan: ticket 0061 (blocked on runner access) | — |
+| W11 | Scaling instrument does not guard itself | started at load 75 without refusing; non-2xx codes lost | refuses a busy host (exit 3); keeps every status code; judges each level by other processes' CPU | **Fixed** | aa98783a, a0302998, add727bf |
+
+**Summary:** 3 fixed (W1, W2, W11); 2 improved but short of their frozen targets (W3, W4); 2 not fixed (W6, W7); 1 blocked on your approval (W5); 3 out of this plan's scope (W8–W10).
+
+## Notes on the outcomes
+
+**About the "slower" rows(E10, E12, E20, E22, E23: small-model load and unload).** Each has only 5 cycles per run. A dedicated recheck ran 8 runs per binary with 30 cycles each, in rotated order. It gave the same median load time for every binary: old 316 µs, a fresh copy of old 308 µs, new 310 µs. Both binaries fall into a slower mode under background load. These rows are host contention, not the change (`lifecycle-recheck.txt`).
+
+**Open: overlap rows whose new medians are higher** (E30, E50, E52, E58, E59: +10% to +28%). The changes did not touch these paths, and no run separates them. A second interleaved batch on a quiet host would settle them; it has not been run.
+
+## Method
+
 | | Old | New |
 |---|---|---|
-| Binary | `ec57b66a`, built at 3ff20016 (the 2026-12-15 report's binary) | `89114de5`, built at 20506286 |
-| Runs | old-1, old-2, old-3 | new-1, new-2, new-3 |
-| Order | alternated old, new, old, new, old, new on the same host, 03:36–03:53 on 2026-12-16 | |
-| Host | Apple M4, 10 logical CPUs, load average 4–6, AC power | same |
+| Binary sha256 | `ec57b66a` | `89114de5` |
+| Runs | 3 (`after/old-*`) | 3 (`after/new-*`) |
+| Host load at each run's start | 4.3, 2.7, 4.0 | 4.0, 3.5, 4.5 |
 
-**How to read the outcome column.** Each value is the median of three runs.
-- **faster**: every new run beat every old run.
-- **slower**: every new run was behind every old run.
-- **overlap**: the runs overlap, and no claim is made, whatever the medians say.
-
-A change of a few percent on a sub-millisecond row is within run-to-run noise on this host.
-
-> **Warning: possible slowdown, not settled.** Several request paths the fixes did not change measured slower on the new binary: E30, E50, E52, E58 and E59 by +10% to +28% (overlapping runs), and most input-size sweep steps by +20% to +50% (single runs, a busier host for the new one). None of it is proven, and none of it is ruled out. See sections 2 and 4. A controlled interleaved rerun on a quiet host is needed before merge.
+Old and new ran alternately on the same host. Each value is the median of the runs. **faster** or **SLOWER** means every new run was beyond every old run; **overlap** means the runs overlap and no claim is made, whatever the medians say.
 
 ## Charts
 
-Same nine figures as the [2026-12-16 evaluation](../2026-12-16-engine-process-eval/README.md), with old (grey, dashed) and new (blue, solid) drawn together, plus a change-per-process chart. Marks: **faster** (green) and **SLOWER** (red) only when every run is separated; **overlap** (grey) otherwise. On the scaling charts each panel says whether new is higher or lower at every level, or mixed. Generated by `python -m benchlib.process_eval.compare_charts <this folder>`.
+Old is grey and dashed, new is blue and solid. Marks on each process: **faster** (green), **SLOWER** (red), overlap (grey). Each scaling panel says whether new is higher or lower at every level, or mixed. Regenerate with `python -m benchlib.process_eval.compare_charts <this folder>`.
 
 ![Change per process, new / old](media/10-change-per-process.png)
 
@@ -42,27 +62,9 @@ Same nine figures as the [2026-12-16 evaluation](../2026-12-16-engine-process-ev
 
 ![Scaling with input size, old vs new](media/09-scaling-input-size.png)
 
-## 1. Weak points: result
+## Every process, old vs new
 
-| ID | Weak point | Old | New | Result | Commits |
-|---|---|---|---|---|---|
-| W1 | Body limit stuck at 2 MiB | 3.1 MB `/infer` JSON → 413 (plain text); 3.1 MB PNG on `/classify` → 400 | both → **200** with a 16 MiB limit; limit + 1 byte → 413 with the JSON envelope | **Fixed** | 21983166, 0f44af2f |
-| W2 | CORS preflight refused | E75: 401 ×500 | E75: **204 ×500**, with CORS headers, no handler run | **Fixed** | 21983166 |
-| W3 | Model load and download spend most CPU hashing | E16 load 94.5 ms, CPU 92.8 ms; E27 download 130 ms, CPU 120 ms | E16 **34.1 ms**, CPU 33.2 ms (-64%); E27 **49.2 ms**, CPU 40.7 ms (-66%). Digest 94.9 → 29.5 ms (3.2×) | **Improved**; target partly met (CPU −64% against a −76% bar) | 20506286 |
-| W4 | `GET /models` costs far more than one entry | E33 CPU 0.128 ms/request; reads manifests from disk every request | E33 CPU **0.077 ms** (-40%); no file read on a cache hit; E33/E34 = 1.72 | **Improved**; target partly met (ratio above 1.5) | 08b8ca38 |
-| W5 | Large images spend most prepare time in decode | E54 20.4 ms; decode is 84–90% of prepare | E54 21.7 ms (overlap) | **Blocked**: needs turbojpeg (not approved) and an image corpus (not supplied) | — |
-| W6 | JSON tensor requests dominated by JSON work | E59 CPU 4.62 ms | E59 CPU 5.89 ms (overlap). Q3: parse 1.77 ms + encode 0.99 ms vs forward 0.055 ms | **Not fixed**: needs a new JSON number parser; one duplicate scan removed | 6380791c |
-| W7 | Small requests mostly overhead | E50 CPU 0.061 ms | E50 CPU 0.068 ms (overlap). Q4: no frame outside the forward above 10% | **Not fixed**: no single cost worth cutting | — |
-| W8 | More CPU per image with several images or clients | — | — | Out of this plan: ticket 0072 (batching, threads) | — |
-| W9 | Overload shed at once instead of queued | — | — | Out of this plan: model lifecycle and admission plan | — |
-| W10 | Memory stays high after a burst | — | — | Out of this plan: ticket 0061 (blocked on runner access) | — |
-| W11 | Scaling instrument does not guard itself | started at load 75 without refusing; non-2xx codes lost | refuses a busy host (exit 3); keeps every status code; judges each level by other processes' CPU | **Fixed** | aa98783a, a0302998, add727bf |
-
-**Summary:** 3 fixed (W1, W2, W11); 2 improved but short of their frozen targets (W3, W4); 2 not fixed (W6, W7); 1 blocked on your approval (W5); 3 out of this plan's scope (W8–W10).
-
-## 2. Every process, old vs new
-
-Wall = client round trip p50. CPU = engine CPU per operation. RSS peak from the run nearest the median (old-1, new-1).
+Wall = client round trip p50. CPU = engine CPU per operation. RSS peak and statuses from the first run of each binary.
 
 
 ### Lifecycle
@@ -77,17 +79,17 @@ Wall = client round trip p50. CPU = engine CPU per operation. RSS peak from the 
 
 | ID | Process | Wall old → new (ms) | Δ wall | CPU old → new (ms) | Δ CPU | Outcome (wall / CPU) | RSS peak old → new (MiB) | Status old → new |
 |---|---|---|---|---|---|---|---|---|
-| E10 | Model load: engine-demo-torchscript | 0.613 → 1.41 | +131% | 2.02 → 2.67 | +32% | slower / overlap | 93.0 → 93.0 | load 202 ×5 |
+| E10 | Model load: engine-demo-torchscript | 0.613 → 1.41 | +131% | 2.02 → 2.67 | +32% | **SLOWER** / overlap | 93.0 → 93.0 | load 202 ×5 |
 | E11 | Model load: engine-demo-affine | 0.451 → 0.874 | +94% | 0.433 → 0.747 | +72% | overlap / overlap | 93.1 → 93.1 | load 202 ×5 |
-| E12 | Model load: engine-demo-detector | 0.409 → 0.943 | +131% | 0.357 → 0.744 | +108% | slower / slower | 93.1 → 93.2 | load 202 ×5 |
+| E12 | Model load: engine-demo-detector | 0.409 → 0.943 | +131% | 0.357 → 0.744 | +108% | **SLOWER** / **SLOWER** | 93.1 → 93.2 | load 202 ×5 |
 | E13 | Model load: engine-demo-stt | 0.442 → 1.29 | +192% | 0.370 → 0.779 | +110% | overlap / overlap | 93.1 → 93.2 | load 202 ×5 |
 | E14 | Model load: engine-demo-tts | 0.498 → 1.38 | +177% | 0.420 → 0.715 | +70% | overlap / overlap | 93.1 → 93.2 | load 202 ×5 |
 | E15 | Model load: engine-demo-tensor | 0.207 → 0.441 | +113% | 0.130 → 0.241 | +86% | overlap / overlap | 93.1 → 93.2 | load 202 ×5 |
 | E16 | Model load: bench-resnet18 | 94.5 → 34.1 | -64% | 92.8 → 33.2 | -64% | **faster** / **faster** | 139 → 141 | load 202 ×5 |
-| E20 | Model unload: engine-demo-torchscript | 0.191 → 0.336 | +76% | 0.088 → 0.180 | +105% | slower / overlap | 93.0 → 93.0 | unload 202 ×5 |
+| E20 | Model unload: engine-demo-torchscript | 0.191 → 0.336 | +76% | 0.088 → 0.180 | +105% | **SLOWER** / overlap | 93.0 → 93.0 | unload 202 ×5 |
 | E21 | Model unload: engine-demo-affine | 0.151 → 0.368 | +144% | 0.056 → 0.149 | +165% | overlap / overlap | 93.1 → 93.1 | unload 202 ×5 |
-| E22 | Model unload: engine-demo-detector | 0.140 → 0.381 | +172% | 0.054 → 0.153 | +182% | slower / slower | 93.1 → 93.2 | unload 202 ×5 |
-| E23 | Model unload: engine-demo-stt | 0.138 → 0.407 | +195% | 0.057 → 0.155 | +173% | slower / slower | 93.1 → 93.2 | unload 202 ×5 |
+| E22 | Model unload: engine-demo-detector | 0.140 → 0.381 | +172% | 0.054 → 0.153 | +182% | **SLOWER** / **SLOWER** | 93.1 → 93.2 | unload 202 ×5 |
+| E23 | Model unload: engine-demo-stt | 0.138 → 0.407 | +195% | 0.057 → 0.155 | +173% | **SLOWER** / **SLOWER** | 93.1 → 93.2 | unload 202 ×5 |
 | E24 | Model unload: engine-demo-tts | 0.144 → 0.254 | +77% | 0.054 → 0.097 | +81% | overlap / overlap | 93.1 → 93.2 | unload 202 ×5 |
 | E25 | Model unload: engine-demo-tensor | 0.131 → 0.204 | +55% | 0.041 → 0.066 | +58% | overlap / overlap | 93.1 → 93.2 | unload 202 ×5 |
 | E26 | Model unload: bench-resnet18 | 0.242 → 0.363 | +50% | 0.136 → 0.205 | +51% | overlap / overlap | 139 → 141 | unload 202 ×5 |
@@ -245,13 +247,9 @@ Wall = client round trip p50. CPU = engine CPU per operation. RSS peak from the 
 
 **Totals over 63 processes.** Wall: 4 faster, 5 slower, 54 overlap. CPU: 4 faster, 3 slower, 56 overlap.
 
-**About the "slower" rows (E10, E12, E20, E22, E23: small-model load and unload).** Each has only 5 cycles per run. A dedicated recheck ran 8 runs per binary with 30 cycles each, in rotated order. It gave the same median load time for every binary: old 316 µs, a fresh copy of old 308 µs, new 310 µs. Both binaries fall into a slower mode under background load. These rows are host contention, not the change (`lifecycle-recheck.txt`).
+## Scaling with concurrent clients, old vs new
 
-**Open: overlap rows whose new medians are higher** (E30, E50, E52, E58, E59: +10% to +28%). The changes did not touch these paths, and no run separates them. A second interleaved batch on a quiet host would settle them; it has not been run.
-
-## 3. Scaling with concurrent clients, old vs new
-
-`oha` closed loop, 4 s per level. The old sweep ran right before the new one. **Every level on both sweeps had 2–8 cores of other work running** (Docker VM, Spotlight, `node`). Read the results as indicative only; ✓ marks a level that stayed under the 2-core validity limit.
+One sweep per binary, so no outcome is claimed per level. ✓ marks a level where other processes stayed under the validity limit.
 
 
 **E30 GET /health/live**
@@ -350,9 +348,9 @@ Wall = client round trip p50. CPU = engine CPU per operation. RSS peak from the 
 | 32 | 20,153 → 22,593 | +12% | 3.15 → 2.72 | 0.308 → 0.326 | +6% | 200 ×90440 |
 | 64 | 21,677 → 20,743 | -4% | 5.49 → 6.16 | 0.311 → 0.325 | +4% | 200 ×82955 |
 
-**What holds across all seven levels:** only `GET /models` (E33): 1.3–2.6× the throughput and roughly half the CPU per request at every level. Every other process moves in both directions from level to level.
+## Scaling with input size, old vs new
 
-## 4. Scaling with input size, old vs new
+One run per binary, so this shows direction, not proof.
 
 | Sweep | Step | Wall p50 old → new (ms) | Δ | CPU old → new (ms) | Δ CPU | Status new |
 |---|---|---|---|---|---|---|
@@ -378,15 +376,10 @@ Wall = client round trip p50. CPU = engine CPU per operation. RSS peak from the 
 | Text length on /tts (demo) | 47 chars | 0.214 → 0.276 | +29% | 0.163 → 0.214 | +31% | 200 ×60 |
 | Text length on /tts (demo) | 191 chars | 0.477 → 0.586 | +23% | 0.470 → 0.593 | +26% | 200 ×60 |
 
-**This sweep points to a slowdown that is not resolved.** On 18 of 21 steps the new binary is slower, mostly by 20–50% and up to +119% (2 ResNet-18 images). That covers /classify with several images, /stt, /infer and /tts, none of which the fixes changed on purpose. It is one run per binary, the new sweep ran at load 4.5–5.0 against 3.9 for the old one, and other work used 2–8 cores. So it is not proof, but it points the same way as the overlap rows in section 2. **No regression can be ruled out until a controlled rerun (interleaved, quiet host) settles it.**
+## Evidence
 
-## 5. Where the evidence is
-
-| File | Contents |
+| Path | Contents |
 |---|---|
-| `README.md` | The verdict on each plan hypothesis (H1–H9), commits, mutation checks, gates, decisions needed |
-| `proof-log.md` | The full chronological proof record |
-| `interleaved.json` | All three old and three new values for every row and metric |
-| `after/old-*`, `after/new-*`, `after/scaling-*` | The raw runs behind the tables in this report |
-| `lifecycle-recheck.txt` | The small-model load/unload recheck |
-| [`../2026-12-16-engine-process-eval/`](../2026-12-16-engine-process-eval/README.md) | The full per-process evaluation of the new binary, with workbook and charts |
+| `after/old-*`, `after/new-*` | The interleaved runs behind every table above |
+| `after/scaling-old`, `after/scaling-new` | The scaling sweeps |
+| `proof-log.md` | The chronological proof record |
