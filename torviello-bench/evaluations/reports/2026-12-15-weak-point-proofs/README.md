@@ -5,6 +5,8 @@ Ticket 0076. This report gives the outcome of the plan
 which targets the weak points W1–W11 found by the
 [2026-12-15 per-process evaluation](../2026-12-15-engine-process-eval/README.md).
 
+**The old-vs-new comparison of every weak point and every process is [`weak-point-results.md`](weak-point-results.md).**
+
 The full per-process evaluation of the new binary is
 [`../2026-12-16-engine-process-eval/`](../2026-12-16-engine-process-eval/README.md). This folder holds the proof
 record behind it: baselines, spikes, fault injections, measurements and verdicts.
