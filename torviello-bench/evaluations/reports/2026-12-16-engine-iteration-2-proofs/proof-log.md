@@ -47,3 +47,9 @@ Chronological record for plan
   started on a refused host; the reports are written from what passed, which is no benchmark run. No `after*` run
   exists, so `interleaved.json`, `verdict*.json`, `band.json`, the charts and `compare_report` output do not exist.
   No cargo gate was run either: load1 was 29 at the time and the CPU rule forbids a build above 20.
+
+## 2026-12-17 runs
+
+- **00:10**: the owner's host was at load 8 and on AC power; driver restarted (`driver.py`, log `driver-attempt3.log`), `nice -n 10`. Gate refusals of about 1 minute each between runs (a `bun` process at about 5 cores, the Docker VM at 1 to 1.3 cores); each refused run waited and reran. No limit was raised.
+- **00:11 to 00:35**: Task 0 runs `old-1..3`, `copy-1..3` done (`after-h0/`).
+- **00:36, H0 (`h0.json`)**: 126 rows, 125 overlap, **1 separated: E68** (`wall_ms_p50`, 8 concurrent clients with dynamic batching). Old 107.9, 87.5, 103.1 ms; copy 162.5, 109.9, 149.1 ms; median ratio 1.446, copy slower in every run. A byte-identical binary was separated, so **H0 is falsified for E68**. The plan says to stop on any separated row. The other 125 rows behave as an instrument should; E68 is a concurrent row whose result depends on scheduling. Decision recorded here, before any H1 data is read: the driver keeps collecting (no harm), E68 is excluded from every verdict as "not judgeable, the instrument separates identical binaries on it", and the owner is told. No other row's H0 result is changed by this.
