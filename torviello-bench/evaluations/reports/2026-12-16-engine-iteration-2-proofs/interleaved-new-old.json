@@ -1,0 +1,2522 @@
+[
+  {
+    "process_id": "E01",
+    "name": "Process start: spawn to /health/live 200",
+    "metric": "wall_ms_p50",
+    "old": [
+      171.43754102289677,
+      168.72979106847197,
+      167.742416029796
+    ],
+    "new": [
+      158.55895797722042,
+      170.14933307655156,
+      161.77579096984118
+    ],
+    "old_median": 168.72979106847197,
+    "new_median": 161.77579096984118,
+    "ratio": 0.9587861748977761,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E01",
+    "name": "Process start: spawn to /health/live 200",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      132.2104476,
+      124.4883912,
+      117.90599119999999
+    ],
+    "new": [
+      124.14031680000001,
+      136.8189244,
+      120.90909960000002
+    ],
+    "old_median": 124.4883912,
+    "new_median": 124.14031680000001,
+    "ratio": 0.9972039609746359,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E02",
+    "name": "Idle (no requests, 3 s window, no models loaded)",
+    "metric": "wall_ms_p50",
+    "old": [
+      3000.0,
+      3000.0,
+      3000.0
+    ],
+    "new": [
+      3000.0,
+      3000.0,
+      3000.0
+    ],
+    "old_median": 3000.0,
+    "new_median": 3000.0,
+    "ratio": 1.0,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E02",
+    "name": "Idle (no requests, 3 s window, no models loaded)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "new": [
+      0.0,
+      0.0,
+      0.028407199999996857
+    ],
+    "old_median": 0.0,
+    "new_median": 0.0,
+    "ratio": 1.0,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E03",
+    "name": "Graceful shutdown: SIGTERM to process exit",
+    "metric": "wall_ms_p50",
+    "old": [
+      49.48020807933062,
+      49.2552500218153,
+      45.83058401476592
+    ],
+    "new": [
+      53.725834004580975,
+      50.94437499064952,
+      51.7835000064224
+    ],
+    "old_median": 49.2552500218153,
+    "new_median": 51.7835000064224,
+    "ratio": 1.0513295533671503,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E03",
+    "name": "Graceful shutdown: SIGTERM to process exit",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      46.32060039999999,
+      45.92285,
+      42.471226
+    ],
+    "new": [
+      47.61601519999999,
+      46.76149,
+      45.9918356
+    ],
+    "old_median": 45.92285,
+    "new_median": 46.76149,
+    "ratio": 1.018261932785095,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E10",
+    "name": "Model load: engine-demo-torchscript",
+    "metric": "wall_ms_p50",
+    "old": [
+      1.4589159982278943,
+      1.2642089277505875,
+      0.967959058471024
+    ],
+    "new": [
+      1.2479580473154783,
+      1.1769169941544533,
+      1.2829169863834977
+    ],
+    "old_median": 1.2642089277505875,
+    "new_median": 1.2479580473154783,
+    "ratio": 0.9871454155413818,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E10",
+    "name": "Model load: engine-demo-torchscript",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      4.236459200000015,
+      2.8367063999999997,
+      2.4026612000000003
+    ],
+    "new": [
+      2.8054599999999987,
+      2.966640800000003,
+      2.6716560000000054
+    ],
+    "old_median": 2.8367063999999997,
+    "new_median": 2.8054599999999987,
+    "ratio": 0.988984972149391,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E11",
+    "name": "Model load: engine-demo-affine",
+    "metric": "wall_ms_p50",
+    "old": [
+      2.176125068217516,
+      0.9184589143842459,
+      0.6840419955551624
+    ],
+    "new": [
+      1.1492919875308871,
+      1.3602919643744826,
+      1.0545830009505153
+    ],
+    "old_median": 0.9184589143842459,
+    "new_median": 1.1492919875308871,
+    "ratio": 1.2513265095819737,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E11",
+    "name": "Model load: engine-demo-affine",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      1.1163920000000105,
+      0.7498343999999879,
+      0.5386591999999912
+    ],
+    "new": [
+      0.9391240000000078,
+      1.008749600000003,
+      0.8175931999999996
+    ],
+    "old_median": 0.7498343999999879,
+    "new_median": 0.9391240000000078,
+    "ratio": 1.2524418724988118,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E12",
+    "name": "Model load: engine-demo-detector",
+    "metric": "wall_ms_p50",
+    "old": [
+      1.33350002579391,
+      0.9047919884324074,
+      0.9803329594433308
+    ],
+    "new": [
+      1.0425420477986336,
+      1.019874936901033,
+      0.7888328982517123
+    ],
+    "old_median": 0.9803329594433308,
+    "new_median": 1.019874936901033,
+    "ratio": 1.040335252504573,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E12",
+    "name": "Model load: engine-demo-detector",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.9869695999999983,
+      0.7335579999999953,
+      0.7774855999999997
+    ],
+    "new": [
+      0.8625651999999985,
+      0.9218896000000033,
+      0.63716840000001
+    ],
+    "old_median": 0.7774855999999997,
+    "new_median": 0.8625651999999985,
+    "ratio": 1.1094291649903212,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E13",
+    "name": "Model load: engine-demo-stt",
+    "metric": "wall_ms_p50",
+    "old": [
+      1.387583906762302,
+      0.9182500652968884,
+      0.7430000696331263
+    ],
+    "new": [
+      1.0235420195385814,
+      1.398292020894587,
+      0.9449169738218188
+    ],
+    "old_median": 0.9182500652968884,
+    "new_median": 1.0235420195385814,
+    "ratio": 1.1146658826619849,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E13",
+    "name": "Model load: engine-demo-stt",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.9593936000000081,
+      0.7673563999999966,
+      0.5820196000000055
+    ],
+    "new": [
+      0.807817999999999,
+      1.0426600000000008,
+      0.7403847999999991
+    ],
+    "old_median": 0.7673563999999966,
+    "new_median": 0.807817999999999,
+    "ratio": 1.0527285626340024,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E14",
+    "name": "Model load: engine-demo-tts",
+    "metric": "wall_ms_p50",
+    "old": [
+      1.4070840552449226,
+      1.2949580559507012,
+      0.9332500630989671
+    ],
+    "new": [
+      1.0693330550566316,
+      1.3940409990027547,
+      1.164834015071392
+    ],
+    "old_median": 1.2949580559507012,
+    "new_median": 1.164834015071392,
+    "ratio": 0.8995148605150938,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E14",
+    "name": "Model load: engine-demo-tts",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      1.2245328000000055,
+      0.9460864000000125,
+      0.8013863999999982
+    ],
+    "new": [
+      0.8550192000000066,
+      1.2454824000000086,
+      0.9338336000000002
+    ],
+    "old_median": 0.9460864000000125,
+    "new_median": 0.9338336000000002,
+    "ratio": 0.9870489629699652,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E15",
+    "name": "Model load: engine-demo-tensor",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.8866660064086318,
+      0.46145799569785595,
+      0.32483297400176525
+    ],
+    "new": [
+      0.5093329818919301,
+      0.5978749832138419,
+      0.4718339769169688
+    ],
+    "old_median": 0.46145799569785595,
+    "new_median": 0.5093329818919301,
+    "ratio": 1.1037472243203275,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E15",
+    "name": "Model load: engine-demo-tensor",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.5177272000000122,
+      0.33519959999999127,
+      0.20826599999999584
+    ],
+    "new": [
+      0.3318984000000136,
+      0.3809480000000087,
+      0.307620800000008
+    ],
+    "old_median": 0.33519959999999127,
+    "new_median": 0.3318984000000136,
+    "ratio": 0.990151539560376,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E16",
+    "name": "Model load: bench-resnet18",
+    "metric": "wall_ms_p50",
+    "old": [
+      204.36395797878504,
+      174.82670804020017,
+      150.08841699454933
+    ],
+    "new": [
+      50.18095800187439,
+      44.99520792160183,
+      46.588624943979084
+    ],
+    "old_median": 174.82670804020017,
+    "new_median": 46.588624943979084,
+    "ratio": 0.2664845976123188,
+    "outcome": "faster",
+    "regressed": false
+  },
+  {
+    "process_id": "E16",
+    "name": "Model load: bench-resnet18",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      189.7947936,
+      162.82502159999999,
+      147.6204512
+    ],
+    "new": [
+      46.436446399999994,
+      44.995932800000006,
+      44.50909480000002
+    ],
+    "old_median": 162.82502159999999,
+    "new_median": 44.995932800000006,
+    "ratio": 0.2763453206260776,
+    "outcome": "faster",
+    "regressed": false
+  },
+  {
+    "process_id": "E20",
+    "name": "Model unload: engine-demo-torchscript",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.5061669507995248,
+      0.3565419465303421,
+      0.28549996204674244
+    ],
+    "new": [
+      0.3915829584002495,
+      0.3978339955210686,
+      0.3766249865293503
+    ],
+    "old_median": 0.3565419465303421,
+    "new_median": 0.3915829584002495,
+    "ratio": 1.0982801945490734,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E20",
+    "name": "Model unload: engine-demo-torchscript",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.19295719999998795,
+      0.1558508000000014,
+      0.13473119999999894
+    ],
+    "new": [
+      0.15372319999999995,
+      0.20801679999999934,
+      0.15726799999999375
+    ],
+    "old_median": 0.1558508000000014,
+    "new_median": 0.15726799999999375,
+    "ratio": 1.0090933123217356,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E21",
+    "name": "Model unload: engine-demo-affine",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.6651249714195728,
+      0.31395803671330214,
+      0.21541700698435307
+    ],
+    "new": [
+      0.3909999504685402,
+      0.467624980956316,
+      0.34208304714411497
+    ],
+    "old_median": 0.31395803671330214,
+    "new_median": 0.3909999504685402,
+    "ratio": 1.2453892073022186,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E21",
+    "name": "Model unload: engine-demo-affine",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.2087575999999869,
+      0.1224492000000077,
+      0.08957360000000913
+    ],
+    "new": [
+      0.14887679999999737,
+      0.1793591999999955,
+      0.14935719999999986
+    ],
+    "old_median": 0.1224492000000077,
+    "new_median": 0.14935719999999986,
+    "ratio": 1.2197482711197007,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E22",
+    "name": "Model unload: engine-demo-detector",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.4509580321609974,
+      0.32129103783518076,
+      0.31287490855902433
+    ],
+    "new": [
+      0.36991701927036047,
+      0.4407500382512808,
+      0.31337502878159285
+    ],
+    "old_median": 0.32129103783518076,
+    "new_median": 0.36991701927036047,
+    "ratio": 1.151345589229054,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E22",
+    "name": "Model unload: engine-demo-detector",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.19639600000000423,
+      0.12644200000000438,
+      0.1265976000000002
+    ],
+    "new": [
+      0.1660259999999969,
+      0.18131839999999677,
+      0.13225759999998532
+    ],
+    "old_median": 0.1265976000000002,
+    "new_median": 0.1660259999999969,
+    "ratio": 1.3114466624959449,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E23",
+    "name": "Model unload: engine-demo-stt",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.40441600140184164,
+      0.3749160096049309,
+      0.2227500081062317
+    ],
+    "new": [
+      0.35270792432129383,
+      0.3732499899342656,
+      0.3316249931231141
+    ],
+    "old_median": 0.3749160096049309,
+    "new_median": 0.35270792432129383,
+    "ratio": 0.9407651721593887,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E23",
+    "name": "Model unload: engine-demo-stt",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.17319199999999424,
+      0.12698480000000179,
+      0.08493039999999397
+    ],
+    "new": [
+      0.1463572000000024,
+      0.16302159999999621,
+      0.1428892000000015
+    ],
+    "old_median": 0.12698480000000179,
+    "new_median": 0.1463572000000024,
+    "ratio": 1.152556841448743,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E24",
+    "name": "Model unload: engine-demo-tts",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.39579207077622414,
+      0.3056660061702132,
+      0.33054198138415813
+    ],
+    "new": [
+      0.34895900171250105,
+      0.3976669395342469,
+      0.3780409460887313
+    ],
+    "old_median": 0.33054198138415813,
+    "new_median": 0.3780409460887313,
+    "ratio": 1.143700248015908,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E24",
+    "name": "Model unload: engine-demo-tts",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.16572559999998848,
+      0.1295227999999926,
+      0.12262200000000556
+    ],
+    "new": [
+      0.1664487999999964,
+      0.18407040000000263,
+      0.1343904000000007
+    ],
+    "old_median": 0.1295227999999926,
+    "new_median": 0.1664487999999964,
+    "ratio": 1.2850926632222737,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E25",
+    "name": "Model unload: engine-demo-tensor",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.4918749909847975,
+      0.35804102662950754,
+      0.21795800421386957
+    ],
+    "new": [
+      0.3787920577451587,
+      0.5072080530226231,
+      0.3397919936105609
+    ],
+    "old_median": 0.35804102662950754,
+    "new_median": 0.3787920577451587,
+    "ratio": 1.057957132206315,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E25",
+    "name": "Model unload: engine-demo-tensor",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.1878367999999908,
+      0.12543320000000802,
+      0.0786092000000016
+    ],
+    "new": [
+      0.13304959999998478,
+      0.15254319999998822,
+      0.14192999999999567
+    ],
+    "old_median": 0.12543320000000802,
+    "new_median": 0.14192999999999567,
+    "ratio": 1.1315186091081675,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E26",
+    "name": "Model unload: bench-resnet18",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.8308750111609697,
+      0.5296670133247972,
+      0.39908301550894976
+    ],
+    "new": [
+      0.631249975413084,
+      0.6102500483393669,
+      0.5564159946516156
+    ],
+    "old_median": 0.5296670133247972,
+    "new_median": 0.6102500483393669,
+    "ratio": 1.1521390477174296,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E26",
+    "name": "Model unload: bench-resnet18",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.40676160000000516,
+      0.30378400000000694,
+      0.20888479999999765
+    ],
+    "new": [
+      0.30871120000000585,
+      0.3337599999999996,
+      0.2994247999999755
+    ],
+    "old_median": 0.30378400000000694,
+    "new_median": 0.30871120000000585,
+    "ratio": 1.0162194190609077,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E27",
+    "name": "Model download, local source: bench-resnet18 (44.6 MB copy + SHA-256 + activate)",
+    "metric": "wall_ms_p50",
+    "old": [
+      170.40416598320007,
+      174.755375017412,
+      194.44749993272126
+    ],
+    "new": [
+      65.81375002861023,
+      65.6782080186531,
+      73.80716688930988
+    ],
+    "old_median": 174.755375017412,
+    "new_median": 65.81375002861023,
+    "ratio": 0.3766050115600323,
+    "outcome": "faster",
+    "regressed": false
+  },
+  {
+    "process_id": "E27",
+    "name": "Model download, local source: bench-resnet18 (44.6 MB copy + SHA-256 + activate)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      180.4714822,
+      159.10907279999998,
+      196.0854672
+    ],
+    "new": [
+      60.991752399999996,
+      61.446118,
+      61.345816400000004
+    ],
+    "old_median": 180.4714822,
+    "new_median": 61.345816400000004,
+    "ratio": 0.3399197238930861,
+    "outcome": "faster",
+    "regressed": false
+  },
+  {
+    "process_id": "E30",
+    "name": "GET /health/live (liveness)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.1830830005928874,
+      0.1455000601708889,
+      0.09787501767277718
+    ],
+    "new": [
+      0.14458398800343275,
+      0.14141702558845282,
+      0.12341700494289398
+    ],
+    "old_median": 0.1455000601708889,
+    "new_median": 0.14141702558845282,
+    "ratio": 0.9719379182548751,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E30",
+    "name": "GET /health/live (liveness)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.06739871999999991,
+      0.05403865599999946,
+      0.04008438400000003
+    ],
+    "new": [
+      0.05439734399999996,
+      0.05788382399999992,
+      0.04616331200000001
+    ],
+    "old_median": 0.05403865599999946,
+    "new_median": 0.05439734399999996,
+    "ratio": 1.0066376188186563,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E31",
+    "name": "GET /health (status)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.14537503011524677,
+      0.15983404591679573,
+      0.09645801037549973
+    ],
+    "new": [
+      0.14816701877862215,
+      0.14329201076179743,
+      0.15362503472715616
+    ],
+    "old_median": 0.14537503011524677,
+    "new_median": 0.14816701877862215,
+    "ratio": 1.019205421049007,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E31",
+    "name": "GET /health (status)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.06717068799999959,
+      0.06413852799999953,
+      0.041411999999999775
+    ],
+    "new": [
+      0.06170564799999979,
+      0.059850336000000004,
+      0.06161675199999994
+    ],
+    "old_median": 0.06413852799999953,
+    "new_median": 0.06161675199999994,
+    "ratio": 0.9606823530468362,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E32",
+    "name": "GET /health/ready (readiness + accelerator)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.16316701658070087,
+      0.1315409317612648,
+      0.09879202116280794
+    ],
+    "new": [
+      0.12229103595018387,
+      0.12212491128593683,
+      0.1442920183762908
+    ],
+    "old_median": 0.1315409317612648,
+    "new_median": 0.12229103595018387,
+    "ratio": 0.92968047521612,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E32",
+    "name": "GET /health/ready (readiness + accelerator)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.06932476799999954,
+      0.05611935999999985,
+      0.04143439999999998
+    ],
+    "new": [
+      0.05457574399999987,
+      0.05466159999999998,
+      0.060191151999999915
+    ],
+    "old_median": 0.05611935999999985,
+    "new_median": 0.05466159999999998,
+    "ratio": 0.9740239375502523,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E33",
+    "name": "GET /models (catalog list)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.395667040720582,
+      0.3416669787839055,
+      0.26700005400925875
+    ],
+    "new": [
+      0.21170801483094692,
+      0.254084006883204,
+      0.21291698794811964
+    ],
+    "old_median": 0.3416669787839055,
+    "new_median": 0.21291698794811964,
+    "ratio": 0.6231711027678314,
+    "outcome": "faster",
+    "regressed": false
+  },
+  {
+    "process_id": "E33",
+    "name": "GET /models (catalog list)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.3164547839999998,
+      0.2661980800000001,
+      0.20721481600000002
+    ],
+    "new": [
+      0.15103289600000003,
+      0.17225487999999967,
+      0.14020812799999982
+    ],
+    "old_median": 0.2661980800000001,
+    "new_median": 0.15103289600000003,
+    "ratio": 0.567370343167013,
+    "outcome": "faster",
+    "regressed": false
+  },
+  {
+    "process_id": "E34",
+    "name": "GET /models/{id} (catalog entry)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.1674999948590994,
+      0.17137499526143074,
+      0.15608291141688824
+    ],
+    "new": [
+      0.17445802222937346,
+      0.1925419783219695,
+      0.15087495557963848
+    ],
+    "old_median": 0.1674999948590994,
+    "new_median": 0.17445802222937346,
+    "ratio": 1.0415404631870415,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E34",
+    "name": "GET /models/{id} (catalog entry)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.10312332800000013,
+      0.10232844800000018,
+      0.08648438400000025
+    ],
+    "new": [
+      0.10431484800000002,
+      0.11361436799999991,
+      0.08684035200000007
+    ],
+    "old_median": 0.10232844800000018,
+    "new_median": 0.10431484800000002,
+    "ratio": 1.0194120016361417,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E35",
+    "name": "GET /models/{id}/status (acquisition status)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.21612504497170448,
+      0.21049997303634882,
+      0.1592080807313323
+    ],
+    "new": [
+      0.23549993056803942,
+      0.17795804888010025,
+      0.17620809376239777
+    ],
+    "old_median": 0.21049997303634882,
+    "new_median": 0.17795804888010025,
+    "ratio": 0.8454065162724307,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E35",
+    "name": "GET /models/{id}/status (acquisition status)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.1378303360000004,
+      0.13578451199999986,
+      0.09884361599999991
+    ],
+    "new": [
+      0.14050758400000007,
+      0.11520051200000014,
+      0.11406550400000003
+    ],
+    "old_median": 0.13578451199999986,
+    "new_median": 0.11520051200000014,
+    "ratio": 0.8484068639580946,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E36",
+    "name": "GET /metrics (Prometheus render)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.144458026625216,
+      0.15475007239729166,
+      0.1525420229882002
+    ],
+    "new": [
+      0.2120839199051261,
+      0.16895798034965992,
+      0.19099994096904993
+    ],
+    "old_median": 0.1525420229882002,
+    "new_median": 0.19099994096904993,
+    "ratio": 1.2521135961585133,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E36",
+    "name": "GET /metrics (Prometheus render)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.08578784000000006,
+      0.08732889600000027,
+      0.0879362239999999
+    ],
+    "new": [
+      0.11426105600000014,
+      0.09924166399999979,
+      0.10411187199999984
+    ],
+    "old_median": 0.08732889600000027,
+    "new_median": 0.10411187199999984,
+    "ratio": 1.1921812454837346,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E37",
+    "name": "GET /system (system info)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.2788329729810357,
+      0.3218750935047865,
+      0.321374973282218
+    ],
+    "new": [
+      0.2380420919507742,
+      0.18683297093957663,
+      0.2596249105408788
+    ],
+    "old_median": 0.321374973282218,
+    "new_median": 0.2380420919507742,
+    "ratio": 0.740698908566647,
+    "outcome": "faster",
+    "regressed": false
+  },
+  {
+    "process_id": "E37",
+    "name": "GET /system (system info)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.22216902399999983,
+      0.24586259199999996,
+      0.25042047999999983
+    ],
+    "new": [
+      0.1531537919999999,
+      0.125125312,
+      0.1630479680000001
+    ],
+    "old_median": 0.24586259199999996,
+    "new_median": 0.1531537919999999,
+    "ratio": 0.6229243365334728,
+    "outcome": "faster",
+    "regressed": false
+  },
+  {
+    "process_id": "E38",
+    "name": "GET /openapi.yaml (contract)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.09779201354831457,
+      0.12750003952533007,
+      0.12208300177007914
+    ],
+    "new": [
+      0.15175004955381155,
+      0.12241699732840061,
+      0.14570902567356825
+    ],
+    "old_median": 0.12208300177007914,
+    "new_median": 0.14570902567356825,
+    "ratio": 1.193524270872569,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E38",
+    "name": "GET /openapi.yaml (contract)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.04017391999999953,
+      0.050716160000000565,
+      0.04490560000000032
+    ],
+    "new": [
+      0.05537727999999964,
+      0.04862975999999963,
+      0.05614751999999945
+    ],
+    "old_median": 0.04490560000000032,
+    "new_median": 0.05537727999999964,
+    "ratio": 1.2331931874866218,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E39",
+    "name": "GET /docs (Scalar page)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.1157920341938734,
+      0.11274998541921377,
+      0.10266597382724285
+    ],
+    "new": [
+      0.13050006236881018,
+      0.10199996177107096,
+      0.10316690895706415
+    ],
+    "old_median": 0.11274998541921377,
+    "new_median": 0.10316690895706415,
+    "ratio": 0.9150059627367672,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E39",
+    "name": "GET /docs (Scalar page)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.04873279999999869,
+      0.04629663999999978,
+      0.04275487999999994
+    ],
+    "new": [
+      0.0493985600000002,
+      0.042487360000000314,
+      0.04385039999999951
+    ],
+    "old_median": 0.04629663999999978,
+    "new_median": 0.04385039999999951,
+    "ratio": 0.9471616082722142,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E40",
+    "name": "GET /assets/scalar.js (static bundle)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.8682910120114684,
+      0.8542919531464577,
+      0.7184169953688979
+    ],
+    "new": [
+      1.331208972260356,
+      0.7439580513164401,
+      0.7653329521417618
+    ],
+    "old_median": 0.8542919531464577,
+    "new_median": 0.7653329521417618,
+    "ratio": 0.8958681506046622,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E40",
+    "name": "GET /assets/scalar.js (static bundle)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.7872294400000013,
+      0.8097475200000015,
+      0.6241795200000011
+    ],
+    "new": [
+      1.1779331199999987,
+      0.6418662399999997,
+      0.6970956799999994
+    ],
+    "old_median": 0.7872294400000013,
+    "new_median": 0.6970956799999994,
+    "ratio": 0.8855050949314069,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E41",
+    "name": "Auth reject: no bearer token (401)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.10037492029368877,
+      0.09654206223785877,
+      0.07954204920679331
+    ],
+    "new": [
+      0.1478750491514802,
+      0.08974992670118809,
+      0.08616596460342407
+    ],
+    "old_median": 0.09654206223785877,
+    "new_median": 0.08974992670118809,
+    "ratio": 0.9296458416235575,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E41",
+    "name": "Auth reject: no bearer token (401)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.03516748799999946,
+      0.03561369600000042,
+      0.025511744000000114
+    ],
+    "new": [
+      0.04786342399999999,
+      0.03134867200000002,
+      0.0308087039999998
+    ],
+    "old_median": 0.03516748799999946,
+    "new_median": 0.03134867200000002,
+    "ratio": 0.8914106119834462,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E42",
+    "name": "Auth reject: bad HS256 signature (401)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.1016249880194664,
+      0.17970893532037735,
+      0.08224998600780964
+    ],
+    "new": [
+      0.15387509483844042,
+      0.0987079693004489,
+      0.10345899499952793
+    ],
+    "old_median": 0.1016249880194664,
+    "new_median": 0.10345899499952793,
+    "ratio": 1.018046811279429,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E42",
+    "name": "Auth reject: bad HS256 signature (401)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.03544908800000002,
+      0.051776703999999896,
+      0.0256654080000005
+    ],
+    "new": [
+      0.04817247999999985,
+      0.03454323199999987,
+      0.037657215999999716
+    ],
+    "old_median": 0.03544908800000002,
+    "new_median": 0.037657215999999716,
+    "ratio": 1.0622901215399307,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E43",
+    "name": "Unknown route (404 after auth)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.12212502770125866,
+      0.15129195526242256,
+      0.0975410221144557
+    ],
+    "new": [
+      0.15595904551446438,
+      0.1332910032942891,
+      0.10729196947067976
+    ],
+    "old_median": 0.12212502770125866,
+    "new_median": 0.1332910032942891,
+    "ratio": 1.0914306903605753,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E43",
+    "name": "Unknown route (404 after auth)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.050168960000000595,
+      0.06310105599999982,
+      0.04083219199999988
+    ],
+    "new": [
+      0.05996332799999982,
+      0.05534944000000009,
+      0.045805759999999925
+    ],
+    "old_median": 0.050168960000000595,
+    "new_median": 0.05534944000000009,
+    "ratio": 1.1032606615724032,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E44",
+    "name": "Wrong method (405)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.12429198250174522,
+      0.13112497981637716,
+      0.09291700553148985
+    ],
+    "new": [
+      0.14012493193149567,
+      0.11445803102105856,
+      0.11645909398794174
+    ],
+    "old_median": 0.12429198250174522,
+    "new_median": 0.11645909398794174,
+    "ratio": 0.9369799374332652,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E44",
+    "name": "Wrong method (405)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.050244991999999655,
+      0.05423052800000016,
+      0.038974912000000035
+    ],
+    "new": [
+      0.05587680000000006,
+      0.04768326400000022,
+      0.04835411200000017
+    ],
+    "old_median": 0.050244991999999655,
+    "new_median": 0.04835411200000017,
+    "ratio": 0.96236679667499,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E45",
+    "name": "Not implemented route (501 /v1/chat/completions)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.15079102013260126,
+      0.14583300799131393,
+      0.11358305346220732
+    ],
+    "new": [
+      0.16316596884280443,
+      0.11699995957314968,
+      0.12370897457003593
+    ],
+    "old_median": 0.14583300799131393,
+    "new_median": 0.12370897457003593,
+    "ratio": 0.8482920038061909,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E45",
+    "name": "Not implemented route (501 /v1/chat/completions)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.07068607999999976,
+      0.06619315200000031,
+      0.05306361599999975
+    ],
+    "new": [
+      0.07152832000000009,
+      0.05282975999999984,
+      0.05871878399999986
+    ],
+    "old_median": 0.06619315200000031,
+    "new_median": 0.05871878399999986,
+    "ratio": 0.8870824583183405,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E46",
+    "name": "Body over limit (413)",
+    "metric": "wall_ms_p50",
+    "old": [
+      4.485209006816149,
+      4.24062495585531,
+      4.034082987345755
+    ],
+    "new": [
+      5.3602500120177865,
+      4.55129100009799,
+      4.23541700001806
+    ],
+    "old_median": 4.24062495585531,
+    "new_median": 4.55129100009799,
+    "ratio": 1.073259495351911,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E46",
+    "name": "Body over limit (413)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      5.3862144,
+      4.6646080000000145,
+      4.511548799999998
+    ],
+    "new": [
+      5.678700800000014,
+      4.972591999999998,
+      4.59111040000002
+    ],
+    "old_median": 4.6646080000000145,
+    "new_median": 4.972591999999998,
+    "ratio": 1.0660256981937137,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E47",
+    "name": "Invalid image bytes (400 decode failure)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.21312490571290255,
+      0.1847919775173068,
+      0.13929198030382395
+    ],
+    "new": [
+      0.23687502834945917,
+      0.17800007481127977,
+      0.1627919264137745
+    ],
+    "old_median": 0.1847919775173068,
+    "new_median": 0.17800007481127977,
+    "ratio": 0.9632456841618521,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E47",
+    "name": "Invalid image bytes (400 decode failure)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.11969440000000109,
+      0.10697312000000014,
+      0.0780880000000006
+    ],
+    "new": [
+      0.1336195200000001,
+      0.1039347200000007,
+      0.09239616000000005
+    ],
+    "old_median": 0.10697312000000014,
+    "new_median": 0.1039347200000007,
+    "ratio": 0.9715966029597021,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E48",
+    "name": "Task mismatch (409 detect on a classifier)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.15083292964845896,
+      0.16762502491474152,
+      0.12645800597965717
+    ],
+    "new": [
+      0.25341601576656103,
+      0.1614170614629984,
+      0.13441697228699923
+    ],
+    "old_median": 0.15083292964845896,
+    "new_median": 0.1614170614629984,
+    "ratio": 1.0701712274581385,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E48",
+    "name": "Task mismatch (409 detect on a classifier)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.0855302400000002,
+      0.09280160000000093,
+      0.06637344000000045
+    ],
+    "new": [
+      0.11401120000000041,
+      0.09219872000000073,
+      0.07502000000000009
+    ],
+    "old_median": 0.0855302400000002,
+    "new_median": 0.09219872000000073,
+    "ratio": 1.0779663426643082,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E49",
+    "name": "Rate limit reject (429, limit exhausted)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.1028330298140645,
+      0.07537507917732,
+      0.1206250162795186
+    ],
+    "new": [
+      0.09145902004092932,
+      0.10112510062754154,
+      0.12862507719546556
+    ],
+    "old_median": 0.1028330298140645,
+    "new_median": 0.10112510062754154,
+    "ratio": 0.9833912392777776,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E49",
+    "name": "Rate limit reject (429, limit exhausted)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.03356250000000005,
+      0.024142519999999917,
+      0.037765420000000216
+    ],
+    "new": [
+      0.028548320000000293,
+      0.03264296,
+      0.04240913999999984
+    ],
+    "old_median": 0.03356250000000005,
+    "new_median": 0.03264296,
+    "ratio": 0.9726021601489743,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E50",
+    "name": "POST /classify demo 32x32, 1 image",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.26629201602190733,
+      0.2808340359479189,
+      0.1778329024091363
+    ],
+    "new": [
+      0.2352090086787939,
+      0.2259579487144947,
+      0.20212505478411913
+    ],
+    "old_median": 0.26629201602190733,
+    "new_median": 0.2259579487144947,
+    "ratio": 0.8485344475964521,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E50",
+    "name": "POST /classify demo 32x32, 1 image",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.17630591999999942,
+      0.1856809599999987,
+      0.1183331200000004
+    ],
+    "new": [
+      0.16162400000000018,
+      0.1476940800000004,
+      0.14380736000000116
+    ],
+    "old_median": 0.17630591999999942,
+    "new_median": 0.1476940800000004,
+    "ratio": 0.8377148084420585,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E51",
+    "name": "POST /classify demo 32x32, 8 images",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.31041691545397043,
+      0.3505829954519868,
+      0.2630420494824648
+    ],
+    "new": [
+      0.41974999476224184,
+      0.2893750788643956,
+      0.26770797558128834
+    ],
+    "old_median": 0.31041691545397043,
+    "new_median": 0.2893750788643956,
+    "ratio": 0.93221427202573,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E51",
+    "name": "POST /classify demo 32x32, 8 images",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.23236288000000105,
+      0.2626073600000023,
+      0.18623615999999732
+    ],
+    "new": [
+      0.27938368000000047,
+      0.21477567999999891,
+      0.2040671999999999
+    ],
+    "old_median": 0.23236288000000105,
+    "new_median": 0.21477567999999891,
+    "ratio": 0.9243114907165807,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E52",
+    "name": "POST /classify ResNet-18 224x224 JPEG, 1 image",
+    "metric": "wall_ms_p50",
+    "old": [
+      16.427709022536874,
+      16.73420798033476,
+      24.57254088949412
+    ],
+    "new": [
+      28.744708048179746,
+      15.385875012725592,
+      20.314541994594038
+    ],
+    "old_median": 16.73420798033476,
+    "new_median": 20.314541994594038,
+    "ratio": 1.213953000851114,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E52",
+    "name": "POST /classify ResNet-18 224x224 JPEG, 1 image",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      24.448592639999998,
+      27.123941119999998,
+      31.33315328
+    ],
+    "new": [
+      35.83374847999999,
+      22.548335359999996,
+      28.767016960000007
+    ],
+    "old_median": 27.123941119999998,
+    "new_median": 28.767016960000007,
+    "ratio": 1.0605765892475145,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E53",
+    "name": "POST /classify ResNet-18, 8 images in one request",
+    "metric": "wall_ms_p50",
+    "old": [
+      156.50958300102502,
+      108.26120804995298,
+      125.35579199902713
+    ],
+    "new": [
+      172.68533306196332,
+      142.50866696238518,
+      92.30179095175117
+    ],
+    "old_median": 125.35579199902713,
+    "new_median": 142.50866696238518,
+    "ratio": 1.1368335255182398,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E53",
+    "name": "POST /classify ResNet-18, 8 images in one request",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      399.1823257600001,
+      321.69418239999993,
+      336.18534656
+    ],
+    "new": [
+      430.4712012799999,
+      389.81547007999995,
+      283.49619200000006
+    ],
+    "old_median": 336.18534656,
+    "new_median": 389.81547007999995,
+    "ratio": 1.159525464356991,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E54",
+    "name": "POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)",
+    "metric": "wall_ms_p50",
+    "old": [
+      33.19945791736245,
+      28.948375023901463,
+      29.240582953207195
+    ],
+    "new": [
+      44.60699995979667,
+      29.70641595311463,
+      28.56879204045981
+    ],
+    "old_median": 29.240582953207195,
+    "new_median": 29.70641595311463,
+    "ratio": 1.015931043531276,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E54",
+    "name": "POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      41.79081728000014,
+      37.19064575999994,
+      36.33399808000007
+    ],
+    "new": [
+      51.44422911999996,
+      40.379898879999985,
+      36.34321408000005
+    ],
+    "old_median": 37.19064575999994,
+    "new_median": 40.379898879999985,
+    "ratio": 1.0857541743313912,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E55",
+    "name": "POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)",
+    "metric": "wall_ms_p50",
+    "old": [
+      80.48545802012086,
+      98.84112502913922,
+      88.53345806710422
+    ],
+    "new": [
+      92.37216599285603,
+      81.32208290044218,
+      86.40224998816848
+    ],
+    "old_median": 88.53345806710422,
+    "new_median": 86.40224998816848,
+    "ratio": 0.9759276535056342,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E55",
+    "name": "POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      434.7348428800001,
+      442.68653567999996,
+      438.07329792
+    ],
+    "new": [
+      444.46039551999985,
+      465.8008729599999,
+      438.4090777599998
+    ],
+    "old_median": 438.07329792,
+    "new_median": 444.46039551999985,
+    "ratio": 1.0145799746990427,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E56",
+    "name": "POST /api/v1/classify alias (demo, 1 image)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.2204589545726776,
+      0.49999996554106474,
+      0.2548339543864131
+    ],
+    "new": [
+      0.3519579768180847,
+      0.3459580475464463,
+      0.49762497656047344
+    ],
+    "old_median": 0.2548339543864131,
+    "new_median": 0.3519579768180847,
+    "ratio": 1.3811266935190247,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E56",
+    "name": "POST /api/v1/classify alias (demo, 1 image)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.1400063999999901,
+      0.33740927999993175,
+      0.16734079999999096
+    ],
+    "new": [
+      0.24668159999997386,
+      0.21383167999999841,
+      0.31178239999999136
+    ],
+    "old_median": 0.16734079999999096,
+    "new_median": 0.24668159999997386,
+    "ratio": 1.4741270509044249,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E57",
+    "name": "POST /detect demo 64x64 (forward + NMS)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.2373328898102045,
+      0.4461250500753522,
+      0.2567500341683626
+    ],
+    "new": [
+      0.38241699803620577,
+      0.3238329663872719,
+      0.5410000449046493
+    ],
+    "old_median": 0.2567500341683626,
+    "new_median": 0.38241699803620577,
+    "ratio": 1.489452569207596,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E57",
+    "name": "POST /detect demo 64x64 (forward + NMS)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.1549619200000052,
+      0.3053516800000011,
+      0.1808838399999857
+    ],
+    "new": [
+      0.2719679999999869,
+      0.22480384000001408,
+      0.3478329599999874
+    ],
+    "old_median": 0.1808838399999857,
+    "new_median": 0.2719679999999869,
+    "ratio": 1.5035505659323043,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E58",
+    "name": "POST /infer affine float32 [1,1024] JSON",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.269915908575058,
+      0.669625005684793,
+      0.3719580126926303
+    ],
+    "new": [
+      0.4717500414699316,
+      0.4167079459875822,
+      0.6197909824550152
+    ],
+    "old_median": 0.3719580126926303,
+    "new_median": 0.4717500414699316,
+    "ratio": 1.2682884233489145,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E58",
+    "name": "POST /infer affine float32 [1,1024] JSON",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.21966720000001771,
+      0.4636096000000123,
+      0.28278656000001234
+    ],
+    "new": [
+      0.36405887999997333,
+      0.33713855999998543,
+      0.42494272000000777
+    ],
+    "old_median": 0.28278656000001234,
+    "new_median": 0.36405887999997333,
+    "ratio": 1.2873980998246786,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E59",
+    "name": "POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)",
+    "metric": "wall_ms_p50",
+    "old": [
+      6.387208006344736,
+      7.243333966471255,
+      6.6977080423384905
+    ],
+    "new": [
+      7.095915963873267,
+      6.9463340332731605,
+      7.1234580827876925
+    ],
+    "old_median": 6.6977080423384905,
+    "new_median": 7.095915963873267,
+    "ratio": 1.0594543564780026,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E59",
+    "name": "POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      6.346240000000023,
+      7.07612671999982,
+      6.574592000000052
+    ],
+    "new": [
+      6.715084800000284,
+      6.70989311999989,
+      6.878295040000069
+    ],
+    "old_median": 6.574592000000052,
+    "new_median": 6.715084800000284,
+    "ratio": 1.0213690522545325,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E60",
+    "name": "POST /stt demo, 1 s 16 kHz WAV",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.18029194325208664,
+      0.2287080278620124,
+      0.2216249704360962
+    ],
+    "new": [
+      0.25516701862215996,
+      0.2637499710544944,
+      0.35920890513807535
+    ],
+    "old_median": 0.2216249704360962,
+    "new_median": 0.2637499710544944,
+    "ratio": 1.190073350198346,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E60",
+    "name": "POST /stt demo, 1 s 16 kHz WAV",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.1072972800000116,
+      0.13874943999994116,
+      0.14239871999997433
+    ],
+    "new": [
+      0.18012159999997834,
+      0.1720652800000977,
+      0.23240832000002598
+    ],
+    "old_median": 0.13874943999994116,
+    "new_median": 0.18012159999997834,
+    "ratio": 1.2981789331910436,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E61",
+    "name": "POST /stt demo, 10 s 16 kHz WAV",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.3606670070439577,
+      0.4877500468865037,
+      0.39004196878522635
+    ],
+    "new": [
+      0.476582907140255,
+      0.5071249324828386,
+      0.6692919414490461
+    ],
+    "old_median": 0.39004196878522635,
+    "new_median": 0.5071249324828386,
+    "ratio": 1.3001804243329598,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E61",
+    "name": "POST /stt demo, 10 s 16 kHz WAV",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.3338444800002094,
+      0.436490239999614,
+      0.3747942399999715
+    ],
+    "new": [
+      0.4269260800001007,
+      0.5026662399998827,
+      0.6402713600000709
+    ],
+    "old_median": 0.3747942399999715,
+    "new_median": 0.5026662399998827,
+    "ratio": 1.341179202753812,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E62",
+    "name": "POST /stt demo, 1 s 44.1 kHz WAV (resample path)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.2085419837385416,
+      0.29808294493705034,
+      0.2615000121295452
+    ],
+    "new": [
+      0.3088749945163727,
+      0.31287502497434616,
+      0.4312919918447733
+    ],
+    "old_median": 0.2615000121295452,
+    "new_median": 0.31287502497434616,
+    "ratio": 1.1964627551120348,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E62",
+    "name": "POST /stt demo, 1 s 44.1 kHz WAV (resample path)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.14205439999997793,
+      0.21311487999994938,
+      0.19766656000001603
+    ],
+    "new": [
+      0.21839360000001307,
+      0.22528767999993704,
+      0.3042803199999966
+    ],
+    "old_median": 0.19766656000001603,
+    "new_median": 0.22528767999993704,
+    "ratio": 1.1397359270071719,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E63",
+    "name": "POST /tts demo, PCM (audio/L16)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.2134160604327917,
+      0.34924992360174656,
+      0.20712497644126415
+    ],
+    "new": [
+      0.26074994821101427,
+      0.29674998950213194,
+      0.4259999841451645
+    ],
+    "old_median": 0.2134160604327917,
+    "new_median": 0.29674998950213194,
+    "ratio": 1.3904763723046207,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E63",
+    "name": "POST /tts demo, PCM (audio/L16)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.16254463999999302,
+      0.24397055999997974,
+      0.14899583999998356
+    ],
+    "new": [
+      0.19488000000002614,
+      0.20428799999997693,
+      0.2989337600000397
+    ],
+    "old_median": 0.16254463999999302,
+    "new_median": 0.20428799999997693,
+    "ratio": 1.256811667244061,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E64",
+    "name": "POST /tts demo, WAV container",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.2312499564141035,
+      0.3237499622628093,
+      0.21087494678795338
+    ],
+    "new": [
+      0.26050000451505184,
+      0.29366707894951105,
+      0.3142080968245864
+    ],
+    "old_median": 0.2312499564141035,
+    "new_median": 0.29366707894951105,
+    "ratio": 1.2699119321070749,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E64",
+    "name": "POST /tts demo, WAV container",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.18029568000002882,
+      0.2243609599999985,
+      0.15427839999993864
+    ],
+    "new": [
+      0.19126784000000896,
+      0.20515072000002021,
+      0.22297600000001694
+    ],
+    "old_median": 0.18029568000002882,
+    "new_median": 0.20515072000002021,
+    "ratio": 1.1378571022887927,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E65",
+    "name": "POST /tts/stream demo (chunked)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.46437501441687346,
+      0.3198329359292984,
+      0.21949992515146732
+    ],
+    "new": [
+      0.2799169160425663,
+      0.2786669647321105,
+      0.3661249065771699
+    ],
+    "old_median": 0.3198329359292984,
+    "new_median": 0.2799169160425663,
+    "ratio": 0.8751972814470994,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E65",
+    "name": "POST /tts/stream demo (chunked)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.3047014399999881,
+      0.21844223999998746,
+      0.15774464000003263
+    ],
+    "new": [
+      0.20357631999999626,
+      0.19245568000002322,
+      0.2542745599999563
+    ],
+    "old_median": 0.21844223999998746,
+    "new_median": 0.20357631999999626,
+    "ratio": 0.9319457628708071,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E66",
+    "name": "POST /classify demo, protobuf wire (1 image)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.3980830078944564,
+      0.2793750027194619,
+      0.17479201778769493
+    ],
+    "new": [
+      0.2495830412954092,
+      0.2110829809680581,
+      0.20733301062136889
+    ],
+    "old_median": 0.2793750027194619,
+    "new_median": 0.2110829809680581,
+    "ratio": 0.7555542869381906,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E66",
+    "name": "POST /classify demo, protobuf wire (1 image)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.24107776000004577,
+      0.17774848000005505,
+      0.11381120000002909
+    ],
+    "new": [
+      0.1738726399999635,
+      0.1391270399999911,
+      0.13073215999998666
+    ],
+    "old_median": 0.17774848000005505,
+    "new_median": 0.1391270399999911,
+    "ratio": 0.782718592023673,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E67",
+    "name": "POST /classify ResNet-18, protobuf wire (1 image)",
+    "metric": "wall_ms_p50",
+    "old": [
+      18.35445803590119,
+      18.183083040639758,
+      15.103625017218292
+    ],
+    "new": [
+      24.568082997575402,
+      23.994124960154295,
+      14.570332947187126
+    ],
+    "old_median": 18.183083040639758,
+    "new_median": 23.994124960154295,
+    "ratio": 1.3195850729233694,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E67",
+    "name": "POST /classify ResNet-18, protobuf wire (1 image)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      26.054935040000018,
+      26.69891583999998,
+      22.67712767999996
+    ],
+    "new": [
+      33.41639936,
+      32.565972479999985,
+      21.861856000000017
+    ],
+    "old_median": 26.054935040000018,
+    "new_median": 32.565972479999985,
+    "ratio": 1.2498965140386689,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E68",
+    "name": "POST /classify ResNet-18, 8 concurrent clients, dynamic batching on",
+    "metric": "wall_ms_p50",
+    "old": [
+      94.21758295502514,
+      87.53599994815886,
+      158.60658301971853
+    ],
+    "new": [
+      121.29662500228733,
+      87.2204169863835,
+      91.46891604177654
+    ],
+    "old_median": 94.21758295502514,
+    "new_median": 91.46891604177654,
+    "ratio": 0.9708263911359234,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E68",
+    "name": "POST /classify ResNet-18, 8 concurrent clients, dynamic batching on",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      312.39540608,
+      297.15923456,
+      463.95254847999996
+    ],
+    "new": [
+      378.0764608,
+      290.37630400000006,
+      293.66047936
+    ],
+    "old_median": 312.39540608,
+    "new_median": 293.66047936,
+    "ratio": 0.9400281618891597,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E70",
+    "name": "WS /ws/classify session: connect + config + ready + close",
+    "metric": "wall_ms_p50",
+    "old": [
+      2.4901250144466758,
+      2.0329999970272183,
+      2.4160839384421706
+    ],
+    "new": [
+      2.4233340518549085,
+      2.2452500415965915,
+      2.5292079662904143
+    ],
+    "old_median": 2.4160839384421706,
+    "new_median": 2.4233340518549085,
+    "ratio": 1.0030007705019606,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E70",
+    "name": "WS /ws/classify session: connect + config + ready + close",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.5141606399999432,
+      0.2968959999999754,
+      0.48985856000001604
+    ],
+    "new": [
+      0.461158399999988,
+      0.387596799999983,
+      0.5513523199999781
+    ],
+    "old_median": 0.48985856000001604,
+    "new_median": 0.461158399999988,
+    "ratio": 0.94141133309985,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E71",
+    "name": "WS /ws/classify: one 32x32 image message round trip",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.23674999829381704,
+      0.13216701336205006,
+      0.1558329677209258
+    ],
+    "new": [
+      0.13712490908801556,
+      0.1502500381320715,
+      0.19749999046325684
+    ],
+    "old_median": 0.1558329677209258,
+    "new_median": 0.1502500381320715,
+    "ratio": 0.9641736298133491,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E71",
+    "name": "WS /ws/classify: one 32x32 image message round trip",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.12844544000000013,
+      0.0679923200000232,
+      0.08847360000000748
+    ],
+    "new": [
+      0.07962368000001163,
+      0.08631679999997033,
+      0.12146047999998189
+    ],
+    "old_median": 0.08847360000000748,
+    "new_median": 0.08631679999997033,
+    "ratio": 0.9756221064810636,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E72",
+    "name": "WS /ws/detect: one 64x64 image message round trip",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.18395797815173864,
+      0.15370803885161877,
+      0.17983303405344486
+    ],
+    "new": [
+      0.19299995619803667,
+      0.20658306311815977,
+      0.34416699782013893
+    ],
+    "old_median": 0.17983303405344486,
+    "new_median": 0.20658306311815977,
+    "ratio": 1.1487492506897539,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E72",
+    "name": "WS /ws/detect: one 64x64 image message round trip",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.10027903999997534,
+      0.0773567999999969,
+      0.09218559999997211
+    ],
+    "new": [
+      0.09826816000000349,
+      0.10262784000001801,
+      0.1515110400000097
+    ],
+    "old_median": 0.09218559999997211,
+    "new_median": 0.10262784000001801,
+    "ratio": 1.1132740905309404,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E73",
+    "name": "WS /ws/audio: one 0.5 s WAV message round trip",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.1652080100029707,
+      0.147333019413054,
+      0.16091600991785526
+    ],
+    "new": [
+      0.17933303024619818,
+      0.17570797353982925,
+      0.2502079587429762
+    ],
+    "old_median": 0.16091600991785526,
+    "new_median": 0.17933303024619818,
+    "ratio": 1.1144511371972525,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E73",
+    "name": "WS /ws/audio: one 0.5 s WAV message round trip",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.07209856000002901,
+      0.05966080000000318,
+      0.06579712000000626
+    ],
+    "new": [
+      0.07050880000001314,
+      0.07086080000004102,
+      0.10337408000001602
+    ],
+    "old_median": 0.06579712000000626,
+    "new_median": 0.07086080000004102,
+    "ratio": 1.0769589915186908,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E74",
+    "name": "WS ping -> pong",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.0742500415071845,
+      0.05266699008643627,
+      0.05891697946935892
+    ],
+    "new": [
+      0.07991597522050142,
+      0.07770804222673178,
+      0.07462501525878906
+    ],
+    "old_median": 0.05891697946935892,
+    "new_median": 0.07770804222673178,
+    "ratio": 1.3189413803391867,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E74",
+    "name": "WS ping -> pong",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.022777344000004973,
+      0.016873983999985853,
+      0.01939046399999711
+    ],
+    "new": [
+      0.025278975999995623,
+      0.02435481599999889,
+      0.0233446400000048
+    ],
+    "old_median": 0.01939046399999711,
+    "new_median": 0.02435481599999889,
+    "ratio": 1.256020278834097,
+    "outcome": "slower",
+    "regressed": true
+  },
+  {
+    "process_id": "E75",
+    "name": "CORS preflight (OPTIONS /classify with Origin)",
+    "metric": "wall_ms_p50",
+    "old": [
+      0.09987503290176392,
+      0.1045420067384839,
+      0.11220807209610939
+    ],
+    "new": [
+      0.11825002729892731,
+      0.09220803622156382,
+      0.10970793664455414
+    ],
+    "old_median": 0.1045420067384839,
+    "new_median": 0.10970793664455414,
+    "ratio": 1.04941487223402,
+    "outcome": "overlap",
+    "regressed": false
+  },
+  {
+    "process_id": "E75",
+    "name": "CORS preflight (OPTIONS /classify with Origin)",
+    "metric": "cpu_ms_per_op",
+    "old": [
+      0.03255296000000385,
+      0.031204864000002885,
+      0.036793344000003
+    ],
+    "new": [
+      0.037158400000009806,
+      0.02629529600000069,
+      0.03324108800001113
+    ],
+    "old_median": 0.03255296000000385,
+    "new_median": 0.03324108800001113,
+    "ratio": 1.0211387228690478,
+    "outcome": "overlap",
+    "regressed": false
+  }
+]

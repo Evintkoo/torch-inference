@@ -352,3 +352,872 @@ wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after-h0/copy-
 00:35:20 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
 host_gate refused: cpu_busy 73.0% > 60.0%
 00:35:25 gate refused, wait 60s
+00:36:25 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: cpu_busy 97.39% > 60.0%
+00:36:30 gate refused, wait 60s
+00:37:30 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 35.98 > 20.0; cpu_busy 98.27% > 60.0%
+00:37:37 gate refused, wait 60s
+00:38:37 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 38.44 > 20.0; cpu_busy 99.85% > 60.0%
+00:38:43 gate refused, wait 60s
+00:39:43 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 30.44 > 20.0; cpu_busy 100.0% > 60.0%
+00:39:50 gate refused, wait 60s
+00:40:50 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 52.0 > 20.0; cpu_busy 99.9% > 60.0%
+00:40:58 gate refused, wait 60s
+00:41:58 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 54.93 > 20.0; cpu_busy 100.0% > 60.0%
+00:42:11 gate refused, wait 60s
+00:43:11 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 68.69 > 20.0; cpu_busy 99.38% > 60.0%
+00:43:22 gate refused, wait 60s
+00:44:22 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 80.33 > 20.0; cpu_busy 100.0% > 60.0%
+00:44:28 gate refused, wait 60s
+00:45:28 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 88.16 > 20.0; cpu_busy 99.62% > 60.0%
+00:45:36 gate refused, wait 60s
+00:46:36 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 88.91 > 20.0; cpu_busy 99.81% > 60.0%
+00:46:41 gate refused, wait 60s
+00:47:42 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 90.01 > 20.0; cpu_busy 100.0% > 60.0%
+00:47:47 gate refused, wait 60s
+00:48:47 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 76.39 > 20.0; cpu_busy 100.0% > 60.0%
+00:48:52 gate refused, wait 60s
+00:49:52 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 56.05 > 20.0; cpu_busy 88.25% > 60.0%
+00:49:57 gate refused, wait 60s
+00:50:58 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 41.74 > 20.0; cpu_busy 90.43% > 60.0%
+00:51:03 gate refused, wait 60s
+00:52:03 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 29.81 > 20.0; cpu_busy 97.19% > 60.0%
+00:52:09 gate refused, wait 60s
+00:53:09 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 41.51 > 20.0; cpu_busy 100.0% > 60.0%
+00:53:15 gate refused, wait 60s
+00:54:15 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 76.47 > 20.0; cpu_busy 100.0% > 60.0%
+00:54:25 gate refused, wait 60s
+00:55:25 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 125.99 > 20.0; cpu_busy 100.0% > 60.0%
+00:55:32 gate refused, wait 60s
+00:56:32 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 121.38 > 20.0; cpu_busy 100.0% > 60.0%
+00:56:40 gate refused, wait 60s
+00:57:41 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 120.55 > 20.0; cpu_busy 99.23% > 60.0%
+00:57:51 gate refused, wait 60s
+00:58:51 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 113.34 > 20.0; cpu_busy 99.06% > 60.0%
+00:59:01 gate refused, wait 60s
+01:00:01 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 94.25 > 20.0; cpu_busy 99.41% > 60.0%
+01:00:06 gate refused, wait 60s
+01:01:06 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 43.93 > 20.0; cpu_busy 89.41% > 60.0%
+01:01:11 gate refused, wait 60s
+01:02:11 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 23.63 > 20.0
+01:02:16 gate refused, wait 60s
+01:03:16 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: cpu_busy 94.2% > 60.0%
+01:03:21 gate refused, wait 60s
+01:04:21 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: cpu_busy 81.33% > 60.0%
+01:04:26 gate refused, wait 60s
+01:05:26 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: cpu_busy 71.83% > 60.0%
+01:05:31 gate refused, wait 60s
+01:06:31 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 34.61 > 20.0; cpu_busy 100.0% > 60.0%
+01:06:36 gate refused, wait 60s
+01:07:36 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+host_gate refused: load1 23.9 > 20.0; cpu_busy 63.35% > 60.0%
+01:07:40 gate refused, wait 60s
+01:08:40 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1/results.json
+01:09:41 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-1
+01:09:41 start run mid -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/mid-1
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/mid-1/results.json
+01:10:38 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/mid-1
+01:10:38 start run new -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/new-1
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/new-1/results.json
+01:11:42 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/new-1
+01:11:42 start run mid -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/mid-2
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/mid-2/results.json
+01:12:40 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/mid-2
+01:12:40 start run new -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/new-2
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/new-2/results.json
+01:13:37 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/new-2
+01:13:37 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-2
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-2/results.json
+01:14:35 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-2
+01:14:35 start run new -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/new-3
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/new-3/results.json
+01:15:29 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/new-3
+01:15:29 start run old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-3
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-3/results.json
+01:16:32 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/old-3
+01:16:32 start run mid -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/mid-3
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-2/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/mid-3/results.json
+01:17:36 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/mid-3
+01:17:36 start scaling old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-old-1
+host_gate refused: cpu_busy 62.49% > 60.0%
+01:17:40 gate refused, wait 60s
+01:18:40 start scaling old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-old-1
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 1 image
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 2 images
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 4 images
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 8 images
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 64x64
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 128x128
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 224x224
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 512x512
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 1024x1024
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 1 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 5 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 10 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 30 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 60 s
+scaling: input Tensor size on /infer (affine, JSON float32) 1,024 values
+scaling: input Tensor size on /infer (affine, JSON float32) 16,384 values
+scaling: input Tensor size on /infer (affine, JSON float32) 65,536 values
+scaling: input Tensor size on /infer (affine, JSON float32) 81,920 values
+scaling: input Text length on /tts (demo) 11 chars
+scaling: input Text length on /tts (demo) 47 chars
+scaling: input Text length on /tts (demo) 191 chars
+scaling: E30 c=1
+scaling: E30 c=2
+scaling: E30 c=4
+scaling: E30 c=8
+scaling: E30 c=16
+scaling: E30 c=32
+scaling: E30 c=64
+scaling: E33 c=1
+scaling: E33 c=2
+scaling: E33 c=4
+scaling: E33 c=8
+scaling: E33 c=16
+scaling: E33 c=32
+scaling: E33 c=64
+scaling: E50 c=1
+scaling: E50 c=2
+scaling: E50 c=4
+scaling: E50 c=8
+scaling: E50 c=16
+scaling: E50 c=32
+scaling: E50 c=64
+scaling: E52 c=1
+scaling: E52 c=2
+scaling: E52 c=4
+scaling: E52 c=8
+scaling: E52 c=16
+scaling: E52 c=32
+scaling: E52 c=64
+scaling: E57 c=1
+scaling: E57 c=2
+scaling: E57 c=4
+scaling: E57 c=8
+scaling: E57 c=16
+scaling: E57 c=32
+scaling: E57 c=64
+scaling: E58 c=1
+scaling: E58 c=2
+scaling: E58 c=4
+scaling: E58 c=8
+scaling: E58 c=16
+scaling: E58 c=32
+scaling: E58 c=64
+scaling: E60 c=1
+scaling: E60 c=2
+scaling: E60 c=4
+scaling: E60 c=8
+scaling: E60 c=16
+scaling: E60 c=32
+scaling: E60 c=64
+scaling: E63 c=1
+scaling: E63 c=2
+scaling: E63 c=4
+scaling: E63 c=8
+scaling: E63 c=16
+scaling: E63 c=32
+scaling: E63 c=64
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-old-1/scaling.json
+01:23:44 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-old-1
+01:23:44 start scaling new -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-new-1
+host_gate refused: load1 28.58 > 20.0
+01:23:48 gate refused, wait 60s
+01:24:48 start scaling new -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-new-1
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 1 image
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 2 images
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 4 images
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 8 images
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 64x64
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 128x128
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 224x224
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 512x512
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 1024x1024
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 1 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 5 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 10 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 30 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 60 s
+scaling: input Tensor size on /infer (affine, JSON float32) 1,024 values
+scaling: input Tensor size on /infer (affine, JSON float32) 16,384 values
+scaling: input Tensor size on /infer (affine, JSON float32) 65,536 values
+scaling: input Tensor size on /infer (affine, JSON float32) 81,920 values
+scaling: input Text length on /tts (demo) 11 chars
+scaling: input Text length on /tts (demo) 47 chars
+scaling: input Text length on /tts (demo) 191 chars
+scaling: E30 c=1
+scaling: E30 c=2
+scaling: E30 c=4
+scaling: E30 c=8
+scaling: E30 c=16
+scaling: E30 c=32
+scaling: E30 c=64
+scaling: E33 c=1
+scaling: E33 c=2
+scaling: E33 c=4
+scaling: E33 c=8
+scaling: E33 c=16
+scaling: E33 c=32
+scaling: E33 c=64
+scaling: E50 c=1
+scaling: E50 c=2
+scaling: E50 c=4
+scaling: E50 c=8
+scaling: E50 c=16
+scaling: E50 c=32
+scaling: E50 c=64
+scaling: E52 c=1
+scaling: E52 c=2
+scaling: E52 c=4
+scaling: E52 c=8
+scaling: E52 c=16
+scaling: E52 c=32
+scaling: E52 c=64
+scaling: E57 c=1
+scaling: E57 c=2
+scaling: E57 c=4
+scaling: E57 c=8
+scaling: E57 c=16
+scaling: E57 c=32
+scaling: E57 c=64
+scaling: E58 c=1
+scaling: E58 c=2
+scaling: E58 c=4
+scaling: E58 c=8
+scaling: E58 c=16
+scaling: E58 c=32
+scaling: E58 c=64
+scaling: E60 c=1
+scaling: E60 c=2
+scaling: E60 c=4
+scaling: E60 c=8
+scaling: E60 c=16
+scaling: E60 c=32
+scaling: E60 c=64
+scaling: E63 c=1
+scaling: E63 c=2
+scaling: E63 c=4
+scaling: E63 c=8
+scaling: E63 c=16
+scaling: E63 c=32
+scaling: E63 c=64
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-new-1/scaling.json
+01:29:47 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-new-1
+01:29:47 start scaling old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-old-2
+host_gate refused: load1 21.33 > 20.0
+01:29:51 gate refused, wait 60s
+01:30:51 start scaling old -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-old-2
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 1 image
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 2 images
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 4 images
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 8 images
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 64x64
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 128x128
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 224x224
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 512x512
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 1024x1024
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 1 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 5 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 10 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 30 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 60 s
+scaling: input Tensor size on /infer (affine, JSON float32) 1,024 values
+scaling: input Tensor size on /infer (affine, JSON float32) 16,384 values
+scaling: input Tensor size on /infer (affine, JSON float32) 65,536 values
+scaling: input Tensor size on /infer (affine, JSON float32) 81,920 values
+scaling: input Text length on /tts (demo) 11 chars
+scaling: input Text length on /tts (demo) 47 chars
+scaling: input Text length on /tts (demo) 191 chars
+scaling: E30 c=1
+scaling: E30 c=2
+scaling: E30 c=4
+scaling: E30 c=8
+scaling: E30 c=16
+scaling: E30 c=32
+scaling: E30 c=64
+scaling: E33 c=1
+scaling: E33 c=2
+scaling: E33 c=4
+scaling: E33 c=8
+scaling: E33 c=16
+scaling: E33 c=32
+scaling: E33 c=64
+scaling: E50 c=1
+scaling: E50 c=2
+scaling: E50 c=4
+scaling: E50 c=8
+scaling: E50 c=16
+scaling: E50 c=32
+scaling: E50 c=64
+scaling: E52 c=1
+scaling: E52 c=2
+scaling: E52 c=4
+scaling: E52 c=8
+scaling: E52 c=16
+scaling: E52 c=32
+scaling: E52 c=64
+scaling: E57 c=1
+scaling: E57 c=2
+scaling: E57 c=4
+scaling: E57 c=8
+scaling: E57 c=16
+scaling: E57 c=32
+scaling: E57 c=64
+scaling: E58 c=1
+scaling: E58 c=2
+scaling: E58 c=4
+scaling: E58 c=8
+scaling: E58 c=16
+scaling: E58 c=32
+scaling: E58 c=64
+scaling: E60 c=1
+scaling: E60 c=2
+scaling: E60 c=4
+scaling: E60 c=8
+scaling: E60 c=16
+scaling: E60 c=32
+scaling: E60 c=64
+scaling: E63 c=1
+scaling: E63 c=2
+scaling: E63 c=4
+scaling: E63 c=8
+scaling: E63 c=16
+scaling: E63 c=32
+scaling: E63 c=64
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-old-2/scaling.json
+01:35:53 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-old-2
+01:35:53 start scaling new -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-new-2
+host_gate refused: load1 24.99 > 20.0
+01:35:57 gate refused, wait 60s
+01:36:57 start scaling new -> ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-new-2
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 1 image
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 2 images
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 4 images
+scaling: input Images per /classify request (ResNet-18, 224x224 JPEG) 8 images
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 64x64
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 128x128
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 224x224
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 512x512
+scaling: input Image resolution on /classify (ResNet-18, 1 JPEG) 1024x1024
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 1 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 5 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 10 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 30 s
+scaling: input Audio length on /stt (demo CTC, 16 kHz WAV) 60 s
+scaling: input Tensor size on /infer (affine, JSON float32) 1,024 values
+scaling: input Tensor size on /infer (affine, JSON float32) 16,384 values
+scaling: input Tensor size on /infer (affine, JSON float32) 65,536 values
+scaling: input Tensor size on /infer (affine, JSON float32) 81,920 values
+scaling: input Text length on /tts (demo) 11 chars
+scaling: input Text length on /tts (demo) 47 chars
+scaling: input Text length on /tts (demo) 191 chars
+scaling: E30 c=1
+scaling: E30 c=2
+scaling: E30 c=4
+scaling: E30 c=8
+scaling: E30 c=16
+scaling: E30 c=32
+scaling: E30 c=64
+scaling: E33 c=1
+scaling: E33 c=2
+scaling: E33 c=4
+scaling: E33 c=8
+scaling: E33 c=16
+scaling: E33 c=32
+scaling: E33 c=64
+scaling: E50 c=1
+scaling: E50 c=2
+scaling: E50 c=4
+scaling: E50 c=8
+scaling: E50 c=16
+scaling: E50 c=32
+scaling: E50 c=64
+scaling: E52 c=1
+scaling: E52 c=2
+scaling: E52 c=4
+scaling: E52 c=8
+scaling: E52 c=16
+scaling: E52 c=32
+scaling: E52 c=64
+scaling: E57 c=1
+scaling: E57 c=2
+scaling: E57 c=4
+scaling: E57 c=8
+scaling: E57 c=16
+scaling: E57 c=32
+scaling: E57 c=64
+scaling: E58 c=1
+scaling: E58 c=2
+scaling: E58 c=4
+scaling: E58 c=8
+scaling: E58 c=16
+scaling: E58 c=32
+scaling: E58 c=64
+scaling: E60 c=1
+scaling: E60 c=2
+scaling: E60 c=4
+scaling: E60 c=8
+scaling: E60 c=16
+scaling: E60 c=32
+scaling: E60 c=64
+scaling: E63 c=1
+scaling: E63 c=2
+scaling: E63 c=4
+scaling: E63 c=8
+scaling: E63 c=16
+scaling: E63 c=32
+scaling: E63 c=64
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-new-2/scaling.json
+01:42:00 done ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/after/scaling-new-2
