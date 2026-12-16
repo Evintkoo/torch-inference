@@ -43,6 +43,7 @@ fn config(root: &str, max_bytes: u64) -> Config {
         inference_intra_threads: 0,
         inference_adaptive_threads: false,
         freeze_at_load: false,
+        digest_cache: true,
         model_registry: "registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: root.to_owned(),

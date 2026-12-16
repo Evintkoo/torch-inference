@@ -5,7 +5,7 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, RwLock};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -24,6 +24,9 @@ const COPY_BUFFER_BYTES: usize = 65_536;
 /// rewrite within the file system's timestamp granularity could keep its stamp.
 const CACHE_MIN_AGE: Duration = Duration::from_secs(2);
 const MAX_TASK_ID_BYTES: usize = 64;
+/// How long a checked catalog entry is served without a stat call (owner decision D3,
+/// ticket 0078): an out-of-band change is seen at most this late.
+pub const CATALOG_REVALIDATE: Duration = Duration::from_millis(250);
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Manifest {
@@ -82,6 +85,40 @@ impl Stamp {
 struct Cached {
     stamp: Stamp,
     manifest: Manifest,
+    checked: Instant,
+}
+
+/// What a load digest was computed under: any write to the file moves the ctime,
+/// which a process without root cannot set back (owner decision D2, ticket 0078).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AssetStamp {
+    len: u64,
+    mtime: SystemTime,
+    #[cfg(unix)]
+    ino: u64,
+    #[cfg(unix)]
+    ctime: (i64, i64),
+}
+
+impl AssetStamp {
+    fn of(path: &Path) -> Option<Self> {
+        let metadata = fs::metadata(path).ok()?;
+        Some(Self {
+            len: metadata.len(),
+            mtime: metadata.modified().ok()?,
+            #[cfg(unix)]
+            ino: std::os::unix::fs::MetadataExt::ino(&metadata),
+            #[cfg(unix)]
+            ctime: (
+                std::os::unix::fs::MetadataExt::ctime(&metadata),
+                std::os::unix::fs::MetadataExt::ctime_nsec(&metadata),
+            ),
+        })
+    }
+
+    fn settled(&self) -> bool {
+        self.mtime.elapsed().is_ok_and(|age| age >= CACHE_MIN_AGE)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -91,9 +128,19 @@ pub struct AssetStore {
     /// Validated manifests by model id, shared by clones. Every lookup checks
     /// the stamp, so an out-of-band edit is seen on the next request.
     cache: Arc<RwLock<HashMap<String, Cached>>>,
+    /// A cached entry checked less than this long ago is served without a stat call.
+    revalidate: Duration,
+    /// Load digests by asset path, with the stamp they were computed under.
+    digests: Arc<RwLock<HashMap<PathBuf, (AssetStamp, String, u64)>>>,
     /// Uncached manifest reads (a real counter for the cache tests).
     #[cfg(test)]
     reads: Arc<std::sync::atomic::AtomicUsize>,
+    /// Stamp checks of cached entries.
+    #[cfg(test)]
+    stats: Arc<std::sync::atomic::AtomicUsize>,
+    /// Load digests actually computed.
+    #[cfg(test)]
+    hashes: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl AssetStore {
@@ -109,9 +156,49 @@ impl AssetStore {
             root,
             max_bytes,
             cache: Arc::default(),
+            revalidate: CATALOG_REVALIDATE,
+            digests: Arc::default(),
             #[cfg(test)]
             reads: Arc::default(),
+            #[cfg(test)]
+            stats: Arc::default(),
+            #[cfg(test)]
+            hashes: Arc::default(),
         })
+    }
+
+    /// The catalog revalidation window; zero checks the stamp on every lookup.
+    #[must_use]
+    pub fn with_revalidation(mut self, window: Duration) -> Self {
+        self.revalidate = window;
+        self
+    }
+
+    /// The digest of an asset about to be loaded. With `reuse`, a digest computed
+    /// earlier is returned while the file's length, mtime, inode and ctime are
+    /// unchanged and the file is older than two seconds; otherwise it is hashed.
+    ///
+    /// # Errors
+    /// As [`digest_asset`].
+    pub fn digest_for_load(&self, path: &Path, model_id: &str, reuse: bool) -> AppResult<(String, u64)> {
+        let stamp = if reuse { AssetStamp::of(path).filter(AssetStamp::settled) } else { None };
+        if let Some(stamp) = &stamp
+            && let Ok(digests) = self.digests.read()
+            && let Some((_, digest, bytes)) = digests.get(path).filter(|hit| &hit.0 == stamp)
+        {
+            tracing::debug!(event = "asset_digest_reused", model_id, bytes = *bytes, phase = "load");
+            return Ok((digest.clone(), *bytes));
+        }
+        #[cfg(test)]
+        self.hashes.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let (digest, bytes) = digest_asset(path, model_id, "load")?;
+        // Stamp taken before hashing: a write during the hash leaves a stale stamp, never a stale digest.
+        if let Some(stamp) = stamp
+            && let Ok(mut digests) = self.digests.write()
+        {
+            digests.insert(path.to_path_buf(), (stamp, digest.clone(), bytes));
+        }
+        Ok((digest, bytes))
     }
 
     #[must_use]
@@ -151,13 +238,22 @@ impl AssetStore {
     #[must_use]
     pub fn manifest(&self, model_id: &str) -> Option<Manifest> {
         let directory = self.model_dir(model_id).ok()?;
+        if let Ok(cache) = self.cache.read()
+            && let Some(hit) = cache.get(model_id)
+            && hit.checked.elapsed() < self.revalidate
+        {
+            return Some(hit.manifest.clone());
+        }
+        #[cfg(test)]
+        self.stats.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let Some(stamp) = Stamp::of(&directory) else {
             self.forget(model_id);
             return None;
         };
-        if let Ok(cache) = self.cache.read()
-            && let Some(hit) = cache.get(model_id).filter(|hit| hit.stamp == stamp)
+        if let Ok(mut cache) = self.cache.write()
+            && let Some(hit) = cache.get_mut(model_id).filter(|hit| hit.stamp == stamp)
         {
+            hit.checked = Instant::now();
             return Some(hit.manifest.clone());
         }
         let manifest = Self::read_manifest(&directory, model_id);
@@ -171,6 +267,7 @@ impl AssetStore {
                         Cached {
                             stamp,
                             manifest: found.clone(),
+                            checked: Instant::now(),
                         },
                     );
                 }

@@ -73,6 +73,7 @@ impl Fixture {
             inference_intra_threads: 0,
             inference_adaptive_threads: false,
             freeze_at_load: false,
+            digest_cache: true,
             model_registry: registry_path.to_string_lossy().into_owned(),
             database_url: "sqlite://data/engine.db".to_owned(),
             model_root: model_root.to_string_lossy().into_owned(),

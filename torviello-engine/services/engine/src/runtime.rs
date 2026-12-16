@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use crate::asset::variant::ModelVariant;
-use crate::asset::{AssetStore, digest_asset};
+use crate::asset::AssetStore;
 use crate::config::Config;
 use crate::error::{AppError, AppResult};
 use crate::model::{ModelRecord, ModelRegistry};
@@ -192,6 +192,7 @@ pub struct ModelManager {
     variant: ModelVariant,
     layout: InputLayout,
     freeze_at_load: bool,
+    digest_cache: bool,
 }
 
 impl ModelManager {
@@ -230,6 +231,7 @@ impl ModelManager {
             variant: config.model_variant,
             layout: config.inference_input_layout,
             freeze_at_load: config.freeze_at_load,
+            digest_cache: config.digest_cache,
         })
     }
 
@@ -316,8 +318,9 @@ impl ModelManager {
         let (intra_threads, layout, variant) =
             (self.intra_threads, self.layout, self.variant.as_str());
         let freeze = self.freeze_at_load && record.format == TORCHSCRIPT_FORMAT;
+        let (assets, reuse) = (Arc::clone(&self.assets), self.digest_cache);
         let loaded = tokio::task::spawn_blocking(move || -> AppResult<Arc<dyn Runtime>> {
-            let (digest, _) = digest_asset(&path, &record.id, "load")?;
+            let (digest, _) = assets.digest_for_load(&path, &record.id, reuse)?;
             variant::verify(&record.id, variant, &served, &digest, &manifest.digest)?;
             let path = if freeze {
                 freeze::frozen_copy(&record.id, &path, &digest)?

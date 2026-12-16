@@ -47,6 +47,7 @@ fn config() -> Config {
         inference_intra_threads: 0,
         inference_adaptive_threads: false,
         freeze_at_load: false,
+        digest_cache: true,
         model_registry: "../../config/model-registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "../../models".to_owned(),

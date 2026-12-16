@@ -276,6 +276,23 @@ flag in a build without the feature is refused at startup with exit status 2
 (`config_rejected`). Flag off is today's behaviour. The only `unsafe` code in
 the workspace is in that crate (ADR 0008).
 
+## Asset digests and catalog freshness
+
+A load hashes the model file and checks the digest against the manifest.
+`digest_cache` (`TORCH_DIGEST_CACHE`, default `true`) reuses a digest the
+engine computed earlier while the file's length, mtime, inode and ctime are
+unchanged and the file is older than two seconds (owner decision, ticket 0078).
+Any write to the file moves its ctime, which a process without root cannot set
+back, so a changed file is always hashed again. Corruption that never touches
+the file's metadata (bit rot) is caught only with the flag off, which hashes
+every load. A reused digest logs `asset_digest_reused` at debug.
+
+`GET /models` and every ready check serve a checked catalog entry for up to
+250 ms without touching the disk; after that the entry's file stamp is checked
+again. A change made outside the engine (a file edited, truncated or removed)
+is therefore seen at most 250 ms late. A model the engine itself commits is
+seen at once.
+
 ## ONNX Runtime backend (opt-in)
 
 Off by default (ticket 0065, L2). Build with `--features onnx` and register a

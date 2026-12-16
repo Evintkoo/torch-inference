@@ -54,6 +54,8 @@ pub struct Config {
     /// Freeze each plain `TorchScript` asset once through the native shim and serve the result.
     /// Needs the `freeze-shim` feature; without it the configuration is refused.
     pub freeze_at_load: bool,
+    /// Reuse a load digest while the asset's length, mtime, inode and ctime are unchanged.
+    pub digest_cache: bool,
     /// Which sibling asset file of a model to serve: `plain` is `asset.bin`.
     pub model_variant: ModelVariant,
     /// Memory order classify writes its input tensor in.
@@ -104,6 +106,7 @@ struct FileConfig {
     inference_intra_threads: Option<usize>,
     inference_adaptive_threads: Option<bool>,
     freeze_at_load: Option<bool>,
+    digest_cache: Option<bool>,
     model_variant: Option<ModelVariant>,
     inference_input_layout: Option<InputLayout>,
     timeout_ms: Option<u64>,
@@ -199,6 +202,9 @@ impl Config {
         let freeze_at_load = env_bool("TORCH_FREEZE_AT_LOAD")?
             .or(file.freeze_at_load)
             .unwrap_or(false);
+        let digest_cache = env_bool("TORCH_DIGEST_CACHE")?
+            .or(file.digest_cache)
+            .unwrap_or(true);
         let model_variant = env_parse("TORCH_MODEL_VARIANT")?
             .or(file.model_variant)
             .unwrap_or_default();
@@ -292,6 +298,7 @@ impl Config {
             inference_intra_threads: perf.intra_threads,
             inference_adaptive_threads: perf.adaptive_threads,
             freeze_at_load,
+            digest_cache,
             model_variant,
             inference_input_layout,
             model_registry,
