@@ -3,3 +3,204 @@ wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-1/
 01:43:15 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-1
 host_gate refused: cpu_busy 79.3% > 60.0%
 gate refused, wait 60s
+01:44:19 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-1
+host_gate refused: cpu_busy 99.6% > 60.0%
+gate refused, wait 60s
+01:45:24 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-1
+host_gate refused: load1 23.28 > 20.0; cpu_busy 85.8% > 60.0%
+gate refused, wait 60s
+01:46:28 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-1
+host_gate refused: cpu_busy 98.44% > 60.0%
+gate refused, wait 60s
+01:47:33 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-1
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-1/results.json
+01:47:59 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-1
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-1/results.json
+01:48:20 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-1
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-1/results.json
+01:48:41 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-2
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-2/results.json
+01:49:03 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-2
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-2/results.json
+01:49:26 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-2
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-2/results.json
+01:49:52 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-2
+host_gate refused: cpu_busy 80.16% > 60.0%
+gate refused, wait 60s
+01:50:56 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-2
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-2/results.json
+01:51:23 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-3
+host_gate refused: cpu_busy 67.46% > 60.0%
+gate refused, wait 60s
+01:52:27 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-3
+host_gate refused: cpu_busy 66.27% > 60.0%
+gate refused, wait 60s
+01:53:31 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-3
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-3/results.json
+01:53:59 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-3
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-3/results.json
+01:54:27 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-3
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-3/results.json
+01:55:01 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-3
+host_gate refused: cpu_busy 62.64% > 60.0%
+gate refused, wait 60s
+01:56:07 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-3
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-3/results.json
+01:56:33 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-4
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-4/results.json
+01:56:57 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-4
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-4/results.json
+01:57:24 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-4
+host_gate refused: cpu_busy 64.53% > 60.0%
+gate refused, wait 60s
+01:58:28 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-4
+host_gate refused: cpu_busy 72.84% > 60.0%
+gate refused, wait 60s
+01:59:32 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-4
+host_gate refused: cpu_busy 69.12% > 60.0%
+gate refused, wait 60s
+02:00:36 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-4
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-4/results.json
+02:01:13 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-4
+host_gate refused: cpu_busy 95.68% > 60.0%
+gate refused, wait 60s
+02:02:18 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-4
+host_gate refused: cpu_busy 73.27% > 60.0%
+gate refused, wait 60s
+02:03:22 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-4
+host_gate refused: cpu_busy 83.46% > 60.0%
+gate refused, wait 60s
+02:04:26 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-4
+host_gate refused: cpu_busy 63.84% > 60.0%
+gate refused, wait 60s
+02:05:30 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-4
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-4/results.json
+02:05:51 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-5
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-5/results.json
+02:06:11 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-5
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-5/results.json
+02:06:33 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-5
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-5/results.json
+02:06:54 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-5
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-5/results.json
+02:07:19 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-6
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-6/results.json
+02:07:45 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-6
+host_gate refused: cpu_busy 68.3% > 60.0%
+gate refused, wait 60s
+02:08:49 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-6
+host_gate refused: cpu_busy 99.29% > 60.0%
+gate refused, wait 60s
+02:09:54 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-6
+host_gate refused: cpu_busy 86.9% > 60.0%
+gate refused, wait 60s
+02:10:58 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-6
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-6/results.json
+02:11:29 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-6
+host_gate refused: cpu_busy 71.12% > 60.0%
+gate refused, wait 60s
+02:12:33 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-6
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-6/results.json
+02:12:59 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-6
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-6/results.json
+02:13:39 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-7
+host_gate refused: cpu_busy 81.8% > 60.0%
+gate refused, wait 60s
+02:14:43 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-7
+host_gate refused: cpu_busy 100.0% > 60.0%
+gate refused, wait 60s
+02:15:51 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-7
+host_gate refused: load1 33.24 > 20.0; cpu_busy 97.45% > 60.0%
+gate refused, wait 60s
+02:16:56 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-7
+host_gate refused: load1 28.35 > 20.0; cpu_busy 99.52% > 60.0%
+gate refused, wait 60s
+02:18:01 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-7
+host_gate refused: cpu_busy 89.27% > 60.0%
+gate refused, wait 60s
+02:19:05 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-7
+host_gate refused: cpu_busy 64.37% > 60.0%
+gate refused, wait 60s
+02:20:10 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-7
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-7/results.json
+02:20:34 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-7
+host_gate refused: cpu_busy 67.3% > 60.0%
+gate refused, wait 60s
+02:21:38 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-7
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-7/results.json
+02:22:05 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-7
+host_gate refused: cpu_busy 69.37% > 60.0%
+gate refused, wait 60s
+02:23:09 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-7
+host_gate refused: cpu_busy 90.9% > 60.0%
+gate refused, wait 60s
+02:24:13 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-7
+host_gate refused: cpu_busy 91.2% > 60.0%
+gate refused, wait 60s
+02:25:18 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-7
+host_gate refused: cpu_busy 60.49% > 60.0%
+gate refused, wait 60s
+02:26:23 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-7
+host_gate refused: cpu_busy 100.0% > 60.0%
+gate refused, wait 60s
+02:27:28 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-7
+host_gate refused: cpu_busy 99.61% > 60.0%
+gate refused, wait 60s
+02:28:33 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-7
+host_gate refused: cpu_busy 91.65% > 60.0%
+gate refused, wait 60s
+02:29:37 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-7
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-7/results.json
+02:30:09 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+host_gate refused: cpu_busy 69.77% > 60.0%
+gate refused, wait 60s
+02:31:13 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+host_gate refused: cpu_busy 87.32% > 60.0%
+gate refused, wait 60s
+02:32:18 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+host_gate refused: cpu_busy 81.3% > 60.0%
+gate refused, wait 60s
+02:33:22 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+host_gate refused: cpu_busy 65.76% > 60.0%
+gate refused, wait 60s
+02:34:26 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+host_gate refused: cpu_busy 64.08% > 60.0%
+gate refused, wait 60s
+02:35:31 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+host_gate refused: cpu_busy 92.3% > 60.0%
+gate refused, wait 60s
+02:36:36 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+host_gate refused: cpu_busy 70.36% > 60.0%
+gate refused, wait 60s
+02:37:40 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+host_gate refused: cpu_busy 60.74% > 60.0%
+gate refused, wait 60s
+02:38:44 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+host_gate refused: cpu_busy 64.24% > 60.0%
+gate refused, wait 60s
+02:39:48 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+host_gate refused: cpu_busy 86.22% > 60.0%
+gate refused, wait 60s
+02:40:52 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-7/results.json
+02:41:24 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-8
+host_gate refused: cpu_busy 91.16% > 60.0%
+gate refused, wait 60s
+02:42:29 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-8
+host_gate refused: cpu_busy 66.13% > 60.0%
+gate refused, wait 60s
+02:43:33 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-8
+host_gate refused: cpu_busy 69.41% > 60.0%
+gate refused, wait 60s
+02:44:37 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-8
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/new-8/results.json
+02:45:06 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-8
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/old-8/results.json
+02:45:36 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-8
+host_gate refused: cpu_busy 74.02% > 60.0%
+gate refused, wait 60s
+02:46:40 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-8
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/copy-8/results.json
+02:47:07 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-8
+wrote ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/recheck/mid-8/results.json
+ALL DONE
