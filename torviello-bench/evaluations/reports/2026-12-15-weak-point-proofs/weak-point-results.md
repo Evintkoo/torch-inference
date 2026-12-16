@@ -16,6 +16,8 @@ Ticket 0076. This report gives the result of every weak point found by the [2026
 
 A change of a few percent on a sub-millisecond row is within run-to-run noise on this host.
 
+> **Warning: possible slowdown, not settled.** Several request paths the fixes did not change measured slower on the new binary: E30, E50, E52, E58 and E59 by +10% to +28% (overlapping runs), and most input-size sweep steps by +20% to +50% (single runs, a busier host for the new one). None of it is proven, and none of it is ruled out. See sections 2 and 4. A controlled interleaved rerun on a quiet host is needed before merge.
+
 ## 1. Weak points: result
 
 | ID | Weak point | Old | New | Result | Commits |
@@ -352,7 +354,7 @@ Wall = client round trip p50. CPU = engine CPU per operation. RSS peak from the 
 | Text length on /tts (demo) | 47 chars | 0.214 → 0.276 | +29% | 0.163 → 0.214 | +31% | 200 ×60 |
 | Text length on /tts (demo) | 191 chars | 0.477 → 0.586 | +23% | 0.470 → 0.593 | +26% | 200 ×60 |
 
-The input-size sweep is one run per binary, so it has no interleaved outcome. Treat any difference under about 20% as noise.
+**This sweep points to a slowdown that is not resolved.** On 18 of 21 steps the new binary is slower, mostly by 20–50% and up to +119% (2 ResNet-18 images). That covers /classify with several images, /stt, /infer and /tts, none of which the fixes changed on purpose. It is one run per binary, the new sweep ran at load 4.5–5.0 against 3.9 for the old one, and other work used 2–8 cores. So it is not proof, but it points the same way as the overlap rows in section 2. **No regression can be ruled out until a controlled rerun (interleaved, quiet host) settles it.**
 
 ## 5. Where the evidence is
 

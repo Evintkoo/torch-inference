@@ -43,7 +43,7 @@ seeing data.
 | H6 | Large-image prep halves behind a flag | **blocked, not tested** | Q2: decode is 84–90% of prepare at every size, which selects the reduced-scale decode. That needs `turbojpeg` (a C dependency, never approved) and an image corpus for `T_TOP1` (never supplied). Nothing was built on a guess |
 | H7 | JSON tensor requests get cheaper | **falsified** | Q3: parse 1.77 ms and encode 0.99 ms of E59's 2.86 ms handler; the forward is 55 µs. `serde_json` already parses straight into `Vec<f32>`; a faster path needs a new parser dependency. D5 (one finiteness scan) shipped, but it is under 1% |
 | H8 | Small-request CPU drops | **falsified** | Q4: no frame outside the forward exceeds 10% on E50 (socket I/O 9.5%, malloc/free about 21% in total, spread across hyper, axum and multer). No candidate reached `T_STEP` |
-| H9 | Nothing else regresses | **frozen test inconclusive; no regression found** | See below |
+| H9 | Nothing else regresses | **not settled: possible slowdown on untouched paths** | See below and `weak-point-results.md` section 4 |
 
 ### H9 in detail
 
@@ -60,7 +60,10 @@ seeing data.
    - Median model load: old 316 µs, fresh copy of old 308 µs, intermediate build 306 µs, new 310 µs.
    - Health-check and unload times agree too.
    - The slowdown is a host slow mode that both binaries fall into under background load.
-4. **Still open.** Overlapping rows the changes never touched have new-binary medians 10–28% higher: E30, E50, E52,
+4. **Input-size sweep.** On 18 of 21 steps the new binary is slower, mostly by 20–50% (/classify with several
+   images, /stt, /infer, /tts). That is one run per binary, with the new sweep at higher host load. It is not proof,
+   but it points the same way as the open rows below.
+5. **Still open.** Overlapping rows the changes never touched have new-binary medians 10–28% higher: E30, E50, E52,
    E58 and E59. No run separates them. A second interleaved batch would settle it; it was stopped unrun when the
    report was requested without waiting for a quiet host.
 
