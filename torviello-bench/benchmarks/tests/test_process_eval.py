@@ -323,3 +323,35 @@ def test_interleaved_claims_only_separated_rows_and_flags_separated_regressions(
     args = ["interleaved", str(out), "--old", *map(str, old), "--new", *map(str, new)]
     assert compare.main(args) == 1  # E2 regressed
     assert json.loads(out.read_text())[0]["process_id"] == "E1"
+
+
+def test_compare_charts_draw_both_binaries_and_mark_each_outcome(tmp_path: Path) -> None:
+    pytest.importorskip("matplotlib")
+    from benchlib.process_eval import compare_charts
+
+    def result(pid: str, wall: float) -> dict:
+        return sampler.ProcessResult(pid, pid, "A", 1, wall, wall, wall, wall, wall, wall, wall / 2, 50.0,
+                                     10.0, 12.0, 11.0, 2.0, {"200": 1}, 1.0).row()  # fmt: skip
+
+    stage = {"eval_id": "E01", "route": "/x", "samples": 2, "wall_ms_p50": 5.0,
+             "prepare_us_p50": 1000.0, "wait_us_p50": 3.0, "run_us_p50": 2000.0, "run_us_p95": 2500.0}  # fmt: skip
+    # E16 faster in every run, E10 slower in every run, E01 overlapping.
+    for side, runs in (("old", ((100.0, 1.0, 290.0), (101.0, 1.1, 300.0))), ("new", ((30.0, 3.0, 295.0), (31.0, 3.1, 289.0)))):
+        for index, (e16, e10, e01) in enumerate(runs, 1):
+            run = tmp_path / "after" / f"{side}-{index}"
+            run.mkdir(parents=True)
+            rows = [result("E16", e16), result("E10", e10), result("E01", e01), result("E03", 117.0),
+                    result("E20", 0.5), result("E27", 217.0)]  # fmt: skip
+            (run / "results.json").write_text(json.dumps({"meta": {}, "processes": rows, "stages": [stage]}))
+    for side in ("old", "new"):
+        (tmp_path / "after" / f"scaling-{side}").mkdir()
+        scaling = _scaling_fixture() | {"meta": {"load_avg_at_start": [3.0, 3.0, 3.0]}}
+        (tmp_path / "after" / f"scaling-{side}" / "scaling.json").write_text(json.dumps(scaling))
+    written = compare_charts.build(tmp_path)
+    assert len(written) == 20  # 10 figures x (png, svg)
+    assert all((tmp_path / "media" / name).stat().st_size > 1000 for name in written)
+    assert compare_charts._mark("faster", 0.3) == ("faster -70%", compare_charts.GOOD)
+    assert compare_charts._mark("slower", 3.0) == ("SLOWER +200%", compare_charts.BAD)
+    assert compare_charts._mark("overlap", 1.01)[1] == compare_charts.TEXT_2
+    assert compare_charts._trend([1.2, 1.3], higher_is_better=True)[1] == compare_charts.GOOD
+    assert compare_charts._trend([1.2, 0.8], higher_is_better=True)[1] == compare_charts.TEXT_2
