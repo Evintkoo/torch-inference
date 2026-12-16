@@ -75,3 +75,16 @@ Chronological record for plan
 - **Coverage**: first run failed to link: the disk was 100% full (136 MiB free; `llvm-cov-target` was 4.9 GB of the worktree's 11 GB `target`). The owner approved deleting only `target/llvm-cov-target` (git-ignored build output); done, 7 GB free. Second run: the test binary could not load `libtorch_cpu.dylib` because `nice` is a macOS-protected binary and strips `DYLD_LIBRARY_PATH`; reran as `nice -n 10 env DYLD_LIBRARY_PATH=... cargo +1.96.1 llvm-cov --workspace --all-features --fail-under-lines 99 --summary-only -j 2`: **rc 0, lines 99.31% (10,719 lines, 74 missed)**; `asset.rs` 98.67%, `config.rs` 99.67%, `runtime.rs` 99.62%.
 - **Mutation F5** (`asset.rs` backed up to the scratchpad, ctime set to a constant `(0, 0)` in `AssetStamp::of`; `cargo test --lib -- asset::`): **36 tests, 1 failed: `restoring_the_mtime_after_a_write_still_forces_a_rehash` (unit.rs:610)**, 35 passed. Original restored from the copy; `git diff` is empty.
 - **F3, F4, FR-4 end to end** (`faults.py`, final binary a5dccea0, `RUST_LOG=torviello_engine=debug`, asset 3 s old): warm-up loads log `asset_digest`, `asset_digest_reused`, `asset_digest_reused`. After flipping one byte in place (length kept): load answers **409** and logs `asset_digest` (F3). After restoring the old mtime with `utime`: **409** and `asset_digest` (F4). With `TORCH_DIGEST_CACHE=false`: three loads, three `asset_digest`. Plan correction: the flag grammar is `true`/`false` (like every env bool); `TORCH_DIGEST_CACHE=0` makes the engine refuse to start (first run of `faults.py` timed out for that reason), so the plan's `=0` was wrong. A leftover engine process of mine from that failed run was stopped (only that pid).
+
+## 2026-12-17 reports
+
+- **05:14 to 05:30**: the E01 start-up recheck (`startup_driver.py`) and the scaling sweeps (`scaling_driver.py`) were
+  refused by the gate (load 23 to 29, CPU busy 99%). The owner asked to generate the reports now; both drivers (mine)
+  were stopped and the rows are labelled not settled. No limit was raised.
+- **Report B** (`../2026-12-17-iteration-2-vs-iteration-1-proofs/`): old = the six `89114de5` runs, new = the six final
+  runs from `after-final/`; `interleaved.json` 126 overlap, 0 faster, 0 SLOWER, 44 metrics moved more than 10%. The
+  first chart render showed "Old (ec57b66a) / New (89114de5)" and "3 runs" hard-coded in `compare_charts.py`; it now
+  reads the binary sha and run counts from each run's metadata, and the charts were rerendered and looked at.
+- **Report A** (`../2026-12-17-engine-process-eval-2/`): presented run `new-4` (`compare typical`), inventory rows P046
+  and P066 re-described, workbook recalculated (1,145 formulas, 0 errors; E16, E33, E34 wall p50 and CPU match
+  `results.json`). No scaling data, so no scaling sheets and no charts 05 to 09.

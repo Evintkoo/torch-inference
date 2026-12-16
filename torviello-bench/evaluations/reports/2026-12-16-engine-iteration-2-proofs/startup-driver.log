@@ -1,0 +1,21 @@
+05:10:23 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/startup/base-1
+host_gate refused: load1 22.85 > 20.0; cpu_busy 99.84% > 60.0%
+gate refused, wait 60s
+05:11:30 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/startup/base-1
+host_gate refused: cpu_busy 96.89% > 60.0%
+gate refused, wait 60s
+05:12:36 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/startup/base-1
+host_gate refused: load1 21.08 > 20.0; cpu_busy 100.0% > 60.0%
+gate refused, wait 60s
+05:13:42 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/startup/base-1
+host_gate refused: load1 27.05 > 20.0; cpu_busy 100.0% > 60.0%
+gate refused, wait 60s
+05:14:47 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/startup/base-1
+host_gate refused: load1 28.15 > 20.0; cpu_busy 100.0% > 60.0%
+gate refused, wait 60s
+05:15:55 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/startup/base-1
+host_gate refused: load1 29.85 > 20.0; cpu_busy 100.0% > 60.0%
+gate refused, wait 60s
+05:17:04 start ../evaluations/reports/2026-12-16-engine-iteration-2-proofs/startup/base-1
+host_gate refused: load1 29.79 > 20.0; cpu_busy 100.0% > 60.0%
+gate refused, wait 60s

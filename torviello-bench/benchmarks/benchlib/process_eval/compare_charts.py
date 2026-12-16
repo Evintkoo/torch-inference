@@ -41,6 +41,15 @@ GOOD, BAD = "#0a7d33", "#c62f2f"
 BAND = 0.05  # a level or step within ±5% of old is "about the same"
 
 
+# Filled by build() from the runs' own metadata, so a legend never names a binary that was not measured.
+_LABELS: dict[str, str] = {"old": "old", "new": "new", "n_old": "?", "n_new": "?"}
+
+
+def _sha(runs: list[dict[str, Any]]) -> str:
+    shas = sorted({str(run.get("meta", {}).get("binary_sha256", ""))[:8] or "unknown" for run in runs})
+    return "/".join(shas)
+
+
 def _mark(outcome: str, ratio: float) -> tuple[str, str]:
     """Label and ink for an interleaved outcome on a lower-is-better metric."""
     delta = f"{(ratio - 1) * 100:+.0f}%"
@@ -65,8 +74,8 @@ def _trend(ratios: list[float], higher_is_better: bool | None) -> tuple[str, str
 
 
 def _legend(fig: Any, y: float) -> None:
-    handles = [plt.Line2D([], [], color=OLD, lw=6, label="Old (ec57b66a)"),
-               plt.Line2D([], [], color=NEW, lw=6, label="New (89114de5)")]  # fmt: skip
+    handles = [plt.Line2D([], [], color=OLD, lw=6, label=f"Old ({_LABELS['old']})"),
+               plt.Line2D([], [], color=NEW, lw=6, label=f"New ({_LABELS['new']})")]  # fmt: skip
     fig.legend(handles=handles, loc="upper right", ncol=2, fontsize=8, bbox_to_anchor=(0.99, y))
 
 
@@ -123,7 +132,7 @@ def _lifecycle(media: Path, cmp: dict[str, dict[str, Any]]) -> list[str]:
     axes[0].set_yticks(range(len(picked)), [_short(f"{r['process_id']}  {r['name']}", 44) for r in picked], fontsize=8)
     fig.subplots_adjust(left=0.24, right=0.99, top=0.76, bottom=0.10, wspace=0.08)
     _title(fig, "Lifecycle: wall time and engine CPU, old vs new",
-           "Start, shutdown, model load/unload and local download. Median of 3 interleaved runs each. Log scale.")
+           f"Start, shutdown, model load/unload and local download. Median of {_LABELS['n_old']} old and {_LABELS['n_new']} new interleaved runs. Log scale.")
     _legend(fig, 0.995)
     return _save(fig, media, "03-lifecycle-wall-vs-cpu")
 
@@ -224,8 +233,8 @@ def _small_multiples(media: Path, name: str, old: list[dict[str, Any]], new: lis
     for ax in list(axes.flat)[len(groups):]:
         ax.set_visible(False)
     fig.supxlabel("Concurrent clients (log2)", fontsize=8, color=TEXT_2)
-    handles = [plt.Line2D([], [], color=OLD, linestyle="--", marker="o", label="Old (ec57b66a)"),
-               plt.Line2D([], [], color=NEW, marker="o", label="New (89114de5)"),
+    handles = [plt.Line2D([], [], color=OLD, linestyle="--", marker="o", label=f"Old ({_LABELS['old']})"),
+               plt.Line2D([], [], color=NEW, marker="o", label=f"New ({_LABELS['new']})"),
                plt.Line2D([], [], color=TEXT_2, linestyle="none", marker="o", markerfacecolor=SURFACE,
                           label="Hollow = invalid level (other processes > 2 cores)")]  # fmt: skip
     fig.legend(handles=handles, loc="upper right", ncol=3, fontsize=7.5, bbox_to_anchor=(0.99, 1 - 0.05 / fig.get_figheight()))
@@ -309,7 +318,7 @@ def _change(media: Path, cmp: dict[str, dict[str, Any]]) -> list[str]:
     fig.legend(handles=handles, loc="lower left", ncol=3, fontsize=7.5, bbox_to_anchor=(0.01, 0.003))
     fig.subplots_adjust(left=0.27, right=0.98, top=1 - 1.0 / height, bottom=0.75 / height, wspace=0.06)
     _title(fig, "Change per process, new / old",
-           "Marker = median of 3 new runs over median of 3 old runs; line = range of the 3 new runs. Left of 1× is "
+           f"Marker = median of {_LABELS['n_new']} new runs over median of {_LABELS['n_old']} old runs; line = range of the new runs. Left of 1× is "
            "better. Sorted by CPU change.")
     return _save(fig, media, "10-change-per-process")
 
@@ -321,6 +330,7 @@ def _runs(after: Path, side: str) -> list[dict[str, Any]]:
 def build(out: Path) -> list[str]:
     after = out / "after"
     old, new = _runs(after, "old"), _runs(after, "new")
+    _LABELS.update(old=_sha(old), new=_sha(new), n_old=str(len(old)), n_new=str(len(new)))
     old_rows = [{r["process_id"]: r for r in run["processes"]} for run in old]
     new_rows = [{r["process_id"]: r for r in run["processes"]} for run in new]
     cmp: dict[str, dict[str, Any]] = {}
