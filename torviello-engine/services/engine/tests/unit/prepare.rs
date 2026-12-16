@@ -132,26 +132,46 @@ async fn t_prep_2_exactly_the_excess_is_shed_and_in_flight_never_exceeds_the_slo
 }
 
 /// T-PREP-2 with real decodes: while two real slow decodes run, a third caller
-/// is shed and the slots are free again afterwards.
+/// is shed and the slots are free again afterwards. Each slot keeps decoding
+/// until the test has seen both busy: one decode takes about 3 ms, close to
+/// the 2 ms poll, so a single decode per slot let the two finish unobserved.
 #[tokio::test]
 async fn t_prep_2_real_decodes_hold_the_slots() {
     let stage = stage(2, 0);
     let png = slow_png(3_000);
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let decodes = Arc::new(AtomicUsize::new(0));
     let running: Vec<_> = (0..2)
         .map(|_| {
             let (stage, png) = (Arc::clone(&stage), png.clone());
+            let (stop, decodes) = (Arc::clone(&stop), Arc::clone(&decodes));
             tokio::spawn(async move {
                 stage
-                    .run("classify", move || decode_image(&png).map(|_| ()))
+                    .run("classify", move || {
+                        // At least one decode, even if `stop` is set before
+                        // this closure starts: the slot is counted at acquire.
+                        loop {
+                            decode_image(&png)?;
+                            decodes.fetch_add(1, Ordering::SeqCst);
+                            if stop.load(Ordering::SeqCst) {
+                                return Ok(());
+                            }
+                        }
+                    })
                     .await
             })
         })
         .collect();
     until("both decodes started", || stage.in_flight() == 2).await;
     assert!(is_shed(&stage.run("classify", || Ok(())).await));
+    stop.store(true, Ordering::SeqCst);
     for task in running {
         assert!(task.await.expect("task").is_ok());
     }
+    assert!(
+        decodes.load(Ordering::SeqCst) >= 2,
+        "each slot ran a real decode"
+    );
     assert_eq!(stage.in_flight(), 0);
 }
 
