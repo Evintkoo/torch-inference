@@ -452,6 +452,17 @@ fn freeze_at_load_defaults_off_and_needs_the_shim_feature() {
 }
 
 #[test]
+fn digest_cache_defaults_on_and_the_file_can_turn_it_off() {
+    // T-DCACHE-05 (FR-4): `TORCH_DIGEST_CACHE` / `digest_cache` = false re-hashes every load.
+    assert!(Config::assemble(FileConfig::default()).expect("defaults").digest_cache);
+    let file = FileConfig {
+        digest_cache: Some(false),
+        ..FileConfig::default()
+    };
+    assert!(!Config::assemble(file).expect("off").digest_cache);
+}
+
+#[test]
 fn model_variant_parses_its_four_names_only() {
     use crate::asset::variant::ModelVariant;
     for (name, variant) in [
