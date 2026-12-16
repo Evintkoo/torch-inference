@@ -2,7 +2,7 @@
 import os, subprocess, sys, time, datetime
 C = os.path.expanduser("~/.cache/torviello")
 B = {"old": f"{C}/baseline/torviello-engine-ec57b66a", "copy": f"{C}/candidate/torviello-engine-oldcopy",
-     "mid": f"{C}/candidate/torviello-engine-49df9ea1", "new": f"{C}/candidate/torviello-engine-89114de5"}
+     "mid": f"{C}/candidate/torviello-engine-49df9ea1", "new": f"{C}/candidate/torviello-engine-89114de5", "final": f"{C}/candidate/torviello-engine-a5dccea0"}
 P = "../evaluations/reports/2026-12-16-engine-iteration-2-proofs"
 BUILD = "cargo build --release --locked --no-default-features --features torchscript -j 2"
 env = dict(os.environ, PYTHONPATH=".:contenders/_shared")
@@ -27,3 +27,7 @@ elif a == "h1":
 elif a == "scale":
     for i in (1,2):
         for n in ("old","new"): step("scaling", n, f"{P}/after/scaling-{n}-{i}")
+elif a == "final":
+    for b in (1, 2):
+        for i,order in enumerate((("new","final"),("final","new"),("new","final")),1):
+            for n in order: step("run", n, f"{P}/after-final/b{b}-{n}-{i}", ["--build", BUILD])
