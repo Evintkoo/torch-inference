@@ -4,6 +4,7 @@
   python -m benchlib.process_eval.compare band <baseline-a> <baseline-b> <band.json>
   python -m benchlib.process_eval.compare verdict <band.json> <after-a> [<after-b>] <verdict.json>
   python -m benchlib.process_eval.compare interleaved <out.json> --old <run>... --new <run>...
+  python -m benchlib.process_eval.compare typical <run>...
 
 The band is frozen once from two baseline runs: per row and metric, max(5%, 2 x |a - b| / mean(a, b)).
 A row regresses when the after value (mean of the after runs) exceeds the baseline mean by more than its band.
@@ -11,11 +12,15 @@ A row regresses when the after value (mean of the after runs) exceeds the baseli
 `interleaved` compares old and new binaries run alternately on the same host, so slow drift in background load
 hits both. A row is `faster` or `slower` only when every new run is beyond every old run (otherwise `overlap`,
 no claim); it regresses when it is `slower` and the median ratio exceeds 1 + FLOOR.
+
+`typical` prints the run to present in a report: the one with the smallest median |log(value / median of the
+runs)| over every row and metric present in all runs.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -95,6 +100,22 @@ def interleaved(old: list[dict[str, dict[str, Any]]], new: list[dict[str, dict[s
     return out
 
 
+def typical(runs: list[dict[str, dict[str, Any]]]) -> int:
+    """Index of the run nearest the per-row median of all runs."""
+    common = set.intersection(*(set(run) for run in runs))
+    distances: list[list[float]] = [[] for _ in runs]
+    for pid in common:
+        for metric in METRICS:
+            values = [float(run[pid][metric]) for run in runs]
+            middle = _median(values)
+            if middle <= 0 or min(values) <= 0:
+                continue
+            for index, value in enumerate(values):
+                distances[index].append(abs(math.log(value / middle)))
+    scores = [_median(d) if d else math.inf for d in distances]
+    return scores.index(min(scores))
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["band"] and len(args) == 4:
@@ -119,6 +140,9 @@ def main(argv: list[str] | None = None) -> int:
             for r in bad:
                 print(f"regressed {r['process_id']} {r['metric']}: median ratio {r['ratio']:.3f}, every run slower")
             return 1 if bad else 0
+    if args[:1] == ["typical"] and len(args) >= 2:
+        print(args[1 + typical([rows(Path(p)) for p in args[1:]])])
+        return 0
     print(__doc__)
     return 2
 

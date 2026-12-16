@@ -355,3 +355,43 @@ def test_compare_charts_draw_both_binaries_and_mark_each_outcome(tmp_path: Path)
     assert compare_charts._mark("overlap", 1.01)[1] == compare_charts.TEXT_2
     assert compare_charts._trend([1.2, 1.3], higher_is_better=True)[1] == compare_charts.GOOD
     assert compare_charts._trend([1.2, 0.8], higher_is_better=True)[1] == compare_charts.TEXT_2
+
+
+def test_compare_report_lists_every_process_with_its_outcome_and_keeps_the_head(tmp_path: Path) -> None:
+    from benchlib.process_eval import compare_report
+
+    def result(pid: str, wall: float, status: str = "200") -> dict:
+        return sampler.ProcessResult(pid, f"name {pid}", "Area", 1, wall, wall, wall, wall, wall, wall, wall / 2,
+                                     50.0, 10.0, 12.0, 11.0, 2.0, {status: 1}, 1.0).row()  # fmt: skip
+
+    # E16 faster in every run, E10 slower in every run, E01 overlapping; E75 changes status.
+    runs = {"old": ((100.0, 1.0, 290.0), (101.0, 1.1, 300.0)), "new": ((30.0, 3.0, 295.0), (31.0, 3.1, 289.0))}
+    for side, values in runs.items():
+        for index, (e16, e10, e01) in enumerate(values, 1):
+            run = tmp_path / "after" / f"{side}-{index}"
+            run.mkdir(parents=True)
+            rows = [result("E16", e16), result("E10", e10), result("E01", e01),
+                    result("E75", 0.1, "401" if side == "old" else "204")]  # fmt: skip
+            meta = {"binary_sha256": f"{side}cafe00", "load_avg_at_start": [3.0, 3.0, 3.0]}
+            (run / "results.json").write_text(json.dumps({"meta": meta, "processes": rows, "stages": []}))
+    text = compare_report.render(tmp_path, "Results", "## Weak points\n\n| W1 | fixed |")
+    assert text.startswith("# Results\n\n## Weak points\n")
+    assert "| E16 | name E16 | 100 → 30.5 | -70% |" in text and "**faster** / **faster**" in text
+    assert "| E10 | name E10 |" in text and "**SLOWER** / **SLOWER**" in text
+    assert "overlap / overlap" in text
+    assert "401 ×1 → **204 ×1**" in text
+    assert "`oldcafe0`" in text and "`newcafe0`" in text
+    assert "Wall: 1 faster, 1 slower, 2 overlap." in text
+    assert "## Charts" not in text  # no media folder, so no broken image links
+
+
+def test_typical_picks_the_run_nearest_the_per_row_median(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The presented run is the one with the smallest median |log(value / median of runs)| over rows and metrics."""
+    from benchlib.process_eval import compare
+
+    runs = [_run(tmp_path, "new-1", {"E1": (12.0, 2.0), "E2": (5.0, 1.0)}),   # high on E1
+            _run(tmp_path, "new-2", {"E1": (10.0, 1.5), "E2": (4.0, 0.9)}),   # the median on every row
+            _run(tmp_path, "new-3", {"E1": (8.0, 1.0), "E2": (3.0, 0.5)})]    # low everywhere
+    assert compare.typical([compare.rows(p) for p in runs]) == 1
+    assert compare.main(["typical", *map(str, runs)]) == 0
+    assert capsys.readouterr().out.strip() == str(runs[1])
