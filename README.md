@@ -19,6 +19,7 @@ Torviello aims to be the fastest and lightest inference engine in a declared, re
 - `torviello-docs/` — documentation site.
 - `torviello-media/` — product demo and marketing video production.
 - `torviello-roles/` — hands-on role execution contracts and the agentic ticket store; tracked work starts here.
+- `torviello-skills/` — tested agent skills (procedures an agent loads when a task matches), registered for Claude Code by symlinks in `.claude/skills/`.
 
 Each unit carries the same lifecycle shape: `domain/`, `specifications/`, `contracts/`, `src/`, `tests/`, and `evaluations/`, with `README.md` and `AGENTS.md` in every directory. Every unit is packageable as an independent, versioned artifact under [GOV-12](torviello-enforcer/governance/rules/12-independent-unit-packaging.md): packaging manifests, versions, and build commands live inside the unit — never at the root — and each unit README declares its packaging status.
 
@@ -40,6 +41,7 @@ Every artifact lives inside its owning unit:
 | Benchmark harnesses and performance evidence | `torviello-bench/` |
 | Inference runtime and serving work | `torviello-engine/`, `torviello-serve/` |
 | Role contracts and tickets | `torviello-roles/` |
+| Agent skills | `torviello-skills/` (registered by symlinks in `.claude/skills/`, GOV-12.06) |
 | Deployment and operations artifacts — container images, compose or deploy manifests, environment and runtime configuration, monitoring dashboards, packaged outputs | the owning unit (`torviello-engine/` or `torviello-serve/` for the components they deploy) — never the root |
 
 If no unit owns an artifact, record an owner decision on a ticket before
