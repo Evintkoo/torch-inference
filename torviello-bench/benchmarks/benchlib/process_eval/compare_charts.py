@@ -206,8 +206,8 @@ def _stages(media: Path, old_runs: list[list[dict[str, Any]]], new_runs: list[li
     fig.subplots_adjust(left=0.33, right=0.93, top=1 - 0.95 / height, bottom=0.7 / height)
     _title(fig, "Where an inference request spends its time, old vs new",
            f"Share of client p50 wall per stage; old (faded) above new; median of {len(old_runs)} old and {len(new_runs)} new "
-           "debug-log runs. Right: median p50 wall, then new vs old; coloured only when every new run is beyond every old "
-           "run, grey means overlap (no claim).\nOn /infer the forward runs before the permit "
+           "debug-log runs.\nRight: median p50 wall, then new vs old; coloured only when every new run is beyond every "
+           "old run, grey means overlap (no claim).\nOn /infer the forward runs before the permit "
            "step, so its wait covers parse + forward and its permit work is response encoding.")
     return _save(fig, media, "04-inference-stage-shares")
 

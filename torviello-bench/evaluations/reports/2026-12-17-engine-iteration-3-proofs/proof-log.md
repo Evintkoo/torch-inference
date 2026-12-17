@@ -69,3 +69,12 @@ Binaries (rebuilt 2026-12-17 from the iteration 2 sources, same source different
   SLOWER, and the model-bound E52 is unchanged as expected (A/A bias at most 0.5%, detection floor 6%). The sample
   estimate (up to 20%) overstated the gain (6% to 13% measured); the paired run is the result. Not rerun: the lifecycle
   rows and E01 (the change does not touch start-up or load), and the scaling sweeps.
+
+## 2026-12-17 reports
+
+- **13:54 to 14:03** six rotated process-evaluation runs, old `a5dccea0` against fix 1 (`eval_driver.py`, no gate
+  refusal). `interleaved.json`: 125 overlap, 1 faster (E30 CPU 0.62), 0 SLOWER; 77 metrics moved more than 10%.
+- **Report B** `../2026-12-17-iteration-3-vs-iteration-2-proofs/`: head, charts 01 to 04 and 10 (chart 04 now medians; the
+  first render cut its subtitle on the right, wrapped and rerendered), `results.md`, README.
+- **Report A** `../2026-12-17-engine-process-eval-3/`: presented run `new-4`, inventory unchanged, workbook recalculated
+  (1,145 formulas, 0 errors; E16, E33, E34 match `results.json`), no scaling sheets or charts.
