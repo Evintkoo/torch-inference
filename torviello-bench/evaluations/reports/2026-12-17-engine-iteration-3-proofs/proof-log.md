@@ -35,3 +35,37 @@ Binaries (rebuilt 2026-12-17 from the iteration 2 sources, same source different
   `observability.rs:196`). 4.3% is below the plan's 10% floor for a fix, so it is not a target by itself; the 32.9%
   malloc/free cannot be attributed because the release binary is stripped. Next: a symbolised build of the same source
   and a second sample (H4).
+
+## 2026-12-17 fix 1: share the configuration across state clones (H4)
+
+- **Spike 2 symbolised** (`spikes/spike2.md`): `AppState.config` was a plain `Config`, so every extractor and middleware
+  layer deep-copied it per request (up to about 20% of E50's on-CPU samples, an upper bound). `getentropy` (4%) and
+  clock reads (5%) are below the 10% floor and were left alone.
+- **Test first**: T-REQ-6 (`tests/unit/request_path.rs`, budget `BUDGET_STATE_CLONE = 0` appended to the frozen
+  budgets file, existing values untouched) failed with **18 allocations / 440 bytes** per state clone; the old code is
+  the mutant. Fix `450fb71e`: `config: Arc<Config>`. Test follow-ups `8c37ef0c` (one test mutates the config through
+  `Arc::make_mut`; clippy's `absurd_extreme_comparisons` rejected `<= 0`, now `assert_eq`).
+- **Gates** (rc read from the logs): fmt 0; clippy default, torchscript, all-features 0; `cargo test --workspace
+  --locked` 331 passed, 0 failed (first run failed on the two test issues above, fixed at the cause, not retried);
+  coverage `cargo +1.96.1 llvm-cov --workspace --all-features --fail-under-lines 99`: rc 0, **lines 99.31%**
+  (10,719 lines, 74 missed).
+- **Paired, 2 blocks x 2000 pairs, host gate waited out** (`paired/fix1-vs-final/`, `paired/fix1-vs-base/`); the fix1
+  binary `torviello-engine-fix1` is the iteration 3 HEAD source (iteration 2 final plus fix 1); median ratio fix1/reference,
+  both blocks agree and no interval touches 1 except E52:
+
+  | Row | vs final `a5dccea0` | vs base `89114de5` |
+  |---|---|---|
+  | E30 GET /health/live | 0.869, 0.867 faster | 0.865, 0.866 faster |
+  | E31 GET /health | 0.866, 0.870 faster | 0.869, 0.873 faster |
+  | E41 auth reject 401 | 0.912, 0.900 faster | 0.771, 0.779 faster |
+  | E50 classify demo 1 image | 0.936, 0.918 faster | 0.918, 0.918 faster |
+  | E51 classify demo 8 images | 0.945, 0.944 faster | 0.944, 0.943 faster |
+  | E52 classify ResNet-18 | 1.000, 1.002 overlap | 0.998, 0.998 overlap |
+  | E60 stt 1 s | 0.930, 0.917 faster | 0.932, 0.911 faster |
+  | E61 stt 10 s | 0.980, 0.986 faster | 0.971, 0.971 faster |
+  | E63 tts | 0.930, 0.939 faster | 0.934, 0.935 faster |
+
+  **H4 holds for fix 1**: the target row E50 is 6% to 8% faster in both blocks with the interval excluding 1, no row is
+  SLOWER, and the model-bound E52 is unchanged as expected (A/A bias at most 0.5%, detection floor 6%). The sample
+  estimate (up to 20%) overstated the gain (6% to 13% measured); the paired run is the result. Not rerun: the lifecycle
+  rows and E01 (the change does not touch start-up or load), and the scaling sweeps.

@@ -21,3 +21,7 @@ per clone, several clones per request). `getentropy` (about 4%) and the clock re
 stay as they are. Fix 1: `AppState.config: Arc<Config>` (commit `450fb71e`), test first: T-REQ-6 failed with
 18 allocations against the budget 0 before the change and passes after. The red run before the change is the mutation
 check for this test (the old code is the mutant).
+
+**Result of fix 1** (paired, two blocks, fix1 against final and against base; table in `proof-log.md`): E30 and E31
+13% faster, E41 8% to 22% faster, E50 6% to 8%, E51 6%, E60 and E63 6% to 9%, E61 2% to 3%, E52 unchanged. The sample's
+"up to 20%" was an upper bound; the measured gain is 6% to 13% on the small rows.

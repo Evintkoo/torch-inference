@@ -1,7 +1,7 @@
 """Runs `paired` and waits out gate refusals (exit 3); never raises a limit. Usage: paired_driver.py <name> <a> <b> [--b-env K=V]"""
 import os, subprocess, sys, time, datetime
 C = os.path.expanduser("~/.cache/torviello/candidate")
-BIN = {"base": f"{C}/torviello-engine-89114de5", "copy": f"{C}/torviello-engine-89114de5copy", "final": f"{C}/torviello-engine-a5dccea0"}
+BIN = {"base": f"{C}/torviello-engine-89114de5", "copy": f"{C}/torviello-engine-89114de5copy", "final": f"{C}/torviello-engine-a5dccea0", "fix1": f"{C}/torviello-engine-fix1"}
 name, a, b, *extra = sys.argv[1:]
 P = "../evaluations/reports/2026-12-17-engine-iteration-3-proofs"; out = f"{P}/paired/{name}"
 env = dict(os.environ, PYTHONPATH=".:contenders/_shared")
