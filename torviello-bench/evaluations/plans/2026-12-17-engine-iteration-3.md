@@ -30,7 +30,7 @@ rerun. Nothing logs request content.
 ## Scope
 
 In: the other parts along the way (D2, Task 4); the `paired` module and its tests, the chart-04 median fix (done in `2e4737e4`), the A/A and positive controls, the
-verdict on the six rows, reports A and B in the standard layout. Out of scope: an engine change without a measured cost (spike 1 found none on the six rows), push, merge, production runs, rival benchmarks. W5/W6/W8-W10 keep their iteration 2 status.
+verdict on the six rows, reports A and B in the standard layout. Out of scope: an engine change without a measured cost (spike 1 found none on the six rows), push, merge, deploy of the landing page, production runs. Rival benchmarks are in scope since 2026-12-17 (D4, Task 5). W5/W6/W8-W10 keep their iteration 2 status.
 
 ### Gaps this plan closes
 
@@ -140,6 +140,10 @@ against the same code path as the real pair?
 - D1 Paired requests across two live engines (owner chose "fix the instrument first" on 2026-12-17).
 - D2 Owner asked on 2026-12-17 to improve the other parts along the way. Engine changes are allowed only for costs the paired
   instrument separates (H4); W5/W6 stay blocked on dependency approvals and W8 to W10 stay with their own tickets.
+- D4 Owner asked on 2026-12-17 for the comparison with the other engines for the landing page. The existing competitive
+  harness (`just bench-compete`, schema `torviello.bench.compete/1`, report folder `<date>-competitive-cpu`) is rerun with the
+  iteration 3 binary; the result is synced into `torviello-landing/web` with `sync-benchmark.ts` and committed locally. It
+  stays labelled LOCAL-ONLY (one Mac, a stated protocol); no deploy, no push.
 - D3 Binaries are the rebuilt ones; no claim crosses days.
 
 ## File Structure
@@ -199,3 +203,14 @@ tuple[float, float, float]` (median ratio b/a, ci_lo, ci_hi); `run(args) -> int`
 - `test_paired_ratio_ignores_common_drift`: b = a x 1.0, both multiplied by a ramp 1.0 to 1.5; the CI contains 1.
 - `test_a_ten_percent_shift_is_detected_and_an_identical_pair_is_not`: b = 1.1 a with 5% noise gives ci_lo > 1; b = a gives a CI containing 1.
 - `test_paired_refuses_a_busy_host`: a gate reading over limit returns exit 3 and writes no file.
+
+### Task 5: Competitive comparison for the landing page (D4)
+
+- [ ] Preflight: `oha`, Java (TorchServe), contender environments (`uv sync` in each `contenders/*`), versions lock; the host
+  limit of the competitive harness (load1 < 5, AC power) is its own and is never raised. Stop and report if it refuses for an hour.
+- [ ] Run manifest, tune, campaign, runtimes, soak, faults, report with the iteration 3 binary into
+  `R/2026-12-17-competitive-cpu/`; a claim "faster" or "SLOWER" follows the harness's own rule (every run beyond every run).
+- [ ] `bun run scripts/sync-benchmark.ts <results.json>` in `torviello-landing/web`, run the landing tests and build, commit
+  locally with the report. The data keeps its LOCAL-ONLY label; rivals the harness excludes stay excluded with the reason.
+
+**Acceptance:** the landing build passes on the new data and every figure on the page traces to `results.json` (sha256 recorded).
