@@ -4,7 +4,7 @@ Part 1 is the plan (instrument first, then the verdict on E50, E51, E52, E60, E6
 
 > **For agentic workers:** REQUIRED SUB-SKILL: `superpowers:subagent-driven-development` or `superpowers:executing-plans`. Steps use `- [ ]`.
 
-**Goal:** Build a measurement that can separate a 10% change on the small request rows, then use it to answer whether the engine is slower or faster on E50, E51, E52, E60, E61 and E63.
+**Goal:** Build a measurement that can separate a 10% change on the small request rows, use it to answer whether the engine is slower or faster on E50, E51, E52, E60, E61 and E63, and then use it to find and fix measured costs on every other part of the engine that it can reach.
 
 **Architecture:** Today old and new binaries run in different processes at different minutes, so host drift (3 to 7x inside one binary) and an identical-bytes copy (0.84x to 1.47x) swamp the effect. The new instrument, `benchlib.process_eval.paired`, starts both engines at once and sends every request to both, alternating the order (AB, BA), and analyses the per-pair ratio. Drift hits both sides of a pair equally.
 
@@ -12,7 +12,7 @@ Part 1 is the plan (instrument first, then the verdict on E50, E51, E52, E60, E6
 
 **Spec:** none; derived from this conversation and `evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1.md` (ticket 0079).
 
-**Status:** 📋 PLANNED
+**Status:** 🚧 WIP (owner approved on 2026-12-17 and asked to improve the other parts along the way; see D2)
 
 ## What the operator does
 
@@ -29,9 +29,8 @@ rerun. Nothing logs request content.
 
 ## Scope
 
-In: the `paired` module and its tests, the chart-04 median fix (done in `2e4737e4`), the A/A and positive controls, the
-verdict on the six rows, reports A and B in the standard layout. Out of scope: any engine code change (spike 1 found
-no cost to cut), push, merge, production runs, rival benchmarks. W5/W6/W8-W10 keep their iteration 2 status.
+In: the other parts along the way (D2, Task 4); the `paired` module and its tests, the chart-04 median fix (done in `2e4737e4`), the A/A and positive controls, the
+verdict on the six rows, reports A and B in the standard layout. Out of scope: an engine change without a measured cost (spike 1 found none on the six rows), push, merge, production runs, rival benchmarks. W5/W6/W8-W10 keep their iteration 2 status.
 
 ### Gaps this plan closes
 
@@ -77,6 +76,10 @@ Position bias -> `test_paired_order_is_balanced`; drift -> `test_paired_ratio_ig
   0.84 to 1.47, width 0.63). Falsified if wider.
 - **H2 (instrument can detect):** a positive control (one engine started with a config known to cost more, chosen in Task 1
   from `config.rs`, expected +10% or more) is flagged "SLOWER" on E52 and the six-row set in both blocks. Falsified if missed.
+- **H4 (other parts):** for each part of the request path outside the logged stages (HTTP, auth, parse, respond), start-up
+  (E01) and the lifecycle rows, the paired instrument gives a verdict; a fix is made only for a cost that is separated
+  and larger than 10% of its row, and passes if the paired CI of the fixed binary against base excludes 1 on that row
+  in both blocks and no other row is SLOWER. Falsified if a fix is made without a separated cost, or if it regresses a row.
 - **H3 (verdict):** base vs final on the six rows: each row ends faster, SLOWER or overlap, from two blocks. No
   threshold; overlap is reported as "no claim". Falsified only if the instrument fails H0 to H2 (then not settled).
 
@@ -135,7 +138,8 @@ against the same code path as the real pair?
 ## Decisions (all settled)
 
 - D1 Paired requests across two live engines (owner chose "fix the instrument first" on 2026-12-17).
-- D2 No engine change in this iteration (spike 1 shows nothing to cut with evidence).
+- D2 Owner asked on 2026-12-17 to improve the other parts along the way. Engine changes are allowed only for costs the paired
+  instrument separates (H4); W5/W6 stay blocked on dependency approvals and W8 to W10 stay with their own tickets.
 - D3 Binaries are the rebuilt ones; no claim crosses days.
 
 ## File Structure
@@ -169,7 +173,18 @@ tuple[float, float, float]` (median ratio b/a, ci_lo, ci_hi); `run(args) -> int`
 
 **Acceptance:** H2, H3.
 
-### Task 3: Reports and ticket
+### Task 3: Other parts along the way (H4)
+
+- [ ] Spike 2: with `paired`, base vs base-plus-profile of the outside-stage share on E50, E60 and the health/auth rows;
+  name the cost (allocation, parse, middleware) with a measured share before choosing a fix.
+- [ ] For each separated cost: test first (red), fix, green, mutate the test once, one commit per fix, then paired
+  base vs fixed (two blocks) and the lifecycle rows including E01 (start-up recheck, six rounds).
+- [ ] Gates after each fix batch: fmt, clippy (default, torchscript, all features), `cargo test --workspace --locked`,
+  coverage >= 99%, bench pytest; one Cargo command at a time, `-j 2`, `nice -n 10`.
+
+**Acceptance:** H4.
+
+### Task 4: Reports and ticket
 
 - [ ] Report A (`R/<date>-engine-process-eval-3/`) and report B (`R/<date>-engine-iteration-3-proofs/`) in the
   standard layout via `report.py`, `compare_charts` (chart 04 with medians), `compare_report`; recalc the workbook.
