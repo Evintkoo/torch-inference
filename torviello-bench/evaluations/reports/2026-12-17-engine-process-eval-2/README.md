@@ -96,7 +96,7 @@ almost all invalid (0 to 2 of 56 valid) because other processes used more than 2
 | W8 concurrency and batching | n/a | **out of scope**: ticket 0072 |
 | W9 admission | n/a | **out of scope**: the model lifecycle and admission plan |
 | W10 allocator | n/a | **out of scope**: ticket 0061 |
-| All | no row regresses | **not settled**: no SLOWER row in six interleaved runs, but E01 was SLOWER by 3% in the second batch (below the 5% `T_REGRESS`) and its recheck did not run because the host stayed refused; the eight-run rechecks of the 10 request rows and 24 lifecycle metrics found no separation; scaling is unmeasured; E68 cannot be judged (see the proof README) |
+| All | no row regresses | **not settled**: no SLOWER row in six interleaved runs, but E01 was SLOWER by 3% in the second batch (below the 5% `T_REGRESS`) and its later recheck (rebuilt binaries, six rounds) did not separate, so it stays unsettled; the eight-run rechecks of the 10 request rows and 24 lifecycle metrics found no separation; scaling is unmeasured; E68 cannot be judged (see the proof README) |
 
 ## Charts
 
@@ -116,4 +116,4 @@ Charts 05–09 (scaling) are not produced; see Scaling.
 - The same gaps as the earlier reports: OIDC verification, https and Hugging Face acquisition, the SSE progress stream,
   adaptive intra-op threads, persistence and telemetry (not compiled into this build), the metal, vulkan, onnx and
   freeze-shim paths.
-- E01 recheck (start-up, 3% slower in one batch).
+- E01 start-up: rechecked on rebuilt binaries (same source, different bytes) in six rounds; not separated, not settled.

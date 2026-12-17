@@ -88,3 +88,19 @@ Chronological record for plan
 - **Report A** (`../2026-12-17-engine-process-eval-2/`): presented run `new-4` (`compare typical`), inventory rows P046
   and P066 re-described, workbook recalculated (1,145 formulas, 0 errors; E16, E33, E34 wall p50 and CPU match
   `results.json`). No scaling data, so no scaling sheets and no charts 05 to 09.
+
+## 2026-12-17 E01 start-up recheck
+
+- **08:20**: `~/.cache/torviello/` (all saved binaries and the pinned libtorch) and the worktree `target/` were gone, so
+  the first driver start failed (binary not found). The owner chose to rebuild. libtorch 2.15 was restored with
+  `provision_libtorch`; `89114de5` was rebuilt from `e61f918e^` (clean, 8m15s) and `a5dccea0` from `e61f918e`
+  (incremental, 2m26s), in a temporary worktree `.claude/worktrees/rebuild`. **The rebuilt binaries have the same source
+  as the originals but different bytes** (sha256 prefix `677d3653` for base, `4b48e40c` for final); they are only
+  comparable with each other, not with the earlier runs. The byte copy of the rebuilt base is the control.
+- **08:50 to 09:40**: `startup_driver.py`, 6 rotated rounds, 20 restarts per run, 50 gate refusals, no limit raised.
+  E01 wall p50 (ms), runs 1 to 6: base 224.0, 163.4, 110.7, 113.4, 111.7, 109.7 (median 112.6); copy 165.8, 109.6, 108.3,
+  109.2, 109.9, 109.6 (109.6); final 163.2, 161.6, 164.7, 157.9, 108.7, 114.4 (159.7). CPU per start (ms): base median
+  93.9, copy 83.6, final 106.2. Final/base 1.42 (wall) and 1.13 (CPU), copy/base 0.97 and 0.89.
+  **Not separated** on either metric: the ranges overlap, and the first rounds ran on a loaded host (base itself 224 and
+  163). Final was about 45% higher in rounds 1 to 4 and equal to base in rounds 5 and 6, so the data neither shows a
+  regression nor clears E01. E01 stays **not settled**; a rerun on a quiet host would settle it.

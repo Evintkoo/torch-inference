@@ -61,8 +61,9 @@ The first gate run looked green only because a wrapper misread exit codes; it wa
 
 ## Open items and decisions for the owner
 
-1. **Scaling for the final binary was not measured**, and the E01 start-up recheck did not run: the host stayed over the
-   gate when the reports were requested. Both are labelled not settled. Rerun with a quiet host (`driver.py`,
+1. **Scaling for the final binary was not measured** (host over the gate when the reports were requested). The E01
+   start-up recheck ran later on rebuilt binaries (same source, different bytes) and **did not separate** (final/base
+   wall 1.42, CPU 1.13, copy 0.97; rounds 1 to 4 high on a loaded host, rounds 5 and 6 equal): E01 stays not settled. Rerun with a quiet host (`driver.py`,
    `startup_driver.py` and the comparison folder's `scaling_driver.py` rebuild the batches).
 2. **E68** separates identical binaries; the harness needs a better instrument for concurrent rows before it can be judged.
 3. **E16 cannot show W3.** Either add a settled-asset reload row to the harness (what `reload.py` does) or accept the
