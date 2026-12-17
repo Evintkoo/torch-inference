@@ -53,3 +53,7 @@ pub fn models_authenticated() -> (u64, (u64, u64)) {
         (BUDGET_MODELS_AUTHENTICATED, BASELINE_MODELS_AUTHENTICATED)
     }
 }
+
+/// Iteration 3 (ticket 0079): cloning the shared state, which axum does for every extractor and middleware layer of
+/// a request, was a deep copy of `Config`. Budget frozen before the change: a clone allocates nothing.
+pub const BUDGET_STATE_CLONE: u64 = 0;

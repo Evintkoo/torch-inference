@@ -195,3 +195,19 @@ fn t_req_5_an_authenticated_request_allocates_within_the_budget() {
         .expect("response");
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
 }
+
+/// T-REQ-6: cloning the application state (done per extractor and middleware layer on every request) shares the
+/// configuration instead of copying it, so it allocates nothing.
+#[test]
+fn t_req_6_cloning_the_state_allocates_nothing() {
+    let state = build_state(engine_config::config()).expect("state");
+    drop(state.clone());
+    let info = measure(|| drop(state.clone()));
+    assert!(
+        info.count_total <= request_budget::BUDGET_STATE_CLONE,
+        "state clone: {} allocations / {} bytes over the budget {}",
+        info.count_total,
+        info.bytes_total,
+        request_budget::BUDGET_STATE_CLONE
+    );
+}

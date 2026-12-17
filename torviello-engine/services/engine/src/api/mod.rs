@@ -50,7 +50,8 @@ pub struct RequestContext {
 
 #[derive(Clone)]
 pub struct AppState {
-    pub config: Config,
+    /// Shared, so the per-request clones of the state do not copy the configuration.
+    pub config: Arc<Config>,
     pub registry: Arc<ModelRegistry>,
     pub assets: Arc<AssetStore>,
     pub acquisition: Arc<Acquisition>,
@@ -106,7 +107,7 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
     };
     let ws_capacity = config.max_queue_depth;
     Ok(AppState {
-        config,
+        config: Arc::new(config),
         registry,
         assets,
         acquisition,
