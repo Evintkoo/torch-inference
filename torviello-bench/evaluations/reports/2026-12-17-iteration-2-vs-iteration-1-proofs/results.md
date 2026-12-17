@@ -9,7 +9,7 @@
 >    **not settled**. They go both ways: E33 CPU 0.72 and E37 CPU 0.73 lower, unload rows up to 1.36 higher.
 > 3. **"No regression" is not claimed.** The first three-run batch showed 11 SLOWER rows; an eight-run recheck of those
 >    rows found none separated. In the second batch E01 (process start) was SLOWER by 3%, below the 5% `T_REGRESS`;
->    its recheck did not run because the host stayed over the gate. Scaling for this pair was not measured.
+>    its later recheck (six rounds, rebuilt binaries with the same source) did not separate, so E01 stays not settled. Scaling for this pair was not measured.
 > 4. **E68 cannot be judged.** The instrument check separated two byte-identical binaries on that row (ratio 1.45).
 > 5. Old is `89114de5` (the engine iteration 1 produced); new is `a5dccea0`. Charts 05–09 (scaling) are not produced.
 
