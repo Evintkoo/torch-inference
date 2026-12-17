@@ -13,6 +13,7 @@ never colour alone. An outcome is claimed only when every run is separated (see 
 from __future__ import annotations
 
 import json
+import statistics
 import sys
 from pathlib import Path
 from typing import Any
@@ -145,9 +146,29 @@ STAGE_PARTS = [
 ]
 
 
-def _stages(media: Path, old: list[dict[str, Any]], new: list[dict[str, Any]], names: dict[str, str]) -> list[str]:
-    before = {s["eval_id"]: s for s in old}
-    pairs = [(before[s["eval_id"]], s) for s in new if s["eval_id"] in before]
+STAGE_FIELDS = ("wall_ms_p50", "prepare_us_p50", "wait_us_p50", "run_us_p50")
+
+
+def _median_stages(runs: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """One stage row per process: the median of each field over all runs, plus every run's wall for the separation check."""
+    rows: dict[str, dict[str, Any]] = {}
+    for run in runs:
+        for stage in run:
+            row = rows.setdefault(stage["eval_id"], {"eval_id": stage["eval_id"], "route": stage["route"], "walls": []})
+            row["walls"].append(stage["wall_ms_p50"])
+            for field in STAGE_FIELDS:
+                row.setdefault(field, []).append(stage.get(field))
+    for row in rows.values():
+        for field in STAGE_FIELDS:
+            values = [v for v in row[field] if v is not None]
+            row[field] = statistics.median(values) if values else None
+    return list(rows.values())
+
+
+def _stages(media: Path, old_runs: list[list[dict[str, Any]]], new_runs: list[list[dict[str, Any]]],
+            names: dict[str, str]) -> list[str]:
+    before = {s["eval_id"]: s for s in _median_stages(old_runs)}
+    pairs = [(before[s["eval_id"]], s) for s in _median_stages(new_runs) if s["eval_id"] in before]
     height = 0.75 * len(pairs) + 1.9
     fig, ax = plt.subplots(figsize=(11, height))
     ticks, labels = [], []
@@ -170,7 +191,8 @@ def _stages(media: Path, old: list[dict[str, Any]], new: list[dict[str, Any]], n
             ax.text(-0.01, index + offset, tag, ha="right", va="center", fontsize=6.5, color=TEXT_2)
             ax.text(1.01, index + offset, _ms(round(wall_us / 1000, 3)), va="center", fontsize=7, color=TEXT_2)
         ratio = b["wall_ms_p50"] / a["wall_ms_p50"]
-        ink = GOOD if ratio < 1 - BAND else BAD if ratio > 1 + BAND else TEXT_2
+        separated_up, separated_down = min(b["walls"]) > max(a["walls"]), max(b["walls"]) < min(a["walls"])
+        ink = BAD if separated_up else GOOD if separated_down else TEXT_2
         ax.text(1.09, index, f"{(ratio - 1) * 100:+.0f}%", va="center", fontsize=7.5, color=ink, fontweight="bold")
         ticks.append(index)
         labels.append(_short(f"{b['eval_id']}  {names.get(b['eval_id'], b['route'])}", 46))
@@ -183,8 +205,9 @@ def _stages(media: Path, old: list[dict[str, Any]], new: list[dict[str, Any]], n
     _clean(ax)
     fig.subplots_adjust(left=0.33, right=0.93, top=1 - 0.95 / height, bottom=0.7 / height)
     _title(fig, "Where an inference request spends its time, old vs new",
-           "Share of client p50 wall per stage; old (faded) above new. Right: p50 wall, then new vs old wall "
-           "(one debug-log run each, so no outcome is claimed).\nOn /infer the forward runs before the permit "
+           f"Share of client p50 wall per stage; old (faded) above new; median of {len(old_runs)} old and {len(new_runs)} new "
+           "debug-log runs. Right: median p50 wall, then new vs old; coloured only when every new run is beyond every old "
+           "run, grey means overlap (no claim).\nOn /infer the forward runs before the permit "
            "step, so its wait covers parse + forward and its permit work is response encoding.")
     return _save(fig, media, "04-inference-stage-shares")
 
@@ -348,7 +371,7 @@ def build(out: Path) -> list[str]:
                             f"Engine user + system CPU per operation; median of {n} interleaved runs. Log scale. "
                             "Right: change and outcome.", "CPU per operation")  # fmt: skip
     written += _lifecycle(media, cmp)
-    written += _stages(media, old[0]["stages"], new[0]["stages"], names)
+    written += _stages(media, [r["stages"] for r in old], [r["stages"] for r in new], names)
     s_old, s_new = after / "scaling-old" / "scaling.json", after / "scaling-new" / "scaling.json"
     if s_old.exists() and s_new.exists():
         a, b = json.loads(s_old.read_text()), json.loads(s_new.read_text())

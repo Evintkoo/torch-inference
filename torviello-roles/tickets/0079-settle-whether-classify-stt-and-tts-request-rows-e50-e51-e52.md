@@ -1,0 +1,27 @@
++++
+id = "0079"
+title = "Settle whether /classify, /stt and /tts request rows E50 E51 E52 E60 E61 E63 are slower, find where their time goes, and fix any cost that survives the recheck"
+status = "in_progress"
+priority = "P1"
+owner = "engineer"
+created = "2026-12-17"
+updated = "2026-12-17"
+requirements = []
+controls = []
+depends_on = []
+labels = []
++++
+## Outcome
+
+Not recorded yet.
+
+## Acceptance
+
+- [ ] Not recorded yet.
+
+## Log
+
+- 2026-12-17 — created
+- 2026-12-17 — started
+- 2026-12-17 — 2026-12-17 owner approved starting iteration 3 on E50 E51 E52 E60 E61 E63 after reading chart 04 of the iteration 2 comparison. Chart 04 draws run 1 of each side only; across six runs the median stage ratios are 1.36-1.52 on E50 E52 E61 E63 with no run separation, so the first spike settles whether these rows are slower at all. Chart 04 also to draw six-run medians. Branch iteration-3 (from iteration-2), worktree .claude/worktrees/iteration-3.
+- 2026-12-17 — 2026-12-17 spike 1 (24 runs: base, byte copy, final x 8, six rows alone): no row separated on wall or CPU; the identical-bytes copy moves as much as the final binary (copy/old wall 0.84-1.47), so the chart-04 +72%/+102% came from comparing run 1 of each side. Shares: 64-87% of the small rows is outside the logged stages, E52 is 88% model forward. Chart 04 now draws medians. See spikes/spike1.md.

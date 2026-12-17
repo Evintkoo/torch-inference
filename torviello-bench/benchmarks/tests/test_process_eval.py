@@ -395,3 +395,15 @@ def test_typical_picks_the_run_nearest_the_per_row_median(tmp_path: Path, capsys
     assert compare.typical([compare.rows(p) for p in runs]) == 1
     assert compare.main(["typical", *map(str, runs)]) == 0
     assert capsys.readouterr().out.strip() == str(runs[1])
+
+
+def test_chart_04_stages_use_the_median_of_every_run_and_keep_each_wall() -> None:
+    from benchlib.process_eval import compare_charts
+
+    runs = [
+        [{"eval_id": "E50", "route": "/classify", "wall_ms_p50": w, "prepare_us_p50": 5.0, "wait_us_p50": 3.0, "run_us_p50": r}]
+        for w, r in ((0.15, 16.0), (0.30, 20.0), (0.18, 18.0))
+    ]
+    (row,) = compare_charts._median_stages(runs)
+    assert row["wall_ms_p50"] == 0.18 and row["run_us_p50"] == 18.0
+    assert row["walls"] == [0.15, 0.30, 0.18]
