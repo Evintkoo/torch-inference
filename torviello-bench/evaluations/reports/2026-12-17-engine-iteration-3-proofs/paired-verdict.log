@@ -1,0 +1,15 @@
+11:44:00 start verdict
+E50 block 0 pairs 2000 ratio 0.998 [0.996, 1.002]
+E51 block 0 pairs 2000 ratio 1.003 [1.000, 1.006]
+E52 block 0 pairs 2000 ratio 1.000 [0.998, 1.003]
+E60 block 0 pairs 2000 ratio 0.996 [0.994, 1.000]
+E61 block 0 pairs 2000 ratio 1.002 [0.999, 1.007]
+E63 block 0 pairs 2000 ratio 1.005 [0.999, 1.009]
+E50 block 1 pairs 2000 ratio 0.999 [0.995, 1.003]
+E51 block 1 pairs 2000 ratio 1.000 [0.996, 1.002]
+E52 block 1 pairs 2000 ratio 1.000 [0.998, 1.002]
+E60 block 1 pairs 2000 ratio 0.997 [0.994, 1.000]
+E61 block 1 pairs 2000 ratio 1.001 [1.000, 1.003]
+E63 block 1 pairs 2000 ratio 0.998 [0.994, 1.002]
+{"E50": "overlap", "E51": "overlap", "E52": "overlap", "E60": "faster", "E61": "overlap", "E63": "overlap"}
+DONE verdict
