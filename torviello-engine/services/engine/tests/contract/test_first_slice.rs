@@ -357,7 +357,7 @@ fn scratch(name: &str) -> std::path::PathBuf {
 #[tokio::test]
 async fn readiness_names_an_invalid_configuration_as_failed() {
     let mut state = state();
-    state.config.max_body_bytes = 0;
+    std::sync::Arc::make_mut(&mut state.config).max_body_bytes = 0;
     let (status, headers, body) = ready(&state).await;
     assert_eq!(status, 503);
     assert_eq!(headers["retry-after"], "5");

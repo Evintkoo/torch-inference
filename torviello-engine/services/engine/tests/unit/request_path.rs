@@ -203,11 +203,10 @@ fn t_req_6_cloning_the_state_allocates_nothing() {
     let state = build_state(engine_config::config()).expect("state");
     drop(state.clone());
     let info = measure(|| drop(state.clone()));
-    assert!(
-        info.count_total <= request_budget::BUDGET_STATE_CLONE,
-        "state clone: {} allocations / {} bytes over the budget {}",
+    assert_eq!(
         info.count_total,
-        info.bytes_total,
-        request_budget::BUDGET_STATE_CLONE
+        request_budget::BUDGET_STATE_CLONE,
+        "state clone: {} bytes allocated",
+        info.bytes_total
     );
 }
