@@ -168,7 +168,8 @@ jobs:
   container:
     name: container-${{ matrix.variant }}
     needs: [test, audit, sbom, sign]
-    if: startsWith(github.ref, 'refs/tags/v')
+    # A manual run builds the image without pushing or signing it.
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
       packages: write
@@ -182,7 +183,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -201,7 +203,7 @@ jobs:
         with:
           context: .
           file: torviello-engine/containers/Dockerfile
-          push: true
+          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
           platforms: linux/amd64
           build-args: |
             CARGO_FEATURES=${{ matrix.variant }}
@@ -209,8 +211,10 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: true
           sbom: true
-      - uses: sigstore/cosign-installer@f713795cb21599bc4e5c4b58cbad1da852d7eeb9 # v3
-      - run: >-
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: sigstore/cosign-installer@f713795cb21599bc4e5c4b58cbad1da852d7eeb9 # v3
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: >-
           cosign sign --yes
           ghcr.io/${{ github.repository }}-${{ matrix.variant }}@${{ steps.push.outputs.digest }}
 
