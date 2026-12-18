@@ -6,6 +6,8 @@ export const links = {
   repo,
   issues: `${repo}/issues`,
   install: `${repo}/blob/main/torviello-docs/docs/INSTALL.md`,
-  docs: `${repo}/tree/main/torviello-docs`,
+  // Same-site pages built into the Pages artifact next to the landing page.
+  docs: "./docs/",
+  benchmark: "./benchmark/",
   contract: `${repo}/blob/main/torviello-engine/contracts/openapi.yaml`,
 } as const satisfies Record<string, string>;

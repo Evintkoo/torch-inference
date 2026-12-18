@@ -23,7 +23,8 @@ import type {
 export const navItems = [
   { label: "Product", href: "#product" },
   { label: "Use Cases", href: "#use-cases" },
-  { label: "Docs", href: links.docs, external: true },
+  { label: "Benchmark", href: links.benchmark },
+  { label: "Docs", href: links.docs },
   { label: "Community", href: "#community" },
 ] as const satisfies readonly NavItem[];
 
@@ -33,7 +34,7 @@ export const hero = {
   body: "Torviello is an AI-native inference engine that runs on your machine. It classifies images, detects objects, and transcribes and synthesizes speech today; an assistant proxy is specified in the contract.",
   primary: { label: "Get Started", href: links.install, icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
-  trust: ["MIT licensed", "Runs on your machine"],
+  trust: ["Source-available", "Runs on your hardware"],
   picture: heroVisual,
 } as const satisfies HeroContent;
 
@@ -97,7 +98,6 @@ export const docsAction = {
   label: "Read the docs",
   href: links.docs,
   icon: "book-open",
-  external: true,
 } as const;
 
 export const guarantees = [
@@ -126,7 +126,7 @@ export const audiences = [
     name: "For AI teams",
     statement: "Build, deploy, scale together.",
     body: "A unified inference engine for researchers, engineers, and product teams.",
-    action: { label: "Read the docs", href: links.docs, icon: "book-open", external: true },
+    action: { label: "Read the docs", href: links.docs, icon: "book-open" },
     picture: teamPhoto,
   },
   {
@@ -159,7 +159,7 @@ export const cta = {
 
 export const footer = {
   tagline: "The execution layer for AI.",
-  legal: "MIT licensed",
+  legal: "Source-available. Commercial use needs a license.",
   credits:
     "Image credits: photographs by Pierre Blaché, Derrick Coetzee, Syced and Werner Ziegelwanger, released under CC0 1.0 via Wikimedia Commons; graded to the brand palette.",
   columns: [
