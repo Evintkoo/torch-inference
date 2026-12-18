@@ -85,7 +85,7 @@ python packaging/torviello_package.py verify dist/<artifact>.manifest.json
 ```
 
 `prepare` may use the network; `build --offline` does not. See
-[packaging/README.md](../packaging/README.md) for profiles, outputs, and the
+[packaging/README.md](../../torviello-engine/packaging/README.md) for profiles, outputs, and the
 prepared libtorch-cache limitation for the `full` profile.
 
 ## Run and call it

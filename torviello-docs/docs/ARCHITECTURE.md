@@ -26,7 +26,7 @@ operations. The React console is a shell. Treat
 unimplemented boxes as planned, not as conformance evidence.
 
 The maintained machine-readable blueprint is
-[canvas/data.json](../canvas/data.json). It records runtime services, module
+[canvas/data.json](../../canvas/data.json). It records runtime services, module
 boundaries, data stores, external dependencies, and delivery paths, and marks
 planned nodes so they are not mistaken for implemented behavior.
 

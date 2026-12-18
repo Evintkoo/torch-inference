@@ -147,6 +147,9 @@ jobs:
       - name: Build the rendered docs into the site (served at ./docs/)
         run: mdbook build torviello-docs/docs -d "$GITHUB_WORKSPACE/torviello-landing/web/dist/docs"
 
+      - name: Point links that leave the book at the repository
+        run: cd torviello-landing/web && bun run scripts/rewrite-docs-links.ts dist/docs
+
       - name: Upload pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

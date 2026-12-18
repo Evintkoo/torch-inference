@@ -31,7 +31,7 @@ export const navItems = [
 export const hero = {
   lead: "Built to",
   finale: "infer",
-  body: "Torviello is an AI-native inference engine that runs on your machine. It classifies images, detects objects, and transcribes and synthesizes speech today; an assistant proxy is specified in the contract.",
+  body: "Torviello is an AI-native inference engine that runs on your hardware. It classifies images, detects objects, and transcribes and synthesizes speech today; an assistant proxy is specified in the contract.",
   primary: { label: "Get Started", href: "#download", icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
   trust: ["Source-available", "Runs on your hardware"],
@@ -62,9 +62,10 @@ export const pathStages = [
   },
 ] as const satisfies readonly PathStage[];
 
-// The documented engine session — the only transcript presented as verified.
+// The documented engine session. The binary takes no flags (a `--help` run starts
+// the server), so the session is the start command alone.
 export const engineSession = {
-  commands: ["torviello-engine --help", "TORCH_PORT=8000 torviello-engine"],
+  commands: ["TORCH_PORT=8000 torviello-engine"],
   output: '{"event":"startup","version":"1.0.0","correlation_id":"…","message":"engine started"}',
 } as const satisfies EngineSession;
 
@@ -118,7 +119,7 @@ export const audiences = [
   {
     name: "For builders",
     statement: "From idea to impact.",
-    body: "The inference engine that moves with you, from notebooks to production.",
+    body: "The inference engine that moves with you, from a laptop to a server.",
     action: { label: "Start building", href: links.install, icon: "arrow-right" },
     picture: builderPhoto,
   },
@@ -132,7 +133,7 @@ export const audiences = [
   {
     name: "For real-world AI",
     statement: "Models in motion.",
-    body: "Efficient, adaptable, and ready for production use cases.",
+    body: "Efficient, adaptable local inference for images, objects and speech.",
     action: { label: "See it on GitHub", href: links.repo, icon: "github", external: true },
     picture: cityPhoto,
   },
@@ -196,7 +197,7 @@ export const footer = {
       links: [
         { label: "GitHub", href: links.repo },
         { label: "Issues", href: links.issues },
-        { label: "Contributing", href: links.repo },
+        { label: "Contributing", href: links.contributing },
       ],
     },
   ],

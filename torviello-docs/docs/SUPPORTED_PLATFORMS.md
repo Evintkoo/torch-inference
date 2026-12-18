@@ -20,4 +20,4 @@ with a recorded reason, `fail` refuses to start. Compiling is not support, and
 a missing provider never silently claims accelerator support.
 
 End-of-life notice is published at least 90 days before removal. Security
-fixes continue for supported versions under [SECURITY.md](../SECURITY.md).
+fixes continue for supported versions under [SECURITY.md](../../SECURITY.md).

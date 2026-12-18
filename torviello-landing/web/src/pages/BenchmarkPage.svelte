@@ -47,17 +47,30 @@
     document.getElementById("view-tab-technical")?.focus();
   }
 
+  // This page is served one level down (/benchmark/), so same-site links written
+  // for the landing page ("./docs/", "#download") must climb to the site root.
+  const fromRoot = (href: string) =>
+    href.startsWith("./") ? `../${href.slice(2)}` : href === "#download" ? "../#download" : href;
+
   const navLinks = [
     { label: "Home", href: "../" },
     { label: "Benchmark", href: "#top" },
-    { label: "Docs", href: links.docs, external: true },
+    { label: "Docs", href: fromRoot(links.docs) },
     { label: "Community", href: "../#community" },
   ] as const;
+  const ctaPrimary = { ...cta.primary, href: fromRoot(cta.primary.href) };
+  const siteFooter = {
+    ...footerContent,
+    columns: footerContent.columns.map((column) => ({
+      ...column,
+      links: column.links.map((link) => ({ ...link, href: fromRoot(link.href) })),
+    })),
+  };
 </script>
 
 <LandingTemplate>
   {#snippet nav()}
-    <NavBar links={navLinks} currentHref="#top" getStartedHref="./#download" githubHref={links.repo} />
+    <NavBar links={navLinks} currentHref="#top" getStartedHref={fromRoot("#download")} githubHref={links.repo} />
   {/snippet}
 
   {#snippet children()}
@@ -74,7 +87,7 @@
       aria-labelledby="view-tab-plain"
       hidden={active !== "plain"}
     >
-      <StoryDeck {slides} {meta} actions={{ primary: cta.primary, secondary: cta.secondary }} onproof={showProof} />
+      <StoryDeck {slides} {meta} actions={{ primary: ctaPrimary, secondary: cta.secondary }} onproof={showProof} />
     </div>
     <div
       class="tv-benchpage__panel tv-benchpage__panel--tech"
@@ -90,7 +103,7 @@
   {/snippet}
 
   {#snippet footer()}
-    <SiteFooter id="community" content={footerContent} />
+    <SiteFooter id="community" content={siteFooter} />
   {/snippet}
 </LandingTemplate>
 

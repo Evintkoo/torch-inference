@@ -16,5 +16,5 @@ Copyright (c) 2026 Torviello.
 4. Notify affected users and, for security events, publish an advisory.
 5. Record timeline, root cause, and corrective actions.
 
-Security incidents follow [SECURITY.md](../SECURITY.md). Bug reports that are
+Security incidents follow [SECURITY.md](../../SECURITY.md). Bug reports that are
 not security-sensitive go through [bug triage](operations/bug-triage.md).

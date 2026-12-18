@@ -83,7 +83,7 @@ use the systemd unit or a single container.
 `GET /metrics` is public by default for local scraping. Keep it on a private
 interface or move `/metrics` to `private_routes`; do not expose an open metrics
 endpoint to the internet. The exported series, alert rules, and local
-run command are documented in [monitoring/README.md](../monitoring/README.md).
+run command are documented in [monitoring/README.md](../../torviello-serve/monitoring/README.md).
 
 ## Rollback
 

@@ -13,5 +13,5 @@ Copyright (c) 2026 Torviello.
 | Web | `web/src` | web-team | operator console |
 | Packaging | `packaging/` | release-team | install and rollback |
 
-Ownership is enforced through [CODEOWNERS](../CODEOWNERS). Changes crossing
+Ownership is enforced through [CODEOWNERS](../../CODEOWNERS). Changes crossing
 two areas require review from both owners.

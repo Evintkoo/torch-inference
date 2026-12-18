@@ -8,6 +8,7 @@ const latest = `${repo}/releases/latest/download`;
 export const links = {
   repo,
   issues: `${repo}/issues`,
+  contributing: `${repo}/blob/main/CONTRIBUTING.md`,
   releases: `${repo}/releases/latest`,
   downloadMacos: `${latest}/torviello-engine-macos-arm64.tar.gz`,
   downloadLinux: `${latest}/torviello-engine-linux-x86_64.tar.gz`,

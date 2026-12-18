@@ -22,7 +22,7 @@ secret manager. Each unit owns its env example at the unit root — the engine's
 is [`torviello-engine/.env.example`](../../torviello-engine/.env.example); the
 repository root carries no env files. It documents optional local variables and
 contains no real credentials. Configuration is validated against
-[services/engine/api/contracts/schema.json](../services/engine/api/contracts/schema.json)
+[services/engine/api/contracts/schema.json](../../torviello-engine/services/engine/api/contracts/schema.json)
 before activation. `model_registry` selects the model catalog file.
 
 ## Authentication

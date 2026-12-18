@@ -8,7 +8,8 @@
     "prebuild": "bun run scripts/seo-assets.ts",
     "build": "bunx --bun vite build",
     "typecheck": "bunx --bun tsc --noEmit",
-    "test": "bun test src tests/sync-benchmark.test.ts",
+    "test": "bun test src tests/sync-benchmark.test.ts tests/rewrite-docs-links.test.ts",
+    "docs:links": "bun run scripts/rewrite-docs-links.ts",
     "sync:benchmark": "bun run scripts/sync-benchmark.ts",
     "test:interaction": "SVELTE_COMPILE_MODE=client bun test tests/interaction.test.ts tests/benchmark-interaction.test.ts"
   },

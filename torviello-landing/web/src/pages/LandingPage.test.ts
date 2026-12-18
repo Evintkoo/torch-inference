@@ -32,11 +32,13 @@ test("the hero carries the trust list and the request path, no artwork or icon r
   expect(html).not.toContain("tv-hero__rail");
 });
 
-test("the verified session sits directly under the hero and is the only transcript (LP-10)", () => {
+test("the verified session sits directly under the hero (LP-10)", () => {
   const session = html.slice(html.indexOf('class="tv-session"'), html.indexOf('id="product"'));
   expect(session).toContain(">A real session.</h2>");
   expect(session).toContain("Documented engine session");
-  expect(session).toContain(">torviello-engine --help</span>");
+  // The binary takes no flags: --help would start the server, so it is not shown.
+  expect(session).not.toContain("--help");
+  expect(session).toContain(">TORCH_PORT=8000 torviello-engine</span>");
   expect(session).toContain('"event":"startup"');
   expect(session).not.toContain("Illustrative example");
 });

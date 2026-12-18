@@ -8,7 +8,7 @@ Use the bug report issue template. The canonical 12-section standard is
 [bug-report-standard.md](bug-report-standard.md); it is normative through
 CHG-06.13. Every report must include the affected version, environment,
 reproduction, expected versus actual result, impact, and redacted evidence.
-Security reports use the private path in [SECURITY.md](../../SECURITY.md).
+Security reports use the private path in [SECURITY.md](../../../SECURITY.md).
 
 ## Triage
 
