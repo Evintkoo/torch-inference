@@ -30,9 +30,9 @@ cd share/torviello
 ../../bin/torviello-engine
 ```
 
-The engine listens on `127.0.0.1:8000` and reads the packaged
-`config/default.toml` from the directory it starts in, so start it from
-`share/torviello`. In a second terminal, check it:
+The engine listens on `127.0.0.1:8000`. It expects the packaged layout
+(`config/default.toml` beside it), so start it from `share/torviello`. In a
+second terminal, check it:
 
 ```sh
 curl http://127.0.0.1:8000/health/live    # 200
