@@ -20,6 +20,7 @@ from typing import Any
 import numpy as np
 
 from benchlib.process_eval import run as R
+from benchlib.process_eval.console import emit
 
 DEFAULT_ROWS = "E50,E51,E52,E60,E61,E63"
 PAIRS = 2000  # T_PAIRS
@@ -128,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
                 row = measure(engines, case, args.pairs, args.warmup, SEED + block)
                 row["block"], row["gate_before"] = block, before
                 blocks.setdefault(case.pid, []).append(row)
-                print(f"{case.pid} block {block} pairs {args.pairs} ratio {row['median_ratio']:.3f} "
+                emit(f"{case.pid} block {block} pairs {args.pairs} ratio {row['median_ratio']:.3f} "
                       f"[{row['ci_lo']:.3f}, {row['ci_hi']:.3f}]", flush=True)  # fmt: skip
     finally:
         for engine in engines:
@@ -142,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
         {"meta": {"a": str(args.a), "b": str(args.b), "b_env": args.b_env, "pairs": args.pairs, "blocks": args.blocks,
                   "host_gate_start": start, "host_gate_end": R.gate(args)},
          "verdicts": verdicts, "rows": blocks}))  # fmt: skip
-    print(json.dumps(verdicts), flush=True)
+    emit(json.dumps(verdicts), flush=True)
     return 0
 
 

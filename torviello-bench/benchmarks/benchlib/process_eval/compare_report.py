@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from benchlib.process_eval import compare
+from benchlib.process_eval.console import emit
 
 CHARTS = (
     ("10-change-per-process", "Change per process, new / old"),
@@ -191,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     head = args.head.read_text() if args.head else ""
     (args.folder / args.out).write_text(render(args.folder, args.title, head))
-    print(args.folder / args.out)
+    emit(args.folder / args.out)
     return 0
 
 

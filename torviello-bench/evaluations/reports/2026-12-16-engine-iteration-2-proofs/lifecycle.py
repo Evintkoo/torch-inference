@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Torviello.
 """Recheck of the model load/unload rows (E12..E15, E21..E25) that were SLOWER in batch 1: 150 load+unload cycles of each demo model on one engine, per-model medians of load and unload wall."""
 
 import argparse

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Torviello.
 """H4 on a settled asset: reload bench-resnet18 60 times after the asset is older than the 2 s settle rule.
 The E16 row loads a fresh copy inside 2 s, where reuse is excluded by design (proof-log 03:3x).
 Writes reload.json {load_ms, cpu_ms}. Host gate is the harness's own (exit 3 when refused)."""

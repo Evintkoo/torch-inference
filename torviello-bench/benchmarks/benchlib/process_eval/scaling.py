@@ -31,6 +31,7 @@ import psutil
 
 from benchlib.loadgen import OHA, generator_threads_for, parse_oha
 from benchlib.process_eval import inputs
+from benchlib.process_eval.console import emit
 from benchlib.process_eval.run import (
     ALL_MODELS,
     DEMO_AFFINE,
@@ -177,7 +178,7 @@ def concurrency(
             url = f"http://127.0.0.1:{engine.port}{route.path}"
             headers = engine.headers if route.auth else {}
             for clients in levels:
-                print(f"scaling: {route.eval_id} c={clients}", flush=True)
+                emit(f"scaling: {route.eval_id} c={clients}", flush=True)
                 _oha(url, route, clients, warmup_s, headers, body_path)
                 rss0, cpu0 = engine.ps.memory_info().rss, cpu_seconds(engine.ps)
                 system0 = system_busy_seconds()
@@ -258,7 +259,7 @@ def size_steps() -> list[SizeStep]:
 def input_size(engine: Any, n: int, warmup: int) -> list[dict[str, Any]]:
     rows = []
     for index, step in enumerate(size_steps(), start=1):
-        print(f"scaling: input {step.sweep} {step.label}", flush=True)
+        emit(f"scaling: input {step.sweep} {step.label}", flush=True)
         client = Http(engine.port)
         body, ctype = step.body
 
@@ -326,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
         "concurrency": [asdict(row) for row in concurrency_rows],
         "input_size": size_rows,
     }, indent=2))  # fmt: skip
-    print(f"wrote {args.out / 'scaling.json'}", flush=True)
+    emit(f"wrote {args.out / 'scaling.json'}", flush=True)
     return 0
 
 

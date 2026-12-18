@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Torviello.
 """Measurement driver for iteration 2: waits out host-gate refusals (exit 3) and reruns that run. Never raises a limit."""
 
 import datetime
@@ -5,6 +6,15 @@ import os
 import subprocess
 import sys
 import time
+
+
+def emit(*parts: object, flush: bool = False) -> None:
+    """CLI output: one line on stdout (a recorded driver script, not a service)."""
+    sys.stdout.write(" ".join(str(part) for part in parts) + "\n")
+    if flush:
+        sys.stdout.flush()
+
+
 
 C = os.path.expanduser("~/.cache/torviello")
 B = {
@@ -20,7 +30,7 @@ env = dict(os.environ, PYTHONPATH=".:contenders/_shared")
 
 
 def log(m):
-    print(datetime.datetime.now().strftime("%H:%M:%S"), m, flush=True)
+    emit(datetime.datetime.now().strftime("%H:%M:%S"), m, flush=True)
 
 
 def step(mod, name, out, extra=()):

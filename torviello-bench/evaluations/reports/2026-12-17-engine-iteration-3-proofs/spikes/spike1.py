@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Torviello.
 """Spike 1 (iteration 3): are E50 E51 E52 E60 E61 E63 slower at all? The six rows alone, n=3000 without debug logging
 (processes) and n=1000 with debug logging (stages); results.json is readable by `compare interleaved`.
 Usage: spike1.py --binary B --out DIR. The host gate is the harness's own and is never raised."""
@@ -5,10 +6,20 @@ Usage: spike1.py --binary B --out DIR. The host gate is the harness's own and is
 import argparse
 import json
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
 from benchlib.process_eval import run as R
+
+
+def emit(*parts: object, flush: bool = False) -> None:
+    """CLI output: one line on stdout (a recorded driver script, not a service)."""
+    sys.stdout.write(" ".join(str(part) for part in parts) + "\n")
+    if flush:
+        sys.stdout.flush()
+
+
 
 ROWS = {"E50", "E51", "E52", "E60", "E61", "E63"}
 
@@ -44,7 +55,7 @@ def main() -> int:
         json.dumps({"meta": meta, "processes": [r.row() for r in res], "stages": stages}, indent=2)
     )
     shutil.rmtree(root, ignore_errors=True)
-    print("wrote", a.out / "results.json", flush=True)
+    emit("wrote", a.out / "results.json", flush=True)
     return 0
 
 

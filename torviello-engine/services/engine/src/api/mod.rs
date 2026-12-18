@@ -7,15 +7,13 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::{DefaultBodyLimit, MatchedPath, Request, State};
 use axum::handler::Handler;
-use axum::http::header::{
-    ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN,
-    ACCESS_CONTROL_REQUEST_METHOD, CACHE_CONTROL, CONTENT_ENCODING, CONTENT_LENGTH, ORIGIN, VARY,
-};
+use axum::http::header::{ACCESS_CONTROL_REQUEST_METHOD, CONTENT_ENCODING, CONTENT_LENGTH, ORIGIN};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, delete, get, post};
 
+use self::access::{cors_headers, preflight, required_access};
 use crate::acquisition::Acquisition;
 use crate::asset::AssetStore;
 use crate::auth::{LocalKey, OidcSettings, OidcVerifier, Principal, authenticate, authorize};
@@ -26,6 +24,7 @@ use crate::observability::{correlation_id, request_finished, request_started};
 use crate::runtime::ModelManager;
 use crate::security::RateLimiter;
 
+mod access;
 pub mod catalog;
 pub mod classify;
 pub mod detect;
@@ -307,18 +306,6 @@ async fn authorize_request(
     response
 }
 
-fn required_access(method: &Method, path: &str) -> (&'static str, &'static str) {
-    if path.starts_with("/system") {
-        return ("admin", "engine.admin");
-    }
-    if method == Method::POST
-        && (path.ends_with("/download") || path.ends_with("/load") || path.ends_with("/unload"))
-    {
-        return ("operator", "engine.models.write");
-    }
-    ("inference", "engine.inference")
-}
-
 async fn enforce_limits(
     max_body_bytes: usize,
     decompression_max: u64,
@@ -380,47 +367,6 @@ async fn apply_cors(cors_origin: &str, request: Request, next: Next) -> Response
         cors_headers(&mut response, cors_origin);
     }
     response
-}
-
-fn cors_headers(response: &mut Response, cors_origin: &str) {
-    if let Ok(value) = HeaderValue::from_str(cors_origin) {
-        response
-            .headers_mut()
-            .insert(ACCESS_CONTROL_ALLOW_ORIGIN, value);
-    }
-    response.headers_mut().insert(
-        ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("GET, POST, DELETE"),
-    );
-    response.headers_mut().insert(
-        ACCESS_CONTROL_ALLOW_HEADERS,
-        HeaderValue::from_static("authorization, content-type, idempotency-key"),
-    );
-    response
-        .headers_mut()
-        .append(VARY, HeaderValue::from_static("Origin"));
-}
-
-/// The 204 for a CORS preflight (OPTIONS with Access-Control-Request-Method)
-/// from the configured origin; `None` for anything else, which then goes
-/// through auth as usual. An empty configured origin matches nothing.
-fn preflight(cors_origin: &str, request: &Request) -> Option<Response> {
-    let origin = request.headers().get(ORIGIN)?.to_str().ok()?;
-    if cors_origin.is_empty()
-        || origin != cors_origin
-        || request.method() != Method::OPTIONS
-        || !request
-            .headers()
-            .contains_key(ACCESS_CONTROL_REQUEST_METHOD)
-    {
-        return None;
-    }
-    let mut response = StatusCode::NO_CONTENT.into_response();
-    cors_headers(&mut response, cors_origin);
-    response
-        .headers_mut()
-        .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    Some(response)
 }
 
 async fn not_found() -> AppError {
@@ -533,38 +479,5 @@ pub async fn authenticate_request(
         crate::config::AuthMode::Local => {
             authenticate(headers, state.local_key.as_deref()).map(Some)
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn required_access_matches_route_semantics() {
-        assert_eq!(
-            required_access(&Method::GET, "/system/status"),
-            ("admin", "engine.admin")
-        );
-        assert_eq!(
-            required_access(&Method::POST, "/models/demo/load"),
-            ("operator", "engine.models.write")
-        );
-        assert_eq!(
-            required_access(&Method::POST, "/models/demo/download"),
-            ("operator", "engine.models.write")
-        );
-        assert_eq!(
-            required_access(&Method::POST, "/models/demo/unload"),
-            ("operator", "engine.models.write")
-        );
-        assert_eq!(
-            required_access(&Method::POST, "/classify"),
-            ("inference", "engine.inference")
-        );
-        assert_eq!(
-            required_access(&Method::GET, "/models"),
-            ("inference", "engine.inference")
-        );
     }
 }

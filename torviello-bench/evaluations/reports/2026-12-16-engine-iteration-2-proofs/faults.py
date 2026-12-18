@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Torviello.
 """F3/F4 end to end against a real engine at debug log level: after a settled reload, flip one byte in place (length kept)
 and load again (F3); then restore the old mtime and load again (F4). Both must re-hash and answer 409; the log must show
 asset_digest (not asset_digest_reused) for them, and TORCH_DIGEST_CACHE=false must re-hash every load (FR-4)."""
@@ -10,6 +11,15 @@ import time
 from pathlib import Path
 
 from benchlib.process_eval import run as R
+
+
+def emit(*parts: object, flush: bool = False) -> None:
+    """CLI output: one line on stdout (a recorded driver script, not a service)."""
+    sys.stdout.write(" ".join(str(part) for part in parts) + "\n")
+    if flush:
+        sys.stdout.flush()
+
+
 
 lib = str(Path.home() / ".cache/torviello/libtorch/torch/lib")
 
@@ -56,6 +66,6 @@ def session(binary, env, flip):
 
 
 b = sys.argv[1]
-print("flip:", session(b, {}, True))
-print("flag off, 3 reloads:", session(b, {"TORCH_DIGEST_CACHE": "false"}, False))
-print("flag on, 3 reloads:", session(b, {}, False))
+emit("flip:", session(b, {}, True))
+emit("flag off, 3 reloads:", session(b, {"TORCH_DIGEST_CACHE": "false"}, False))
+emit("flag on, 3 reloads:", session(b, {}, False))

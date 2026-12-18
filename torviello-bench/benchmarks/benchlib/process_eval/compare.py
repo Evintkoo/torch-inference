@@ -25,6 +25,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from benchlib.process_eval.console import emit
+
 METRICS = ("wall_ms_p50", "cpu_ms_per_op")
 FLOOR = 0.05
 
@@ -132,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
         Path(args[-1]).write_text(json.dumps(result, indent=2))
         bad = [r for r in result if r["regressed"]]
         for r in bad:
-            print(
+            emit(
                 f"regressed {r['process_id']} {r['metric']}: ratio {r['ratio']} > 1 + {r['band']:.3f}"
             )
         return 1 if bad else 0
@@ -146,14 +148,14 @@ def main(argv: list[str] | None = None) -> int:
             Path(args[1]).write_text(json.dumps(result, indent=2))
             bad = [r for r in result if r["regressed"]]
             for r in bad:
-                print(
+                emit(
                     f"regressed {r['process_id']} {r['metric']}: median ratio {r['ratio']:.3f}, every run slower"
                 )
             return 1 if bad else 0
     if args[:1] == ["typical"] and len(args) >= 2:
-        print(args[1 + typical([rows(Path(p)) for p in args[1:]])])
+        emit(args[1 + typical([rows(Path(p)) for p in args[1:]])])
         return 0
-    print(__doc__)
+    emit(__doc__)
     return 2
 
 

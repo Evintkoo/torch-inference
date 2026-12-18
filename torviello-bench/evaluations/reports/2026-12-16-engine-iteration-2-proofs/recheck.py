@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Torviello.
 """Recheck for SLOWER rows (skill rule): the suspect rows alone, n=3000, 8 runs per binary in rotated order, with a
 byte-identical copy of the old binary as the control. Each run writes results.json readable by compare interleaved.
 Usage: recheck.py <binary-name> <out>; the host gate is the harness's own (never raised)."""
@@ -5,10 +6,20 @@ Usage: recheck.py <binary-name> <out>; the host gate is the harness's own (never
 import argparse
 import json
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
 from benchlib.process_eval import run as R
+
+
+def emit(*parts: object, flush: bool = False) -> None:
+    """CLI output: one line on stdout (a recorded driver script, not a service)."""
+    sys.stdout.write(" ".join(str(part) for part in parts) + "\n")
+    if flush:
+        sys.stdout.flush()
+
+
 
 ROWS = {"E36", "E38", "E46", "E56", "E57", "E60", "E62"}
 
@@ -48,7 +59,7 @@ def main() -> int:
         json.dumps({"meta": meta, "processes": [r.row() for r in res], "stages": []}, indent=2)
     )
     shutil.rmtree(root, ignore_errors=True)
-    print("wrote", a.out / "results.json", flush=True)
+    emit("wrote", a.out / "results.json", flush=True)
     return 0
 
 

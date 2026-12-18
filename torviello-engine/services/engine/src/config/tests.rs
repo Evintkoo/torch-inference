@@ -2,8 +2,8 @@
 //! Unit tests for `config` (moved out of config.rs for the CQ-02 500-line bound; ticket 0048).
 
 use super::{
-    Accelerators, AccessControl, AuthMode, Config, FileConfig, env_allowlist, env_bool, env_parse,
-    is_loopback_host, secure_url,
+    Accelerators, AccessControl, AuthMode, Config, FileConfig, InputLayout, env_allowlist,
+    env_bool, env_parse, is_loopback_host, secure_url,
 };
 
 fn valid_config() -> Config {
@@ -438,7 +438,6 @@ fn environment_value_parsers_accept_and_reject_present_values() {
 #[test]
 fn model_variant_and_input_layout_default_off() {
     use crate::asset::variant::ModelVariant;
-    use crate::runtime::layout::InputLayout;
     let config = Config::assemble(FileConfig::default()).expect("defaults");
     assert_eq!(config.model_variant, ModelVariant::Plain);
     assert_eq!(config.inference_input_layout, InputLayout::Nchw);
@@ -492,7 +491,6 @@ fn model_variant_parses_its_four_names_only() {
 
 #[test]
 fn input_layout_parses_its_two_names_only() {
-    use crate::runtime::layout::InputLayout;
     assert_eq!("nchw".parse(), Ok(InputLayout::Nchw));
     assert_eq!("channels_last".parse(), Ok(InputLayout::ChannelsLast));
     for bad in ["", "nhwc", "NCHW", "channels-last"] {

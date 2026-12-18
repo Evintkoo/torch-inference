@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Torviello.
 """Recheck of E01 (process start: spawn to /health/live 200): `--restarts` fresh processes per run via the harness lifecycle()."""
 
 import argparse

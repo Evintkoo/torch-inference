@@ -18,6 +18,8 @@ from typing import Any
 
 import matplotlib
 
+from benchlib.process_eval.console import emit
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter  # noqa: E402
@@ -436,4 +438,4 @@ def build(out: Path) -> list[str]:
 
 if __name__ == "__main__":
     for name in build(Path(sys.argv[1])):
-        print(name)
+        emit(name)

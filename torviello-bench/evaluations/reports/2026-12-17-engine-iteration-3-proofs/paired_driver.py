@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Torviello.
 """Runs `paired` and waits out gate refusals (exit 3); never raises a limit. Usage: paired_driver.py <name> <a> <b> [--b-env K=V]"""
 
 import datetime
@@ -5,6 +6,15 @@ import os
 import subprocess
 import sys
 import time
+
+
+def emit(*parts: object, flush: bool = False) -> None:
+    """CLI output: one line on stdout (a recorded driver script, not a service)."""
+    sys.stdout.write(" ".join(str(part) for part in parts) + "\n")
+    if flush:
+        sys.stdout.flush()
+
+
 
 C = os.path.expanduser("~/.cache/torviello/candidate")
 BIN = {
@@ -18,7 +28,7 @@ P = "../evaluations/reports/2026-12-17-engine-iteration-3-proofs"
 out = f"{P}/paired/{name}"
 env = dict(os.environ, PYTHONPATH=".:contenders/_shared")
 while True:
-    print(datetime.datetime.now().strftime("%H:%M:%S"), "start", name, flush=True)
+    emit(datetime.datetime.now().strftime("%H:%M:%S"), "start", name, flush=True)
     r = subprocess.run(
         [
             "nice",
@@ -50,8 +60,8 @@ while True:
         break
     subprocess.run(["rm", "-rf", out])
     if r.returncode != 3:
-        print("FAILED", r.returncode, flush=True)
+        emit("FAILED", r.returncode, flush=True)
         sys.exit(r.returncode)
-    print("gate refused, wait 60s", flush=True)
+    emit("gate refused, wait 60s", flush=True)
     time.sleep(60)
-print("DONE", name, flush=True)
+emit("DONE", name, flush=True)

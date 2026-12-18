@@ -2,18 +2,25 @@
 //! Confined, digest-verified model asset store for ENG-005.
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
-use std::io::{Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 use crate::error::{AppError, AppResult};
 use crate::model::validate_model_id;
 
+mod digest;
+mod guard;
 pub mod variant;
+
+pub(crate) use digest::hex_digest;
+pub use digest::{announce_digest, digest_asset, digest_backend, digest_file};
+use guard::{
+    ensure_child, ensure_contained, is_symlink, reject_symlink_components, relative_path,
+    write_bounded,
+};
 pub use variant::VariantAsset;
 
 pub const STAGING_DIR: &str = ".staging";
@@ -417,164 +424,6 @@ impl AssetStore {
     }
 }
 
-fn relative_path(relative: &str) -> AppResult<&Path> {
-    let path = Path::new(relative);
-    if path.is_absolute()
-        || path.as_os_str().is_empty()
-        || path
-            .components()
-            .any(|part| !matches!(part, Component::Normal(_)))
-    {
-        return Err(AppError::PathOutsideRoot);
-    }
-    Ok(path)
-}
-
-/// Defence in depth for [`AssetStore::model_dir`]: `directory` must be a
-/// direct, non-symlink child of `root`. A validated model id always passes;
-/// this still refuses if that validation is ever weakened.
-fn ensure_child(root: &Path, directory: &Path) -> AppResult<()> {
-    if directory.parent() != Some(root) || is_symlink(directory)? {
-        return Err(AppError::PathOutsideRoot);
-    }
-    Ok(())
-}
-
-/// Defence in depth for [`AssetStore::ready_asset`]: the resolved asset must
-/// lie under `root` and the asset path itself must not be a symlink (one can
-/// appear between the manifest check and this one).
-fn ensure_contained(root: &Path, canonical: &Path, asset: &Path) -> AppResult<()> {
-    if !canonical.starts_with(root) || is_symlink(asset)? {
-        return Err(AppError::PathOutsideRoot);
-    }
-    Ok(())
-}
-
-fn is_symlink(path: &Path) -> AppResult<bool> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) => Ok(metadata.file_type().is_symlink()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-        Err(_) => Err(AppError::PathOutsideRoot),
-    }
-}
-
-fn reject_symlink_components(root: &Path, relative: &Path) -> AppResult<()> {
-    let mut current = root.to_path_buf();
-    for part in relative.components() {
-        let Component::Normal(segment) = part else {
-            return Err(AppError::PathOutsideRoot);
-        };
-        current.push(segment);
-        if is_symlink(&current)? {
-            return Err(AppError::PathOutsideRoot);
-        }
-    }
-    Ok(())
-}
-
-fn write_bounded(reader: &mut File, destination: &Path, max_bytes: u64) -> AppResult<()> {
-    let mut writer = File::create(destination).map_err(|_| AppError::Internal)?;
-    let mut buffer = vec![0_u8; COPY_BUFFER_BYTES];
-    let mut written: u64 = 0;
-    loop {
-        let read = reader
-            .read(&mut buffer)
-            .map_err(|_| AppError::InvalidSource)?;
-        if read == 0 {
-            break;
-        }
-        written = written.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
-        if written > max_bytes {
-            let _ = fs::remove_file(destination);
-            return Err(AppError::ModelTooLarge);
-        }
-        writer
-            .write_all(&buffer[..read])
-            .map_err(|_| AppError::Internal)?;
-    }
-    writer.flush().map_err(|_| AppError::Internal)?;
-    Ok(())
-}
-
-/// [`digest_file`] plus one `asset_digest` debug event: the model, the bytes
-/// hashed, how long it took and in which phase (`load` or `commit`). No path.
-pub fn digest_asset(path: &Path, model_id: &str, phase: &'static str) -> AppResult<(String, u64)> {
-    let started = std::time::Instant::now();
-    let result = digest_file(path);
-    if let Ok((_, bytes)) = &result {
-        tracing::debug!(
-            event = "asset_digest",
-            model_id,
-            bytes,
-            micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX),
-            phase
-        );
-    }
-    result
-}
-
-/// `sha256:` plus lowercase hex. sha2 0.11 returns a `hybrid_array::Array`,
-/// which has no `LowerHex`; the string is the same as 0.10 produced (T-HASH-02).
-pub(crate) fn hex_digest(digest: &[u8]) -> String {
-    use std::fmt::Write as _;
-    let mut hex = String::with_capacity(7 + 2 * digest.len());
-    hex.push_str("sha256:");
-    for byte in digest {
-        let _ = write!(hex, "{byte:02x}");
-    }
-    hex
-}
-
-/// The SHA-256 backend sha2 picks on this CPU: `hardware` when the SHA
-/// instructions are present (aarch64 `sha2`, x86 SHA-NI with SSE4.1),
-/// otherwise `software`. It mirrors sha2's private `cpufeatures` check and
-/// would misreport only under `--cfg sha2_backend="soft"`, which this build
-/// never sets.
-#[must_use]
-pub fn digest_backend() -> &'static str {
-    #[cfg(target_arch = "aarch64")]
-    {
-        if std::arch::is_aarch64_feature_detected!("sha2") {
-            return "hardware";
-        }
-    }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-    {
-        if is_x86_feature_detected!("sha") && is_x86_feature_detected!("sse4.1") {
-            return "hardware";
-        }
-    }
-    "software"
-}
-
-/// T-LOG-01: one info event at startup naming the asset hash backend, so a
-/// slow model load on a host without SHA instructions is explained by the log.
-pub fn announce_digest() {
-    tracing::info!(
-        event = "digest_impl",
-        algorithm = "sha256",
-        backend = digest_backend()
-    );
-}
-
-pub fn digest_file(path: &Path) -> AppResult<(String, u64)> {
-    let mut file = File::open(path).map_err(|_| AppError::InvalidSource)?;
-    let mut hasher = Sha256::new();
-    let mut buffer = vec![0_u8; COPY_BUFFER_BYTES];
-    let mut size: u64 = 0;
-    loop {
-        let read = file
-            .read(&mut buffer)
-            .map_err(|_| AppError::InvalidSource)?;
-        if read == 0 {
-            break;
-        }
-        size = size.saturating_add(u64::try_from(read).unwrap_or(u64::MAX));
-        hasher.update(&buffer[..read]);
-    }
-    Ok((hex_digest(&hasher.finalize()), size))
-}
-
 fn replace_file(from: &Path, to: &Path) -> AppResult<()> {
     #[cfg(windows)]
     {
@@ -595,6 +444,9 @@ fn unix_seconds() -> u64 {
         .map_or(0, |duration| duration.as_secs())
 }
 
+#[cfg(test)]
+#[path = "asset/unit_cache.rs"]
+mod cache_tests;
 #[cfg(test)]
 #[path = "asset/unit.rs"]
 mod tests;

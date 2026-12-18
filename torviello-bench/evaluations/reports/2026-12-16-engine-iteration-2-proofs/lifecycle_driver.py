@@ -1,8 +1,18 @@
+# Copyright (c) 2026 Torviello.
 import datetime
 import os
 import subprocess
 import sys
 import time
+
+
+def emit(*parts: object, flush: bool = False) -> None:
+    """CLI output: one line on stdout (a recorded driver script, not a service)."""
+    sys.stdout.write(" ".join(str(part) for part in parts) + "\n")
+    if flush:
+        sys.stdout.flush()
+
+
 
 C = os.path.expanduser("~/.cache/torviello/candidate")
 B = {
@@ -20,7 +30,7 @@ for rnd in range(1, 9):
         if os.path.exists(f"{out}/lifecycle.json"):
             continue
         while True:
-            print(datetime.datetime.now().strftime("%H:%M:%S"), "start", out, flush=True)
+            emit(datetime.datetime.now().strftime("%H:%M:%S"), "start", out, flush=True)
             r = subprocess.run(
                 [
                     "uv",
@@ -44,8 +54,8 @@ for rnd in range(1, 9):
             if r.returncode == 0:
                 break
             if r.returncode != 3:
-                print("FAILED", r.returncode, flush=True)
+                emit("FAILED", r.returncode, flush=True)
                 sys.exit(r.returncode)
-            print("gate refused, wait 60s", flush=True)
+            emit("gate refused, wait 60s", flush=True)
             time.sleep(60)
-print("ALL DONE", flush=True)
+emit("ALL DONE", flush=True)

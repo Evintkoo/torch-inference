@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Torviello.
 """Competitive CPU benchmark driver (Task 5): runs the `just bench-compete` steps for the iteration 3 binary into
 reports/2026-12-17-competitive-cpu; waits out the harness's own host gate (exit 3 or 4: rerun, every step resumes);
 never raises a limit. Run from the repository root."""
@@ -7,6 +8,15 @@ import os
 import subprocess
 import sys
 import time
+
+
+def emit(*parts: object, flush: bool = False) -> None:
+    """CLI output: one line on stdout (a recorded driver script, not a service)."""
+    sys.stdout.write(" ".join(str(part) for part in parts) + "\n")
+    if flush:
+        sys.stdout.flush()
+
+
 
 REPORT = "2026-12-17-competitive-cpu"
 LIB = os.path.expanduser("~/.cache/torviello/libtorch/torch")
@@ -19,7 +29,7 @@ env = dict(
 
 
 def log(m):
-    print(datetime.datetime.now().strftime("%H:%M:%S"), m, flush=True)
+    emit(datetime.datetime.now().strftime("%H:%M:%S"), m, flush=True)
 
 
 for step in ("manifest", "tune", "campaign", "runtimes", "soak", "faults", "report"):
@@ -48,7 +58,7 @@ for step in ("manifest", "tune", "campaign", "runtimes", "soak", "faults", "repo
             text=True,
         )
         tail = (r.stderr or "")[-3000:]
-        print(tail[-600:], file=sys.stderr, flush=True)
+        sys.stderr.write(tail[-600:] + "\n")
         if r.returncode == 0:
             log(f"done {step}")
             break
