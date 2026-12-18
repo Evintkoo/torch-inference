@@ -34,7 +34,7 @@ test("the columns link install, docs, reference, github, issues, contributing", 
   const links = html.match(/<a class="tv-footer__link"[^>]*>[\s\S]*?<\/a>/g) ?? [];
   expect(links.length).toBe(7);
   for (const link of links) {
-    if (link.includes('href="./docs/"')) {
+    if (/href="\.\/docs\//.test(link)) {
       // The rendered docs live on this site: same tab, no external attributes.
       expect(link).not.toContain("target=");
       continue;

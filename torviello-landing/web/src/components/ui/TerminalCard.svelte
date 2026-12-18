@@ -17,14 +17,14 @@
     bare?: boolean;
   }
 
-  let { commands, steps, bare = false }: Props = $props();
+  let { commands, steps, note = "Illustrative example", bare = false }: Props = $props();
 
   let copied = $state(false);
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
 
   async function copyInstall() {
     // Unavailable or denied clipboard: the chip stays "Copy" (no fake success).
-    if (!(await copyText(commands[0] ?? "", navigator.clipboard))) return;
+    if (!(await copyText(commands.join("\n"), navigator.clipboard))) return;
     copied = true;
     clearTimeout(resetTimer);
     resetTimer = setTimeout(() => (copied = false), 2000);
@@ -35,7 +35,7 @@
 
 <article class="tv-showcase-card tv-showcase-card--terminal" class:tv-showcase-card--bare={bare}>
   <div class="tv-terminal-card" class:tv-terminal-card--bare={bare}>
-    <TerminalWindow note="Illustrative example" tone={bare ? "orange" : "plain"}>
+    <TerminalWindow {note} tone={bare ? "orange" : "plain"}>
       {#snippet actions()}
         <button
           type="button"

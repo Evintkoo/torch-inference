@@ -4,34 +4,73 @@ Copyright (c) 2026 Torviello.
 
 ## Install
 
+Every release carries one bundle per platform, built and signed by the
+`Release` workflow, plus `checksums.txt` and its cosign signature. The links
+below always point at the newest release; the files are on the
+[releases page](https://github.com/Evintkoo/torch-inference/releases/latest).
+The bundle is the `engine` profile: one self-contained CPU binary, no libtorch.
+
+| Platform | Download |
+| --- | --- |
+| macOS, Apple silicon | `torviello-engine-macos-arm64.tar.gz` |
+| Linux, x86_64 | `torviello-engine-linux-x86_64.tar.gz` |
+| Windows, x86_64 | `torviello-engine-windows-x86_64.msi` (or `.zip`) |
+
+Prefix each name with
+`https://github.com/Evintkoo/torch-inference/releases/latest/download/`.
+
+### macOS and Linux
+
+```sh
+curl -LO https://github.com/Evintkoo/torch-inference/releases/latest/download/torviello-engine-macos-arm64.tar.gz
+curl -LO https://github.com/Evintkoo/torch-inference/releases/latest/download/checksums.txt
+shasum -a 256 -c --ignore-missing checksums.txt   # sha256sum on Linux
+tar -xzf torviello-engine-macos-arm64.tar.gz
+cd share/torviello
+../../bin/torviello-engine
+```
+
+The engine listens on `127.0.0.1:8000` and reads the packaged
+`config/default.toml` from the directory it starts in, so start it from
+`share/torviello`. In a second terminal, check it:
+
+```sh
+curl http://127.0.0.1:8000/health/live    # 200
+curl http://127.0.0.1:8000/health         # "degraded" until a model is loaded
+```
+
+`/health/ready` stays 503 until a model is loaded; that is expected on a fresh
+install. The binary takes no command-line flags: `--help` starts the server.
+
+macOS: a bundle downloaded in a browser is quarantined and Gatekeeper will
+refuse the unsigned binary. Clear it once with
+`xattr -dr com.apple.quarantine torviello-engine-macos-arm64.tar.gz` before
+extracting (`curl` downloads are not quarantined). Platform signing and
+notarization are not done yet (REL-01.05).
+
+For a service install, copy the bundle to `/opt/torviello`, keeping the `bin/`
+and `share/torviello/` layout, install the systemd unit from
+`packaging/systemd/` (Linux), and inject secrets through
+`/etc/torviello/engine.env`. The unit runs from `/opt/torviello/share/torviello`
+and writes models under `/var/lib/torviello/models`.
+
 ### Windows
 
-1. Download the MSI from the release artifacts
-   (`torviello-engine-<version>-engine-x86_64-pc-windows-msvc.msi`), produced by
-   the `windows-installer` CI job.
-2. Verify the SHA-256 checksum published next to the artifact.
-3. Run the MSI (double-click, or `msiexec /i <file> /qn` for silent install).
-   The installer copies the engine to `Program Files\Torviello Engine` and adds
-   its `bin\` directory to the system `PATH`.
-4. Verify: open a new terminal and run `torviello-engine --help`.
-5. Configure via environment variables (`TORCH_CONFIG`, `TORCH_AUTH_JWT_SECRET`,
-   `TORCH_PORT`, …) exactly as documented for the compose deployment.
+1. Download `torviello-engine-windows-x86_64.msi` and check its SHA-256 against
+   `checksums.txt`.
+2. Run the MSI (double-click, or `msiexec /i <file> /qn` for a silent install).
+   It copies the engine to `Program Files\Torviello Engine` and adds its `bin\`
+   directory to the system `PATH`.
+3. Open a new terminal and run `torviello-engine`, then check
+   `http://127.0.0.1:8000/health/live` from a second terminal.
+4. Configure with environment variables (`TORCH_CONFIG`, `TORCH_AUTH_JWT_SECRET`,
+   `TORCH_PORT`, ...) exactly as documented for the compose deployment.
 
-### Linux and macOS
-
-1. Download the signed release artifact for your platform.
-2. Verify the SHA-256 checksum and signature.
-3. Extract the bundle to `/opt/torviello`, preserving the `bin/` and
-   `share/torviello/` layout.
-4. Install the systemd unit from `packaging/systemd/`. The unit runs from
-   `/opt/torviello/share/torviello` so the packaged config, registry, and API
-   schema resolve without extra flags, and writes models under
-   `/var/lib/torviello/models`.
-5. Inject secrets through `/etc/torviello/engine.env` and start the service.
-
-The bundle contains `bin/torviello-engine`, `share/torviello/MANIFEST.json`,
-and the configuration, systemd, container, and operator documents listed in
-`packaging/packaging.toml`.
+Verified so far: the macOS bundle built by the release workflow was extracted
+and started on a clean directory, answered `/health/live` with 200 and stopped
+cleanly on `SIGTERM`. The Linux and Windows bundles are built and
+manifest-verified by the same workflow; clean-host start checks for them are
+still open (tickets 0002 and 0018).
 
 ## Build from source
 

@@ -45,7 +45,7 @@
 
 <LandingTemplate>
   {#snippet nav()}
-    <NavBar links={navItems} getStartedHref={links.install} githubHref={links.repo} />
+    <NavBar links={navItems} getStartedHref="#download" githubHref={links.repo} />
   {/snippet}
 
   {#snippet children()}

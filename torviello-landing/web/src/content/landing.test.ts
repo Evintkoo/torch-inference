@@ -26,7 +26,8 @@ test("external destinations are flagged external, in-page and install links are 
   for (const item of navItems as readonly NavItem[]) {
     expect(item.external ?? false).toBe(item.href.startsWith("https://"));
   }
-  expect(hero.primary.href).toBe(links.install);
+  // Get Started scrolls to the download band; the install page is a docs link.
+  expect(hero.primary.href).toBe("#download");
   expect("external" in hero.primary).toBe(false);
 });
 
@@ -41,7 +42,22 @@ test("the proof metrics are labels only, with no figures (LP-04)", () => {
   for (const metric of proofMetrics) expect(Object.keys(metric)).toEqual(["label"]);
 });
 
-test("the install example keeps four steps ending in Ready.", () => {
+test("the install example keeps four log steps ending when the engine has started", () => {
   expect(installBand.example.steps).toHaveLength(4);
-  expect(installBand.example.steps.at(-1)).toBe("Ready.");
+  expect(installBand.example.steps.at(-1)).toBe("Engine started");
+});
+
+test("every download is the version-free asset of the latest release, one per platform", () => {
+  const prefix = "https://github.com/Evintkoo/torch-inference/releases/latest/download/";
+  expect(installBand.downloads.map((d) => d.href)).toEqual([
+    `${prefix}torviello-engine-macos-arm64.tar.gz`,
+    `${prefix}torviello-engine-linux-x86_64.tar.gz`,
+    `${prefix}torviello-engine-windows-x86_64.msi`,
+  ]);
+  expect(links.checksums).toBe(`${prefix}checksums.txt`);
+  expect(installBand.example.commands[0]).toBe(`curl -LO ${links.downloadMacos}`);
+});
+
+test("the install band no longer shows the invented pip example", () => {
+  expect(JSON.stringify(installBand)).not.toContain("pip install");
 });
