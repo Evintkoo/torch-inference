@@ -14,6 +14,10 @@ COPY torviello-engine/Cargo.toml torviello-engine/Cargo.lock ./torviello-engine/
 COPY torviello-engine/.cargo ./torviello-engine/.cargo
 COPY torviello-engine/services/engine ./torviello-engine/services/engine
 COPY torviello-engine/crates ./torviello-engine/crates
+# build.rs compiles contracts/proto, the docs embed contracts/openapi.yaml, and the
+# server reads config/model-registry.toml relative to the crate.
+COPY torviello-engine/contracts ./torviello-engine/contracts
+COPY torviello-engine/config ./torviello-engine/config
 WORKDIR /src/torviello-engine
 RUN cargo build --release --locked --no-default-features --features "${CARGO_FEATURES}"
 
