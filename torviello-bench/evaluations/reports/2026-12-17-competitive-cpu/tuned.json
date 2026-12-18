@@ -1,0 +1,574 @@
+{
+  "bentoml": {
+    "w1-classify-demo": {
+      "adaptive": false,
+      "default_rps": 1734.9,
+      "rps": 2479.4,
+      "spread": 0.007,
+      "threads": 1,
+      "tried": {
+        "1x1": 1734.9,
+        "1x2": 1739.4,
+        "2x1": 2479.4
+      },
+      "workers": 2
+    },
+    "w2-classify-resnet18": {
+      "adaptive": false,
+      "default_rps": 223.0,
+      "rps": 265.7,
+      "spread": 0.001,
+      "threads": 1,
+      "tried": {
+        "1x1": 223.0,
+        "1x2": 256.6,
+        "2x1": 265.7
+      },
+      "workers": 2
+    },
+    "w3-infer-affine": {
+      "adaptive": false,
+      "default_rps": 2634.5,
+      "rps": 3692.2,
+      "spread": 0.004,
+      "threads": 1,
+      "tried": {
+        "1x1": 2634.5,
+        "1x2": 2621.6,
+        "2x1": 3692.2
+      },
+      "workers": 2
+    },
+    "w4-detect": {
+      "adaptive": false,
+      "default_rps": 1698.9,
+      "rps": 2395.9,
+      "spread": 0.018,
+      "threads": 1,
+      "tried": {
+        "1x1": 1698.9,
+        "1x2": 1697.4,
+        "2x1": 2395.9
+      },
+      "workers": 2
+    },
+    "w5-stt": {
+      "adaptive": false,
+      "default_rps": 1802.2,
+      "rps": 2613.6,
+      "spread": 0.035,
+      "threads": 1,
+      "tried": {
+        "1x1": 1802.2,
+        "1x2": 1819.8,
+        "2x1": 2613.6
+      },
+      "workers": 2
+    },
+    "w6-tts": {
+      "adaptive": false,
+      "default_rps": 1694.7,
+      "rps": 2444.4,
+      "spread": 0.024,
+      "threads": 1,
+      "tried": {
+        "1x1": 1694.7,
+        "1x2": 1683.5,
+        "2x1": 2444.4
+      },
+      "workers": 2
+    }
+  },
+  "engine": {
+    "w1-classify-demo": {
+      "adaptive": true,
+      "default_rps": 30191.5,
+      "rps": 32193.9,
+      "spread": 0.026,
+      "threads": 2,
+      "tried": {
+        "1x1": 30191.5,
+        "1x2": 29421.2,
+        "2x1": 31475.4,
+        "2x2a": 32193.9
+      },
+      "workers": 2
+    },
+    "w2-classify-resnet18": {
+      "adaptive": true,
+      "default_rps": 169.1,
+      "rps": 216.2,
+      "spread": 0.039,
+      "threads": 2,
+      "tried": {
+        "1x1": 169.1,
+        "1x2": 188.7,
+        "2x1": 202.7,
+        "2x2a": 216.2
+      },
+      "workers": 2
+    },
+    "w3-infer-affine": {
+      "adaptive": true,
+      "default_rps": 38773.0,
+      "rps": 39755.3,
+      "spread": 0.026,
+      "threads": 2,
+      "tried": {
+        "1x1": 38773.0,
+        "1x2": 38560.7,
+        "2x1": 39639.0,
+        "2x2a": 39755.3
+      },
+      "workers": 2
+    },
+    "w4-detect": {
+      "adaptive": true,
+      "default_rps": 23808.0,
+      "rps": 28358.4,
+      "spread": 0.089,
+      "threads": 2,
+      "tried": {
+        "1x1": 23808.0,
+        "1x2": 28226.1,
+        "2x1": 27492.8,
+        "2x2a": 28358.4
+      },
+      "workers": 2
+    },
+    "w5-stt": {
+      "adaptive": false,
+      "default_rps": 38462.6,
+      "rps": 39296.5,
+      "spread": 0.022,
+      "threads": 1,
+      "tried": {
+        "1x1": 38462.6,
+        "1x2": 37770.4,
+        "2x1": 39296.5,
+        "2x2a": 37979.3
+      },
+      "workers": 2
+    },
+    "w6-tts": {
+      "adaptive": false,
+      "default_rps": 25652.5,
+      "rps": 26872.8,
+      "spread": 0.039,
+      "threads": 1,
+      "tried": {
+        "1x1": 25652.5,
+        "1x2": 23360.9,
+        "2x1": 26872.8,
+        "2x2a": 24995.2
+      },
+      "workers": 2
+    }
+  },
+  "engine-auth": {
+    "w1-classify-demo": {
+      "adaptive": true,
+      "default_rps": 30191.5,
+      "rps": 32193.9,
+      "spread": 0.026,
+      "threads": 2,
+      "tried": {
+        "1x1": 30191.5,
+        "1x2": 29421.2,
+        "2x1": 31475.4,
+        "2x2a": 32193.9
+      },
+      "workers": 2
+    },
+    "w2-classify-resnet18": {
+      "adaptive": true,
+      "default_rps": 169.1,
+      "rps": 216.2,
+      "spread": 0.039,
+      "threads": 2,
+      "tried": {
+        "1x1": 169.1,
+        "1x2": 188.7,
+        "2x1": 202.7,
+        "2x2a": 216.2
+      },
+      "workers": 2
+    },
+    "w3-infer-affine": {
+      "adaptive": true,
+      "default_rps": 38773.0,
+      "rps": 39755.3,
+      "spread": 0.026,
+      "threads": 2,
+      "tried": {
+        "1x1": 38773.0,
+        "1x2": 38560.7,
+        "2x1": 39639.0,
+        "2x2a": 39755.3
+      },
+      "workers": 2
+    },
+    "w4-detect": {
+      "adaptive": true,
+      "default_rps": 23808.0,
+      "rps": 28358.4,
+      "spread": 0.089,
+      "threads": 2,
+      "tried": {
+        "1x1": 23808.0,
+        "1x2": 28226.1,
+        "2x1": 27492.8,
+        "2x2a": 28358.4
+      },
+      "workers": 2
+    },
+    "w5-stt": {
+      "adaptive": false,
+      "default_rps": 38462.6,
+      "rps": 39296.5,
+      "spread": 0.022,
+      "threads": 1,
+      "tried": {
+        "1x1": 38462.6,
+        "1x2": 37770.4,
+        "2x1": 39296.5,
+        "2x2a": 37979.3
+      },
+      "workers": 2
+    },
+    "w6-tts": {
+      "adaptive": false,
+      "default_rps": 25652.5,
+      "rps": 26872.8,
+      "spread": 0.039,
+      "threads": 1,
+      "tried": {
+        "1x1": 25652.5,
+        "1x2": 23360.9,
+        "2x1": 26872.8,
+        "2x2a": 24995.2
+      },
+      "workers": 2
+    }
+  },
+  "fastapi-ort": {
+    "w1-classify-demo": {
+      "adaptive": false,
+      "default_rps": 2252.1,
+      "rps": 3206.1,
+      "spread": 0.007,
+      "threads": 1,
+      "tried": {
+        "1x1": 2252.1,
+        "1x2": 2249.8,
+        "2x1": 3206.1
+      },
+      "workers": 2
+    },
+    "w2-classify-resnet18": {
+      "adaptive": false,
+      "default_rps": 117.8,
+      "rps": 171.6,
+      "spread": 0.005,
+      "threads": 2,
+      "tried": {
+        "1x1": 117.8,
+        "1x2": 171.6,
+        "2x1": 157.1
+      },
+      "workers": 1
+    },
+    "w3-infer-affine": {
+      "adaptive": false,
+      "default_rps": 3999.6,
+      "rps": 5410.5,
+      "spread": 0.02,
+      "threads": 1,
+      "tried": {
+        "1x1": 3999.6,
+        "1x2": 3992.2,
+        "2x1": 5410.5
+      },
+      "workers": 2
+    },
+    "w4-detect": {
+      "adaptive": false,
+      "default_rps": 2180.6,
+      "rps": 3010.1,
+      "spread": 0.007,
+      "threads": 1,
+      "tried": {
+        "1x1": 2180.6,
+        "1x2": 2145.7,
+        "2x1": 3010.1
+      },
+      "workers": 2
+    },
+    "w5-stt": {
+      "adaptive": false,
+      "default_rps": 2424.6,
+      "rps": 3344.8,
+      "spread": 0.022,
+      "threads": 1,
+      "tried": {
+        "1x1": 2424.6,
+        "1x2": 2383.3,
+        "2x1": 3344.8
+      },
+      "workers": 2
+    },
+    "w6-tts": {
+      "adaptive": false,
+      "default_rps": 2150.8,
+      "rps": 2981.2,
+      "spread": 0.013,
+      "threads": 1,
+      "tried": {
+        "1x1": 2150.8,
+        "1x2": 2138.7,
+        "2x1": 2981.2
+      },
+      "workers": 2
+    }
+  },
+  "fastapi-torch": {
+    "w1-classify-demo": {
+      "adaptive": false,
+      "default_rps": 1771.9,
+      "rps": 1907.8,
+      "spread": 0.127,
+      "threads": 1,
+      "tried": {
+        "1x1": 1771.9,
+        "1x2": 1682.0,
+        "2x1": 1907.8
+      },
+      "workers": 2
+    },
+    "w2-classify-resnet18": {
+      "adaptive": false,
+      "default_rps": 219.2,
+      "rps": 258.7,
+      "spread": 0.126,
+      "threads": 1,
+      "tried": {
+        "1x1": 219.2,
+        "1x2": 253.3,
+        "2x1": 258.7
+      },
+      "workers": 2
+    },
+    "w3-infer-affine": {
+      "adaptive": false,
+      "default_rps": 3950.4,
+      "rps": 5272.1,
+      "spread": 0.055,
+      "threads": 1,
+      "tried": {
+        "1x1": 3950.4,
+        "1x2": 3920.4,
+        "2x1": 5272.1
+      },
+      "workers": 2
+    },
+    "w4-detect": {
+      "adaptive": false,
+      "default_rps": 2128.9,
+      "rps": 2965.2,
+      "spread": 0.01,
+      "threads": 1,
+      "tried": {
+        "1x1": 2128.9,
+        "1x2": 2129.0,
+        "2x1": 2965.2
+      },
+      "workers": 2
+    },
+    "w5-stt": {
+      "adaptive": false,
+      "default_rps": 2340.3,
+      "rps": 3305.8,
+      "spread": 0.008,
+      "threads": 1,
+      "tried": {
+        "1x1": 2340.3,
+        "1x2": 2354.0,
+        "2x1": 3305.8
+      },
+      "workers": 2
+    },
+    "w6-tts": {
+      "adaptive": false,
+      "default_rps": 2150.0,
+      "rps": 3045.9,
+      "spread": 0.021,
+      "threads": 1,
+      "tried": {
+        "1x1": 2150.0,
+        "1x2": 2161.2,
+        "2x1": 3045.9
+      },
+      "workers": 2
+    }
+  },
+  "litserve": {
+    "w1-classify-demo": {
+      "adaptive": false,
+      "default_rps": 2067.0,
+      "rps": 2561.3,
+      "spread": 0.002,
+      "threads": 1,
+      "tried": {
+        "1x1": 2067.0,
+        "1x2": 2094.3,
+        "2x1": 2561.3
+      },
+      "workers": 2
+    },
+    "w2-classify-resnet18": {
+      "adaptive": false,
+      "default_rps": 219.3,
+      "rps": 257.0,
+      "spread": 0.002,
+      "threads": 1,
+      "tried": {
+        "1x1": 219.3,
+        "1x2": 251.5,
+        "2x1": 257.0
+      },
+      "workers": 2
+    },
+    "w3-infer-affine": {
+      "adaptive": false,
+      "default_rps": 3582.8,
+      "rps": 3909.2,
+      "spread": 0.029,
+      "threads": 1,
+      "tried": {
+        "1x1": 3582.8,
+        "1x2": 3559.4,
+        "2x1": 3909.2
+      },
+      "workers": 2
+    },
+    "w4-detect": {
+      "adaptive": false,
+      "default_rps": 1941.2,
+      "rps": 2415.3,
+      "spread": 0.019,
+      "threads": 1,
+      "tried": {
+        "1x1": 1941.2,
+        "1x2": 1962.0,
+        "2x1": 2415.3
+      },
+      "workers": 2
+    },
+    "w5-stt": {
+      "adaptive": false,
+      "default_rps": 2150.5,
+      "rps": 2609.3,
+      "spread": 0.001,
+      "threads": 1,
+      "tried": {
+        "1x1": 2150.5,
+        "1x2": 2150.3,
+        "2x1": 2609.3
+      },
+      "workers": 2
+    },
+    "w6-tts": {
+      "adaptive": false,
+      "default_rps": 1950.5,
+      "rps": 2421.6,
+      "spread": 0.005,
+      "threads": 1,
+      "tried": {
+        "1x1": 1950.5,
+        "1x2": 1947.2,
+        "2x1": 2421.6
+      },
+      "workers": 2
+    }
+  },
+  "torchserve": {
+    "w1-classify-demo": {
+      "adaptive": false,
+      "default_rps": 1873.2,
+      "rps": 2634.0,
+      "spread": 0.003,
+      "threads": 1,
+      "tried": {
+        "1x1": 1873.2,
+        "1x2": 1889.7,
+        "2x1": 2634.0
+      },
+      "workers": 2
+    },
+    "w2-classify-resnet18": {
+      "adaptive": false,
+      "default_rps": 208.6,
+      "rps": 246.0,
+      "spread": 0.011,
+      "threads": 1,
+      "tried": {
+        "1x1": 208.6,
+        "1x2": 237.1,
+        "2x1": 246.0
+      },
+      "workers": 2
+    },
+    "w3-infer-affine": {
+      "adaptive": false,
+      "default_rps": 3194.8,
+      "rps": 4576.5,
+      "spread": 0.01,
+      "threads": 1,
+      "tried": {
+        "1x1": 3194.8,
+        "1x2": 3191.5,
+        "2x1": 4576.5
+      },
+      "workers": 2
+    },
+    "w4-detect": {
+      "adaptive": false,
+      "default_rps": 1781.0,
+      "rps": 2459.0,
+      "spread": 0.012,
+      "threads": 1,
+      "tried": {
+        "1x1": 1781.0,
+        "1x2": 1767.2,
+        "2x1": 2459.0
+      },
+      "workers": 2
+    },
+    "w5-stt": {
+      "adaptive": false,
+      "default_rps": 1914.4,
+      "rps": 2529.7,
+      "spread": 0.014,
+      "threads": 1,
+      "tried": {
+        "1x1": 1914.4,
+        "1x2": 1915.3,
+        "2x1": 2529.7
+      },
+      "workers": 2
+    },
+    "w6-tts": {
+      "adaptive": false,
+      "default_rps": 1853.2,
+      "rps": 2590.6,
+      "spread": 0.022,
+      "threads": 1,
+      "tried": {
+        "1x1": 1853.2,
+        "1x2": 1802.4,
+        "2x1": 2590.6
+      },
+      "workers": 2
+    }
+  }
+}

@@ -1,0 +1,27 @@
+11:38:02 start pos-threads
+E52 block 0 pairs 500 ratio 1.083 [1.070, 1.097]
+E52 block 1 pairs 500 ratio 1.130 [1.117, 1.146]
+host_gate refused: cpu_busy 93.9% > 60.0%
+{"E52": "SLOWER"}
+DONE pos-threads
+11:39:05 start pos-slots
+host_gate refused: cpu_busy 60.16% > 60.0%
+gate refused, wait 60s
+11:40:10 start pos-slots
+host_gate refused: cpu_busy 68.31% > 60.0%
+gate refused, wait 60s
+11:41:14 start pos-slots
+E50 block 0 pairs 2000 ratio 1.083 [1.075, 1.089]
+E51 block 0 pairs 2000 ratio 1.059 [1.053, 1.065]
+E52 block 0 pairs 2000 ratio 1.001 [0.999, 1.003]
+E60 block 0 pairs 2000 ratio 0.999 [0.997, 1.002]
+E61 block 0 pairs 2000 ratio 0.997 [0.994, 0.999]
+E63 block 0 pairs 2000 ratio 1.005 [1.002, 1.008]
+E50 block 1 pairs 2000 ratio 1.069 [1.065, 1.072]
+E51 block 1 pairs 2000 ratio 1.069 [1.066, 1.071]
+E52 block 1 pairs 2000 ratio 1.001 [0.999, 1.003]
+E60 block 1 pairs 2000 ratio 1.001 [0.998, 1.003]
+E61 block 1 pairs 2000 ratio 1.005 [1.000, 1.009]
+E63 block 1 pairs 2000 ratio 1.002 [0.998, 1.006]
+{"E50": "SLOWER", "E51": "SLOWER", "E52": "overlap", "E60": "overlap", "E61": "overlap", "E63": "overlap"}
+DONE pos-slots

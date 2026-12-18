@@ -1,0 +1,132 @@
+// Copyright (c) 2026 Torviello.
+//! Model slot lifecycle and trait defaults, against real files and the real
+//! reference adapter (no stand-ins for the manager or the store).
+use std::time::Duration;
+
+use super::test_support::{LINEAR_BODY, capture, config, manager, record};
+use super::{AppError, LoadState, ModelManager, REFERENCE_FORMAT};
+use crate::runtime::layout::InputLayout;
+
+const ID: &str = "linear";
+
+fn linear() -> (ModelManager, std::sync::Arc<crate::asset::AssetStore>) {
+    manager(
+        vec![(
+            record(ID, REFERENCE_FORMAT, "classification", &["a", "b"]),
+            LINEAR_BODY.as_bytes().to_vec(),
+        )],
+        |_| {},
+    )
+}
+
+#[tokio::test]
+async fn a_loaded_runtime_answers_with_the_trait_defaults() {
+    let (manager, _store) = linear();
+    manager.load(ID).await.expect("load");
+    let guard = manager.acquire(ID).expect("acquire");
+    assert_eq!(guard.task(), "classification");
+    assert!(guard.require_task("classification").is_ok());
+    assert!(matches!(
+        guard.require_task("tensor"),
+        Err(AppError::TaskMismatch)
+    ));
+    assert_eq!(guard.sample_rate(), None);
+    assert_eq!(guard.language(), None);
+    assert_eq!(guard.image_spec(), None);
+    assert_eq!(guard.input_layout(), InputLayout::Nchw);
+    assert_eq!(guard.backend(), "cpu");
+    assert_eq!(guard.slot().device.as_deref(), Some("cpu"));
+}
+
+#[tokio::test]
+async fn unloading_an_unloaded_slot_changes_nothing() {
+    let (manager, _store) = linear();
+    let slot = manager.unload(ID).await.expect("unload");
+    assert_eq!(slot.state, LoadState::Unloaded);
+    assert_eq!(slot.error_code, None);
+}
+
+#[tokio::test]
+async fn unloading_a_failed_slot_keeps_its_error_code() {
+    let (manager, _store) = linear();
+    manager
+        .slot(ID)
+        .expect("slot")
+        .fail("model.digest_mismatch");
+    let slot = manager.unload(ID).await.expect("unload");
+    assert_eq!(slot.state, LoadState::Failed);
+    assert_eq!(slot.error_code, Some("model.digest_mismatch"));
+}
+
+#[tokio::test]
+async fn unloading_a_slot_that_is_not_settled_is_busy() {
+    let (manager, _store) = linear();
+    for state in [LoadState::Queued, LoadState::Loading, LoadState::Draining] {
+        manager.slot(ID).expect("slot").lock().state = state;
+        assert!(matches!(manager.unload(ID).await, Err(AppError::ModelBusy)));
+        assert_eq!(manager.slot_state(ID).expect("state").state, state);
+    }
+}
+
+#[tokio::test]
+async fn a_drain_that_outlasts_the_timeout_restores_ready_and_keeps_the_reference() {
+    let (mut manager, _store) = linear();
+    manager.drain_timeout = Duration::from_millis(30);
+    manager.load(ID).await.expect("load");
+    let guard = manager.acquire(ID).expect("acquire");
+    assert!(matches!(manager.unload(ID).await, Err(AppError::ModelBusy)));
+    let slot = manager.slot_state(ID).expect("state");
+    assert_eq!((slot.state, slot.references), (LoadState::Ready, 1));
+    drop(guard);
+    let slot = manager.unload(ID).await.expect("unload after release");
+    assert_eq!(slot.state, LoadState::Unloaded);
+    assert!(matches!(manager.acquire(ID), Err(AppError::ModelNotReady)));
+}
+
+#[test]
+fn a_refused_accelerator_stops_startup_and_logs_it() {
+    let mut refused = config();
+    refused.accelerators.vulkan = true;
+    refused.accelerator_fallback = "fail".to_owned();
+    let dir = super::test_support::scratch("refused");
+    let store = std::sync::Arc::new(crate::asset::AssetStore::new(&dir, 1024).expect("store"));
+    let registry = std::sync::Arc::new(crate::model::ModelRegistry::default());
+    let (result, events) = capture(|| ModelManager::new(&refused, store, registry));
+    assert!(matches!(result, Err(AppError::BackendUnavailable)));
+    let event = events
+        .iter()
+        .find(|event| event["fields"]["event"] == "accelerator_refused")
+        .expect("accelerator_refused logged");
+    assert_eq!(event["fields"]["requested"], "vulkan");
+}
+
+#[test]
+fn the_device_decision_is_logged_with_its_compiled_backends() {
+    let ((manager, _store), events) = capture(linear);
+    let selected = events
+        .iter()
+        .find(|event| event["fields"]["event"] == "accelerator_selected")
+        .expect("accelerator_selected logged");
+    assert_eq!(
+        selected["fields"]["compiled"],
+        manager.device_decision().compiled.join(",")
+    );
+}
+
+#[tokio::test]
+async fn an_unknown_format_is_refused_at_the_loader() {
+    let (manager, _store) = manager(
+        vec![(
+            record("odd", "mystery", "classification", &["a"]),
+            b"x".to_vec(),
+        )],
+        |_| {},
+    );
+    assert!(matches!(
+        manager.load("odd").await,
+        Err(AppError::BackendUnavailable)
+    ));
+    let slot = manager.slot_state("odd").expect("state");
+    assert_eq!(slot.state, LoadState::Failed);
+    assert_eq!(slot.error_code, Some("model.backend_unavailable"));
+}

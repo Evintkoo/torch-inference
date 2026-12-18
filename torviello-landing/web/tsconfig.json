@@ -12,6 +12,7 @@
       "bun"
     ],
     "strict": true,
+    "resolveJsonModule": true,
     "jsx": "react-jsx",
     "noEmit": true,
     "skipLibCheck": true,
@@ -28,7 +29,13 @@
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.tsx",
-    "src/**/*.d.ts"
+    "src/**/*.d.ts",
+    "scripts/**/*.ts",
+    "tests/sync-benchmark.test.ts",
+    "tests/benchmark-interaction.test.ts",
+    "vite.config.ts"
+  ],
+  "exclude": [
+    "console"
   ]
 }

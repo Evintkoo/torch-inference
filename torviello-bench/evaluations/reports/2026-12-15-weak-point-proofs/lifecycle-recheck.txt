@@ -1,0 +1,13 @@
+Lifecycle recheck, 2026-12-16 04:17, load1 3.6 at start. Script: scratchpad/mode_probe.py (not committed).
+Per run: GET /health/live median us / load median us / unload median us (engine-demo-detector, 30 cycles; 300 health calls).
+8 runs per binary, start order rotated each round.
+old      125/312/89 134/341/96 89/278/77 121/302/71 132/328/79 126/341/94 88/286/77 85/320/87 | median load 316.0
+oldcopy  84/315/83 110/325/82 113/302/69 128/332/79 84/292/87 71/287/82 123/339/80 89/280/74 | median load 308.5
+mid      129/280/66 135/321/79 84/274/78 122/292/69 136/333/103 88/328/101 130/323/79 82/281/82 | median load 306.5
+new      96/317/87 105/265/79 126/322/79 90/299/85 58/322/77 129/309/90 127/311/76 92/262/74 | median load 310.0
+
+Earlier at load1 7.7-12 (scratchpad/lifecycle_dist.py), per-run median load ms over 10 alternating runs:
+old [0.317, 0.322, 0.324, 0.327, 0.338, 0.346, 0.363, 0.41, 0.474, 0.599]
+new [0.318, 0.325, 0.336, 0.398, 0.482, 0.525, 0.548, 0.55, 0.552, 0.564]
+Both binaries share the fast mode (~0.32 ms); the slow mode (~0.55 ms, CPU per op up with wall) appears only under
+background load and vanished at load1 3.6 for all four binaries.

@@ -1,0 +1,63 @@
+13:04:37 start fix1-vs-final
+E30 block 0 pairs 2000 ratio 0.884 [0.880, 0.889]
+E31 block 0 pairs 2000 ratio 0.891 [0.886, 0.895]
+E41 block 0 pairs 2000 ratio 0.917 [0.912, 0.922]
+E50 block 0 pairs 2000 ratio 0.931 [0.926, 0.938]
+E51 block 0 pairs 2000 ratio 0.951 [0.949, 0.955]
+E52 block 0 pairs 2000 ratio 1.005 [0.997, 1.011]
+host_gate refused: cpu_busy 76.19% > 60.0%
+gate refused, wait 60s
+13:08:13 start fix1-vs-final
+host_gate refused: cpu_busy 78.51% > 60.0%
+gate refused, wait 60s
+13:09:18 start fix1-vs-final
+host_gate refused: cpu_busy 80.51% > 60.0%
+gate refused, wait 60s
+13:10:30 start fix1-vs-final
+host_gate refused: cpu_busy 62.09% > 60.0%
+gate refused, wait 60s
+13:11:35 start fix1-vs-final
+host_gate refused: cpu_busy 65.12% > 60.0%
+gate refused, wait 60s
+13:12:40 start fix1-vs-final
+E30 block 0 pairs 2000 ratio 0.869 [0.865, 0.872]
+E31 block 0 pairs 2000 ratio 0.866 [0.864, 0.868]
+E41 block 0 pairs 2000 ratio 0.912 [0.906, 0.917]
+E50 block 0 pairs 2000 ratio 0.936 [0.929, 0.943]
+E51 block 0 pairs 2000 ratio 0.945 [0.942, 0.949]
+E52 block 0 pairs 2000 ratio 1.000 [0.996, 1.003]
+E60 block 0 pairs 2000 ratio 0.930 [0.921, 0.936]
+E61 block 0 pairs 2000 ratio 0.980 [0.974, 0.984]
+E63 block 0 pairs 2000 ratio 0.930 [0.926, 0.935]
+E30 block 1 pairs 2000 ratio 0.867 [0.863, 0.869]
+E31 block 1 pairs 2000 ratio 0.870 [0.866, 0.873]
+E41 block 1 pairs 2000 ratio 0.900 [0.898, 0.904]
+E50 block 1 pairs 2000 ratio 0.918 [0.914, 0.922]
+E51 block 1 pairs 2000 ratio 0.944 [0.940, 0.947]
+E52 block 1 pairs 2000 ratio 1.002 [0.998, 1.004]
+E60 block 1 pairs 2000 ratio 0.917 [0.913, 0.921]
+E61 block 1 pairs 2000 ratio 0.986 [0.982, 0.990]
+E63 block 1 pairs 2000 ratio 0.939 [0.935, 0.943]
+{"E30": "faster", "E31": "faster", "E41": "faster", "E50": "faster", "E51": "faster", "E52": "overlap", "E60": "faster", "E61": "faster", "E63": "faster"}
+DONE fix1-vs-final
+13:16:08 start fix1-vs-base
+E30 block 0 pairs 2000 ratio 0.865 [0.863, 0.867]
+E31 block 0 pairs 2000 ratio 0.869 [0.866, 0.872]
+E41 block 0 pairs 2000 ratio 0.771 [0.769, 0.773]
+E50 block 0 pairs 2000 ratio 0.918 [0.915, 0.920]
+E51 block 0 pairs 2000 ratio 0.944 [0.941, 0.946]
+E52 block 0 pairs 2000 ratio 0.998 [0.995, 1.001]
+E60 block 0 pairs 2000 ratio 0.932 [0.921, 0.945]
+E61 block 0 pairs 2000 ratio 0.971 [0.968, 0.974]
+E63 block 0 pairs 2000 ratio 0.934 [0.928, 0.939]
+E30 block 1 pairs 2000 ratio 0.866 [0.862, 0.870]
+E31 block 1 pairs 2000 ratio 0.873 [0.868, 0.877]
+E41 block 1 pairs 2000 ratio 0.779 [0.775, 0.783]
+E50 block 1 pairs 2000 ratio 0.918 [0.913, 0.923]
+E51 block 1 pairs 2000 ratio 0.943 [0.939, 0.947]
+E52 block 1 pairs 2000 ratio 0.998 [0.995, 1.003]
+E60 block 1 pairs 2000 ratio 0.911 [0.907, 0.914]
+E61 block 1 pairs 2000 ratio 0.971 [0.965, 0.976]
+E63 block 1 pairs 2000 ratio 0.935 [0.930, 0.944]
+{"E30": "faster", "E31": "faster", "E41": "faster", "E50": "faster", "E51": "faster", "E52": "overlap", "E60": "faster", "E61": "faster", "E63": "faster"}
+DONE fix1-vs-base

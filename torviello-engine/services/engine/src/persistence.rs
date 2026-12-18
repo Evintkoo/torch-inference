@@ -17,6 +17,23 @@ pub const BUSY_TIMEOUT_SECS: u64 = 5;
 pub const HEALTH_TIMEOUT_SECS: u64 = 1;
 pub const PURGE_INTERVAL_SECS: u64 = 3_600;
 
+/// Durable view of an acquisition job. Holds no URL, path, or file name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JobRecord {
+    pub task_id: String,
+    pub model_id: String,
+    pub state: String,
+    pub bytes_transferred: i64,
+    pub bytes_total: i64,
+    pub error_code: Option<String>,
+    pub started_at: String,
+    pub finished_at: Option<String>,
+}
+
+/// Error code stored when a restart finds a job that never finished.
+pub const INTERRUPTED_CODE: &str = "model.interrupted";
+const SIZE_CAP_BATCH: i64 = 16;
+
 pub struct AuditBegin<'a> {
     pub action: &'a str,
     pub actor: &'a str,
@@ -30,6 +47,7 @@ pub struct AuditBegin<'a> {
 pub struct AuditStore {
     url: String,
     retention_days: u64,
+    max_bytes: u64,
     pool: Arc<OnceCell<SqlitePool>>,
 }
 
@@ -39,8 +57,16 @@ impl AuditStore {
         Self {
             url: url.into(),
             retention_days,
+            max_bytes: 0,
             pool: Arc::new(OnceCell::new()),
         }
+    }
+
+    /// Cap the logically used database size; `0` disables the cap.
+    #[must_use]
+    pub fn with_max_bytes(mut self, max_bytes: u64) -> Self {
+        self.max_bytes = max_bytes;
+        self
     }
 
     /// Open the database, apply migrations, and purge expired audit rows.
@@ -55,8 +81,72 @@ impl AuditStore {
         tokio::time::timeout(Duration::from_secs(MIGRATION_TIMEOUT_SECS), migrate(&pool))
             .await
             .map_err(|_| AppError::Unavailable)??;
+        recover_interrupted(&pool).await?;
         purge_older_than(&pool, self.retention_days).await?;
+        enforce_size_cap(&pool, self.max_bytes).await?;
         self.pool.set(pool).map_err(|_| AppError::Internal)
+    }
+
+    /// Upsert a job snapshot; one statement, so a crash never leaves half a row.
+    pub async fn save_job(&self, job: &JobRecord) -> AppResult<()> {
+        let pool = self.pool.get().ok_or(AppError::Unavailable)?;
+        sqlx::query(
+            "INSERT INTO acquisition_job \
+             (task_id, model_id, state, bytes_transferred, bytes_total, error_code, \
+              started_at, finished_at, updated_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, CURRENT_TIMESTAMP) \
+             ON CONFLICT(task_id) DO UPDATE SET state = excluded.state, \
+              bytes_transferred = excluded.bytes_transferred, \
+              bytes_total = excluded.bytes_total, error_code = excluded.error_code, \
+              finished_at = excluded.finished_at, updated_at = CURRENT_TIMESTAMP",
+        )
+        .bind(&job.task_id)
+        .bind(&job.model_id)
+        .bind(&job.state)
+        .bind(job.bytes_transferred)
+        .bind(job.bytes_total)
+        .bind(&job.error_code)
+        .bind(&job.started_at)
+        .bind(&job.finished_at)
+        .execute(pool)
+        .await
+        .map_err(|_| AppError::Internal)?;
+        Ok(())
+    }
+
+    /// Most recently started job for a model, if any.
+    pub async fn latest_job(&self, model_id: &str) -> AppResult<Option<JobRecord>> {
+        let pool = self.pool.get().ok_or(AppError::Unavailable)?;
+        let row: Option<JobRow> = sqlx::query_as(
+            "SELECT task_id, model_id, state, bytes_transferred, bytes_total, error_code, \
+             started_at, finished_at FROM acquisition_job WHERE model_id = ?1 \
+             ORDER BY started_at DESC, rowid DESC LIMIT 1",
+        )
+        .bind(model_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(|_| AppError::Internal)?;
+        Ok(row.map(
+            |(
+                task_id,
+                model_id,
+                state,
+                transferred,
+                total,
+                error_code,
+                started_at,
+                finished_at,
+            )| JobRecord {
+                task_id,
+                model_id,
+                state,
+                bytes_transferred: transferred,
+                bytes_total: total,
+                error_code,
+                started_at,
+                finished_at,
+            },
+        ))
     }
 
     pub async fn record(&self, action: &str, actor: &str, model_id: &str) -> AppResult<()> {
@@ -125,7 +215,8 @@ impl AuditStore {
 
     pub async fn purge(&self) -> AppResult<()> {
         let pool = self.pool.get().ok_or(AppError::Unavailable)?;
-        purge_older_than(pool, self.retention_days).await
+        purge_older_than(pool, self.retention_days).await?;
+        enforce_size_cap(pool, self.max_bytes).await.map(|_| ())
     }
 }
 
@@ -150,14 +241,116 @@ pub async fn migrate(pool: &SqlitePool) -> AppResult<()> {
         .map_err(|_| AppError::Internal)
 }
 
+type JobRow = (
+    String,
+    String,
+    String,
+    i64,
+    i64,
+    Option<String>,
+    String,
+    Option<String>,
+);
+
+/// Retention by age. A pending audit row or an active job is never deleted.
 pub async fn purge_older_than(pool: &SqlitePool, days: u64) -> AppResult<()> {
     let cutoff = format!("-{days} days");
-    sqlx::query("DELETE FROM audit_event WHERE created_at < datetime('now', ?1)")
-        .bind(cutoff)
-        .execute(pool)
+    sqlx::query(
+        "DELETE FROM audit_event WHERE created_at < datetime('now', ?1) AND outcome != 'pending'",
+    )
+    .bind(&cutoff)
+    .execute(pool)
+    .await
+    .map_err(|_| AppError::Internal)?;
+    sqlx::query(
+        "DELETE FROM acquisition_job WHERE updated_at < datetime('now', ?1) \
+         AND state IN ('ready', 'failed', 'cancelled')",
+    )
+    .bind(cutoff)
+    .execute(pool)
+    .await
+    .map_err(|_| AppError::Internal)?;
+    Ok(())
+}
+
+/// Jobs that were queued or running when the process died cannot resume.
+async fn recover_interrupted(pool: &SqlitePool) -> AppResult<u64> {
+    let mut transaction = pool.begin().await.map_err(|_| AppError::Internal)?;
+    let result = sqlx::query(
+        "UPDATE acquisition_job SET state = 'failed', error_code = ?1, \
+         finished_at = COALESCE(finished_at, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')), \
+         updated_at = CURRENT_TIMESTAMP \
+         WHERE state IN ('queued', 'downloading', 'verifying', 'extracting')",
+    )
+    .bind(INTERRUPTED_CODE)
+    .execute(&mut *transaction)
+    .await
+    .map_err(|_| AppError::Internal)?;
+    transaction.commit().await.map_err(|_| AppError::Internal)?;
+    Ok(result.rows_affected())
+}
+
+/// Logically used bytes: allocated pages minus the free list.
+pub async fn used_bytes(pool: &SqlitePool) -> AppResult<u64> {
+    let (pages,): (i64,) = sqlx::query_as("PRAGMA page_count")
+        .fetch_one(pool)
         .await
         .map_err(|_| AppError::Internal)?;
-    Ok(())
+    let (free,): (i64,) = sqlx::query_as("PRAGMA freelist_count")
+        .fetch_one(pool)
+        .await
+        .map_err(|_| AppError::Internal)?;
+    let (size,): (i64,) = sqlx::query_as("PRAGMA page_size")
+        .fetch_one(pool)
+        .await
+        .map_err(|_| AppError::Internal)?;
+    Ok(u64::try_from((pages - free).max(0) * size).unwrap_or(u64::MAX))
+}
+
+/// Delete the oldest settled audit rows, then settled jobs, until the cap
+/// holds; reclaim the space afterwards. `max_bytes == 0` disables the cap.
+pub async fn enforce_size_cap(pool: &SqlitePool, max_bytes: u64) -> AppResult<u64> {
+    if max_bytes == 0 {
+        return Ok(0);
+    }
+    let mut deleted: u64 = 0;
+    while used_bytes(pool).await? > max_bytes {
+        let audit = sqlx::query(
+            "DELETE FROM audit_event WHERE id IN (SELECT id FROM audit_event \
+             WHERE outcome != 'pending' ORDER BY created_at, id LIMIT ?1)",
+        )
+        .bind(SIZE_CAP_BATCH)
+        .execute(pool)
+        .await
+        .map_err(|_| AppError::Internal)?
+        .rows_affected();
+        let jobs = if audit == 0 {
+            sqlx::query(
+                "DELETE FROM acquisition_job WHERE task_id IN (SELECT task_id \
+                 FROM acquisition_job WHERE state IN ('ready', 'failed', 'cancelled') \
+                 ORDER BY updated_at LIMIT ?1)",
+            )
+            .bind(SIZE_CAP_BATCH)
+            .execute(pool)
+            .await
+            .map_err(|_| AppError::Internal)?
+            .rows_affected()
+        } else {
+            0
+        };
+        if audit + jobs == 0 {
+            break;
+        }
+        deleted += audit + jobs;
+    }
+    if deleted > 0 {
+        // Return the freed pages to the filesystem.
+        sqlx::query("VACUUM")
+            .execute(pool)
+            .await
+            .map_err(|_| AppError::Internal)?;
+    }
+    Ok(deleted)
 }
 
 fn create_parent(database_url: &str) -> AppResult<()> {

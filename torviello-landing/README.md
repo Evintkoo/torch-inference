@@ -11,9 +11,8 @@ Public landing page and marketing site. Brand message: The execution layer for A
 - `tests/` — unit, contract, and integration tests.
 - `evaluations/` — plans, datasets, reports, and release decisions.
 - `web/` — the landing web app: Svelte 5 components, Bun tooling, Vite build.
-  `web/src/components/` holds the atomic UI layers (`ui/`, `sections/`,
-  `organisms/`); `web/src/features/` holds behavior modules with their own
-  tests (`reveal/` scroll reveal, `copy-command/` clipboard copy).
+  `web/src/components/` holds `ui/`, `layout/` and `sections/`; `web/src/content/` holds the typed page content; `web/src/features/` holds behavior modules with their own
+  tests (`copy-command/` clipboard copy).
 - `deploy/` — `deploy.ts` plus `remote-scripts.ts` (the runtime-built SSH
   command strings, GOV-13.03).
 - `deploy/` (detail) — deployment of the built site to the Oracle server: `deploy.ts`
@@ -41,31 +40,85 @@ Public landing page and marketing site. Brand message: The execution layer for A
   via `@torviello/media/*` (GOV-12.07) — never copied into this unit.
   Stylesheets in `web/src/styles/` consume semantic `--tv-*` tokens only; a raw
   value where a token exists is a review finding.
-- Components: `web/src/components/ui/` — slice-one atoms (Button, NavLink,
-  SectionLabel, TerminalLine, Logo) and molecules (NavBar, GlassCard,
-  FeatureItem, AudienceCard), each with Bun server-render tests.
-- Page: `web/src/components/organisms/` (HeroPanel, ProofBand, CtaBand,
-  ShowcaseGrid, FeatureStrip), `web/src/components/sections/` (TerminalCard,
-  SiteFooter), `web/src/template/LandingTemplate.svelte`, and
-  `web/src/pages/LandingPage.svelte` assemble the conversion-focused product
-  page (ticket 0041, [`specifications/landing-redesign.md`](specifications/landing-redesign.md)):
-  a sticky template-level nav, the unboxed hero with the documented engine
-  session as its visual anchor, the value props as a headed section, the
-  pending-benchmark proof band, the three-card audience row, the two-column
-  illustrative terminal band, the closing CTA band, and the structured footer
-  (#product / #use-cases / #community anchors). The design-standard brand
-  sheet drawn on the board is internal design documentation and is not
-  rendered on the site (ticket 0040). The three audience cards carry the
-  showcase photography imported from `torviello-media/assets/landing` (sliced
-  from the approved reference board); the terminal band presents the board's
-  pip/serve example under a visible ILLUSTRATIVE label; the only transcript
-  presented as real behavior stays the documented engine session. The proof
-  band shows pending states only — no performance number is claimed until a
-  benchmark run publishes. Webfonts (Inter, JetBrains Mono) load locally via
-  fontsource.
-- `web/src/console/` — React inference-demo scaffold inherited from the engine
-  scaffold. It is not landing scope; relocation to a console unit awaits an
-  owner decision.
+- Structure (spec LP-14): `web/src/content/` holds all copy and data as typed
+  readonly modules (`landing.ts`, `site.ts` for URLs, `types.ts`);
+  `web/src/lib/` holds `link.ts` (the one owner of external-link attributes),
+  `icons.ts` and `brand.ts` (re-exports from `torviello-design`).
+  `web/src/components/` has three layers: `ui/` (primitives: Button, Icon,
+  Logo, NavLink, SectionLabel, TerminalLine, TerminalWindow, TerminalCard,
+  Picture),
+  `layout/` (LandingTemplate, NavBar, SiteFooter) and `sections/` (HeroPanel,
+  RequestPath, SessionBand, CapabilityLedger, Guarantees, ProofBand,
+  AudienceList, InstallBand, CtaBand). Every component has one test beside it
+  and its styles in a scoped `<style>` block; `web/src/styles/` keeps only
+  `tokens.css` and `base.css`. `web/src/pages/LandingPage.svelte` only
+  composes the sections from the content module (tickets 0041, 0052, 0053,
+  [`specifications/landing-redesign.md`](specifications/landing-redesign.md)):
+  a sticky template-level nav, the hero with the request path, the documented
+  engine session, the capability ledger, guarantees, the pending-benchmark
+  proof band, the audience rows, the illustrative install terminal, the
+  closing CTA band, and the structured footer (#product / #use-cases /
+  #community anchors). The design-standard brand sheet is internal design
+  documentation and is not rendered (ticket 0040). The only transcript
+  presented as real behavior is the documented engine session; the pip/serve
+  example keeps its visible ILLUSTRATIVE label; the proof band shows pending
+  states only. Imagery (spec LP-15, ticket 0054): a hero visual above the
+  request path, a photo slot per audience row and a closing image, all
+  imported from `torviello-media/assets/landing` through `Picture` (sized,
+  alt text, lazy except the hero). Webfonts (Inter, JetBrains Mono) load locally via fontsource.
+- `web/console/` — React inference-demo scaffold inherited from the engine, with its own npm tooling
+  scaffold. It is not landing scope and not part of the Svelte app: it is
+  excluded from this unit's `bun test` and `tsc` and is tested by the
+  repository-root `npm test` (React is a root dependency). Relocation to a
+  console unit awaits an owner decision.
+
+## Benchmark report page (spec LP-17)
+
+`/benchmark/` is a second static entry (`web/benchmark/index.html`,
+`web/src/benchmark-main.ts`, `web/src/pages/BenchmarkPage.svelte`) presenting the
+same-host competitive benchmark in two switchable views: a plain-language
+story deck (default, a pitch-deck-style sequence of full-viewport slides built by
+`content/benchmark-story.ts`) and the technical report. The home page's proof band links to it and shows a tally strip (one cell per test) and a headline derived
+from the data.
+
+Data flow: the source of truth is
+`torviello-bench/evaluations/reports/<date>-competitive-cpu/results.json`
+(schema `torviello.bench.compete/1`). From `web/`:
+
+```
+bun run scripts/sync-benchmark.ts <path to results.json>   # validate, copy, record sha256
+bun run build                                              # fails if the data is absent or invalid
+```
+
+The script validates the file, copies it byte for byte to
+`web/src/content/benchmark-results.json` and writes
+`benchmark-results.sha256`; commit both with the report. `vite build` and the dev
+server fail when either is missing, tampered with or invalid (no empty page, no
+placeholder numbers).
+
+`web/tests/fixtures/benchmark-results.fixture.json` is SYNTHETIC test data (every
+name carries FIXTURE). Component tests and the hermetic SEO build use it (the SEO
+build reads it from a temporary directory through `BENCHMARK_RESULTS_DIR`). To
+look at the page locally, sync the fixture, run the build or dev server, and
+then delete `benchmark-results.json` and `benchmark-results.sha256` again so
+nothing synthetic can ship. Never sync the fixture for a deploy.
+
+Story deck: each slide is a section (`#slide-<id>`) with its own heading,
+scroll-snap proximity, a persistent strip (LOCAL-ONLY, date, host, progress,
+dots, Previous/Next, "3 / 12") built from anchors so it works without JS, and
+keyboard navigation (arrows, PageUp/PageDown, Home/End) that never traps scroll.
+The story builder is pure and tested for a mixed result, all wins, all losses and
+an excluded contender; its text may not use technical terms or the word
+"fastest".
+
+Structure: `content/benchmark-report.ts` (types and strict validator),
+`benchmark-derive.ts` (outcomes, headline, comparison words, footprint),
+`benchmark-story.ts` (the slides),
+`benchmark-copy.ts` (fixed words), `benchmark-source.ts` (build-side loader);
+`scripts/benchmark-plugin.ts` (Vite gate, `virtual:benchmark-report`);
+`ui/` BarCompare, OutcomeBadge, ViewTabs, DuelBars, RaceTrack, StoryIcon, DeckNav;
+`sections/` BenchHeader, StoryDeck, StorySlide, TechMethod, TechResults, TechStats. The deployed Caddyfile redirects
+`/benchmark` to `/benchmark/`; the sitemap lists both URLs.
 
 ## Packaging
 
@@ -75,12 +128,12 @@ Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packagin
 
 From `web/`:
 
-- `bun test` — component suite (server-render semantics and class contracts).
+- `bun test src` (`bun run test`) — component suite (server-render semantics and class contracts) plus the benchmark sync/loader suite; the React console is a separate package (`web/console`, `npm test`).
 
 From the unit root:
 
 - `bun test tests/integration` — hermetic deployment suite (contract validation plus deploy/rollback behavior against stubbed `ssh`/`rsync`/`bun`; no network) and the SEO suite, which builds into an isolated `dist-seo` and asserts the static head tags, `robots.txt`, `sitemap.xml`, JSON-LD, and byte-level sync of the published og/favicon assets with the owning units (ticket 0045, SEO-01…08).
-- `bun run test:interaction` — DOM interaction category; requires the dev
+- `bun run test:interaction` — DOM interaction category (landing and the benchmark view tabs); requires the dev
   dependencies of the stack only, runs with `SVELTE_COMPILE_MODE=client`.
 - `bun run typecheck` — `tsc --noEmit` over the app sources.
 - `bun run build` — Vite production build.

@@ -65,6 +65,7 @@ async fn local_acquisition_rejects_bad_sources_and_digests() {
                     source: SourceRequest::Huggingface {
                         repository: "org/model".to_owned(),
                         revision: "main".to_owned(),
+                        file: "model.pt".to_owned(),
                     },
                     expected_digest: None,
                 },
@@ -165,7 +166,7 @@ async fn progress_stream_emits_and_closes_after_terminal_state() {
     assert!(count >= 1);
 }
 
-fn serve(body: &'static [u8], status: &'static str) -> String {
+pub(super) fn serve(body: &'static [u8], status: &'static str) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("listener");
     let address = listener.local_addr().expect("address");
     std::thread::spawn(move || {
@@ -182,7 +183,7 @@ fn serve(body: &'static [u8], status: &'static str) -> String {
     format!("http://{address}/model.bin")
 }
 
-fn job() -> JobRef {
+pub(super) fn job() -> JobRef {
     Arc::new(RwLock::new(crate::acquisition::installed_job("demo", 0)))
 }
 

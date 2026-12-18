@@ -2,8 +2,8 @@
 //! Unit tests for `config` (moved out of config.rs for the CQ-02 500-line bound; ticket 0048).
 
 use super::{
-    Accelerators, AccessControl, AuthMode, Config, FileConfig, env_allowlist, env_bool, env_parse,
-    is_loopback_host, secure_url,
+    Accelerators, AccessControl, AuthMode, Config, FileConfig, InputLayout, env_allowlist,
+    env_bool, env_parse, is_loopback_host, secure_url,
 };
 
 fn valid_config() -> Config {
@@ -21,6 +21,18 @@ fn valid_config() -> Config {
         timeout_ms: 1000,
         retention_max_age_days: 7,
         max_queue_depth: 4,
+        inference_permits: 4,
+        inference_queue_wait_ms: 0,
+        inference_prepare_slots: 0,
+        inference_batch_max: 1,
+        inference_batch_wait_us: 0,
+        inference_batch_queue: 4,
+        model_variant: crate::asset::variant::ModelVariant::Plain,
+        inference_input_layout: crate::runtime::layout::InputLayout::Nchw,
+        inference_intra_threads: 0,
+        inference_adaptive_threads: false,
+        freeze_at_load: false,
+        digest_cache: true,
         model_registry: "registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "torviello-engine/models".to_owned(),
@@ -58,6 +70,18 @@ fn rejects_empty_limits() {
         timeout_ms: 0,
         retention_max_age_days: 0,
         max_queue_depth: 0,
+        inference_permits: 4,
+        inference_queue_wait_ms: 0,
+        inference_prepare_slots: 0,
+        inference_batch_max: 1,
+        inference_batch_wait_us: 0,
+        inference_batch_queue: 4,
+        model_variant: crate::asset::variant::ModelVariant::Plain,
+        inference_input_layout: crate::runtime::layout::InputLayout::Nchw,
+        inference_intra_threads: 0,
+        inference_adaptive_threads: false,
+        freeze_at_load: false,
+        digest_cache: true,
         model_registry: String::new(),
         database_url: String::new(),
         model_root: String::new(),
@@ -99,6 +123,17 @@ fn every_single_invalid_field_is_rejected() {
         Box::new(|c| c.max_body_bytes = 0),
         Box::new(|c| c.max_batch_size = 0),
         Box::new(|c| c.max_queue_depth = 0),
+        Box::new(|c| c.inference_permits = 0),
+        Box::new(|c| c.inference_permits = 1_025),
+        Box::new(|c| c.inference_queue_wait_ms = 10_001),
+        Box::new(|c| c.inference_prepare_slots = c.inference_permits * 4 + 1),
+        Box::new(|c| c.inference_batch_max = 0), // F2
+        Box::new(|c| c.inference_batch_max = 65),
+        Box::new(|c| c.inference_batch_wait_us = 50_001),
+        Box::new(|c| c.inference_batch_queue = 0),
+        Box::new(|c| c.inference_batch_max = 2), // batching needs prepare slots
+        Box::new(|c| c.inference_intra_threads = 1_025),
+        Box::new(|c| c.inference_adaptive_threads = true), // needs a positive thread budget
         Box::new(|c| c.timeout_ms = 0),
         Box::new(|c| c.retention_max_age_days = 0),
         Box::new(|c| c.model_registry.clear()),
@@ -126,6 +161,24 @@ fn every_single_invalid_field_is_rejected() {
         mutate(&mut config);
         assert!(config.validate().is_err());
     }
+}
+
+#[test]
+fn prepare_slots_are_accepted_up_to_four_per_permit() {
+    let mut config = valid_config();
+    config.inference_prepare_slots = config.inference_permits * 4;
+    config.validate().expect("at the cap");
+}
+
+#[test]
+fn batching_is_accepted_with_prepare_slots_and_refused_without() {
+    let mut config = valid_config();
+    config.inference_prepare_slots = 1;
+    config.inference_batch_max = 64;
+    config.inference_batch_wait_us = 50_000;
+    config.validate().expect("at the caps");
+    config.inference_prepare_slots = 0;
+    assert!(config.validate().is_err());
 }
 
 #[test]
@@ -171,14 +224,60 @@ fn unsupported_accelerators_fail_only_when_enabled() {
         config.validate(),
         Err(super::AppError::BackendUnavailable)
     ));
-    config.accelerators.cuda = false;
-    config.accelerators.metal = true;
-    let expected = if cfg!(all(target_os = "macos", feature = "metal")) {
-        Ok(())
-    } else {
-        Err(super::AppError::BackendUnavailable)
-    };
-    assert_eq!(config.validate().is_ok(), expected.is_ok());
+    // No provider exists for these, so the fallback policy cannot rescue them.
+    config.accelerator_fallback = "cpu".to_owned();
+    for enable in [
+        |c: &mut Config| c.accelerators.rocm = true,
+        |c: &mut Config| c.accelerators.coreml = true,
+        |c: &mut Config| c.accelerators.directml = true,
+    ] {
+        let mut other = valid_config();
+        enable(&mut other);
+        assert!(matches!(
+            other.validate(),
+            Err(super::AppError::BackendUnavailable)
+        ));
+    }
+}
+
+/// The planner and the config agree (ticket 0003): validation no longer
+/// rejects Metal or Vulkan requests this build cannot drive. The planner owns
+/// that decision, so `cpu` falls back with a reason and `fail` refuses with
+/// `accelerator_refused` (see `tests/unit/device_policy.rs` and
+/// `tests/integration/test_accelerator_startup.rs`).
+#[test]
+fn metal_and_vulkan_requests_are_left_to_the_planner() {
+    for policy in ["cpu", "fail"] {
+        let mut config = valid_config();
+        config.accelerator_fallback = policy.to_owned();
+        config.accelerators.metal = true;
+        config.accelerators.vulkan = true;
+        config.validate().expect(policy);
+    }
+}
+
+#[test]
+fn fallback_policy_accepts_cpu_and_fail_only() {
+    for accepted in ["cpu", "fail"] {
+        let mut config = valid_config();
+        config.accelerator_fallback = accepted.to_owned();
+        config.validate().expect(accepted);
+    }
+    for rejected in ["warn", "", "CPU", "metal", "vulkan"] {
+        let mut config = valid_config();
+        config.accelerator_fallback = rejected.to_owned();
+        assert!(
+            matches!(config.validate(), Err(super::AppError::InvalidInput)),
+            "{rejected}"
+        );
+    }
+    let mut bad = valid_config();
+    bad.accelerator_fallback = "warn".to_owned();
+    assert_eq!(
+        bad.fallback_policy(),
+        crate::runtime::device::FallbackPolicy::Fail,
+        "an unvalidated bad value must fail closed"
+    );
 }
 
 #[test]
@@ -216,6 +315,32 @@ fn assembly_defaults_and_disabled_auth_are_checked() {
     assert_eq!(config.max_body_bytes, 1_048_576);
     assert_eq!(config.max_batch_size, 8);
     assert_eq!(config.max_queue_depth, 32);
+    assert_eq!(
+        config.inference_permits,
+        std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get)
+    );
+    assert_eq!(
+        config.inference_queue_wait_ms, 0,
+        "the wait is off unless asked for"
+    );
+    assert_eq!(
+        config.inference_prepare_slots, 0,
+        "the prepare stage is off unless asked for"
+    );
+    assert_eq!(
+        (config.inference_batch_max, config.inference_batch_wait_us),
+        (1, 0),
+        "batching is off unless asked for"
+    );
+    assert_eq!(
+        config.inference_batch_queue, config.inference_permits,
+        "the queue defaults to batch_max x permits"
+    );
+    assert_eq!(config.inference_intra_threads, 0);
+    assert!(
+        !config.inference_adaptive_threads,
+        "adaptive threads are off unless asked for"
+    );
     assert_eq!(config.timeout_ms, 30_000);
     assert_eq!(config.retention_max_age_days, 7);
     assert_eq!(
@@ -228,7 +353,7 @@ fn assembly_defaults_and_disabled_auth_are_checked() {
     assert_eq!(config.max_loaded_models, 2);
     assert_eq!(config.download_concurrency, 2);
     assert_eq!(config.download_timeout_ms, 300_000);
-    assert_eq!(config.model_source_allowlist.len(), 3);
+    assert_eq!(config.model_source_allowlist.len(), 4);
     assert_eq!(config.max_frame_bytes, 262_144);
     assert_eq!(config.shutdown_timeout_ms, 15_000);
     assert_eq!(config.max_size_bytes, 104_857_600);
@@ -283,20 +408,92 @@ fn environment_value_parsers_accept_and_reject_present_values() {
     // The parsers are split from the env readers so present-value behavior is
     // testable without mutating process state: set_var is not callable from
     // safe code in edition 2024 and the workspace forbids unsafety.
-    assert_eq!(super::parse_bool("true").expect("true"), Some(true));
-    assert_eq!(super::parse_bool("false").expect("false"), Some(false));
-    assert!(super::parse_bool("yes").is_err());
-
-    assert_eq!(super::parse_value::<u16>("8443").expect("port"), 8443);
-    assert!(super::parse_value::<u16>("not-a-port").is_err());
+    assert_eq!(
+        super::envvars::parse_bool("true").expect("true"),
+        Some(true)
+    );
+    assert_eq!(
+        super::envvars::parse_bool("false").expect("false"),
+        Some(false)
+    );
+    assert!(super::envvars::parse_bool("yes").is_err());
 
     assert_eq!(
-        super::parse_allowlist("a.example, b.example ,,c.example").expect("allowlist"),
+        super::envvars::parse_value::<u16>("8443").expect("port"),
+        8443
+    );
+    assert!(super::envvars::parse_value::<u16>("not-a-port").is_err());
+
+    assert_eq!(
+        super::envvars::parse_allowlist("a.example, b.example ,,c.example").expect("allowlist"),
         Some(vec![
             "a.example".to_owned(),
             "b.example".to_owned(),
             "c.example".to_owned()
         ])
     );
-    assert!(super::parse_allowlist(" , ").is_err());
+    assert!(super::envvars::parse_allowlist(" , ").is_err());
+}
+
+#[test]
+fn model_variant_and_input_layout_default_off() {
+    use crate::asset::variant::ModelVariant;
+    let config = Config::assemble(FileConfig::default()).expect("defaults");
+    assert_eq!(config.model_variant, ModelVariant::Plain);
+    assert_eq!(config.inference_input_layout, InputLayout::Nchw);
+}
+
+#[test]
+fn freeze_at_load_defaults_off_and_needs_the_shim_feature() {
+    let config = Config::assemble(FileConfig::default()).expect("defaults");
+    assert!(!config.freeze_at_load);
+    let mut asked = config;
+    asked.freeze_at_load = true;
+    assert_eq!(asked.validate().is_ok(), cfg!(feature = "freeze-shim"));
+}
+
+#[test]
+fn digest_cache_defaults_on_and_the_file_can_turn_it_off() {
+    // T-DCACHE-05 (FR-4): `TORCH_DIGEST_CACHE` / `digest_cache` = false re-hashes every load.
+    assert!(
+        Config::assemble(FileConfig::default())
+            .expect("defaults")
+            .digest_cache
+    );
+    let file = FileConfig {
+        digest_cache: Some(false),
+        ..FileConfig::default()
+    };
+    assert!(!Config::assemble(file).expect("off").digest_cache);
+}
+
+#[test]
+fn model_variant_parses_its_four_names_only() {
+    use crate::asset::variant::ModelVariant;
+    for (name, variant) in [
+        ("plain", ModelVariant::Plain),
+        ("frozen", ModelVariant::Frozen),
+        ("channels_last", ModelVariant::ChannelsLast),
+        ("fused", ModelVariant::Fused),
+    ] {
+        assert_eq!(name.parse(), Ok(variant));
+        assert_eq!(variant.as_str(), name);
+    }
+    for bad in ["", "Plain", "turbo", "frozen ", "channels-last"] {
+        assert!(bad.parse::<ModelVariant>().is_err(), "{bad:?}");
+    }
+    assert!(
+        env_parse::<ModelVariant>("TORCH_NO_SUCH_VARIABLE")
+            .expect("absent")
+            .is_none()
+    );
+}
+
+#[test]
+fn input_layout_parses_its_two_names_only() {
+    assert_eq!("nchw".parse(), Ok(InputLayout::Nchw));
+    assert_eq!("channels_last".parse(), Ok(InputLayout::ChannelsLast));
+    for bad in ["", "nhwc", "NCHW", "channels-last"] {
+        assert!(bad.parse::<InputLayout>().is_err(), "{bad:?}");
+    }
 }

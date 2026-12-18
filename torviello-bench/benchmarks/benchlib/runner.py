@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import http.client
 import json
 import os
@@ -15,7 +16,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from benchlib.budget import compare_baseline, evaluate_budget
+from benchlib import device as devices
+from benchlib import parity
+from benchlib.budget import compare_baseline, evaluate_budget, freeze
 from benchlib.environment import (
     RssSampler,
     dependency_count,
@@ -34,13 +37,13 @@ from benchlib.paths import (
     DEFAULT_RATE_LIMIT,
     MODEL_ID,
     MODEL_ROOT,
-    PROFILE,
     REPO_ROOT,
 )
 from benchlib.protocol import (
     _wait_for_live,
     _wait_for_ready,
     classify_request,
+    get_ready,
     make_jwt,
     make_png,
     post_json,
@@ -72,10 +75,31 @@ def _engine_log_tail(log_path: Path, lines: int = 40) -> str:
     if not content:
         return f"(engine log at {log_path} is empty)"
     tail = content[-lines:]
-    return (
-        f"engine log tail ({log_path}, last {len(tail)} of {len(content)} "
-        f"lines):\n" + "\n".join(tail)
+    return f"engine log tail ({log_path}, last {len(tail)} of {len(content)} lines):\n" + "\n".join(
+        tail
     )
+
+
+def _device_lines(result: dict[str, Any]) -> list[str]:
+    memory = result.get("device_memory")
+    if memory is None:
+        return []
+    return [
+        "## Device memory",
+        "",
+        f"- Peak: {memory['peak_bytes']} bytes ({memory['source']})",
+        "",
+    ]
+
+
+def _parity_lines(result: dict[str, Any]) -> list[str]:
+    check = result.get("parity")
+    if check is None:
+        return []
+    return [
+        f"- CPU parity ({check['metric']}): max diff {check['max_abs_diff']:.6f} "
+        f"vs T_PARITY {check['tolerance']} - {'pass' if check['passed'] else 'FAIL'}",
+    ]
 
 
 def summary_markdown(result: dict[str, Any]) -> str:
@@ -94,12 +118,13 @@ def summary_markdown(result: dict[str, Any]) -> str:
         )
     return "\n".join(
         [
-            "# CPU classifier benchmark",
+            f"# {result.get('device', 'cpu').upper()} classifier benchmark",
             "",
             f"- Generated: {result['generated_at']}",
             f"- Revision: `{result['revision']['commit']}`"
             f"{' (dirty)' if result['revision']['dirty'] else ''}",
             f"- Profile: `{result['profile']}`",
+            f"- Device: `{result.get('device', 'cpu')}`",
             f"- Workload: {result['workload']['description']}",
             f"- CPU: {result['environment']['cpu']}",
             f"- OS: {result['environment']['os']}",
@@ -123,10 +148,12 @@ def summary_markdown(result: dict[str, Any]) -> str:
             f"- Idle CPU: {result['idle']['cpu_percent']}%",
             f"- Artifact bytes: {result['artifacts']['artifact_bytes']}",
             "",
+            *_device_lines(result),
             "## Quality",
             "",
             f"- Top-1 accuracy: {quality['accuracy']} ({quality['passed']}/{quality['total']})",
             f"- Failed cases: {_failed_quality_cases(quality)}",
+            *_parity_lines(result),
             "",
             "## Budget",
             "",
@@ -167,7 +194,58 @@ def _free_port() -> int:
         return int(sock.getsockname()[1])
 
 
+def _engine_config(config: Path, directory: Path, device: str) -> Path:
+    """Config the engine runs with: an accelerator run requests it and may not fall back."""
+    if device == "cpu":
+        return config
+    derived = directory / "engine-config.toml"
+    derived.write_text(
+        devices.accelerator_config(config.read_text(encoding="utf-8"), device),
+        encoding="utf-8",
+    )
+    return derived
+
+
+def _attach_parity(
+    result: dict[str, Any],
+    args: argparse.Namespace,
+    device: str,
+    observed: dict[str, Any] | None,
+) -> None:
+    result["parity_observed"] = observed
+    reference = (REPO_ROOT / args.parity_reference).resolve() if args.parity_reference else None
+    if reference is None and device != "cpu":
+        reference = parity.FIXTURE
+    if reference is not None and observed is not None:
+        result["parity"] = parity.compare(parity.load(reference), observed)
+        result["passed"] = result["parity"]["passed"]
+    if args.write_parity_reference and observed is not None:
+        target = (REPO_ROOT / args.write_parity_reference).resolve()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(observed, indent=2, sort_keys=True) + "\n")
+
+
+def _apply_budget(result: dict[str, Any], args: argparse.Namespace) -> None:
+    """Gate the run; a passing bootstrap run freezes the budget thresholds once."""
+    budget_path = (REPO_ROOT / args.budget).resolve()
+    budget = json.loads(budget_path.read_text())
+    checks = evaluate_budget(result, budget, bootstrap=args.bootstrap)
+    result["budget"] = {
+        "file": display_path(budget_path),
+        "owner": budget.get("owner"),
+        "review_date": budget.get("review_date"),
+    }
+    result["budget_checks"] = checks
+    result["passed"] = result.get("passed", True) and all(check["passed"] for check in checks)
+    if args.bootstrap and result["passed"]:
+        budget_path.write_text(json.dumps(freeze(budget, result), indent=2) + "\n")
+
+
 def run(args: argparse.Namespace) -> dict[str, Any]:
+    device = args.device
+    devices.require_isolated(device, os.environ)
+    if args.write_parity_reference and device != "cpu":
+        raise ValueError("the parity reference is written from a CPU run only")
     binary = (REPO_ROOT / args.binary).resolve()
     config = (REPO_ROOT / args.config).resolve()
     output = (REPO_ROOT / args.output).resolve()
@@ -180,14 +258,17 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "--no-default-features --features torchscript"
         )
     output.parent.mkdir(parents=True, exist_ok=True)
+    config = _engine_config(config, output.parent, device)
     log_path = output.parent / "server.log"
     secret = os.environ.get("TORCH_BENCH_SECRET") or secrets.token_urlsafe(48)
     port = args.port or _free_port()
     token = make_jwt(secret)
     process, log = _spawn_engine(binary, config, port, secret, log_path)
     sampler = RssSampler(process.pid)
+    vram = devices.VramSampler() if device == "vulkan" else contextlib.nullcontext()
+    parity_observed: dict[str, Any] | None = None
     try:
-        with sampler:
+        with sampler, vram:
             process_to_live_ms = _wait_for_live(port, args.startup_timeout)
             load_started = time.perf_counter()
             status, load_body = post_json(port, f"/models/{MODEL_ID}/load", token, {})
@@ -197,6 +278,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             ready_started = time.perf_counter()
             _wait_for_ready(port, token, args.startup_timeout)
             ready_after_load_ms = (time.perf_counter() - ready_started) * 1000
+            devices.assert_selected(get_ready(port, token), device)
             image = make_png(32, 32, (255, 0, 0))
             for _ in range(args.warmup):
                 connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
@@ -212,6 +294,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 port, token, image, args.requests, args.throughput_concurrency
             )
             quality = quality_check(port, token)
+            parity_observed = parity.collect(port, token, device)
     except Exception as error:
         # Surface the engine's own record with the failure; without it a
         # failed start is undiagnosable from CI output alone.
@@ -230,7 +313,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     result = {
         "schema_version": 1,
         "generated_at": datetime.now(UTC).isoformat(),
-        "profile": PROFILE,
+        "profile": devices.profile_for(device),
+        "device": device,
         "revision": {
             "commit": git_value("rev-parse", "HEAD"),
             "dirty": bool(git_value("status", "--porcelain")),
@@ -272,6 +356,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             "concurrency_8": throughput,
         },
         "quality": quality,
+        "device_memory": devices.memory_source(
+            device,
+            sampler.peak_rss_bytes,
+            vram.samples if isinstance(vram, devices.VramSampler) else [],
+        ),
         "artifacts": {
             "binary_bytes": binary.stat().st_size,
             "model_bytes": model_asset.stat().st_size,
@@ -282,17 +371,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         },
         "server_log": display_path(log_path),
     }
+    _attach_parity(result, args, device, parity_observed)
     if args.budget:
-        budget_path = (REPO_ROOT / args.budget).resolve()
-        budget = json.loads(budget_path.read_text())
-        checks = evaluate_budget(result, budget)
-        result["budget"] = {
-            "file": display_path(budget_path),
-            "owner": budget.get("owner"),
-            "review_date": budget.get("review_date"),
-        }
-        result["budget_checks"] = checks
-        result["passed"] = all(check["passed"] for check in checks)
+        _apply_budget(result, args)
     if args.baseline:
         baseline_path = (REPO_ROOT / args.baseline).resolve()
         baseline = json.loads(baseline_path.read_text())
@@ -314,9 +395,25 @@ def parser() -> argparse.ArgumentParser:
     arguments = argparse.ArgumentParser(description=__doc__)
     arguments.add_argument("--binary", default=str(DEFAULT_BINARY))
     arguments.add_argument("--config", default=str(DEFAULT_CONFIG))
-    arguments.add_argument("--output", default="target/benchmark/results.json")
+    arguments.add_argument("--output", default="torviello-engine/target/benchmark/results.json")
     arguments.add_argument("--summary", default=None)
+    arguments.add_argument("--device", choices=devices.DEVICES, default="cpu")
+    arguments.add_argument(
+        "--parity-reference",
+        default=None,
+        help="CPU reference scores to compare against (default for accelerators: the fixture)",
+    )
+    arguments.add_argument(
+        "--write-parity-reference",
+        default=None,
+        help="write this CPU run's scores as the reference (CPU only)",
+    )
     arguments.add_argument("--budget", default=None)
+    arguments.add_argument(
+        "--bootstrap",
+        action="store_true",
+        help="first accepted run: freeze the unfrozen budget thresholds from this run, once",
+    )
     arguments.add_argument("--baseline", default=None)
     arguments.add_argument("--regression-tolerance", type=float, default=20.0)
     arguments.add_argument("--requests", type=int, default=1000)

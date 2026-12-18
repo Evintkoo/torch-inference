@@ -1,0 +1,46 @@
+// Copyright (c) 2026 Torviello.
+//! Characterization of the performance keys: names, file parsing and defaults.
+use crate::config::envvars::default_permits;
+use crate::config::{Config, FileConfig};
+
+#[test]
+fn perf_keys_parse_exactly_as_before() {
+    let file: FileConfig = toml::from_str(
+        "inference_permits = 3\n\
+         inference_queue_wait_ms = 40\n\
+         inference_prepare_slots = 5\n\
+         inference_batch_max = 6\n\
+         inference_batch_wait_us = 700\n\
+         inference_batch_queue = 80\n\
+         inference_intra_threads = 9\n\
+         inference_adaptive_threads = true\n",
+    )
+    .expect("every performance key is a known file key");
+    let config = Config::assemble(file).expect("file values");
+    assert_eq!(config.inference_permits, 3);
+    assert_eq!(config.inference_queue_wait_ms, 40);
+    assert_eq!(config.inference_prepare_slots, 5);
+    assert_eq!(config.inference_batch_max, 6);
+    assert_eq!(config.inference_batch_wait_us, 700);
+    assert_eq!(config.inference_batch_queue, 80);
+    assert_eq!(config.inference_intra_threads, 9);
+    assert!(config.inference_adaptive_threads);
+
+    let config = Config::assemble(FileConfig::default()).expect("defaults");
+    assert_eq!(config.inference_permits, default_permits());
+    assert_eq!(config.inference_queue_wait_ms, 0);
+    assert_eq!(config.inference_prepare_slots, 0);
+    assert_eq!(config.inference_batch_max, 1);
+    assert_eq!(config.inference_batch_wait_us, 0);
+    assert_eq!(
+        config.inference_batch_queue,
+        config.inference_batch_max * config.inference_permits
+    );
+    assert_eq!(config.inference_intra_threads, 0);
+    assert!(!config.inference_adaptive_threads);
+
+    let file: FileConfig =
+        toml::from_str("inference_permits = 2\ninference_batch_max = 8\n").expect("two keys");
+    let config = Config::assemble(file).expect("derived queue");
+    assert_eq!(config.inference_batch_queue, 16, "max * permits");
+}

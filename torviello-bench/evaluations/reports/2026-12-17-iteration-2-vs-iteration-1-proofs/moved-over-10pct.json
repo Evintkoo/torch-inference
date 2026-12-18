@@ -1,0 +1,266 @@
+[
+ {
+  "id": "E10",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8179258719538294,
+  "name": "Model load: engine-demo-torchscript"
+ },
+ {
+  "id": "E13",
+  "metric": "wall_ms_p50",
+  "ratio": 1.1076232540775777,
+  "name": "Model load: engine-demo-stt"
+ },
+ {
+  "id": "E21",
+  "metric": "cpu_ms_per_op",
+  "ratio": 1.2198377551429926,
+  "name": "Model unload: engine-demo-affine"
+ },
+ {
+  "id": "E22",
+  "metric": "wall_ms_p50",
+  "ratio": 1.1622509627114253,
+  "name": "Model unload: engine-demo-detector"
+ },
+ {
+  "id": "E22",
+  "metric": "cpu_ms_per_op",
+  "ratio": 1.3619954423410126,
+  "name": "Model unload: engine-demo-detector"
+ },
+ {
+  "id": "E23",
+  "metric": "wall_ms_p50",
+  "ratio": 1.1221541901966448,
+  "name": "Model unload: engine-demo-stt"
+ },
+ {
+  "id": "E23",
+  "metric": "cpu_ms_per_op",
+  "ratio": 1.2159124992952137,
+  "name": "Model unload: engine-demo-stt"
+ },
+ {
+  "id": "E24",
+  "metric": "wall_ms_p50",
+  "ratio": 1.1310936968828058,
+  "name": "Model unload: engine-demo-tts"
+ },
+ {
+  "id": "E24",
+  "metric": "cpu_ms_per_op",
+  "ratio": 1.1214534134728507,
+  "name": "Model unload: engine-demo-tts"
+ },
+ {
+  "id": "E25",
+  "metric": "wall_ms_p50",
+  "ratio": 1.326854308948486,
+  "name": "Model unload: engine-demo-tensor"
+ },
+ {
+  "id": "E25",
+  "metric": "cpu_ms_per_op",
+  "ratio": 1.2504207912979879,
+  "name": "Model unload: engine-demo-tensor"
+ },
+ {
+  "id": "E27",
+  "metric": "wall_ms_p50",
+  "ratio": 1.168327272072141,
+  "name": "Model download, local source: bench-resnet18 (44.6 MB copy + SHA-256 + activate)"
+ },
+ {
+  "id": "E33",
+  "metric": "wall_ms_p50",
+  "ratio": 0.7889204403446778,
+  "name": "GET /models (catalog list)"
+ },
+ {
+  "id": "E33",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7179816267698859,
+  "name": "GET /models (catalog list)"
+ },
+ {
+  "id": "E34",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8668678977272727,
+  "name": "GET /models/{id} (catalog entry)"
+ },
+ {
+  "id": "E34",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8618783669734051,
+  "name": "GET /models/{id} (catalog entry)"
+ },
+ {
+  "id": "E35",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8961590934281612,
+  "name": "GET /models/{id}/status (acquisition status)"
+ },
+ {
+  "id": "E36",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8961008183439675,
+  "name": "GET /metrics (Prometheus render)"
+ },
+ {
+  "id": "E36",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8684067518538978,
+  "name": "GET /metrics (Prometheus render)"
+ },
+ {
+  "id": "E37",
+  "metric": "wall_ms_p50",
+  "ratio": 0.7830130398397417,
+  "name": "GET /system (system info)"
+ },
+ {
+  "id": "E37",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.727230176541892,
+  "name": "GET /system (system info)"
+ },
+ {
+  "id": "E40",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8350519653836699,
+  "name": "GET /assets/scalar.js (static bundle)"
+ },
+ {
+  "id": "E40",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8001294482752812,
+  "name": "GET /assets/scalar.js (static bundle)"
+ },
+ {
+  "id": "E41",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8803748023939444,
+  "name": "Auth reject: no bearer token (401)"
+ },
+ {
+  "id": "E42",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8492776330550809,
+  "name": "Auth reject: bad HS256 signature (401)"
+ },
+ {
+  "id": "E43",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.871402602313757,
+  "name": "Unknown route (404 after auth)"
+ },
+ {
+  "id": "E44",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8809346555175014,
+  "name": "Wrong method (405)"
+ },
+ {
+  "id": "E44",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8825524452836764,
+  "name": "Wrong method (405)"
+ },
+ {
+  "id": "E45",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8511403865126806,
+  "name": "Not implemented route (501 /v1/chat/completions)"
+ },
+ {
+  "id": "E45",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8264355647171134,
+  "name": "Not implemented route (501 /v1/chat/completions)"
+ },
+ {
+  "id": "E46",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8938874553427586,
+  "name": "Body over limit (413)"
+ },
+ {
+  "id": "E47",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8563279024158327,
+  "name": "Invalid image bytes (400 decode failure)"
+ },
+ {
+  "id": "E48",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.869479842543963,
+  "name": "Task mismatch (409 detect on a classifier)"
+ },
+ {
+  "id": "E49",
+  "metric": "wall_ms_p50",
+  "ratio": 1.140574637829394,
+  "name": "Rate limit reject (429, limit exhausted)"
+ },
+ {
+  "id": "E50",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8853641316632093,
+  "name": "POST /classify demo 32x32, 1 image"
+ },
+ {
+  "id": "E50",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8585138229330199,
+  "name": "POST /classify demo 32x32, 1 image"
+ },
+ {
+  "id": "E51",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8704119635271098,
+  "name": "POST /classify demo 32x32, 8 images"
+ },
+ {
+  "id": "E51",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8791171782289204,
+  "name": "POST /classify demo 32x32, 8 images"
+ },
+ {
+  "id": "E52",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8554931399106808,
+  "name": "POST /classify ResNet-18 224x224 JPEG, 1 image"
+ },
+ {
+  "id": "E52",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8323599239957044,
+  "name": "POST /classify ResNet-18 224x224 JPEG, 1 image"
+ },
+ {
+  "id": "E53",
+  "metric": "wall_ms_p50",
+  "ratio": 0.7498722956499226,
+  "name": "POST /classify ResNet-18, 8 images in one request"
+ },
+ {
+  "id": "E53",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7621779366549607,
+  "name": "POST /classify ResNet-18, 8 images in one request"
+ },
+ {
+  "id": "E56",
+  "metric": "cpu_ms_per_op",
+  "ratio": 1.108500600407649,
+  "name": "POST /api/v1/classify alias (demo, 1 image)"
+ },
+ {
+  "id": "E74",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8745302665858072,
+  "name": "WS ping -> pong"
+ }
+]

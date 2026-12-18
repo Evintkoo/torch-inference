@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://torviello.local/contracts/schemas/realtime/WsServerMessage.schema.json",
+  "title": "WsServerMessage",
+  "description": "Server message on a torviello.v1 session. Every message carries the connection correlation_id.",
+  "type": "object",
+  "required": [
+    "v",
+    "type",
+    "correlation_id"
+  ],
+  "properties": {
+    "v": {
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "ready",
+        "transcript",
+        "classification",
+        "detections",
+        "pong",
+        "error"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "description": "Echo of the client message id."
+    },
+    "correlation_id": {
+      "type": "string"
+    },
+    "model_id": {
+      "type": "string",
+      "description": "ready only."
+    },
+    "backend": {
+      "type": "string",
+      "description": "ready only."
+    },
+    "text": {
+      "type": "string",
+      "description": "transcript only."
+    },
+    "language": {
+      "type": "string",
+      "description": "transcript only."
+    },
+    "duration_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "transcript only."
+    },
+    "predictions": {
+      "type": "array",
+      "description": "classification only.",
+      "items": {
+        "type": "object",
+        "required": [
+          "label",
+          "score"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "detection_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "detections only."
+    },
+    "detections": {
+      "type": "array",
+      "description": "detections only; same item shape as DetectionResult.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "code": {
+      "type": "string",
+      "description": "error only; the stable problem code."
+    },
+    "message": {
+      "type": "string",
+      "description": "error only; never raw upstream text."
+    }
+  }
+}

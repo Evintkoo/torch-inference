@@ -18,7 +18,12 @@ const MAX_JWKS_BYTES: usize = 1_048_576;
 const JWKS_CACHE_TTL: Duration = Duration::from_mins(5);
 const JWKS_UNKNOWN_KID_RETRY: Duration = Duration::from_secs(10);
 const JWKS_TIMEOUT: Duration = Duration::from_secs(5);
-const OIDC_ALGORITHMS: [Algorithm; 3] = [Algorithm::ES256, Algorithm::RS256, Algorithm::PS256];
+/// The token algorithms OIDC verification accepts, with the JWK algorithm each must match.
+const OIDC_ALGORITHMS: [(Algorithm, KeyAlgorithm); 3] = [
+    (Algorithm::ES256, KeyAlgorithm::ES256),
+    (Algorithm::RS256, KeyAlgorithm::RS256),
+    (Algorithm::PS256, KeyAlgorithm::PS256),
+];
 
 #[derive(Debug, Clone)]
 pub struct Principal {
@@ -155,27 +160,29 @@ impl OidcVerifier {
     }
 }
 
-fn validate_oidc_header(header: &jsonwebtoken::Header) -> AppResult<()> {
-    if !OIDC_ALGORITHMS.contains(&header.alg)
-        || header.jku.is_some()
-        || header.jwk.is_some()
-        || header.x5u.is_some()
-        || header.x5c.is_some()
-    {
-        return Err(AppError::Unauthorized);
+/// Refuse a header with an algorithm outside [`OIDC_ALGORITHMS`] or any
+/// embedded or remote key reference; return the JWK algorithm it must match.
+fn validate_oidc_header(header: &jsonwebtoken::Header) -> AppResult<KeyAlgorithm> {
+    let expected = OIDC_ALGORITHMS
+        .iter()
+        .find(|(token, _)| *token == header.alg)
+        .map(|(_, key)| *key);
+    match expected {
+        Some(key)
+            if header.jku.is_none()
+                && header.jwk.is_none()
+                && header.x5u.is_none()
+                && header.x5c.is_none() =>
+        {
+            Ok(key)
+        }
+        _ => Err(AppError::Unauthorized),
     }
-    Ok(())
 }
 
 fn verify_oidc_token(token: &str, jwk: &Jwk, settings: &OidcSettings) -> AppResult<Principal> {
     let header = decode_header(token).map_err(|_| AppError::Unauthorized)?;
-    validate_oidc_header(&header)?;
-    let expected_key_algorithm = match header.alg {
-        Algorithm::ES256 => KeyAlgorithm::ES256,
-        Algorithm::RS256 => KeyAlgorithm::RS256,
-        Algorithm::PS256 => KeyAlgorithm::PS256,
-        _ => return Err(AppError::Unauthorized),
-    };
+    let expected_key_algorithm = validate_oidc_header(&header)?;
     if jwk
         .common
         .key_algorithm
@@ -265,32 +272,68 @@ fn bearer_token(headers: &HeaderMap) -> AppResult<&str> {
     Ok(token)
 }
 
-/// Verify an HS256 bearer JWT for the loopback profile. Hosted profiles use
-/// `OidcVerifier` and reject shared-secret tokens.
-pub fn authenticate(headers: &HeaderMap) -> AppResult<Principal> {
-    let token = bearer_token(headers)?;
-    verify_local_token(token)
+/// The loopback profile's HS256 decoding key and validation rules, built once
+/// at startup from `TORCH_AUTH_JWT_SECRET`. `Debug` never prints the secret.
+pub struct LocalKey {
+    key: DecodingKey,
+    validation: Validation,
 }
 
-fn verify_local_token(token: &str) -> AppResult<Principal> {
-    let secret = env::var("TORCH_AUTH_JWT_SECRET").map_err(|_| AppError::Unauthorized)?;
-    verify_local_token_with_secret(token, &secret)
-}
-
-fn verify_local_token_with_secret(token: &str, secret: &str) -> AppResult<Principal> {
-    if secret.len() < MIN_SECRET_BYTES {
-        return Err(AppError::Unauthorized);
+impl LocalKey {
+    /// `None` when the secret is shorter than 32 bytes; every local token is
+    /// then refused, as before.
+    #[must_use]
+    pub fn from_secret(secret: &str) -> Option<Self> {
+        if secret.len() < MIN_SECRET_BYTES {
+            return None;
+        }
+        let mut validation = Validation::new(Algorithm::HS256);
+        validation.validate_aud = false;
+        Some(Self {
+            key: DecodingKey::from_secret(secret.as_bytes()),
+            validation,
+        })
     }
 
-    let mut validation = Validation::new(Algorithm::HS256);
-    validation.validate_aud = false;
-    let claims = decode::<Claims>(
+    /// Read `TORCH_AUTH_JWT_SECRET` once; `None` when unset or too short.
+    #[must_use]
+    pub fn from_env() -> Option<Self> {
+        env::var("TORCH_AUTH_JWT_SECRET")
+            .ok()
+            .and_then(|secret| Self::from_secret(&secret))
+    }
+}
+
+impl std::fmt::Debug for LocalKey {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("LocalKey")
+            .field("key", &"[redacted]")
+            .field("algorithm", &Algorithm::HS256)
+            .finish()
+    }
+}
+
+/// Verify an HS256 bearer JWT for the loopback profile with the key cached at
+/// startup (`None`: no usable secret, every token is refused). Hosted profiles
+/// use `OidcVerifier` and reject shared-secret tokens.
+pub fn authenticate(headers: &HeaderMap, key: Option<&LocalKey>) -> AppResult<Principal> {
+    let token = bearer_token(headers)?;
+    verify_local_token(token, key.ok_or(AppError::Unauthorized)?)
+}
+
+#[cfg(test)]
+fn verify_local_token_with_secret(token: &str, secret: &str) -> AppResult<Principal> {
+    verify_local_token(
         token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &validation,
+        &LocalKey::from_secret(secret).ok_or(AppError::Unauthorized)?,
     )
-    .map_err(|_| AppError::Unauthorized)?
-    .claims;
+}
+
+fn verify_local_token(token: &str, key: &LocalKey) -> AppResult<Principal> {
+    let claims = decode::<Claims>(token, &key.key, &key.validation)
+        .map_err(|_| AppError::Unauthorized)?
+        .claims;
 
     if claims.sub.is_empty() || claims.roles.is_empty() || claims.exp == 0 {
         return Err(AppError::Unauthorized);
@@ -353,5 +396,7 @@ pub fn authorization_policy() -> &'static str {
     "rbac: inference, operator, admin; access_control checked at the boundary"
 }
 
+#[cfg(test)]
+mod algorithms;
 #[cfg(test)]
 mod tests;

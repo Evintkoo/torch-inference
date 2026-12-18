@@ -29,7 +29,8 @@
       ]
     },
     "format": {
-      "type": "string"
+      "type": "string",
+      "description": "Asset format: torchscript (default), onnx (classification only, engine built with the onnx feature, otherwise load fails with model.backend_unavailable), torviello-tensor-v1."
     },
     "version": {
       "type": "string"

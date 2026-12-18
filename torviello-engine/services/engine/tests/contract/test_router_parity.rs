@@ -24,6 +24,18 @@ fn config() -> Config {
         timeout_ms: 30_000,
         retention_max_age_days: 7,
         max_queue_depth: 32,
+        inference_permits: 4,
+        inference_queue_wait_ms: 0,
+        inference_prepare_slots: 0,
+        inference_batch_max: 1,
+        inference_batch_wait_us: 0,
+        inference_batch_queue: 4,
+        model_variant: torviello_engine::asset::variant::ModelVariant::Plain,
+        inference_input_layout: torviello_engine::runtime::layout::InputLayout::Nchw,
+        inference_intra_threads: 0,
+        inference_adaptive_threads: false,
+        freeze_at_load: false,
+        digest_cache: true,
         model_registry: "../../config/model-registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "../../models".to_owned(),
@@ -116,7 +128,7 @@ async fn unimplemented_routes_return_problem_details() {
         .oneshot(
             Request::builder()
                 .method(Method::POST)
-                .uri("/detect")
+                .uri("/v1/chat/completions")
                 .header("content-type", "application/json")
                 .body(Body::from("{}"))
                 .expect("request"),

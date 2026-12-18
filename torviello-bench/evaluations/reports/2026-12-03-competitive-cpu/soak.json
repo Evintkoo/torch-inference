@@ -1,0 +1,20 @@
+[
+  {
+    "contender": "engine",
+    "seconds": 60,
+    "rps": 80.21685149906018,
+    "p50_ms": 24.892125,
+    "p99_ms": 26.32575,
+    "errors": 0,
+    "rss_peak_bytes": 209174528
+  },
+  {
+    "contender": "fastapi-torch",
+    "seconds": 60,
+    "rps": 72.10348949834192,
+    "p50_ms": 27.601208,
+    "p99_ms": 30.006208,
+    "errors": 0,
+    "rss_peak_bytes": 706396160
+  }
+]

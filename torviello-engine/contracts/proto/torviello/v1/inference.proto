@@ -1,0 +1,138 @@
+// Copyright (c) 2026 Torviello.
+//
+// Protocol Buffers wire encoding for the engine's inference routes (ENG-021).
+//
+// A client sends a request message with `Content-Type: application/x-protobuf`
+// (or `application/protobuf`) and receives a response message with
+// `Content-Type: application/x-protobuf` when `Accept` selects it; see
+// contracts/api-inventory.md, "Wire encodings". Validation, limits, and status
+// codes are identical to the JSON and multipart forms of each route, and
+// errors are always RFC 9457 `application/problem+json`.
+//
+// Compatibility: field numbers are never reused or renumbered; a removed field
+// is `reserved`. A breaking change needs a new package (`torviello.v2`).
+syntax = "proto3";
+
+package torviello.v1;
+
+// Result metadata attached to every successful structured response (ENG-007).
+message Meta {
+  uint64 latency_ms = 1;
+  string model_id = 2;
+  string backend = 3;
+  bool postprocessing_applied = 4;
+  repeated string postprocess_steps = 5;
+  repeated string warnings = 6;
+  string version = 7;
+  string request_id = 8;
+}
+
+// A dense tensor. Only `float32` is supported; `data` is row-major.
+message Tensor {
+  string dtype = 1;
+  repeated int64 shape = 2;
+  repeated float data = 3;
+}
+
+// POST /infer
+message InferRequest {
+  string model_id = 1;
+  Tensor input = 2;
+}
+
+message InferResponse {
+  Tensor data = 1;
+  Meta meta = 2;
+}
+
+// POST /classify. `images` are encoded PNG or JPEG files, in order.
+message ClassifyRequest {
+  string model_id = 1;
+  repeated bytes images = 2;
+  // 1..=1000; absent means 5.
+  optional uint32 top_k = 3;
+}
+
+message Prediction {
+  string label = 1;
+  float score = 2;
+}
+
+message Classification {
+  uint32 index = 1;
+  repeated Prediction predictions = 2;
+}
+
+message ClassifyResponse {
+  repeated Classification data = 1;
+  Meta meta = 2;
+}
+
+// POST /detect. `image` is one encoded PNG or JPEG file.
+message DetectRequest {
+  string model_id = 1;
+  bytes image = 2;
+  // [0, 1]; absent means 0.25.
+  optional float confidence_threshold = 3;
+  // [0, 1]; absent means 0.45.
+  optional float iou_threshold = 4;
+  // 1..=1000; absent means 300.
+  optional uint32 max_detections = 5;
+}
+
+message BoundingBox {
+  float x = 1;
+  float y = 2;
+  float width = 3;
+  float height = 4;
+}
+
+message Detection {
+  uint32 class_id = 1;
+  string label = 2;
+  float confidence = 3;
+  BoundingBox box = 4;
+}
+
+message DetectionResult {
+  uint32 detection_count = 1;
+  repeated Detection detections = 2;
+}
+
+message DetectResponse {
+  DetectionResult data = 1;
+  Meta meta = 2;
+}
+
+// POST /stt. `file` is a RIFF/WAVE PCM file.
+message TranscribeRequest {
+  string model_id = 1;
+  bytes file = 2;
+  // "json" (default) or "text"; "text" answers text/plain.
+  optional string response_format = 3;
+  // A hint; the model's own language is reported.
+  optional string language = 4;
+}
+
+message Transcript {
+  string text = 1;
+  string language = 2;
+  uint64 duration_ms = 3;
+}
+
+message TranscribeResponse {
+  Transcript data = 1;
+  Meta meta = 2;
+}
+
+// POST /tts and /tts/stream. The response is audio, not a message.
+message SynthesizeRequest {
+  string text = 1;
+  string model_id = 2;
+  optional string voice = 3;
+  optional double speed = 4;
+  optional double pitch = 5;
+  // "pcm_s16le" (default) or "wav"; /tts/stream is always PCM.
+  optional string format = 6;
+  optional uint32 sample_rate = 7;
+}

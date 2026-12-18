@@ -20,7 +20,13 @@ use crate::model::ModelRegistry;
 const PROGRESS_INTERVAL_MS: u64 = 200;
 const PROGRESS_CHANNEL_DEPTH: usize = 16;
 
+mod history;
+mod source;
 mod types;
+pub use history::History;
+#[cfg(test)]
+use source::redirect_target_allowed;
+use source::{host_allowed, huggingface_url, redirect_policy};
 pub use types::{
     DownloadJob, DownloadProgressEvent, DownloadRequest, DownloadState, SourceRequest,
 };
@@ -37,6 +43,7 @@ pub struct Acquisition {
     timeout: Duration,
     allowlist: Vec<String>,
     client: reqwest::Client,
+    history: std::sync::OnceLock<History>,
 }
 
 impl Acquisition {
@@ -47,7 +54,7 @@ impl Acquisition {
     ) -> AppResult<Self> {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_millis(config.download_timeout_ms))
-            .redirect(reqwest::redirect::Policy::none())
+            .redirect(redirect_policy(config.model_source_allowlist.clone(), true))
             .build()
             .map_err(|_| AppError::Internal)?;
         Ok(Self {
@@ -59,7 +66,17 @@ impl Acquisition {
             timeout: Duration::from_millis(config.download_timeout_ms),
             allowlist: config.model_source_allowlist.clone(),
             client,
+            history: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Attach durable history once the store is open; later calls are ignored.
+    pub fn attach_history(&self, history: History) {
+        let _ = self.history.set(history);
+    }
+
+    fn history(&self) -> History {
+        self.history.get().cloned().unwrap_or_default()
     }
 
     pub async fn start(&self, model_id: &str, request: DownloadRequest) -> AppResult<DownloadJob> {
@@ -106,26 +123,25 @@ impl Acquisition {
         }));
         jobs.insert(model_id.to_owned(), Arc::clone(&job));
         drop(jobs);
+        self.history().save(&*job.read().await).await;
 
         let runtime = JobRuntime {
             store: Arc::clone(&self.store),
             permits: Arc::clone(&self.permits),
             client: self.client.clone(),
             timeout: self.timeout,
+            history: self.history(),
         };
         let request = JobRequest {
             model_id: model_id.to_owned(),
             source,
             expected,
         };
+        let snapshot = Arc::clone(&job);
         tokio::spawn(async move {
             run_job(runtime, request, job).await;
         });
-        let snapshot = self.jobs.lock().await.get(model_id).cloned();
-        match snapshot {
-            Some(job) => Ok(job.read().await.clone()),
-            None => Err(AppError::Internal),
-        }
+        Ok(snapshot.read().await.clone())
     }
 
     pub async fn state(&self, model_id: &str) -> Option<DownloadState> {
@@ -142,6 +158,9 @@ impl Acquisition {
             return Ok(job.read().await.clone());
         }
         drop(jobs);
+        if let Some(past) = self.history().latest(model_id).await {
+            return Ok(past);
+        }
         if self.store.is_ready(model_id) {
             return Ok(installed_job(model_id, self.store.size_bytes(model_id)));
         }
@@ -189,7 +208,15 @@ impl Acquisition {
                 validate_https(url, &self.allowlist)?;
                 Ok(Source::Https(url.clone()))
             }
-            SourceRequest::Huggingface { .. } => Err(AppError::InvalidSource),
+            SourceRequest::Huggingface {
+                repository,
+                revision,
+                file,
+            } => {
+                let url = huggingface_url(repository, revision, file)?;
+                validate_https(&url, &self.allowlist)?;
+                Ok(Source::Https(url))
+            }
         }
     }
 }
@@ -199,6 +226,7 @@ struct JobRuntime {
     permits: Arc<Semaphore>,
     client: reqwest::Client,
     timeout: Duration,
+    history: History,
 }
 
 struct JobRequest {
@@ -207,12 +235,20 @@ struct JobRequest {
     expected: String,
 }
 
+/// Run one acquisition to its final state.
+///
+/// A final state is written to the durable history while the job is still
+/// locked, so no reader can see `ready` or `failed` before it would survive a
+/// kill: a restart then reports the same state the caller already saw.
 async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
+    let job = &job;
+    let history = runtime.history.clone();
     let Ok(_permit) = runtime.permits.acquire_owned().await else {
-        fail(&job, "model.source_unavailable").await;
+        fail(job, &history, "model.source_unavailable").await;
         return;
     };
-    set_state(&job, DownloadState::Downloading).await;
+    set_state(job, DownloadState::Downloading).await;
+    history.save(&*job.read().await).await;
     let task_id = job.read().await.task_id.clone();
     let staged = match request.source {
         Source::Local(path) => runtime.store.copy_local_to_staging(&path, &task_id),
@@ -222,7 +258,7 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
                 &runtime.store,
                 &url,
                 &task_id,
-                &job,
+                job,
                 runtime.timeout,
             )
             .await
@@ -231,7 +267,7 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
     let staged = match staged {
         Ok(path) => path,
         Err(error) => {
-            fail(&job, error.code()).await;
+            fail(job, &history, error.code()).await;
             return;
         }
     };
@@ -241,6 +277,7 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
         current.state = DownloadState::Verifying;
         current.bytes_total = size;
     }
+    history.save(&*job.read().await).await;
     match runtime
         .store
         .commit(&staged, &request.model_id, &request.expected)
@@ -252,8 +289,9 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
             current.bytes_total = manifest.size_bytes;
             current.percent = 100.0;
             current.finished_at = Some(now_rfc3339());
+            history.save(&current).await;
         }
-        Err(error) => fail(&job, error.code()).await,
+        Err(error) => fail(job, &history, error.code()).await,
     }
 }
 
@@ -281,6 +319,8 @@ async fn download_to_staging(
     {
         return Err(AppError::ModelTooLarge);
     }
+    let total = response.content_length().unwrap_or(0);
+    job.write().await.bytes_total = total;
     let mut file = File::create(&staging).map_err(|_| AppError::Internal)?;
     let mut response = response;
     let mut written: u64 = 0;
@@ -297,6 +337,11 @@ async fn download_to_staging(
         file.write_all(&chunk).map_err(|_| AppError::Internal)?;
         let mut current = job.write().await;
         current.bytes_transferred = written;
+        if total > 0 {
+            #[allow(clippy::cast_precision_loss)]
+            let percent = written as f64 * 100.0 / total as f64;
+            current.percent = percent.min(100.0);
+        }
     }
     file.flush().map_err(|_| AppError::Internal)?;
     Ok(staging)
@@ -318,12 +363,13 @@ fn installed_job(model_id: &str, size: u64) -> DownloadJob {
     }
 }
 
-async fn fail(job: &JobRef, code: &'static str) {
+async fn fail(job: &JobRef, history: &History, code: &'static str) {
     let mut current = job.write().await;
     current.state = DownloadState::Failed;
     current.error_code = Some(code);
     current.safe_message = Some("model acquisition failed");
     current.finished_at = Some(now_rfc3339());
+    history.save(&current).await;
 }
 
 async fn set_state(job: &JobRef, state: DownloadState) {
@@ -354,10 +400,7 @@ fn validate_https(url: &str, allowlist: &[String]) -> AppResult<()> {
         return Err(AppError::InvalidSource);
     }
     let host = parsed.host_str().ok_or(AppError::InvalidSource)?;
-    if !allowlist
-        .iter()
-        .any(|allowed| allowed.eq_ignore_ascii_case(host))
-    {
+    if !host_allowed(host, allowlist) {
         return Err(AppError::InvalidSource);
     }
     Ok(())
@@ -395,10 +438,9 @@ fn progress_event(job: &DownloadJob) -> Event {
         bytes_total: job.bytes_total,
         error_code: job.error_code,
     };
-    match serde_json::to_string(&payload) {
-        Ok(data) => Event::default().event(event_type).data(data),
-        Err(_) => Event::default().event("model.download_failed"),
-    }
+    // Only strings, integers and a unit enum: serialising cannot fail.
+    let data = serde_json::to_string(&payload).unwrap_or_default();
+    Event::default().event(event_type).data(data)
 }
 
 fn now_rfc3339() -> String {

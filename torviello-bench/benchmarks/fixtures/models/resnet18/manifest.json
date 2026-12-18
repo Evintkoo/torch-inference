@@ -1,0 +1,46 @@
+{
+  "files": {
+    "resnet18/resnet18.channels_last.pt": {
+      "bytes": 46736880,
+      "format": "torchscript",
+      "model_id": "bench-resnet18",
+      "sha256": "52c0d84f7e99679f026eeef65760286454d1652af3e13d42fc357b64f88b5354",
+      "variant": "channels_last"
+    },
+    "resnet18/resnet18.channels_last_traced.pt": {
+      "bytes": 46946133,
+      "format": "torchscript",
+      "model_id": "bench-resnet18",
+      "sha256": "2a1971f529dd27565e9302c3fc05735d31513888777faa9c4b08a5cef71d7b8a",
+      "variant": "channels_last_traced"
+    },
+    "resnet18/resnet18.frozen.pt": {
+      "bytes": 46735753,
+      "format": "torchscript",
+      "model_id": "bench-resnet18",
+      "sha256": "c2c9b62a0011f47eaf040edc79119cbaa62cb2c41528fdd3449fe315ea17d05b",
+      "variant": "frozen"
+    },
+    "resnet18/resnet18.fused.pt": {
+      "bytes": 46736488,
+      "format": "torchscript",
+      "model_id": "bench-resnet18",
+      "sha256": "a3a9b51bc67f05c7704e2dfa6d78fbe80c4455df338ae388e49bf42daaea2df7",
+      "variant": "fused"
+    },
+    "resnet18/resnet18.onnx": {
+      "bytes": 46748084,
+      "format": "onnx",
+      "model_id": "bench-resnet18",
+      "sha256": "acb0e7ef5cade0890f9bb76df1c35f8ba272d8972b280058fda99af11fc8b0bb"
+    },
+    "resnet18/resnet18.pt": {
+      "bytes": 46735394,
+      "format": "torchscript",
+      "model_id": "bench-resnet18",
+      "sha256": "2d2b38a8d8db1322433f05b42b9798db79b04c0f21f7680781a669bc741da6d3"
+    }
+  },
+  "opset": 17,
+  "seed": 0
+}

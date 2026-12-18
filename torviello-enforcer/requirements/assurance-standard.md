@@ -103,7 +103,7 @@ The security-critical module set is fixed for this baseline: authentication and 
 
 Coverage and mutation thresholds are floors, not quality claims. A high score on trivial code does not offset an untested security boundary.
 
-CI enforces engine line coverage at ≥ 95% with `cargo llvm-cov --workspace --all-features --fail-under-lines 95`. Branch coverage instrumentation is unstable and requires a nightly toolchain; it remains a release-evidence threshold rather than part of the stable CI line job.
+CI enforces engine line coverage at ≥ 99% with `cargo llvm-cov --workspace --all-features --fail-under-lines 99` (measured 99.42% on 2026-12-09, ticket 0069; the one uncovered line is the error path of the HTTP client build in `build_state`, reachable only when the TLS backend fails to initialise). Branch coverage instrumentation is unstable and requires a nightly toolchain; it remains a release-evidence threshold rather than part of the stable CI line job.
 
 ## 5. Evidence integrity
 

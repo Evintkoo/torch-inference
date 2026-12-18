@@ -1,0 +1,15 @@
+11:34:26 start aa
+E50 block 0 pairs 2000 ratio 1.001 [0.997, 1.004]
+E51 block 0 pairs 2000 ratio 1.004 [1.002, 1.005]
+E52 block 0 pairs 2000 ratio 0.999 [0.996, 1.002]
+E60 block 0 pairs 2000 ratio 1.004 [1.000, 1.009]
+E61 block 0 pairs 2000 ratio 0.996 [0.991, 1.000]
+E63 block 0 pairs 2000 ratio 1.000 [0.988, 1.010]
+E50 block 1 pairs 2000 ratio 1.001 [0.997, 1.006]
+E51 block 1 pairs 2000 ratio 1.003 [0.997, 1.008]
+E52 block 1 pairs 2000 ratio 0.997 [0.993, 1.001]
+E60 block 1 pairs 2000 ratio 1.003 [0.998, 1.007]
+E61 block 1 pairs 2000 ratio 1.000 [0.994, 1.006]
+E63 block 1 pairs 2000 ratio 0.995 [0.989, 1.000]
+{"E50": "overlap", "E51": "overlap", "E52": "overlap", "E60": "overlap", "E61": "overlap", "E63": "overlap"}
+DONE aa

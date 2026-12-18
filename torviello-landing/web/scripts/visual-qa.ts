@@ -38,7 +38,7 @@ for (const width of widths) {
   const page = await browser.newPage({
     viewport: { width, height: heights[width] ?? 900 },
   });
-  await page.goto("http://localhost:5173/", { waitUntil: "networkidle" });
+  await page.goto(`http://localhost:${process.env.QA_PORT ?? 5173}/`, { waitUntil: "networkidle" });
 
   // LP-09 reveal: walk the page so IntersectionObserver reveals fire before
   // the full-page capture (the fallback timer is the safety net). The walk
@@ -63,13 +63,27 @@ for (const width of widths) {
     const canvas = document.querySelector(".tv-canvas");
     const hero = document.querySelector(".tv-hero");
     const topnav = document.querySelector(".tv-topnav");
-    const cards = [...document.querySelectorAll(".tv-showcase-grid > *")];
+    const cards = [...document.querySelectorAll(".tv-audiences__list > *")];
     const cardHeights = cards.map((card) =>
       Math.round(card.getBoundingClientRect().height),
     );
     const terminalBand = document.querySelector(".tv-terminal-band");
     const proof = document.querySelector(".tv-proof");
     const proofSlots = document.querySelectorAll(".tv-proof__value[data-pending]").length;
+    // LP-17/LP-18: with benchmark data built in the band has no pending slot;
+    // it shows three keyed counts and one tally cell per test.
+    const proofKeys = document.querySelectorAll(".tv-proof__slot[data-outcome]").length;
+    const proofCells = document.querySelectorAll(".tv-proof__cell").length;
+    const proofCounted = [...document.querySelectorAll(".tv-proof__value--live")]
+      .map((value) => Number(value.textContent))
+      .reduce((sum, value) => sum + value, 0);
+    // LP-18(a): the path line sits on the hero photograph's lower edge and the
+    // stage names are inside the first viewport.
+    const visualBox = document.querySelector(".tv-hero__visual")?.getBoundingClientRect();
+    const nodeBox = document.querySelector(".tv-path__node")?.getBoundingClientRect();
+    const nameBottoms = [...document.querySelectorAll(".tv-path__name")].map((name) => name.getBoundingClientRect().bottom);
+    const nodeOnEdge = visualBox && nodeBox ? Math.round(nodeBox.top + nodeBox.height / 2 - visualBox.bottom) : 999;
+    const namesInView = nameBottoms.length === 4 && nameBottoms.every((bottom) => bottom <= window.innerHeight);
     const cta = document.querySelector(".tv-cta");
     const canvasWidth = canvas ? canvas.getBoundingClientRect().width : 0;
     const heroWidth = hero ? hero.getBoundingClientRect().width : 0;
@@ -78,15 +92,19 @@ for (const width of widths) {
     // content (not its subline) keeps at least a 24px gap.
     const navInner = document.querySelector(".tv-topnav .tv-navbar__inner");
     const navLeft = navInner ? navInner.getBoundingClientRect().left : 0;
-    const railSections = canvas
-      ? [...canvas.children].filter((child) => !child.classList.contains("tv-hero"))
-      : [];
+    const railSections = canvas ? [...canvas.children] : [];
     const railOffsets = railSections.map((section) => {
       const box = section.getBoundingClientRect();
       return { left: Math.round(box.left - navLeft), width: Math.round(box.width) };
     });
     const titleGaps = [...document.querySelectorAll(".tv-section__title")]
       .filter((title) => title.nextElementSibling && !title.nextElementSibling.classList.contains("tv-section__sub"))
+      // LP-18: content set beside its title (the guarantees photograph from
+      // 1024px) does not follow it, so it has no vertical gap to hold.
+      .filter(
+        (title) =>
+          (title.nextElementSibling as Element).getBoundingClientRect().left < title.getBoundingClientRect().right,
+      )
       .map((title) =>
         Math.round(
           (title.nextElementSibling as Element).getBoundingClientRect().top - title.getBoundingClientRect().bottom,
@@ -104,6 +122,11 @@ for (const width of widths) {
       terminalBand: Boolean(terminalBand),
       proof: Boolean(proof),
       proofSlots,
+      proofKeys,
+      proofCells,
+      proofCounted,
+      nodeOnEdge,
+      namesInView,
       cta: Boolean(cta),
       // LP-01: the nav wrapper must be position sticky at desktop widths.
       navSticky: topnav ? getComputedStyle(topnav).position === "sticky" : false,
@@ -129,16 +152,28 @@ for (const width of widths) {
   // Ticket 0041: the sticky nav, unboxed hero, proof band with pending slots,
   // CTA band, three equal-height cards, and the terminal band must all hold.
   if (width === 1536) {
-    const heroFullWidth = report.canvasWidth > 0 && report.heroWidth >= report.canvasWidth - 40;
-    const cardsOk =
-      report.cardCount === 3 &&
-      report.cardHeights.length === 3 &&
-      Math.max(...report.cardHeights) - Math.min(...report.cardHeights) <= 2;
+    // Ticket 0052: the hero joins the 1200px rail; the audiences are three
+    // rows (not equal-height cards).
+    const heroFullWidth = report.heroWidth > 0 && report.heroWidth <= 1200;
+    const cardsOk = report.cardCount === 3;
     const bandsOk = report.terminalBand && report.proof && report.cta && report.navSticky;
-    if (!heroFullWidth || !cardsOk || !bandsOk || report.proofSlots !== 3) failures += 1;
+    // Pending band: three pending slots. Band with data: three keyed counts
+    // whose sum is the number of tally cells.
+    const proofOk =
+      report.proofSlots === 3 ||
+      (report.proofSlots === 0 && report.proofKeys === 3 && report.proofCells > 0 && report.proofCells === report.proofCounted);
+    if (!heroFullWidth || !cardsOk || !bandsOk || !proofOk) failures += 1;
     out(
-      `      nav:sticky(${report.navSticky ? "ok" : "FAIL"})  hero:full-width ${Math.round(report.heroWidth)}/${Math.round(report.canvasWidth)}(${heroFullWidth ? "ok" : "FAIL"})  cards:${report.cardCount} heights=${report.cardHeights.join("/")}(${cardsOk ? "ok" : "FAIL"})  proof:${report.proof ? "ok" : "FAIL"}(${report.proofSlots} pending)  terminal-band:${report.terminalBand ? "ok" : "FAIL"}  cta:${report.cta ? "ok" : "FAIL"}`,
+      `      nav:sticky(${report.navSticky ? "ok" : "FAIL"})  hero:on-rail ${Math.round(report.heroWidth)}/${Math.round(report.canvasWidth)}(${heroFullWidth ? "ok" : "FAIL"})  audience-rows:${report.cardCount}(${cardsOk ? "ok" : "FAIL"})  proof:${proofOk ? "ok" : "FAIL"}(${report.proofSlots} pending, ${report.proofKeys} keys, ${report.proofCells} cells)  terminal-band:${report.terminalBand ? "ok" : "FAIL"}  cta:${report.cta ? "ok" : "FAIL"}`,
     );
+  }
+
+  // LP-18(a), AC-LP-18a: at the 1440x900 reference the path is attached and
+  // its four stage names are in the first viewport.
+  if (width === 1440) {
+    const attachedOk = Math.abs(report.nodeOnEdge) <= 2 && report.namesInView;
+    if (!attachedOk) failures += 1;
+    out(`      hero-path: node ${report.nodeOnEdge}px from the photo edge, names in first viewport ${report.namesInView}(${attachedOk ? "ok" : "FAIL"})`);
   }
 
   out(
@@ -149,6 +184,28 @@ for (const width of widths) {
   );
 
   await page.screenshot({ path: `${outDir}/${width}.png`, fullPage: true });
+  await page.close();
+}
+
+// Ticket 0052 (AC-LP-15): the signal animates by default and is gone under
+// reduced motion, where the path is static and complete.
+for (const reduced of [false, true]) {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: reduced ? "reduce" : "no-preference",
+  });
+  await page.goto(`http://localhost:${process.env.QA_PORT ?? 5173}/`, { waitUntil: "networkidle" });
+  const signal = await page.evaluate(() => {
+    const el = document.querySelector(".tv-path__signal");
+    if (!el) return { display: "missing", animation: "none" };
+    const style = getComputedStyle(el);
+    return { display: style.display, animation: style.animationName };
+  });
+  const ok = reduced
+    ? signal.display === "none" && signal.animation === "none"
+    : signal.display !== "none" && signal.animation !== "none";
+  if (!ok) failures += 1;
+  out(`motion:${reduced ? "reduce" : "no-preference"} signal:${signal.display}/${signal.animation}(${ok ? "ok" : "FAIL"})`);
   await page.close();
 }
 

@@ -22,6 +22,18 @@ fn config() -> Config {
         timeout_ms: 30_000,
         retention_max_age_days: 7,
         max_queue_depth: 32,
+        inference_permits: 4,
+        inference_queue_wait_ms: 0,
+        inference_prepare_slots: 0,
+        inference_batch_max: 1,
+        inference_batch_wait_us: 0,
+        inference_batch_queue: 4,
+        model_variant: torviello_engine::asset::variant::ModelVariant::Plain,
+        inference_input_layout: torviello_engine::runtime::layout::InputLayout::Nchw,
+        inference_intra_threads: 0,
+        inference_adaptive_threads: false,
+        freeze_at_load: false,
+        digest_cache: true,
         model_registry: "../../config/model-registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "../../models".to_owned(),
@@ -126,7 +138,7 @@ async fn liveness_matches_contract() {
 async fn catalog_lists_configured_models() {
     let (status, body) = get("/models").await;
     assert_eq!(status, 200);
-    assert_eq!(body["data"].as_array().expect("data array").len(), 4);
+    assert_eq!(body["data"].as_array().expect("data array").len(), 8);
     assert_eq!(body["data"][0]["model_id"], "engine-demo-classifier");
     assert_eq!(body["data"][0]["locally_available"], false);
     assert_eq!(body["data"][3]["model_id"], "engine-demo-torchscript");
@@ -153,6 +165,51 @@ async fn readiness_is_blocked_without_a_loaded_model() {
             .iter()
             .any(|item| item == "model_load")
     );
+}
+
+#[tokio::test]
+async fn readiness_reports_the_accelerator_decision_without_a_loaded_model() {
+    let (_, body) = get("/health/ready").await;
+    assert_eq!(body["accelerator"]["requested"], "cpu");
+    assert_eq!(body["accelerator"]["selected"], "cpu");
+    assert!(
+        body["accelerator"]["compiled"]
+            .as_array()
+            .expect("compiled")
+            .iter()
+            .any(|item| item == "cpu")
+    );
+    assert!(body["accelerator"].get("fallback_reason").is_none());
+}
+
+#[cfg(not(any(feature = "metal", feature = "vulkan")))]
+#[tokio::test]
+async fn readiness_explains_an_accelerator_fallback_on_a_cpu_only_build() {
+    let mut cfg = config();
+    cfg.accelerators.metal = true;
+    let app = router(&build_state(cfg).expect("state"));
+    let response = app
+        .oneshot(
+            axum::http::Request::builder()
+                .uri("/health/ready")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+    assert_eq!(body["accelerator"]["requested"], "metal");
+    assert_eq!(body["accelerator"]["selected"], "cpu");
+    let reason = body["accelerator"]["fallback_reason"]
+        .as_str()
+        .expect("reason");
+    assert!(matches!(reason, "not_compiled" | "device_unavailable"));
 }
 
 #[tokio::test]
@@ -263,4 +320,134 @@ async fn route_access_policy_is_enforced_per_route() {
         .await
         .expect("response");
     assert_eq!(response.status(), 200);
+}
+
+async fn ready(state: &AppState) -> (u16, HeaderMap, serde_json::Value) {
+    let response = router(state)
+        .oneshot(
+            axum::http::Request::builder()
+                .uri("/health/ready")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("router response");
+    let status = response.status().as_u16();
+    let headers = response.headers().clone();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("body")
+        .to_bytes();
+    (
+        status,
+        headers,
+        serde_json::from_slice(&bytes).expect("json"),
+    )
+}
+
+fn scratch(name: &str) -> std::path::PathBuf {
+    let root =
+        std::env::temp_dir().join(format!("torviello-ready-{name}-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&root).expect("scratch");
+    root
+}
+
+#[tokio::test]
+async fn readiness_names_an_invalid_configuration_as_failed() {
+    let mut state = state();
+    std::sync::Arc::make_mut(&mut state.config).max_body_bytes = 0;
+    let (status, headers, body) = ready(&state).await;
+    assert_eq!(status, 503);
+    assert_eq!(headers["retry-after"], "5");
+    assert_eq!(body["ready"], false);
+    assert_eq!(body["failed"], serde_json::json!(["configuration"]));
+    assert_eq!(body["pending"], serde_json::json!([]));
+}
+
+#[tokio::test]
+async fn readiness_names_an_empty_catalog_and_a_missing_asset() {
+    let root = scratch("catalog");
+    let empty = root.join("empty.toml");
+    std::fs::write(&empty, "models = []\n").expect("registry");
+    let mut cfg = config();
+    cfg.model_registry = empty.to_string_lossy().into_owned();
+    cfg.model_root = root.join("none").to_string_lossy().into_owned();
+    let (status, _, body) = ready(&build_state(cfg).expect("state")).await;
+    assert_eq!(status, 503);
+    assert_eq!(body["pending"], serde_json::json!(["model_catalog"]));
+    assert_eq!(body["failed"], serde_json::json!([]));
+
+    let mut cfg = config();
+    cfg.model_root = root.join("no-assets").to_string_lossy().into_owned();
+    let (status, _, body) = ready(&build_state(cfg).expect("state")).await;
+    assert_eq!(status, 503);
+    assert_eq!(body["pending"], serde_json::json!(["model_assets"]));
+    std::fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
+fn state_refuses_a_model_root_that_cannot_be_created() {
+    let root = scratch("blocked");
+    let file = root.join("file");
+    std::fs::write(&file, b"x").expect("file");
+    let mut cfg = config();
+    cfg.model_root = file.join("models").to_string_lossy().into_owned();
+    let error = build_state(cfg).err().expect("a root below a file");
+    assert!(matches!(
+        error,
+        torviello_engine::error::AppError::Unavailable
+    ));
+    std::fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
+fn state_refuses_an_accelerator_this_build_cannot_run() {
+    // Ask for an accelerator this host cannot run, with fallback refused.
+    let support = torviello_engine::runtime::probe::probe();
+    let mut cfg = config();
+    cfg.accelerator_fallback = "fail".to_owned();
+    if support.vulkan.compiled && support.vulkan.present {
+        assert!(
+            !(support.metal.compiled && support.metal.present),
+            "this host runs every accelerator, so none can be refused"
+        );
+        cfg.accelerators.metal = true;
+    } else {
+        cfg.accelerators.vulkan = true;
+    }
+    let error = build_state(cfg).err().expect("an unavailable accelerator");
+    assert!(matches!(
+        error,
+        torviello_engine::error::AppError::BackendUnavailable
+    ));
+}
+
+#[cfg(feature = "persistence")]
+#[tokio::test]
+async fn readiness_follows_the_audit_store() {
+    let root = scratch("audit");
+    let url = format!("sqlite://{}/audit.db", root.display());
+    let store = torviello_engine::persistence::AuditStore::new(url, 7);
+    let mut state = state();
+    state.audit = Some(store.clone());
+    let (status, _, body) = ready(&state).await;
+    assert_eq!(status, 503);
+    assert_eq!(
+        body["failed"],
+        serde_json::json!(["audit_store"]),
+        "not initialized"
+    );
+    assert_eq!(body["pending"], serde_json::json!([]));
+
+    store.initialize().await.expect("initialize");
+    let (_, _, body) = ready(&state).await;
+    assert_eq!(
+        body["failed"],
+        serde_json::json!([]),
+        "a healthy store is not a failure"
+    );
+    assert_eq!(body["pending"], serde_json::json!(["model_load"]));
+    std::fs::remove_dir_all(root).expect("cleanup");
 }

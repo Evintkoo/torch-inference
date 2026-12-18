@@ -2,8 +2,8 @@ openapi: 3.2.1
 info:
   title: Torviello Engine API - implemented first slice
   version: 1.1.0
-  summary: 'Implemented subset: health, catalog, model lifecycle, and metrics.'
-  description: This file records the eleven routes implemented by the current scaffold.
+  summary: 'Implemented subset: health, catalog, model lifecycle, system information, and metrics.'
+  description: This file records the routes implemented by the current scaffold.
     It is a subset of `openapi.yaml`, which remains the full product target. Routes
     in the target contract that are absent here are not implemented.
   contact:
@@ -14,6 +14,7 @@ servers:
 tags:
 - name: Health
 - name: Catalog
+- name: Tensor
 - name: Observability
 security:
 - bearerAuth: []
@@ -268,6 +269,53 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /infer:
+    post:
+      tags:
+      - Tensor
+      operationId: inferTensor
+      summary: Run a generic float32 tensor through a loaded tensor model.
+      description: Requires a ready model whose task is tensor (409 model.task_mismatch
+        for another task). The input and output carry an explicit dtype, shape, and data
+        envelope. Only float32 is supported; rank is at most 8 and each of input and output
+        holds at most 1048576 elements. A shape and data length that disagree, a non-finite
+        value, or an unsupported dtype is 400; an oversize tensor is 413.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TensorRequest'
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Output tensor.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TensorValue'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /classify:
     post:
       tags:
@@ -310,6 +358,272 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           $ref: '#/components/responses/InternalError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /tts:
+    post:
+      tags:
+      - Speech
+      operationId: synthesizeSpeech
+      summary: Synthesize speech and return audio.
+      description: Requires a ready tts model (409 model.task_mismatch for another task). Default output is 24 kHz mono 16-bit little-endian PCM (audio/L16); format wav wraps it in a WAV header. The engine tokenizes with the model vocabulary and resamples to 24 kHz. Each model has one fixed voice and unmodified rate, so voice other than default, speed or pitch other than 1.0, and sample_rate other than 24000 are 400; text of more than 5000 characters or more than 400 model tokens is 413 and must be split by the client.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TtsRequest'
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Audio bytes with synthesis metadata in headers.
+          headers:
+            X-Model-Id:
+              schema:
+                type: string
+            X-Sample-Rate:
+              schema:
+                type: integer
+            X-Request-Id:
+              schema:
+                type: string
+          content:
+            audio/L16:
+              schema:
+                type: string
+                format: binary
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /tts/stream:
+    post:
+      tags:
+      - Speech
+      operationId: streamSpeech
+      summary: Stream synthesized speech.
+      description: Returns ordered audio/L16 chunks of at most 9600 bytes (200 ms) with the same validation and limits as /tts. Synthesis completes before the first chunk because the model is not incremental; a disconnect stops the transfer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TtsRequest'
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: Ordered audio stream.
+          content:
+            audio/L16:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /stt:
+    post:
+      tags:
+      - Speech
+      operationId: transcribeSpeech
+      summary: Transcribe a WAV payload with the loaded TorchScript CTC model.
+      description: Requires the `torchscript` build feature and a ready transcription
+        model (409 `model.task_mismatch` for another task). Accepts RIFF/WAVE audio up
+        to 120 seconds, downmixed to mono and resampled to the model rate.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SttRequest'
+      responses:
+        '200':
+          description: Transcript result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/Transcript'
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /detect:
+    post:
+      tags:
+      - Vision
+      operationId: detectObjects
+      summary: Detect objects in one image with the loaded TorchScript detector.
+      description: Requires the `torchscript` build feature and a ready detection
+        model (409 `model.task_mismatch` for another task). Applies confidence and
+        per-class IoU thresholds and returns boxes in source-image pixels ordered
+        by confidence.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DetectRequest'
+      responses:
+        '200':
+          description: Detection result.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/DetectionResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /ws/audio:
+    get:
+      tags:
+      - Speech
+      operationId: audioWebSocket
+      summary: 'Realtime transcription session: audio messages carry base64 WAV and receive transcript messages.'
+      description: 'Protocol torviello.v1. The client must offer Sec-WebSocket-Protocol torviello.v1 and authenticate with the normal bearer header on the upgrade request (no token in the URL; a browser needs a gateway that adds the header). Only JSON text frames are accepted, each at most max_frame_bytes; media travels base64 inside JSON. Every message is an object with v (1), type, an optional client id that the server echoes, and, from the server, correlation_id (the connection''s request id). The client sends config first, then media messages; the server answers each with its result or an error message and may interleave pong. Request-level failures (bad base64, model not ready) produce an error message and keep the session open; protocol violations (invalid JSON, wrong v, unknown type, media before config, binary frame) close the session. Close codes: 1000 normal, 1001 going away or two missed pongs, 1003 binary frame, 1009 frame over max_frame_bytes, 1011 internal error, 4400 protocol violation. The server pings every 20 seconds. Each session holds one slot of max_queue_depth; when none is free the upgrade is refused with 503.'
+      parameters:
+      - name: Sec-WebSocket-Protocol
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - torviello.v1
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '101':
+          description: Switching protocols; messages follow the WsClientMessage and WsServerMessage schemas.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /ws/classify:
+    get:
+      tags:
+      - Vision
+      operationId: classifyWebSocket
+      summary: 'Realtime classification session: image messages receive classification messages.'
+      description: 'Protocol torviello.v1. The client must offer Sec-WebSocket-Protocol torviello.v1 and authenticate with the normal bearer header on the upgrade request (no token in the URL; a browser needs a gateway that adds the header). Only JSON text frames are accepted, each at most max_frame_bytes; media travels base64 inside JSON. Every message is an object with v (1), type, an optional client id that the server echoes, and, from the server, correlation_id (the connection''s request id). The client sends config first, then media messages; the server answers each with its result or an error message and may interleave pong. Request-level failures (bad base64, model not ready) produce an error message and keep the session open; protocol violations (invalid JSON, wrong v, unknown type, media before config, binary frame) close the session. Close codes: 1000 normal, 1001 going away or two missed pongs, 1003 binary frame, 1009 frame over max_frame_bytes, 1011 internal error, 4400 protocol violation. The server pings every 20 seconds. Each session holds one slot of max_queue_depth; when none is free the upgrade is refused with 503.'
+      parameters:
+      - name: Sec-WebSocket-Protocol
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - torviello.v1
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '101':
+          description: Switching protocols; messages follow the WsClientMessage and WsServerMessage schemas.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /ws/detect:
+    get:
+      tags:
+      - Vision
+      operationId: detectWebSocket
+      summary: 'Realtime detection session: image messages receive detections messages.'
+      description: 'Protocol torviello.v1. The client must offer Sec-WebSocket-Protocol torviello.v1 and authenticate with the normal bearer header on the upgrade request (no token in the URL; a browser needs a gateway that adds the header). Only JSON text frames are accepted, each at most max_frame_bytes; media travels base64 inside JSON. Every message is an object with v (1), type, an optional client id that the server echoes, and, from the server, correlation_id (the connection''s request id). The client sends config first, then media messages; the server answers each with its result or an error message and may interleave pong. Request-level failures (bad base64, model not ready) produce an error message and keep the session open; protocol violations (invalid JSON, wrong v, unknown type, media before config, binary frame) close the session. Close codes: 1000 normal, 1001 going away or two missed pongs, 1003 binary frame, 1009 frame over max_frame_bytes, 1011 internal error, 4400 protocol violation. The server pings every 20 seconds. Each session holds one slot of max_queue_depth; when none is free the upgrade is refused with 503.'
+      parameters:
+      - name: Sec-WebSocket-Protocol
+        in: header
+        required: true
+        schema:
+          type: string
+          enum:
+          - torviello.v1
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '101':
+          description: Switching protocols; messages follow the WsClientMessage and WsServerMessage schemas.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '503':
           $ref: '#/components/responses/Unavailable'
   /metrics:
@@ -334,6 +648,27 @@ paths:
             text/plain:
               schema:
                 type: string
+  /system:
+    get:
+      tags:
+      - Observability
+      operationId: getSystemInfo
+      summary: Report effective runtime information.
+      description: Reports version, selected backend, devices, loaded models, uptime,
+        and limits. Secrets and absolute host paths are redacted.
+      responses:
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '200':
+          description: System snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemInfo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 components:
   securitySchemes:
     bearerAuth:
@@ -364,6 +699,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
+    RateLimited:
+      description: Caller exceeded its budget, or every inference permit is busy
+        (the engine sheds instead of queueing; retry after Retry-After seconds).
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
     Unavailable:
       description: Required component or model is unavailable.
       content:
@@ -390,6 +737,12 @@ components:
             $ref: '#/components/schemas/ErrorEnvelope'
     InternalError:
       description: Unhandled internal failure.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Forbidden:
+      description: Valid credential lacks the required scope.
       content:
         application/problem+json:
           schema:
@@ -440,6 +793,342 @@ components:
           type: string
         request_id:
           type: string
+    DetectRequest:
+      type: object
+      required:
+      - image
+      - model_id
+      properties:
+        image:
+          type: string
+          format: binary
+        model_id:
+          type: string
+        confidence_threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.25
+        iou_threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.45
+        max_detections:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 300
+    DetectionResult:
+      type: object
+      required:
+      - detections
+      properties:
+        detection_count:
+          type: integer
+          minimum: 0
+        detections:
+          type: array
+          items:
+            type: object
+            required:
+            - class_id
+            - label
+            - confidence
+            - box
+            properties:
+              class_id:
+                type: integer
+                minimum: 0
+              label:
+                type: string
+              confidence:
+                type: number
+                minimum: 0
+                maximum: 1
+              box:
+                type: object
+                required:
+                - x
+                - y
+                - width
+                - height
+                properties:
+                  x:
+                    type: number
+                  y:
+                    type: number
+                  width:
+                    type: number
+                  height:
+                    type: number
+    TtsRequest:
+      type: object
+      required:
+      - text
+      - model_id
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        model_id:
+          type: string
+        voice:
+          type: string
+        language:
+          type: string
+        speed:
+          type: number
+          minimum: 0.5
+          maximum: 2.0
+          default: 1.0
+        pitch:
+          type: number
+          minimum: 0.5
+          maximum: 2.0
+          default: 1.0
+        format:
+          type: string
+          enum:
+          - pcm_s16le
+          - wav
+          default: pcm_s16le
+        sample_rate:
+          type: integer
+          enum:
+          - 24000
+          default: 24000
+    SttRequest:
+      type: object
+      required:
+      - file
+      - model_id
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Bounded audio payload.
+        model_id:
+          type: string
+        language:
+          type: string
+          description: Optional hint; response reports the effective language.
+        response_format:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+    Transcript:
+      type: object
+      required:
+      - text
+      - language
+      - duration_ms
+      properties:
+        text:
+          type: string
+        language:
+          type: string
+        duration_ms:
+          type: integer
+          minimum: 0
+        segments:
+          type: array
+          items:
+            type: object
+            properties:
+              start_ms:
+                type: integer
+              end_ms:
+                type: integer
+              text:
+                type: string
+    TensorValue:
+      type: object
+      required:
+      - dtype
+      - shape
+      - data
+      properties:
+        dtype:
+          type: string
+          enum:
+          - float32
+        shape:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            type: integer
+            minimum: 1
+        data:
+          type: array
+          maxItems: 1048576
+          items:
+            type: number
+    TensorRequest:
+      type: object
+      required:
+      - model_id
+      - input
+      properties:
+        model_id:
+          type: string
+        input:
+          $ref: '#/components/schemas/TensorValue'
+    WsClientMessage:
+      description: Client message on a torviello.v1 session. The type field selects the shape.
+      oneOf:
+      - type: object
+        required:
+        - v
+        - type
+        - model_id
+        properties:
+          v:
+            type: integer
+            enum:
+            - 1
+          type:
+            type: string
+            enum:
+            - config
+          id:
+            type: string
+            maxLength: 64
+          model_id:
+            type: string
+      - type: object
+        required:
+        - v
+        - type
+        - data
+        description: audio on /ws/audio (base64 WAV) or image on /ws/classify and /ws/detect (base64 JPEG or PNG).
+        properties:
+          v:
+            type: integer
+            enum:
+            - 1
+          type:
+            type: string
+            enum:
+            - audio
+            - image
+          id:
+            type: string
+            maxLength: 64
+          data:
+            type: string
+            contentEncoding: base64
+          top_k:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            description: /ws/classify only.
+          confidence_threshold:
+            type: number
+            minimum: 0
+            maximum: 1
+            description: /ws/detect only.
+          iou_threshold:
+            type: number
+            minimum: 0
+            maximum: 1
+            description: /ws/detect only.
+          max_detections:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            description: /ws/detect only.
+      - type: object
+        required:
+        - v
+        - type
+        properties:
+          v:
+            type: integer
+            enum:
+            - 1
+          type:
+            type: string
+            enum:
+            - ping
+            - close
+          id:
+            type: string
+            maxLength: 64
+    WsServerMessage:
+      description: Server message on a torviello.v1 session. Every message carries the connection correlation_id.
+      type: object
+      required:
+      - v
+      - type
+      - correlation_id
+      properties:
+        v:
+          type: integer
+          enum:
+          - 1
+        type:
+          type: string
+          enum:
+          - ready
+          - transcript
+          - classification
+          - detections
+          - pong
+          - error
+        id:
+          type: string
+          description: Echo of the client message id.
+        correlation_id:
+          type: string
+        model_id:
+          type: string
+          description: ready only.
+        backend:
+          type: string
+          description: ready only.
+        text:
+          type: string
+          description: transcript only.
+        language:
+          type: string
+          description: transcript only.
+        duration_ms:
+          type: integer
+          minimum: 0
+          description: transcript only.
+        predictions:
+          type: array
+          description: classification only.
+          items:
+            type: object
+            required:
+            - label
+            - score
+            properties:
+              label:
+                type: string
+              score:
+                type: number
+        detection_count:
+          type: integer
+          minimum: 0
+          description: detections only.
+        detections:
+          type: array
+          description: detections only; same item shape as DetectionResult.
+          items:
+            type: object
+        code:
+          type: string
+          description: error only; the stable problem code.
+        message:
+          type: string
+          description: error only; never raw upstream text.
     ClassifyRequest:
       type: object
       required:
@@ -559,6 +1248,39 @@ components:
         timestamp:
           type: string
           format: date-time
+    SystemInfo:
+      type: object
+      required:
+      - version
+      - backend
+      - device
+      - models
+      - limits
+      properties:
+        version:
+          type: string
+        build_profile:
+          type: string
+        backend:
+          type: string
+        device:
+          type: string
+        precision:
+          type: string
+        uptime_ms:
+          type: integer
+          minimum: 0
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModelSummary'
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+        sampling_window_seconds:
+          type: integer
+          minimum: 1
     ModelSummary:
       type: object
       required:
@@ -687,6 +1409,10 @@ components:
               type: string
             revision:
               type: string
+              description: Pinned branch, tag, or commit; required for huggingface.
+            file:
+              type: string
+              description: File path inside the repository; required for huggingface.
             url:
               type: string
               format: uri
@@ -845,3 +1571,73 @@ components:
         loaded_models:
           type: integer
           minimum: 0
+        accelerator:
+          $ref: '#/components/schemas/AcceleratorDecision'
+    AcceleratorDecision:
+      type: object
+      description: Device chosen at startup, independent of any loaded model. A
+        fallback is explicit, never silent. Identity is reported as class buckets,
+        never raw driver or device strings.
+      additionalProperties: false
+      required:
+      - requested
+      - selected
+      - compiled
+      - fallback_policy
+      - device_name_class
+      - driver_class
+      - precision
+      properties:
+        requested:
+          type: string
+          enum:
+          - cpu
+          - metal
+          - vulkan
+        selected:
+          type: string
+          enum:
+          - cpu
+          - metal
+          - vulkan
+        compiled:
+          type: array
+          items:
+            type: string
+            enum:
+            - cpu
+            - metal
+            - vulkan
+        fallback_reason:
+          type: string
+          enum:
+          - not_compiled
+          - device_unavailable
+          - device_exec_failed
+        fallback_policy:
+          type: string
+          enum:
+          - cpu
+          - fail
+        device_name_class:
+          type: string
+          enum:
+          - cpu
+          - apple_silicon
+          - mac_gpu
+          - vulkan_gpu
+          - unknown
+        memory_total_mib:
+          type: integer
+          minimum: 1
+        driver_class:
+          type: string
+          enum:
+          - none
+          - libtorch_mps
+          - libtorch_vulkan
+          - unknown
+        precision:
+          type: string
+          enum:
+          - fp32

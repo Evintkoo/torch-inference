@@ -25,8 +25,7 @@ test("navlink can open an external target safely", () => {
     props: {
       label: "GitHub",
       href: "https://github.com/torviello",
-      target: "_blank",
-      rel: "noopener noreferrer",
+      external: true,
     },
   }).html;
   expect(html).toContain('target="_blank"');

@@ -25,7 +25,12 @@
           "type": "string"
         },
         "revision": {
-          "type": "string"
+          "type": "string",
+          "description": "Pinned branch, tag, or commit; required for huggingface."
+        },
+        "file": {
+          "type": "string",
+          "description": "File path inside the repository; required for huggingface. The engine builds https://huggingface.co/<repository>/resolve/<revision>/<file>."
         },
         "url": {
           "type": "string",

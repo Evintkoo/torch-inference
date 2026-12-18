@@ -1,0 +1,96 @@
+// Copyright (c) 2026 Torviello.
+//! Route-to-role mapping and CORS handling for the HTTP boundary (split out of api/mod.rs for the CQ-02 500-line bound).
+
+use axum::extract::Request;
+use axum::http::header::{
+    ACCESS_CONTROL_ALLOW_HEADERS, ACCESS_CONTROL_ALLOW_METHODS, ACCESS_CONTROL_ALLOW_ORIGIN,
+    ACCESS_CONTROL_REQUEST_METHOD, CACHE_CONTROL, ORIGIN, VARY,
+};
+use axum::http::{HeaderValue, Method, StatusCode};
+use axum::response::{IntoResponse, Response};
+
+pub(super) fn required_access(method: &Method, path: &str) -> (&'static str, &'static str) {
+    if path.starts_with("/system") {
+        return ("admin", "engine.admin");
+    }
+    if method == Method::POST
+        && (path.ends_with("/download") || path.ends_with("/load") || path.ends_with("/unload"))
+    {
+        return ("operator", "engine.models.write");
+    }
+    ("inference", "engine.inference")
+}
+
+pub(super) fn cors_headers(response: &mut Response, cors_origin: &str) {
+    if let Ok(value) = HeaderValue::from_str(cors_origin) {
+        response
+            .headers_mut()
+            .insert(ACCESS_CONTROL_ALLOW_ORIGIN, value);
+    }
+    response.headers_mut().insert(
+        ACCESS_CONTROL_ALLOW_METHODS,
+        HeaderValue::from_static("GET, POST, DELETE"),
+    );
+    response.headers_mut().insert(
+        ACCESS_CONTROL_ALLOW_HEADERS,
+        HeaderValue::from_static("authorization, content-type, idempotency-key"),
+    );
+    response
+        .headers_mut()
+        .append(VARY, HeaderValue::from_static("Origin"));
+}
+
+/// The 204 for a CORS preflight (OPTIONS with Access-Control-Request-Method)
+/// from the configured origin; `None` for anything else, which then goes
+/// through auth as usual. An empty configured origin matches nothing.
+pub(super) fn preflight(cors_origin: &str, request: &Request) -> Option<Response> {
+    let origin = request.headers().get(ORIGIN)?.to_str().ok()?;
+    if cors_origin.is_empty()
+        || origin != cors_origin
+        || request.method() != Method::OPTIONS
+        || !request
+            .headers()
+            .contains_key(ACCESS_CONTROL_REQUEST_METHOD)
+    {
+        return None;
+    }
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    cors_headers(&mut response, cors_origin);
+    response
+        .headers_mut()
+        .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Some(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn required_access_matches_route_semantics() {
+        assert_eq!(
+            required_access(&Method::GET, "/system/status"),
+            ("admin", "engine.admin")
+        );
+        assert_eq!(
+            required_access(&Method::POST, "/models/demo/load"),
+            ("operator", "engine.models.write")
+        );
+        assert_eq!(
+            required_access(&Method::POST, "/models/demo/download"),
+            ("operator", "engine.models.write")
+        );
+        assert_eq!(
+            required_access(&Method::POST, "/models/demo/unload"),
+            ("operator", "engine.models.write")
+        );
+        assert_eq!(
+            required_access(&Method::POST, "/classify"),
+            ("inference", "engine.inference")
+        );
+        assert_eq!(
+            required_access(&Method::GET, "/models"),
+            ("inference", "engine.inference")
+        );
+    }
+}

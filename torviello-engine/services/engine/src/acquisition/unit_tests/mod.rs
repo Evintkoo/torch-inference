@@ -4,7 +4,8 @@
 
 use super::{
     Acquisition, DownloadState, ExpectedDigest, JobRef, SourceRequest, download_to_staging,
-    expected_digest, progress_event, prune_terminal, validate_https,
+    expected_digest, host_allowed, huggingface_url, progress_event, prune_terminal,
+    redirect_target_allowed, validate_https,
 };
 use crate::asset::AssetStore;
 use crate::config::{Accelerators, AccessControl, AuthMode, Config};
@@ -31,6 +32,18 @@ fn config(root: &str, max_bytes: u64) -> Config {
         timeout_ms: 1000,
         retention_max_age_days: 7,
         max_queue_depth: 4,
+        inference_permits: 4,
+        inference_queue_wait_ms: 0,
+        inference_prepare_slots: 0,
+        inference_batch_max: 1,
+        inference_batch_wait_us: 0,
+        inference_batch_queue: 4,
+        model_variant: crate::asset::variant::ModelVariant::Plain,
+        inference_input_layout: crate::runtime::layout::InputLayout::Nchw,
+        inference_intra_threads: 0,
+        inference_adaptive_threads: false,
+        freeze_at_load: false,
+        digest_cache: true,
         model_registry: "registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: root.to_owned(),
@@ -69,6 +82,8 @@ fn record(id: &str, digest: &str) -> ModelRecord {
         input_channels: 3,
         input_height: 32,
         input_width: 32,
+        sample_rate: 16_000,
+        language: None,
     }
 }
 
@@ -249,3 +264,71 @@ fn states_have_wire_names_and_progress_events() {
 }
 
 mod download;
+mod gaps;
+mod remote;
+
+#[test]
+fn huggingface_urls_are_built_from_validated_parts_only() {
+    assert_eq!(
+        huggingface_url("org/model", "main", "model.pt").expect("url"),
+        "https://huggingface.co/org/model/resolve/main/model.pt"
+    );
+    assert_eq!(
+        huggingface_url("model", "abc123", "weights/model.pt").expect("url"),
+        "https://huggingface.co/model/resolve/abc123/weights/model.pt"
+    );
+    for (repository, revision, file) in [
+        ("", "main", "model.pt"),
+        ("org/model", "", "model.pt"),
+        ("org/model", "main", ""),
+        ("../etc", "main", "model.pt"),
+        ("org/model/extra", "main", "model.pt"),
+        ("org//model", "main", "model.pt"),
+        ("org/model", "ma in", "model.pt"),
+        ("org/model", "main?x=1", "model.pt"),
+        ("org/model", "main", "../model.pt"),
+        ("org/model", "main", "/model.pt"),
+        ("org/model", "main", "a//b.pt"),
+        ("org/model", "main", "model.pt?download=true"),
+        ("org/model", "main", "a\\b.pt"),
+        ("org@evil/model", "main", "model.pt"),
+    ] {
+        let rejected = huggingface_url(repository, revision, file).err();
+        assert_eq!(
+            rejected.map(|error| error.code()),
+            Some(AppError::InvalidSource.code()),
+            "{repository} {revision} {file}"
+        );
+    }
+}
+
+#[test]
+fn allowlist_matches_exact_hosts_and_wildcard_subdomains_only() {
+    let allowlist = vec!["huggingface.co".to_owned(), "*.hf.co".to_owned()];
+    assert!(host_allowed("huggingface.co", &allowlist));
+    assert!(host_allowed("HUGGINGFACE.CO", &allowlist));
+    assert!(host_allowed("us.aws.cdn.hf.co", &allowlist));
+    assert!(
+        !host_allowed("hf.co", &allowlist),
+        "wildcard is subdomains only"
+    );
+    assert!(!host_allowed("evilhf.co", &allowlist));
+    assert!(!host_allowed("hf.co.evil.example", &allowlist));
+    assert!(!host_allowed("sub.huggingface.co", &allowlist));
+}
+
+#[test]
+fn redirect_targets_must_be_https_on_443_without_credentials_on_the_allowlist() {
+    let allowlist = vec!["huggingface.co".to_owned(), "*.hf.co".to_owned()];
+    let allowed =
+        |url: &str| redirect_target_allowed(&reqwest::Url::parse(url).expect("url"), &allowlist);
+    assert!(allowed("https://huggingface.co/api/resolve-cache/x"));
+    assert!(allowed(
+        "https://us.aws.cdn.hf.co/xet-bridge-us/abc?Expires=1"
+    ));
+    assert!(!allowed("http://huggingface.co/x"));
+    assert!(!allowed("https://huggingface.co:8443/x"));
+    assert!(!allowed("https://user@huggingface.co/x"));
+    assert!(!allowed("https://evil.example/x"));
+    assert!(!allowed("https://169.254.169.254/latest"));
+}

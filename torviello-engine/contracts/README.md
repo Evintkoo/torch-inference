@@ -20,6 +20,7 @@ Machine-readable interface and event contracts with versioning.
 - [schemas/common/http-response-standards.md](schemas/common/http-response-standards.md), [schemas/common/http-status.yaml](schemas/common/http-status.yaml), and [schemas/common/status/](schemas/common/status/) — approved status-code policy for `1xx` through `5xx` and one generated JSON Schema per assigned status, with RFC citations, engine use, body shape, and required headers.
 - [api-inventory.md](api-inventory.md) — route, authentication, requirement, check, limit, and error-status traceability, including versioned aliases and RFC 9457 error semantics.
 - [tools/contracts.py](tools/contracts.py) — deterministic generator and staleness checker for the schema set.
+- [proto/torviello/v1/inference.proto](proto/torviello/v1/inference.proto) — Protocol Buffers messages for the inference routes; the engine compiles it at build time (`protox` + `prost`, no `protoc` needed) and the OpenAPI document names each operation's messages with `x-protobuf-message`.
 
 ## Contract rules
 
@@ -46,4 +47,4 @@ The checks validate the OpenAPI document and the HTTP status catalog, validate e
 
 ## Status
 
-The HTTP contract, standalone schema set, event catalog, AsyncAPI document, and feature traceability exist and validate structurally. `endpoint_usage` exercises all 32 declared operations and checks routing, declared status, operation-declared media type, and catalog response rules; 15 are implemented and 17 are reserved `501` responses. Generated schemas are still not evidence that every operation emits a conformant payload, and no event emission is implemented or tested. Event payload fields were derived from the domain event specification and require producer/consumer review before they are treated as agreed.
+The HTTP contract, standalone schema set, event catalog, AsyncAPI document, and feature traceability exist and validate structurally. `endpoint_usage` exercises all 36 declared operations and checks routing, declared status, operation-declared media type, and catalog response rules; 31 are implemented and 5 are reserved `501` responses. Generated schemas are still not evidence that every operation emits a conformant payload, and no event emission is implemented or tested. Event payload fields were derived from the domain event specification and require producer/consumer review before they are treated as agreed.

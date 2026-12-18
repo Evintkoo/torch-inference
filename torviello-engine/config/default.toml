@@ -12,6 +12,7 @@ download_timeout_ms = 300000
 model_source_allowlist = [
   "huggingface.co",
   "cdn-lfs.huggingface.co",
+  "*.hf.co",
   "models.torviello.local",
 ]
 host = "127.0.0.1"
@@ -29,6 +30,15 @@ max_body_bytes = 1048576
 max_frame_bytes = 262144
 max_batch_size = 8
 max_queue_depth = 32
+# inference_permits = 8      # concurrent inferences; default is the logical core count
+# inference_prepare_slots = 0  # classify decode slots outside the permit; 0 = off, at most 4 x inference_permits
+# inference_batch_max = 1      # classify rows per batched forward; 1 = off, at most 64; needs inference_prepare_slots > 0
+# inference_batch_wait_us = 0  # microseconds a request may wait for company; 0 never waits, at most 50000
+# inference_batch_queue = 8    # requests that may queue for a batch; default inference_batch_max x inference_permits
+# inference_intra_threads = 0  # libtorch threads per inference; 0 keeps libtorch's default
+# model_variant = "plain"      # asset file a model serves: plain (asset.bin), frozen, channels_last, fused; a model that registers no such variant serves plain
+# freeze_at_load = false       # freeze each plain TorchScript asset once at load (native shim, build with --features freeze-shim); true without the feature is refused, exit 2
+# inference_input_layout = "nchw"  # classify input memory order: nchw or channels_last
 timeout_ms = 30000
 shutdown_timeout_ms = 15000
 retention_max_age_days = 7
@@ -37,11 +47,14 @@ rate_limit_per_minute = 120
 decompression_max_expansion_bytes = 4194304
 tls_min_version = "1.3"
 cors_allowed_origin = "https://console.torviello.local"
+# What to do when a requested accelerator cannot be used: `cpu` runs on the CPU
+# and reports the reason in `/health/ready` and the `accelerator_fallback` log;
+# `fail` refuses to start (exit 2, `accelerator_refused` log).
 accelerator_fallback = "cpu"
 
 # Enable Vulkan or Metal only when the binary is built with the matching Cargo
-# feature; both use the TorchScript adapter and fall back to CPU when the device
-# is absent. `cuda`, `rocm`, `coreml`, and `directml` have no provider yet and
+# feature; both use the TorchScript adapter and follow `accelerator_fallback`
+# when the build or the device cannot run them. `cuda`, `rocm`, `coreml`, and `directml` have no provider yet and
 # fail startup with `model.backend_unavailable` if enabled.
 [accelerators]
 cuda = false

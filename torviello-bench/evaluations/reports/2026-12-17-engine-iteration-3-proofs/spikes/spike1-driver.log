@@ -1,0 +1,70 @@
+10:29:06 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-1
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-1/results.json
+10:30:11 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-1
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-1/results.json
+10:31:24 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-1
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-1/results.json
+10:32:50 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-2
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-2/results.json
+10:34:17 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-2
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-2/results.json
+10:35:21 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-2
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-2/results.json
+10:36:57 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-3
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-3/results.json
+10:38:11 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-3
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-3/results.json
+10:42:06 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-3
+host_gate refused: load1 37.15 > 20.0
+gate refused, wait 60s
+10:43:10 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-3
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-3/results.json
+10:44:33 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-4
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-4/results.json
+10:45:56 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-4
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-4/results.json
+10:47:49 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-4
+host_gate refused: load1 22.76 > 20.0
+gate refused, wait 60s
+10:48:53 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-4
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-4/results.json
+10:50:52 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-5
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-5/results.json
+10:53:17 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-5
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-5/results.json
+10:56:33 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-5
+host_gate refused: load1 20.74 > 20.0; cpu_busy 95.85% > 60.0%
+gate refused, wait 60s
+10:57:40 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-5
+host_gate refused: cpu_busy 83.79% > 60.0%
+gate refused, wait 60s
+10:58:45 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-5
+host_gate refused: cpu_busy 77.57% > 60.0%
+gate refused, wait 60s
+10:59:50 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-5
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-5/results.json
+11:03:33 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-6
+host_gate refused: load1 32.01 > 20.0; cpu_busy 99.43% > 60.0%
+gate refused, wait 60s
+11:04:38 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-6
+host_gate refused: load1 20.23 > 20.0; cpu_busy 76.36% > 60.0%
+gate refused, wait 60s
+11:05:43 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-6
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-6/results.json
+11:07:08 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-6
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-6/results.json
+11:08:41 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-6
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-6/results.json
+11:11:24 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-7
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-7/results.json
+11:13:43 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-7
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-7/results.json
+11:15:41 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-7
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-7/results.json
+11:17:46 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-8
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/copy-8/results.json
+11:20:10 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-8
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/new-8/results.json
+11:22:50 start ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-8
+wrote ../evaluations/reports/2026-12-17-engine-iteration-3-proofs/spikes/spike1/old-8/results.json
+ALL DONE

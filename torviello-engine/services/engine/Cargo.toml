@@ -3,7 +3,7 @@
 name = "torviello-engine"
 version = "1.0.0"
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 
 [lints]
 workspace = true
@@ -13,16 +13,25 @@ argon2 = "0.5"
 jsonwebtoken = "9"
 jsonschema = { version = "0.59", default-features = false }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
-axum = { version = "0.8", features = ["multipart"] }
+axum = { version = "0.8", features = ["multipart", "ws"] }
+base64 = "0.22"
 prometheus = "0.14"
+prost = "0.14"
 opentelemetry = { version = "0.31", optional = true }
 opentelemetry_sdk = { version = "0.31", optional = true }
+opentelemetry-otlp = { version = "0.31", default-features = false, features = ["http-json", "trace", "metrics", "reqwest-blocking-client"], optional = true }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
+sha2 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"], optional = true }
+mimalloc = { version = "0.1.52", default-features = false, optional = true }
 tch = { version = "0.27", optional = true }
+# ONNX Runtime (MIT OR Apache-2.0). No 2.x stable exists yet, so the release candidate is pinned.
+# download-binaries fetches the prebuilt libonnxruntime at BUILD time, so only builds with
+# `--features onnx` need the network; the default build never sees this crate.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls"], optional = true }
+torviello-freeze-shim = { path = "../../crates/freeze-shim", optional = true }
 thiserror = "2"
 time = { version = "0.3", features = ["formatting"] }
 tokio = { version = "1", features = ["full"] }
@@ -36,17 +45,37 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 default = ["engine"]
 engine = []
 persistence = ["dep:sqlx"]
-telemetry = ["dep:opentelemetry", "dep:opentelemetry_sdk"]
+telemetry = ["dep:opentelemetry", "dep:opentelemetry_sdk", "dep:opentelemetry-otlp"]
+mimalloc = ["dep:mimalloc"]
 torchscript = ["dep:tch", "tch/download-libtorch"]
+onnx = ["dep:ort"]
 full = ["persistence", "telemetry", "torchscript"]
+# Freeze each plain asset at load through the native shim crate (ticket 0065, C5); off by default.
+freeze-shim = ["torchscript", "dep:torviello-freeze-shim"]
 metal = ["torchscript"]
 vulkan = ["torchscript"]
 
+[build-dependencies]
+prost-build = "0.14"
+protox = "0.10"
+
 [dev-dependencies]
+tokio-tungstenite = "0.28"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 http-body-util = "0.1"
 proptest = "1"
-serde_yaml = "0.9"
+serde_yaml = { package = "serde_norway", version = "0.9" }
 tower = { version = "0.5", features = ["util"] }
+allocation-counter = "0.8"
+cpu-time = "1"
+
+[[test]]
+name = "protobuf"
+path = "tests/contract/test_protobuf.rs"
+
+[[test]]
+name = "protobuf_errors"
+path = "tests/contract/test_protobuf_errors.rs"
 
 [[test]]
 name = "security"
@@ -104,3 +133,185 @@ path = "tests/integration/test_logging.rs"
 [[test]]
 name = "metrics_contract"
 path = "tests/contract/test_metrics.rs"
+
+[[test]]
+name = "detect"
+path = "tests/contract/test_detect.rs"
+
+[[test]]
+name = "restart"
+path = "tests/integration/test_restart.rs"
+required-features = ["persistence"]
+
+[[test]]
+name = "telemetry"
+path = "tests/integration/test_telemetry.rs"
+required-features = ["telemetry"]
+
+[[test]]
+name = "stt"
+path = "tests/contract/test_stt.rs"
+
+[[test]]
+name = "tensor"
+path = "tests/contract/test_tensor.rs"
+
+[[test]]
+name = "websocket"
+path = "tests/integration/test_websocket.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "websocket_shed"
+path = "tests/integration/test_websocket_shed.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "tts"
+path = "tests/contract/test_tts.rs"
+
+[[test]]
+name = "system"
+path = "tests/contract/test_system.rs"
+
+[[test]]
+name = "system_access"
+path = "tests/integration/test_system_access.rs"
+
+[[test]]
+name = "probe"
+path = "tests/unit/probe.rs"
+
+[[test]]
+name = "device_policy"
+path = "tests/unit/device_policy.rs"
+
+[[test]]
+name = "accelerator_startup"
+path = "tests/integration/test_accelerator_startup.rs"
+
+[[test]]
+name = "readiness_accelerator"
+path = "tests/contract/readiness_accelerator.rs"
+
+[[test]]
+name = "accelerator_load"
+path = "tests/integration/test_accelerator_load.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "alloc_baseline"
+path = "tests/unit/alloc_baseline.rs"
+
+[[test]]
+name = "preprocess"
+path = "tests/unit/preprocess.rs"
+
+[[test]]
+name = "output_path"
+path = "tests/unit/output_path.rs"
+
+[[test]]
+name = "audio_perf"
+path = "tests/unit/audio_perf.rs"
+
+[[test]]
+name = "reactor"
+path = "tests/integration/test_reactor.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "copy_baseline"
+path = "tests/integration/test_copy_baseline.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "pool"
+path = "tests/unit/pool.rs"
+
+[[test]]
+name = "pool_wait"
+path = "tests/unit/pool_wait.rs"
+
+[[test]]
+name = "pool_startup"
+path = "tests/integration/test_pool_startup.rs"
+
+[[test]]
+name = "request_path"
+path = "tests/unit/request_path.rs"
+
+[[test]]
+name = "build_profile"
+path = "tests/contract/test_build_profile.rs"
+
+[[test]]
+name = "prepare"
+path = "tests/unit/prepare.rs"
+
+[[test]]
+name = "prepared_path"
+path = "tests/unit/prepared_path.rs"
+
+[[test]]
+name = "prepare_log"
+path = "tests/unit/prepare_log.rs"
+
+[[test]]
+name = "body_limit_log"
+path = "tests/unit/body_limit_log.rs"
+
+[[test]]
+name = "cors_preflight_log"
+path = "tests/unit/cors_preflight_log.rs"
+
+[[test]]
+name = "asset_digest_log"
+path = "tests/unit/asset_digest_log.rs"
+
+[[test]]
+name = "digest_impl_log"
+path = "tests/unit/digest_impl_log.rs"
+
+[[test]]
+name = "prepare_engine"
+path = "tests/integration/test_prepare_engine.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "prepare_process"
+path = "tests/integration/test_prepare_process.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "batching"
+path = "tests/integration/test_batching.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "mimalloc"
+path = "tests/integration/test_mimalloc.rs"
+required-features = ["mimalloc"]
+
+[[test]]
+name = "onnx_backend"
+path = "tests/integration/test_onnx_backend.rs"
+required-features = ["onnx", "torchscript"]
+
+[[test]]
+name = "onnx_default_off"
+path = "tests/unit/onnx_default_off.rs"
+
+[[test]]
+name = "asset_variants"
+path = "tests/integration/test_asset_variants.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "input_layout"
+path = "tests/integration/test_input_layout.rs"
+required-features = ["torchscript"]
+
+[[test]]
+name = "freeze_at_load"
+path = "tests/integration/test_freeze_at_load.rs"

@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Torviello.
+line-length = 100
+target-version = "py315"
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "S", "C90"]
+ignore = ["S101"]
+
+[lint.per-file-ignores]
+"torviello-enforcer/**" = ["E501"]
+# Benchmark code carries long report prose and table strings that the formatter cannot wrap.
+"torviello-bench/**" = ["E501"]
+# Recorded one-off evidence drivers: they run `nice`, `uv`, `just` and similar by name on purpose and keep
+# their original terse layout, so the subprocess and style rules do not apply to them.
+"torviello-bench/evaluations/reports/**" = ["E701", "E702", "E731", "E741", "S603", "S607"]

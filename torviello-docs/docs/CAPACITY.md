@@ -13,6 +13,9 @@ Copyright (c) 2026 Torviello.
 
 Queues are bounded by `max_queue_depth`. The engine rejects excess work with
 HTTP 429 and a Retry-After value rather than growing memory without limit.
+Concurrent inference is bounded separately by `inference_permits` (default the
+logical core count): the excess is shed with 429 and never queued. See
+[Configuration](CONFIGURATION.md#inference-concurrency).
 
 ## Readiness review
 

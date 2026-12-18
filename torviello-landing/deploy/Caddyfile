@@ -26,7 +26,11 @@ http://landing.example {
 	header Referrer-Policy "strict-origin-when-cross-origin"
 	header X-Frame-Options "DENY"
 
-	# Single-page entry: unknown paths fall back to the app shell.
-	try_files {path} /index.html
+	# LP-17: the benchmark report is a second static entry at /benchmark/.
+	# Its assets resolve relatively, so the trailing slash is required.
+	redir /benchmark /benchmark/ permanent
+
+	# Static entries (/ and /benchmark/); unknown paths fall back to the app shell.
+	try_files {path} {path}/index.html /index.html
 	file_server
 }

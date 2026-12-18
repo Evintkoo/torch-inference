@@ -1,144 +1,48 @@
 // Copyright (c) 2026 Torviello.
 //! Model slot lifecycle for ENG-006 with a CPU reference adapter.
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use serde::Serialize;
-
-use crate::asset::{AssetStore, digest_file};
-use crate::config::{Accelerators, Config};
-
+use crate::asset::AssetStore;
+use crate::asset::variant::ModelVariant;
+use crate::config::Config;
 use crate::error::{AppError, AppResult};
 use crate::model::{ModelRecord, ModelRegistry};
-use reference::LinearClassifier;
+use device::DeviceDecision;
+use layout::InputLayout;
+use plan::log_decision;
+pub use plan::{log_refusal, plan_device};
 
+pub mod batch;
+pub mod device;
+mod freeze;
+pub mod layout;
+mod loader;
+#[cfg(feature = "onnx")]
+mod onnx;
+pub mod output;
+mod plan;
+pub mod pool;
+pub mod prepare;
+pub mod probe;
 mod reference;
+mod state;
 #[cfg(feature = "torchscript")]
 mod torchscript;
+mod types;
+mod variant;
 
-/// Reference adapter format. It is a small linear classifier, not `TorchScript`.
-pub const REFERENCE_FORMAT: &str = "torviello-tensor-v1";
-/// `TorchScript` format executed through libtorch on CPU.
-pub const TORCHSCRIPT_FORMAT: &str = "torchscript";
+pub use state::LoadState;
+pub use types::{
+    ImageSpec, ModelSlot, ONNX_FORMAT, REFERENCE_FORMAT, Runtime, TASK_CLASSIFICATION,
+    TASK_DETECTION, TASK_SYNTHESIS, TASK_TENSOR, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT,
+    TensorInput, TensorOutput,
+};
+
 const MAX_INPUT_DIM: usize = 4_096;
 const MAX_CLASSES: usize = 1_024;
 const DRAIN_POLL_MS: u64 = 10;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum LoadState {
-    Unloaded,
-    Queued,
-    Loading,
-    Ready,
-    Draining,
-    Failed,
-}
-
-impl LoadState {
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Unloaded => "unloaded",
-            Self::Queued => "queued",
-            Self::Loading => "loading",
-            Self::Ready => "ready",
-            Self::Draining => "draining",
-            Self::Failed => "failed",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct ModelSlot {
-    pub model_id: String,
-    pub state: LoadState,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub backend: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub device: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub precision: Option<String>,
-    pub references: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub loaded_at: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error_code: Option<&'static str>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ImageSpec {
-    pub channels: u32,
-    pub height: u32,
-    pub width: u32,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct TensorInput<'a> {
-    pub data: &'a [f32],
-    pub shape: &'a [i64],
-}
-
-#[derive(Debug, Clone)]
-pub struct TensorOutput {
-    pub data: Vec<f32>,
-    pub shape: Vec<i64>,
-}
-
-pub trait Runtime: Send + Sync {
-    fn backend(&self) -> &'static str {
-        "cpu"
-    }
-
-    fn device(&self) -> &'static str {
-        "cpu"
-    }
-
-    fn format(&self) -> &'static str;
-
-    fn labels(&self) -> &[String];
-
-    fn image_spec(&self) -> Option<ImageSpec> {
-        None
-    }
-
-    fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput>;
-}
-
-fn load_runtime(
-    record: &ModelRecord,
-    path: &Path,
-    max_bytes: u64,
-    accelerators: &Accelerators,
-) -> AppResult<Arc<dyn Runtime>> {
-    match record.format.as_str() {
-        REFERENCE_FORMAT => Ok(Arc::new(LinearClassifier::load(path, max_bytes)?)),
-        TORCHSCRIPT_FORMAT => load_torchscript(record, path, max_bytes, accelerators),
-        _ => Err(AppError::BackendUnavailable),
-    }
-}
-
-#[cfg(feature = "torchscript")]
-fn load_torchscript(
-    record: &ModelRecord,
-    path: &Path,
-    max_bytes: u64,
-    accelerators: &Accelerators,
-) -> AppResult<Arc<dyn Runtime>> {
-    torchscript::load(record, path, max_bytes, accelerators)
-}
-
-#[cfg(not(feature = "torchscript"))]
-fn load_torchscript(
-    _record: &ModelRecord,
-    _path: &Path,
-    _max_bytes: u64,
-    _accelerators: &Accelerators,
-) -> AppResult<Arc<dyn Runtime>> {
-    Err(AppError::BackendUnavailable)
-}
 
 struct SlotInner {
     state: LoadState,
@@ -225,12 +129,48 @@ impl ModelGuard {
     }
 
     #[must_use]
+    pub fn task(&self) -> &'static str {
+        self.runtime.task()
+    }
+
+    /// Refuse the request when the loaded model serves another task.
+    pub fn require_task(&self, task: &str) -> AppResult<()> {
+        if self.runtime.task() == task {
+            Ok(())
+        } else {
+            Err(AppError::TaskMismatch)
+        }
+    }
+
+    #[must_use]
     pub fn image_spec(&self) -> Option<ImageSpec> {
         self.runtime.image_spec()
     }
 
+    #[must_use]
+    pub fn sample_rate(&self) -> Option<u32> {
+        self.runtime.sample_rate()
+    }
+
+    #[must_use]
+    pub fn language(&self) -> Option<&str> {
+        self.runtime.language()
+    }
+
     pub fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput> {
         self.runtime.infer(input)
+    }
+
+    /// The backend this guard's runtime executes on. Read from the runtime
+    /// the guard holds, so it takes no slot lock and builds no snapshot.
+    #[must_use]
+    pub fn backend(&self) -> &'static str {
+        self.runtime.backend()
+    }
+
+    #[must_use]
+    pub fn input_layout(&self) -> InputLayout {
+        self.runtime.input_layout()
     }
 }
 
@@ -247,25 +187,58 @@ pub struct ModelManager {
     registry: Arc<ModelRegistry>,
     max_loaded: usize,
     drain_timeout: Duration,
-    accelerators: Accelerators,
+    decision: DeviceDecision,
+    intra_threads: usize,
+    variant: ModelVariant,
+    layout: InputLayout,
+    freeze_at_load: bool,
+    digest_cache: bool,
 }
 
 impl ModelManager {
-    #[must_use]
-    pub fn new(config: &Config, assets: Arc<AssetStore>, registry: Arc<ModelRegistry>) -> Self {
+    /// Plan the device, log the outcome once, and refuse when the policy says so.
+    ///
+    /// # Errors
+    /// `BackendUnavailable` when `accelerator_fallback = fail` and the requested
+    /// accelerator cannot be used (logged as `accelerator_refused`).
+    pub fn new(
+        config: &Config,
+        assets: Arc<AssetStore>,
+        registry: Arc<ModelRegistry>,
+    ) -> AppResult<Self> {
+        tracing::debug!(step = "plan.decide", "planning the accelerator");
+        let decision = match plan_device(config) {
+            Ok(decision) => decision,
+            Err(refusal) => {
+                log_refusal(refusal);
+                return Err(AppError::BackendUnavailable);
+            }
+        };
+        log_decision(&decision);
         let slots = registry
             .all()
             .iter()
             .map(|record| (record.id.clone(), Arc::new(Slot::new(&record.id))))
             .collect();
-        Self {
+        Ok(Self {
             slots: Mutex::new(slots),
             assets,
             registry,
             max_loaded: config.max_loaded_models,
             drain_timeout: Duration::from_millis(config.download_timeout_ms),
-            accelerators: config.accelerators.clone(),
-        }
+            decision,
+            intra_threads: config.inference_intra_threads,
+            variant: config.model_variant,
+            layout: config.inference_input_layout,
+            freeze_at_load: config.freeze_at_load,
+            digest_cache: config.digest_cache,
+        })
+    }
+
+    /// Device chosen at startup, with the reason when it is not the one asked for.
+    #[must_use]
+    pub fn device_decision(&self) -> &DeviceDecision {
+        &self.decision
     }
 
     fn slots(&self) -> MutexGuard<'_, HashMap<String, Arc<Slot>>> {
@@ -322,13 +295,14 @@ impl ModelManager {
             slot.fail("model.capacity_exceeded");
             return Err(AppError::CapacityExceeded);
         }
-        let (path, manifest) = match self.assets.ready_asset(model_id) {
-            Ok(asset) => asset,
-            Err(error) => {
-                slot.fail(error.code());
-                return Err(error);
-            }
-        };
+        let (path, manifest, served) =
+            match self.assets.ready_variant(model_id, self.variant.as_str()) {
+                Ok(asset) => asset,
+                Err(error) => {
+                    slot.fail(error.code());
+                    return Err(error);
+                }
+            };
         let record = self
             .registry
             .find(model_id)
@@ -340,13 +314,26 @@ impl ModelManager {
             inner.error_code = None;
         }
         let max_bytes = self.assets.max_bytes();
-        let accelerators = self.accelerators.clone();
+        let decision = self.decision.clone();
+        let (intra_threads, layout, variant) =
+            (self.intra_threads, self.layout, self.variant.as_str());
+        let freeze = self.freeze_at_load && record.format == TORCHSCRIPT_FORMAT;
+        let (assets, reuse) = (Arc::clone(&self.assets), self.digest_cache);
         let loaded = tokio::task::spawn_blocking(move || -> AppResult<Arc<dyn Runtime>> {
-            let (digest, _) = digest_file(&path)?;
-            if digest != manifest.digest {
-                return Err(AppError::DigestMismatch);
-            }
-            load_runtime(&record, &path, max_bytes, &accelerators)
+            let (digest, _) = assets.digest_for_load(&path, &record.id, reuse)?;
+            variant::verify(&record.id, variant, &served, &digest, &manifest.digest)?;
+            let path = if freeze {
+                freeze::frozen_copy(&record.id, &path, &digest)?
+            } else {
+                path
+            };
+            loader::load_runtime(
+                &record,
+                &path,
+                max_bytes,
+                &decision,
+                (intra_threads, layout),
+            )
         })
         .await
         .map_err(|_| AppError::Internal)?;
@@ -419,5 +406,10 @@ fn now_rfc3339() -> String {
         .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_owned())
 }
 
+#[cfg(test)]
+#[path = "runtime/manager_tests.rs"]
+mod manager_tests;
+#[cfg(test)]
+pub(crate) mod test_support;
 #[cfg(test)]
 mod tests;

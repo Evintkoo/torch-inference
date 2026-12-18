@@ -12,6 +12,7 @@ repository root. See the root `README.md` root-hygiene section and root
   imported by `torviello-landing/web` through the `@torviello/media` alias
   (GOV-12.07 pattern: import from the owning unit, never copy); provenance in
   [assets/landing/README.md](assets/landing/README.md).
+- `assets/landing/provenance.json` and `tests/unit/landing-provenance.test.ts` — machine-checkable provenance (ticket 0055): every image there needs an entry with an allowed license id; run `bun test torviello-media/tests/unit` from `torviello-landing/web`.
 - `domain/` — domain model, invariants, and ownership.
 - `specifications/` — use cases, requirement IDs, and acceptance criteria.
 - `contracts/` — machine-readable interfaces and event schemas.

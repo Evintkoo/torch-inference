@@ -1,6 +1,6 @@
 # Agents: torviello-enforcer/tools
 
-Scope: rule-test generation.
+Scope: rule-test generation and the accelerator claims lint.
 
 ## Instructions
 

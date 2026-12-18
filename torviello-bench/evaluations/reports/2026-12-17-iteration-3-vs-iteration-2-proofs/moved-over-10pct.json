@@ -1,0 +1,464 @@
+[
+ {
+  "id": "E03",
+  "metric": "wall_ms_p50",
+  "ratio": 1.2330251333894298,
+  "name": "Graceful shutdown: SIGTERM to process exit"
+ },
+ {
+  "id": "E03",
+  "metric": "cpu_ms_per_op",
+  "ratio": 1.315954475000895,
+  "name": "Graceful shutdown: SIGTERM to process exit"
+ },
+ {
+  "id": "E10",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8181333245486946,
+  "name": "Model load: engine-demo-torchscript"
+ },
+ {
+  "id": "E10",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7383998460187353,
+  "name": "Model load: engine-demo-torchscript"
+ },
+ {
+  "id": "E11",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8452888599479177,
+  "name": "Model load: engine-demo-affine"
+ },
+ {
+  "id": "E11",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.738635623129876,
+  "name": "Model load: engine-demo-affine"
+ },
+ {
+  "id": "E12",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8207691536176461,
+  "name": "Model load: engine-demo-detector"
+ },
+ {
+  "id": "E12",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7627666192156402,
+  "name": "Model load: engine-demo-detector"
+ },
+ {
+  "id": "E13",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8257949329878749,
+  "name": "Model load: engine-demo-stt"
+ },
+ {
+  "id": "E14",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8810379752776192,
+  "name": "Model load: engine-demo-tts"
+ },
+ {
+  "id": "E14",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8485476557294802,
+  "name": "Model load: engine-demo-tts"
+ },
+ {
+  "id": "E15",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8971417589301336,
+  "name": "Model load: engine-demo-tensor"
+ },
+ {
+  "id": "E15",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8119718969224123,
+  "name": "Model load: engine-demo-tensor"
+ },
+ {
+  "id": "E16",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8421596847719331,
+  "name": "Model load: bench-resnet18"
+ },
+ {
+  "id": "E16",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8707603683032887,
+  "name": "Model load: bench-resnet18"
+ },
+ {
+  "id": "E20",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.6992442130924198,
+  "name": "Model unload: engine-demo-torchscript"
+ },
+ {
+  "id": "E21",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8397666323278921,
+  "name": "Model unload: engine-demo-affine"
+ },
+ {
+  "id": "E21",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.6753719891103009,
+  "name": "Model unload: engine-demo-affine"
+ },
+ {
+  "id": "E22",
+  "metric": "wall_ms_p50",
+  "ratio": 0.7930775534126863,
+  "name": "Model unload: engine-demo-detector"
+ },
+ {
+  "id": "E22",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.5713616329080513,
+  "name": "Model unload: engine-demo-detector"
+ },
+ {
+  "id": "E23",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8227550903736971,
+  "name": "Model unload: engine-demo-stt"
+ },
+ {
+  "id": "E23",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.6550649401531644,
+  "name": "Model unload: engine-demo-stt"
+ },
+ {
+  "id": "E24",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8012038697146272,
+  "name": "Model unload: engine-demo-tts"
+ },
+ {
+  "id": "E24",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7667523635760003,
+  "name": "Model unload: engine-demo-tts"
+ },
+ {
+  "id": "E25",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8191525914747119,
+  "name": "Model unload: engine-demo-tensor"
+ },
+ {
+  "id": "E25",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7022732935301973,
+  "name": "Model unload: engine-demo-tensor"
+ },
+ {
+  "id": "E30",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8299568125243679,
+  "name": "GET /health/live (liveness)"
+ },
+ {
+  "id": "E30",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.6153488777415034,
+  "name": "GET /health/live (liveness)"
+ },
+ {
+  "id": "E31",
+  "metric": "wall_ms_p50",
+  "ratio": 0.7640009955648966,
+  "name": "GET /health (status)"
+ },
+ {
+  "id": "E31",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.5723915875725131,
+  "name": "GET /health (status)"
+ },
+ {
+  "id": "E32",
+  "metric": "wall_ms_p50",
+  "ratio": 0.781108529647915,
+  "name": "GET /health/ready (readiness + accelerator)"
+ },
+ {
+  "id": "E32",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.6085440240767528,
+  "name": "GET /health/ready (readiness + accelerator)"
+ },
+ {
+  "id": "E33",
+  "metric": "wall_ms_p50",
+  "ratio": 0.7924356895389518,
+  "name": "GET /models (catalog list)"
+ },
+ {
+  "id": "E33",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.739368499294608,
+  "name": "GET /models (catalog list)"
+ },
+ {
+  "id": "E34",
+  "metric": "wall_ms_p50",
+  "ratio": 0.7830360131161047,
+  "name": "GET /models/{id} (catalog entry)"
+ },
+ {
+  "id": "E34",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.6982279597538045,
+  "name": "GET /models/{id} (catalog entry)"
+ },
+ {
+  "id": "E35",
+  "metric": "wall_ms_p50",
+  "ratio": 0.7938722485094479,
+  "name": "GET /models/{id}/status (acquisition status)"
+ },
+ {
+  "id": "E35",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7621666900347633,
+  "name": "GET /models/{id}/status (acquisition status)"
+ },
+ {
+  "id": "E36",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8041444966782276,
+  "name": "GET /metrics (Prometheus render)"
+ },
+ {
+  "id": "E36",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7531512392046537,
+  "name": "GET /metrics (Prometheus render)"
+ },
+ {
+  "id": "E37",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8582828147590001,
+  "name": "GET /system (system info)"
+ },
+ {
+  "id": "E37",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.798463996661239,
+  "name": "GET /system (system info)"
+ },
+ {
+  "id": "E38",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8593270991378548,
+  "name": "GET /openapi.yaml (contract)"
+ },
+ {
+  "id": "E38",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.6598820146193763,
+  "name": "GET /openapi.yaml (contract)"
+ },
+ {
+  "id": "E39",
+  "metric": "wall_ms_p50",
+  "ratio": 0.7882232068930317,
+  "name": "GET /docs (Scalar page)"
+ },
+ {
+  "id": "E39",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.6057655206691482,
+  "name": "GET /docs (Scalar page)"
+ },
+ {
+  "id": "E41",
+  "metric": "wall_ms_p50",
+  "ratio": 0.820862806124835,
+  "name": "Auth reject: no bearer token (401)"
+ },
+ {
+  "id": "E41",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7138987880754102,
+  "name": "Auth reject: no bearer token (401)"
+ },
+ {
+  "id": "E42",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7810898302696796,
+  "name": "Auth reject: bad HS256 signature (401)"
+ },
+ {
+  "id": "E43",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8331341645683816,
+  "name": "Unknown route (404 after auth)"
+ },
+ {
+  "id": "E43",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.6682966819441448,
+  "name": "Unknown route (404 after auth)"
+ },
+ {
+  "id": "E44",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8661882842198282,
+  "name": "Wrong method (405)"
+ },
+ {
+  "id": "E44",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.687325923357936,
+  "name": "Wrong method (405)"
+ },
+ {
+  "id": "E45",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8777052053111133,
+  "name": "Not implemented route (501 /v1/chat/completions)"
+ },
+ {
+  "id": "E45",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7471521644112085,
+  "name": "Not implemented route (501 /v1/chat/completions)"
+ },
+ {
+  "id": "E46",
+  "metric": "wall_ms_p50",
+  "ratio": 0.864928822852977,
+  "name": "Body over limit (413)"
+ },
+ {
+  "id": "E46",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8994481774862801,
+  "name": "Body over limit (413)"
+ },
+ {
+  "id": "E47",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.862012131794027,
+  "name": "Invalid image bytes (400 decode failure)"
+ },
+ {
+  "id": "E48",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7966619454378407,
+  "name": "Task mismatch (409 detect on a classifier)"
+ },
+ {
+  "id": "E49",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8605712730175058,
+  "name": "Rate limit reject (429, limit exhausted)"
+ },
+ {
+  "id": "E50",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8387088304987967,
+  "name": "POST /classify demo 32x32, 1 image"
+ },
+ {
+  "id": "E52",
+  "metric": "wall_ms_p50",
+  "ratio": 1.1731372681573158,
+  "name": "POST /classify ResNet-18 224x224 JPEG, 1 image"
+ },
+ {
+  "id": "E52",
+  "metric": "cpu_ms_per_op",
+  "ratio": 1.1382927961829319,
+  "name": "POST /classify ResNet-18 224x224 JPEG, 1 image"
+ },
+ {
+  "id": "E53",
+  "metric": "wall_ms_p50",
+  "ratio": 1.1021932577903442,
+  "name": "POST /classify ResNet-18, 8 images in one request"
+ },
+ {
+  "id": "E57",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8687722103222019,
+  "name": "POST /detect demo 64x64 (forward + NMS)"
+ },
+ {
+  "id": "E57",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8442454729673324,
+  "name": "POST /detect demo 64x64 (forward + NMS)"
+ },
+ {
+  "id": "E58",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8682115975625206,
+  "name": "POST /infer affine float32 [1,1024] JSON"
+ },
+ {
+  "id": "E58",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8549177107913128,
+  "name": "POST /infer affine float32 [1,1024] JSON"
+ },
+ {
+  "id": "E60",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8460061621282523,
+  "name": "POST /stt demo, 1 s 16 kHz WAV"
+ },
+ {
+  "id": "E62",
+  "metric": "wall_ms_p50",
+  "ratio": 0.8766640464248557,
+  "name": "POST /stt demo, 1 s 44.1 kHz WAV (resample path)"
+ },
+ {
+  "id": "E62",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8675903475351413,
+  "name": "POST /stt demo, 1 s 44.1 kHz WAV (resample path)"
+ },
+ {
+  "id": "E63",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8932912870823585,
+  "name": "POST /tts demo, PCM (audio/L16)"
+ },
+ {
+  "id": "E64",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8710789510072449,
+  "name": "POST /tts demo, WAV container"
+ },
+ {
+  "id": "E65",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.893411984031262,
+  "name": "POST /tts/stream demo (chunked)"
+ },
+ {
+  "id": "E66",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.8313138504253325,
+  "name": "POST /classify demo, protobuf wire (1 image)"
+ },
+ {
+  "id": "E70",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.5470636225572295,
+  "name": "WS /ws/classify session: connect + config + ready + close"
+ },
+ {
+  "id": "E75",
+  "metric": "cpu_ms_per_op",
+  "ratio": 0.7725572473999661,
+  "name": "CORS preflight (OPTIONS /classify with Origin)"
+ }
+]

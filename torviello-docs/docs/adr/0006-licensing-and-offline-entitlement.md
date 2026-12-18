@@ -2,8 +2,12 @@
 
 ## Status
 
-Proposed. Date: 2026-10-22. Owner: product owner with legal review. The
-current `LICENSE` is unchanged until review completes.
+Proposed. Date: 2026-10-22. Owner: product owner with legal review.
+Amended 2026-12-03 by owner direction: the top-level `LICENSE` is now the
+Torviello Source-Available License, Version 1.0 (noncommercial use of the
+unmodified software only, commercial terms in `COMMERCIAL_LICENSE.md`) instead
+of PolyForm Noncommercial; counsel review under LIC-01.01 is still required
+before the policy is published or enforced.
 
 ## Context
 

@@ -235,5 +235,10 @@ def test_code_quality_02_dead_code_file_size_and_logging() -> None:
             large.append((str(path.relative_to(SOURCE)), length))
     require(not large, f"source files exceed 500 lines: {sorted(large)[:8]}")
 
-    hits = count(r"\bprintln!\s*\(|\beprintln!\s*\(|\bconsole\.(?:log|debug|info|warn|error)\s*\(|\bSystem\.out\.print|\bfmt\.Print(?:ln|f)?\s*\(|\bprint\s*\(")
+    # A Cargo build script's `println!("cargo::...")` is Cargo's instruction channel, not logging.
+    stdout_text = "\n".join(
+        re.sub(r'\bprintln!\s*\(\s*"cargo::', "", read_path(path)) if path.name == "build.rs" else read_path(path)
+        for path in source_files()
+    )
+    hits = len(re.findall(r"\bprintln!\s*\(|\beprintln!\s*\(|\bconsole\.(?:log|debug|info|warn|error)\s*\(|\bSystem\.out\.print|\bfmt\.Print(?:ln|f)?\s*\(|\bprint\s*\(", stdout_text, re.M))
     require(hits == 0, f"stdout logging remains in repository sources: {hits}")

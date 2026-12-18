@@ -81,6 +81,290 @@ not resolve, and the 1440/390 screenshots show rhythm defects. Deltas:
 - **Defect (≤767px):** audience-card copy sat over the brightest parts of
   the photography; the phone scrim darkens the text region.
 
+## Amendment — 2026-11-12, fourth round (owner direction, GOV-07.05)
+
+Owner authority (recorded on ticket 0052): "the design still not met" and "the
+landing page still not working intentionally so please redo". The page is
+redesigned around one idea, **the path of a request**: an inference engine is
+a pipeline (request, admission, model, result), so the page is composed as
+that pipeline and every section answers one question a visitor asks of an
+engine. Decision recorded: this amendment **supersedes LP-02, LP-03, LP-05,
+LP-07, LP-09 (section order, reveal), LP-10 and the AC rows that test them**;
+LP-01, LP-04, LP-06, LP-08, LP-11, LP-12, BC-04, BC-06 and AC-BC-7 are carried
+unchanged. Brand tokens (midnight navy, Torviello orange, signal teal, Inter,
+JetBrains Mono) and the logo are unchanged. Every fact on the page is drawn
+from the engine contract (`torviello-engine/contracts/openapi.yaml`) or the
+engine README; nothing is invented.
+
+- **LP-02 (superseded) — Hero, the request path.** Asymmetric: a left-aligned
+  display h1 "Built to infer." (one h1, no brand-name line, the final period
+  is the only accent), a right-hand column with the approved-fact body copy,
+  the Get Started primary and View on GitHub ghost actions and a two-item
+  trust list (MIT licensed; Runs on your machine). Beneath, full width, the
+  **request path**: an ordered list of four stages — Request, Admission,
+  Model, Result — each with a one-line fact from the contract (loopback
+  `127.0.0.1:8000`; bearer token required; single-flight load and
+  reference-aware unload; result envelope or RFC 9457 problem document). The
+  path is labeled as the contract's path, not a transcript. A single signal
+  dot travels the path under `prefers-reduced-motion: no-preference`; with
+  reduced motion the path is static and complete. Vertical below 1024px,
+  horizontal from 1024px. No decorative artwork, no rail of icon chips.
+- **LP-10 (superseded) — Documented session as proof.** Directly under the
+  hero. A window with the documented engine session (the only verified
+  transcript, labeled "Documented engine session") beside an annotated field
+  list of the startup event (event, version, correlation_id, message) taken
+  from that same event. Heading "A real session."
+- **LP-03 (superseded) — Capability ledger (`#product`).** The four equal
+  glass cards are replaced by a ledger: one row per engine route group with
+  the HTTP route in mono, a plain-language purpose, and a status — Implemented
+  (runs in today's non-production scaffold: catalog, acquisition, load
+  lifecycle, classify, health, metrics) or In the contract (speech synthesis,
+  speech transcription, detection, assistant proxy). A legend defines both
+  statuses and a link opens the OpenAPI contract. No performance claims.
+- **LP-13 (new) — Guarantees.** A section "Local by default." stating four
+  contract facts as large typographic statements with their evidence in mono:
+  loopback bind, authentication on and not disableable in the shipped
+  configuration, RFC 9457 failures, no account or control plane.
+- **LP-05 (superseded) — Audiences.** Three audience rows (builders, AI teams,
+  real-world AI) as a typographic list, one action each with the M4
+  destinations unchanged; no photography on the page (the media unit's photos
+  stay available but unused). Anchor `#use-cases` is kept.
+- **LP-04 (restyled, requirement unchanged).** The pending-benchmark band
+  renders each slot as an empty measurement scale; values stay em-dash,
+  pending, digit-free.
+- **LP-07 (superseded) — Closing.** The orange gradient band is replaced by a
+  midnight closing section with a hairline orange rule; same copy, inverse
+  primary and ghost actions.
+- **LP-09 (superseded):** section order is nav → hero → session → capability
+  ledger (`#product`) → guarantees → proof → audiences (`#use-cases`) →
+  terminal band → closing → footer. One h1, no h3. The scroll-reveal
+  fade-in is retired (it was a generic template effect); the only
+  non-user-triggered motion is the request-path signal dot, behind
+  `prefers-reduced-motion: no-preference`.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AC-LP-10 | the hero | read | one h1; the path lists Request, Admission, Model, Result in order with a fact each; both actions keep their destinations; no icon-chip rail, no artwork |
+| AC-LP-11 | the session band | read | the documented session and its four startup-event fields render; no illustrative label |
+| AC-LP-12 | the ledger | read | every row has route, purpose and status; Implemented and In the contract rows both present; legend and contract link present; no digits-as-metrics |
+| AC-LP-13 | the guarantees | read | four statements with mono evidence |
+| AC-LP-14 | the audiences | read | exactly three rows, destinations as before, no images |
+| AC-LP-15 | any width 320…1536 | rendered | 0px overflow, one h1, path signal animation declared only behind no-preference |
+
+## Amendment — 2026-11-12, fifth round: code structure (owner direction, GOV-07.05)
+
+Owner authority (recorded on ticket 0053): "landing page componentnya kok masih
+ga best practices ya". This amendment is structural: it changes how the page
+is built and **not what it renders** (the 8-width screenshots are the
+characterization baseline). LP-01…LP-13 and every AC row are unchanged.
+
+- **LP-14 (new) — Structure.** (a) The page composes only; every string,
+  list and destination lives in `web/src/content/` as typed, readonly data
+  (`landing.ts` with `satisfies`, `site.ts` for URLs, `types.ts` for the
+  shared domain interfaces). (b) Components live in exactly three layers:
+  `components/ui/` (primitives and small composites that carry no page copy:
+  Button, Icon, Logo, NavLink, SectionLabel, TerminalLine, TerminalWindow,
+  TerminalCard), `components/layout/` (the shell: LandingTemplate, NavBar,
+  SiteFooter) and `components/sections/` (one landing section each). (c)
+  Components take typed `Props` interfaces built from the domain types, not
+  per-field strings; lists are keyed. (d) External-link attributes are written
+  once (`lib/link.ts`, used by Button, NavLink and the footer). (e) Component
+  styles are scoped `<style>` blocks beside the component; only tokens
+  (`styles/tokens.css`) and the document base plus the shared section heading
+  (`styles/base.css`) are global. Motion stays behind
+  `prefers-reduced-motion: no-preference`. (f) One test file per component and
+  per content/lib module.
+
+## Amendment — 2026-11-12, sixth round: imagery (owner direction, GOV-07.05)
+
+Owner authority (recorded on ticket 0054): "banyak image, kok ga ada image sama
+sekali" — the fourth-round redesign removed all imagery and the page reads as a
+text wall. Decision recorded: this amendment **supersedes the "no decorative
+artwork" clause of LP-02 and the "no photography" clause of LP-05**; every other
+requirement is unchanged.
+
+- **LP-15 (new) — Imagery.** (a) The hero carries one real visual centerpiece
+  between the promise and the request path: an illustration of the path itself
+  (a line of light passing through four stages). It is the only eager image
+  (`loading=eager`, `fetchpriority=high`). (b) Each audience row has a photo
+  slot beside its text. (c) The closing band carries one image above its copy.
+  (d) Every `<img>` has intrinsic `width` and `height`, a CSS aspect-ratio
+  slot (no layout shift), meaningful alt text, `loading=lazy` unless it is the
+  hero visual, and a focal point for its crop; photos ship as `<picture>` with
+  webp sources and a jpg fallback. (e) No scrim is drawn where text does not
+  overlap an image. (f) No fabricated product screenshots and no benchmark
+  visuals; imagery lives in `torviello-media/assets/landing` with provenance in
+  its README and is imported through the `@torviello/media` alias.
+
+Owner direction (recorded on ticket 0055): "kenapa ga pake free dan opensource
+images yang license-nya aman dipakai" — the hand-drawn plates are thin and the
+middle sections carry no imagery. **LP-16 supersedes LP-15(a) and (c) only**
+(the hero and closing visuals become licensed photographs); LP-15(b), (d),
+(e) and (f) stand.
+
+- **LP-16 (new) — Licensed photography.** (a) Real photographs replace the
+  hand-drawn hero plates and the closing image, and three more fill the middle:
+  one beside the ledger, one over the guarantees, one over the proof band. All
+  are server-room, silicon, circuitry or light-path subjects, graded once to the
+  brand duotone (midnight to orange) so they read as one set. (b) Every file
+  under `torviello-media/assets/landing` has an entry in
+  `provenance.json` carrying source URL, author, license id and license URL,
+  retrieval date, original dimensions and the processing applied; the only
+  license ids allowed for third-party files are `CC0-1.0`, `Unsplash`, `Pexels`
+  and `Pixabay`, and the unit's own files use `LicenseRef-project-original`.
+  Creative-Commons attribution/share-alike/non-commercial/no-derivatives
+  licenses, editorial-only files, recognizable people and third-party marks are
+  not allowed. (c) Each license is verified on the individual file page, not
+  assumed from the site. (d) The footer carries an "Image credits" line
+  naming the authors, although CC0 requires none. (e) Only the hero photograph
+  is eager; every other image is lazy with `width`, `height` and a reserved
+  aspect-ratio slot; photos ship as webp at two widths with a jpg fallback.
+  (f) No fabricated screenshots or benchmark visuals.
+
+## Amendment — 2026-12-03, seventh round: benchmark report page (owner direction, GOV-07.05)
+
+Owner direction: present the result of the same-host competitive inference
+benchmark (Torviello engine against TorchServe, FastAPI + torch, FastAPI + ONNX
+Runtime, LitServe, BentoML and raw runtimes) as a high-quality report with a
+non-technical and a technical view. **LP-17 amends LP-04** (the proof band shows
+the benchmark headline and a link when data is built in; the pending state
+remains only where no data exists) and **adds a second static entry**; every
+other requirement is unchanged.
+
+- **LP-17 (new) — Benchmark report page (`/benchmark/`).**
+  (a) *Data contract and gate.* The page is built only from
+  `torviello-bench/evaluations/reports/<date>-competitive-cpu/results.json`
+  (schema `torviello.bench.compete/1`), copied by `web/scripts/sync-benchmark.ts`
+  to `web/src/content/benchmark-results.json` with its sha256 in
+  `benchmark-results.sha256`. The loader (`content/benchmark-report.ts`) rejects
+  missing fields, extra fields, non-finite numbers, wrong enums, dangling
+  workload or contender references and a summary that disagrees with the
+  verdicts. `vite build` (and the dev server) FAIL when the file or hash is
+  absent, tampered with or invalid: there is no empty page and no placeholder
+  number. Synthetic data exists only as `web/tests/fixtures/benchmark-results.fixture.json`
+  (tests) and is never synced into the tree that ships.
+  (b) *Truthfulness.* Every sentence about a result, every outcome and every
+  count is derived from `verdicts` (`content/benchmark-derive.ts`); nothing
+  claims "fastest" by hand. Outcome: **win** = the verdict's `beat` flag;
+  **loss** = no beat flag and ratio below 0.95; **tie** = otherwise (within 5 %
+  or an unproven lead). The three outcomes are rendered with the same size and
+  weight, each with a word, a glyph and a border style (never colour alone).
+  Contenders excluded or with a rejected parity check are named and withheld
+  from rankings, bars hatched.
+  (c) *Provenance on screen.* The `LOCAL-ONLY` label, the run date and the host
+  head the page; the page states it is a single-machine local run with no
+  cross-hardware or production claim.
+  (d) *Two views* behind a WAI-ARIA tablist (automatic activation, roving
+  tabindex, arrow/Home/End keys; panels `role=tabpanel` + `aria-labelledby`;
+  the URL hash `#technical` opens the technical view). Both views are in the
+  document; the inactive one is `hidden`. The **plain view (default) is a story
+  deck, not a report**: `content/benchmark-story.ts` maps the validated report
+  to ordered slides (hook, the race, fair rules, the verdict, one slide per
+  workload, where it does not win, memory/start-up/size, what it does and does
+  not mean, the proof, a closing call to action). Each slide is a full-viewport
+  `<section>` with its own heading, one idea, one hero number or one simple SVG
+  picture and at most 25 words of body copy, with no jargon: the story never
+  uses rps, p50/p95/p99, parity, concurrency, RSS, median, Mann or latency, and
+  never the word "fastest". Everyday words and analogies replace them ("answers
+  every second", "when 8 people ask at the same time", a checkout queue, a
+  race). The verdict slide and its heading adapt to the outcome (faster in
+  every test / faster in N of M / did not win a test / slower in every test, the
+  zero-win case adds what happens next) and shows faster, level and slower as
+  three equal figures; the "where it doesn't win" slide appears whenever any
+  verdict is a loss or a tie and lists each with the same weight as a win;
+  contenders that sat out or were not ranked are named. The deck keeps the
+  LOCAL-ONLY label, the date and the host in a persistent strip.
+  *Deck mechanics:* slides are ordinary sections in the page flow (readable
+  without JS, one slide per page in print); scroll-snap is `proximity` only;
+  a slim progress bar, slide dots (from 768px), Previous/Next and a visible
+  "3 / 12" counter, all anchors to `#slide-<id>` so they work without JS; with
+  JS: ArrowLeft/Right, ArrowUp/Down, PageUp/Down, Home/End move between slides
+  and put focus on the slide heading, and a polite live region names the slide.
+  The keys never trap: modified keys and input fields are ignored, the ends do
+  not capture the key, and Up/Down/Page leave native scrolling alone while the
+  current slide still has unseen content. Smooth scrolling only without
+  `prefers-reduced-motion: reduce`. "See the proof" switches to the Technical
+  view. **Technical view:** host manifest, protocol,
+  contenders with versions, workloads and model ids, per-workload grouped bars
+  (zero baseline, run min-max whiskers) and a full table (rps, spread,
+  p50/p95/p99, RSS peak and idle, cold start, artifact size, parity), verdict
+  table (ratio, one-sided Mann-Whitney p, p99s, outcome), the run's own summary
+  sentence, fault-injection table (an untripped fault is shown as NOT TRIPPED),
+  reproduction (source path, schema, sha256, sync command) and limits.
+  (e) *Charts.* Inline SVG, no chart library, only `--tv-*` tokens: bars start
+  at zero on one shared scale, the engine is Torviello Orange and every rival one
+  neutral (no rainbow), values are direct text labels, the SVG is `aria-hidden`
+  because the text rows and tables carry the data, withheld rows use a hatch
+  pattern (secondary encoding). Under `prefers-reduced-motion` nothing animates:
+  the only transitions are tab colour changes, declared behind `no-preference`.
+  (f) *Routing and deployment.* `web/benchmark/index.html` is a second Vite
+  entry (relative asset base, works under any mount path); the home page links to
+  `./benchmark/`; `robots.txt` stays valid and `sitemap.xml` lists
+  `/benchmark/`; Caddy redirects `/benchmark` to `/benchmark/` and serves
+  `{path}/index.html`. The deploy contract (script interface) is unchanged: the
+  release still verifies `index.html` plus the whole `dist/` checksum manifest.
+  (g) *Structure.* New components follow LP-14: `ui/` (ViewTabs, BarCompare,
+  OutcomeBadge, DuelBars, RaceTrack, StoryIcon, DeckNav), `sections/`
+  (BenchHeader, StoryDeck, StorySlide, TechMethod, TechResults, TechStats),
+  `pages/BenchmarkPage.svelte` composes; one test beside each.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AC-LP-17a | a results file with a missing field, an extra field, NaN, a wrong label or a dangling reference | parsed, synced or built | rejected with a path-specific error; sync writes nothing; the build fails |
+| AC-LP-17b | no `benchmark-results.json` in `web/src/content` | `bun run build` | the build fails naming `sync-benchmark` |
+| AC-LP-17c | a report with a win, a tie and a loss | the story is built and rendered | the three outcomes appear as three equal figures and as same-shaped workload slides, worded from the verdicts ("1.2x faster", "no clear difference", "1.7x slower"); a where-it-doesn't-win slide lists every loss and tie |
+| AC-LP-17d | a report that is all wins, all losses, or has a contender excluded | the story is built | the verdict slide reads "Faster in every test", "Slower in every test" (with what happens next) or names the excluded contender among the runners that sat out; no slide claims "fastest"; the output never contains rps, p50, p95, p99, parity, concurrency, RSS, median, Mann or latency; every body is at most 25 words |
+| AC-LP-17e | the page | read | `LOCAL-ONLY`, date and host in the head; no cross-hardware or production claim |
+| AC-LP-17f | the tablist and the deck | operated by mouse or keyboard | ARIA state and the visible panel stay in step; `#technical` opens the technical view; the deck counter, dots, Previous/Next and the arrow, Page, Home and End keys move slide to slide with focus on the heading, never capture a key at the ends or with a modifier, and "See the proof" opens the Technical view |
+| AC-LP-17g | any width 320…1536 | rendered, both views | 0px page overflow; slides stay readable; wide tables scroll inside a focusable region; the sticky nav does not cover a slide heading after navigation |
+| AC-LP-17h | the landing page with data built in | read | the proof band shows the derived headline, three counts, the label and a link to the report |
+| AC-LP-17i | the production build | inspected | `dist/benchmark/index.html` exists with its canonical, assets relative, and `sitemap.xml` lists `/benchmark/` |
+
+## Amendment — 2026-12-09, eighth round: imagery tied to evidence (owner direction, GOV-07.05)
+
+Owner direction (recorded on ticket 0071): "improve landing page design". The
+sixth round put three sections in a row on the same stack (title, wide
+photograph, columns) and left the hero photograph unrelated to the request
+path under it. **LP-18 amends the composition of LP-02, LP-13 and LP-17's proof
+band and corrects LP-03's status facts**; brand tokens, section order, copy
+rules, imagery rules (LP-15, LP-16) and every other requirement are unchanged.
+
+- **LP-18 (new) — Imagery tied to evidence.**
+  (a) *Hero.* From 1024px the hero photograph and the request path are one
+  unit: the photograph has no lower border or lower corner radius, the path
+  line runs along its lower edge with the stage nodes on that edge, and the
+  path's caption follows the stages. The hero is sized so that at 1440x900 the
+  four stage names are inside the first viewport. Below 1024px the path stays
+  vertical under the photograph.
+  (b) *Guarantees.* From 1024px the four statements form a two-by-two block
+  beside the photograph (statements left, photograph right, full section
+  height); below 1024px the order is title, photograph, statements. The
+  document order (title, image, list) is the same at every width.
+  (c) *Proof band with data.* The faster, level and slower counts are drawn as
+  a tally strip attached to the photograph's lower edge: one cell per verdict,
+  ordered faster, level, slower. Faster cells are filled, level cells are
+  outlined with a dashed border, slower cells are hatched (fill pattern and
+  border, never colour alone). The strip is decorative (`aria-hidden`); the
+  derived headline carries the same counts in words and the three counts
+  render as the strip's key, each with a matching swatch. The headline is the
+  section's largest text after its title. Without data the band is unchanged
+  (LP-04): no strip, pending slots, no digits.
+  (d) *Ledger facts (amends LP-03).* The status of each row follows the engine
+  README: detection, speech synthesis and speech transcription are
+  Implemented; only the assistant proxy is In the contract. The legend reads
+  that implemented routes are served by the engine today, and the hero body
+  copy names the four implemented capabilities.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AC-LP-18a | the hero at 1440x900 | first viewport | the path line sits on the photograph's lower edge and Request, Admission, Model, Result are visible without scrolling |
+| AC-LP-18b | the hero | read | the path is marked attached, follows the visual with nothing between them, and its caption comes after the stages |
+| AC-LP-18c | the guarantees at 1024px and wider | rendered | statements and photograph share one row; title, image, list keep their document order |
+| AC-LP-18d | the proof band with a report of 2 wins, 2 ties, 2 losses | rendered | six decorative cells in the order win, win, tie, tie, loss, loss; three keyed counts; the headline in words |
+| AC-LP-18e | the proof band without data | rendered | no tally strip, three pending slots, no digits |
+| AC-LP-18f | the ledger content | read | eight implemented rows; the only specified row is `POST /v1/chat/completions` |
+| AC-LP-18g | any width 320…1536 | rendered | 0px overflow, one h1, rail and title-gap probes hold (a title with content set beside it has no gap to hold) |
+
 ## Use cases
 
 - UC-LP-1 — A first-time visitor lands on the page, reads a one-line promise
@@ -201,6 +485,11 @@ not resolve, and the 1440/390 screenshots show rhythm defects. Deltas:
 | LP-11 | `LandingPage.test.ts` (every outbound href inside the public repository, no org or Discussions link), `SiteFooter.test.ts` (Issues, OpenAPI reference) | automatic |
 | LP-12 | visual QA rail and title-gap probes at 8 widths (`web/scripts/visual-qa.ts`) | automatic + manual review |
 | LP-09 | `bun run typecheck`, `bun run build`, visual QA overflow probe at 8 widths with screenshots | automatic + manual review |
+| LP-14 | `content/landing.test.ts`, `lib/link.test.ts`, one test per component; build (scoped-style warnings), byte-near-identical screenshots at 8 widths against the pre-refactor baseline | automatic + manual review |
+| LP-15 | `Picture.test.ts`, `HeroPanel.test.ts`, `AudienceList.test.ts`, `CtaBand.test.ts`, `LandingPage.test.ts` (sizes, alt, lazy/eager); visual QA overflow at 8 widths with viewed screenshots | automatic + manual review |
+| LP-16 | `torviello-media/tests/unit/landing-provenance.test.ts` (manifest covers every file, allowed license ids, https URLs, dimensions, dates), `Picture.test.ts`, `HeroPanel.test.ts`, `CapabilityLedger.test.ts`, `Guarantees.test.ts`, `ProofBand.test.ts`, `CtaBand.test.ts`, `SiteFooter.test.ts`, `LandingPage.test.ts` (one eager image, lazy rest, sizes, alt, credits); visual QA at 8 widths with viewed screenshots | automatic + manual review |
+| LP-17 | `web/src/content/benchmark-report.test.ts`, `benchmark-derive.test.ts`, `benchmark-story.test.ts`, `web/tests/sync-benchmark.test.ts`, the component tests beside BarCompare, OutcomeBadge, ViewTabs, DuelBars, RaceTrack, StoryIcon, DeckNav, BenchHeader, StoryDeck, StorySlide, TechMethod, TechResults, TechStats, `BenchmarkPage.test.ts`, `ProofBand.test.ts`, `tests/benchmark-interaction.test.ts` (client mode), `tests/integration/seo.test.ts` (SEO-09), the 320…1440 screenshots of both views (full page and one viewport capture per width) in `evaluations/reports/2026-12-03-benchmark-page/` | automatic + screenshots |
+| LP-18 | `HeroPanel.test.ts`, `RequestPath.test.ts` (attached path, caption order), `ProofBand.test.ts`, `content/benchmark-derive.test.ts` (tally order, key, no strip without data), `content/landing.test.ts`, `CapabilityLedger.test.ts` (status facts, legend), visual QA at 8 widths with first-viewport screenshots | automatic + manual review |
 | Repo health | `uv run --locked pytest …`, `uv run ruff check .` (5 pre-existing only), `torviello_roles check` | automatic |
 
 Screenshots archive as evaluation evidence under

@@ -1,0 +1,25 @@
+# Copyright (c) 2026 Torviello.
+[project]
+name = "torviello-bench-shared"
+version = "0.1.0"
+description = "Shared request pipelines, corpus and runtimes for the competitive CPU benchmark contenders."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy",
+    "pillow",
+    "torch==2.15.0",
+    "torchvision",
+    "onnx",
+    "onnxscript",
+    "onnxruntime",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "../.."]

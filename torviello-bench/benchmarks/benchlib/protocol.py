@@ -131,6 +131,20 @@ def _wait_for_ready(port: int, token: str, timeout_seconds: float) -> float:
     raise TimeoutError(f"engine did not become ready within {timeout_seconds}s")
 
 
+def get_ready(port: int, token: str) -> dict[str, Any]:
+    """Body of ``GET /health/ready`` (the accelerator decision lives there)."""
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        status, response = _http_request(
+            connection, "GET", "/health/ready", headers={"Authorization": f"Bearer {token}"}
+        )
+    finally:
+        connection.close()
+    if status != 200:
+        raise RuntimeError(f"readiness returned {status}")
+    return json.loads(response)
+
+
 def post_json(
     port: int, path: str, token: str, payload: dict[str, Any], timeout: float = 30
 ) -> tuple[int, dict[str, Any]]:

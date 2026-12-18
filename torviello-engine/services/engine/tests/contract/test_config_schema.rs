@@ -271,3 +271,50 @@ fn unsupported_accelerator_fails_clearly() {
     ));
     std::fs::remove_dir_all(root).expect("cleanup");
 }
+
+/// F3: an unknown fallback policy is a configuration error at load, and `fail`
+/// is accepted. Both the schema and `validate` carry the rule.
+#[test]
+fn fallback_policy_is_checked_by_the_schema() {
+    let root = std::env::temp_dir().join(format!("torviello-config-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&root).expect("temp");
+    let warn = write_config(
+        &root,
+        &valid_body(&schema_path(), "accelerator_fallback = \"warn\""),
+    );
+    assert!(Config::from_path(&warn).is_err());
+    let fail = write_config(
+        &root,
+        &valid_body(&schema_path(), "accelerator_fallback = \"fail\""),
+    );
+    let config = Config::from_path(&fail).expect("fail is accepted");
+    assert_eq!(config.accelerator_fallback, "fail");
+    config.validate().expect("no accelerator requested");
+    std::fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
+fn model_variant_and_input_layout_are_schema_checked() {
+    let root = std::env::temp_dir().join(format!("torviello-config-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&root).expect("temp");
+    let ok = r#"model_variant = "fused"
+inference_input_layout = "channels_last""#;
+    let config = Config::from_path(&write_config(&root, &valid_body(&schema_path(), ok)))
+        .expect("known values");
+    assert_eq!(
+        config.model_variant,
+        torviello_engine::asset::variant::ModelVariant::Fused
+    );
+    assert_eq!(
+        config.inference_input_layout,
+        torviello_engine::runtime::layout::InputLayout::ChannelsLast
+    );
+    for bad in [
+        r#"model_variant = "turbo""#,
+        r#"inference_input_layout = "nhwc""#,
+    ] {
+        let path = write_config(&root, &valid_body(&schema_path(), bad));
+        assert!(Config::from_path(&path).is_err(), "{bad}");
+    }
+    std::fs::remove_dir_all(root).expect("cleanup");
+}

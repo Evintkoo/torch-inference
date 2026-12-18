@@ -1,8 +1,13 @@
 // Copyright (c) 2026 Torviello.
-use super::LinearClassifier;
 use super::Runtime;
-use super::reference::softmax;
+use super::reference::LinearClassifier;
 use std::path::Path;
+
+fn softmax(logits: &[f32]) -> Vec<f32> {
+    let mut values = logits.to_vec();
+    super::output::softmax_in_place(&mut values);
+    values
+}
 
 #[test]
 fn softmax_is_normalized_and_stable() {
@@ -37,10 +42,7 @@ fn classifier_infers_and_exposes_metadata() {
     assert_eq!(classifier.labels(), ["a", "b"]);
     assert!(classifier.image_spec().is_none());
     let output = classifier
-        .infer(super::TensorInput {
-            data: &[2.0, 1.0],
-            shape: &[1, 2],
-        })
+        .infer(super::TensorInput::new(&[2.0, 1.0], &[1, 2]))
         .expect("infer");
     assert_eq!(output.shape, [1, 2]);
     assert!(output.data[0] > output.data[1]);
@@ -50,17 +52,11 @@ fn classifier_infers_and_exposes_metadata() {
 fn classifier_rejects_bad_input_shapes_and_values() {
     let classifier = classifier(&valid_body(), 4_096).expect("load");
     assert!(matches!(
-        classifier.infer(super::TensorInput {
-            data: &[1.0],
-            shape: &[1, 2],
-        }),
+        classifier.infer(super::TensorInput::new(&[1.0], &[1, 2])),
         Err(super::AppError::InvalidInput)
     ));
     assert!(matches!(
-        classifier.infer(super::TensorInput {
-            data: &[f32::NAN, 1.0],
-            shape: &[1, 2],
-        }),
+        classifier.infer(super::TensorInput::new(&[f32::NAN, 1.0], &[1, 2])),
         Err(super::AppError::InvalidInput)
     ));
 }
@@ -95,10 +91,7 @@ fn classifier_reports_overflowing_scores() {
     let body = r#"{"kind":"linear-classifier","input_dim":2,"classes":["a"],"weights":[[3e38,3e38]],"bias":[3e38]}"#;
     let classifier = classifier(body, 4_096).expect("load");
     assert!(matches!(
-        classifier.infer(super::TensorInput {
-            data: &[3e38, 3e38],
-            shape: &[1, 2],
-        }),
+        classifier.infer(super::TensorInput::new(&[3e38, 3e38], &[1, 2])),
         Err(super::AppError::Internal)
     ));
 }

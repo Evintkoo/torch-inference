@@ -41,23 +41,7 @@ pub async fn classify(request: InferenceRequest, timeout_ms: u64) -> AppResult<I
 
     let batch_size = request.max_batch_size.min(8);
     let permit = bulkhead.try_acquire().ok_or(AppError::Unavailable)?;
-    let result = with_timeout(
-        async {
-            let mut attempts = 0;
-            loop {
-                match breaker.call(|| async { Ok(batch_size) }).await {
-                    Ok(value) => break Ok(value),
-                    Err(error) if attempts < 1 => {
-                        attempts += 1;
-                        let _ = error;
-                    }
-                    Err(error) => break Err(error),
-                }
-            }
-        },
-        timeout_ms,
-    )
-    .await?;
+    let result = with_timeout(breaker.call(|| async { Ok(batch_size) }), timeout_ms).await?;
 
     drop(permit);
     Ok(InferenceResult {

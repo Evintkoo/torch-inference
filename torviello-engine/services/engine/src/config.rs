@@ -4,13 +4,23 @@ use std::path::Path;
 
 use serde::Deserialize;
 
+use crate::asset::variant::ModelVariant;
 use crate::error::{AppError, AppResult};
+use crate::runtime::device::FallbackPolicy;
+use crate::runtime::layout::InputLayout;
 
 mod access;
+mod envvars;
+mod perf;
+mod schema;
 
 pub use access::{Accelerators, AccessControl, AuthMode};
+use envvars::{default_allowlist, env_allowlist, env_bool, env_parse};
+use perf::FilePerf;
+use schema::validate_against_schema;
 
 #[derive(Debug, Clone)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Config {
     pub host: String,
     pub port: u16,
@@ -25,6 +35,32 @@ pub struct Config {
     pub timeout_ms: u64,
     pub retention_max_age_days: u64,
     pub max_queue_depth: usize,
+    /// Inferences that may run at once; the excess is shed with 429.
+    pub inference_permits: usize,
+    /// Milliseconds a request may wait for a permit before it is shed; 0 sheds at once.
+    pub inference_queue_wait_ms: u64,
+    /// Blocking decode slots outside the inference permit (classify); 0 keeps decode inside it.
+    pub inference_prepare_slots: usize,
+    /// Rows one batched classify forward may hold; 1 bypasses the batcher. Needs prepare slots.
+    pub inference_batch_max: usize,
+    /// Microseconds a request may wait for company before its batch runs; 0 never waits.
+    pub inference_batch_wait_us: u64,
+    /// Requests that may queue for a batch; the excess is shed with 429.
+    pub inference_batch_queue: usize,
+    /// libtorch intra-op threads per inference; 0 keeps libtorch's own default.
+    pub inference_intra_threads: usize,
+    /// Share `inference_intra_threads` among the requests in flight instead of giving each
+    /// the full count: alone it gets all of them, beside others its even share.
+    pub inference_adaptive_threads: bool,
+    /// Freeze each plain `TorchScript` asset once through the native shim and serve the result.
+    /// Needs the `freeze-shim` feature; without it the configuration is refused.
+    pub freeze_at_load: bool,
+    /// Reuse a load digest while the asset's length, mtime, inode and ctime are unchanged.
+    pub digest_cache: bool,
+    /// Which sibling asset file of a model to serve: `plain` is `asset.bin`.
+    pub model_variant: ModelVariant,
+    /// Memory order classify writes its input tensor in.
+    pub inference_input_layout: InputLayout,
     pub model_registry: String,
     pub database_url: String,
     pub model_root: String,
@@ -62,6 +98,18 @@ struct FileConfig {
     max_frame_bytes: Option<usize>,
     max_batch_size: Option<usize>,
     max_queue_depth: Option<usize>,
+    inference_permits: Option<usize>,
+    inference_queue_wait_ms: Option<u64>,
+    inference_prepare_slots: Option<usize>,
+    inference_batch_max: Option<usize>,
+    inference_batch_wait_us: Option<u64>,
+    inference_batch_queue: Option<usize>,
+    inference_intra_threads: Option<usize>,
+    inference_adaptive_threads: Option<bool>,
+    freeze_at_load: Option<bool>,
+    digest_cache: Option<bool>,
+    model_variant: Option<ModelVariant>,
+    inference_input_layout: Option<InputLayout>,
     timeout_ms: Option<u64>,
     shutdown_timeout_ms: Option<u64>,
     retention_max_age_days: Option<u64>,
@@ -111,6 +159,7 @@ impl Config {
 
     #[allow(clippy::too_many_lines)]
     fn assemble(file: FileConfig) -> AppResult<Self> {
+        let file_perf = FilePerf::from(&file);
         let host = env::var("TORCH_HOST")
             .ok()
             .or(file.host)
@@ -150,6 +199,19 @@ impl Config {
         let max_queue_depth = env_parse("INFERENCE_MAX_QUEUE_DEPTH")?
             .or(file.max_queue_depth)
             .unwrap_or(32);
+        let perf = perf::load(&file_perf)?;
+        let freeze_at_load = env_bool("TORCH_FREEZE_AT_LOAD")?
+            .or(file.freeze_at_load)
+            .unwrap_or(false);
+        let digest_cache = env_bool("TORCH_DIGEST_CACHE")?
+            .or(file.digest_cache)
+            .unwrap_or(true);
+        let model_variant = env_parse("TORCH_MODEL_VARIANT")?
+            .or(file.model_variant)
+            .unwrap_or_default();
+        let inference_input_layout = env_parse("TORCH_INPUT_LAYOUT")?
+            .or(file.inference_input_layout)
+            .unwrap_or_default();
         let timeout_ms = env_parse("INFERENCE_TIMEOUT_MS")?
             .or(file.timeout_ms)
             .unwrap_or(30_000);
@@ -228,6 +290,18 @@ impl Config {
             timeout_ms,
             retention_max_age_days,
             max_queue_depth,
+            inference_permits: perf.permits,
+            inference_queue_wait_ms: perf.queue_wait_ms,
+            inference_prepare_slots: perf.prepare_slots,
+            inference_batch_max: perf.batch_max,
+            inference_batch_wait_us: perf.batch_wait_us,
+            inference_batch_queue: perf.batch_queue,
+            inference_intra_threads: perf.intra_threads,
+            inference_adaptive_threads: perf.adaptive_threads,
+            freeze_at_load,
+            digest_cache,
+            model_variant,
+            inference_input_layout,
             model_registry,
             database_url,
             model_root,
@@ -271,13 +345,12 @@ impl Config {
         if self.auth_mode == AuthMode::Local && !is_loopback_host(&self.host) {
             return Err(AppError::InvalidInput);
         }
-        if self.accelerators.metal && !cfg!(all(target_os = "macos", feature = "metal")) {
-            return Err(AppError::BackendUnavailable);
-        }
         if self.host.is_empty()
             || self.max_body_bytes == 0
             || self.max_batch_size == 0
             || self.max_queue_depth == 0
+            || !self.perf().is_valid()
+            || (self.freeze_at_load && !cfg!(feature = "freeze-shim"))
             || self.timeout_ms == 0
             || self.retention_max_age_days == 0
             || self.model_registry.is_empty()
@@ -298,7 +371,7 @@ impl Config {
             || self.decompression_max_expansion_bytes == 0
             || self.tls_min_version != "1.3"
             || self.cors_allowed_origin.is_empty()
-            || self.accelerator_fallback != "cpu"
+            || self.accelerator_fallback.parse::<FallbackPolicy>().is_err()
             || self
                 .access_control
                 .public_routes
@@ -308,13 +381,34 @@ impl Config {
         {
             return Err(AppError::InvalidInput);
         }
-        let compiled = crate::domain::compiled_backends();
-        for (name, enabled) in self.accelerators.as_map() {
-            if enabled && !compiled.contains(&name) {
-                return Err(AppError::BackendUnavailable);
-            }
+        self.validate_accelerators()
+    }
+
+    /// Accelerator requests. Providers the engine does not have (cuda, rocm,
+    /// coreml, directml) are always rejected. Metal and Vulkan are the
+    /// planner's call (`runtime::plan_device`): this build or host may not be
+    /// able to drive them, and then `accelerator_fallback = cpu` falls back with
+    /// a recorded reason while `fail` refuses startup with `accelerator_refused`.
+    fn validate_accelerators(&self) -> AppResult<()> {
+        let unsupported = [
+            self.accelerators.cuda,
+            self.accelerators.rocm,
+            self.accelerators.coreml,
+            self.accelerators.directml,
+        ];
+        if unsupported.into_iter().any(|enabled| enabled) {
+            return Err(AppError::BackendUnavailable);
         }
         Ok(())
+    }
+
+    /// Parsed `accelerator_fallback`. [`Config::validate`] rejects any other
+    /// value; an unvalidated bad value fails closed (`fail`), never to CPU.
+    #[must_use]
+    pub fn fallback_policy(&self) -> FallbackPolicy {
+        self.accelerator_fallback
+            .parse()
+            .unwrap_or(FallbackPolicy::Fail)
     }
 
     #[must_use]
@@ -350,102 +444,6 @@ fn is_loopback_host(host: &str) -> bool {
     matches!(host, "localhost" | "127.0.0.1" | "::1" | "[::1]")
 }
 
-fn validate_against_schema(text: &str, path: &Path) -> AppResult<()> {
-    let raw: toml::Value = toml::from_str(text).map_err(|_| AppError::InvalidInput)?;
-    let schema_ref = raw
-        .get("schema")
-        .and_then(toml::Value::as_str)
-        .ok_or(AppError::InvalidInput)?;
-    // Walk the ancestors of the canonical config path: a relative spelling
-    // such as `../../config/default.toml` has ancestors that never reach the
-    // directory the schema path is relative to.
-    let config_path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    let schema_path = std::iter::once(Path::new(schema_ref).to_path_buf())
-        .chain(
-            config_path
-                .ancestors()
-                .skip(1)
-                .map(|ancestor| ancestor.join(schema_ref)),
-        )
-        .find(|candidate| candidate.exists())
-        .ok_or(AppError::InvalidInput)?;
-    let schema_text = std::fs::read_to_string(&schema_path).map_err(|_| AppError::InvalidInput)?;
-    let schema: serde_json::Value =
-        serde_json::from_str(&schema_text).map_err(|_| AppError::InvalidInput)?;
-    let instance = serde_json::to_value(&raw).map_err(|_| AppError::InvalidInput)?;
-    let validator = jsonschema::validator_for(&schema).map_err(|_| AppError::InvalidInput)?;
-    if validator.is_valid(&instance) {
-        Ok(())
-    } else {
-        Err(AppError::InvalidInput)
-    }
-}
-
-fn env_bool(name: &str) -> AppResult<Option<bool>> {
-    match env::var(name) {
-        Ok(value) => parse_bool(&value),
-        Err(_) => Ok(None),
-    }
-}
-
-/// The accepted boolean grammar for env overrides; split from `env_bool` so
-/// tests can exercise it without mutating process state (`set_var` is not
-/// callable from safe code in edition 2024, and the workspace forbids
-/// unsafety).
-fn parse_bool(value: &str) -> AppResult<Option<bool>> {
-    match value {
-        "true" => Ok(Some(true)),
-        "false" => Ok(Some(false)),
-        _ => Err(AppError::InvalidInput),
-    }
-}
-
-fn env_allowlist(name: &str) -> AppResult<Option<Vec<String>>> {
-    match env::var(name) {
-        Ok(value) => parse_allowlist(&value),
-        Err(_) => Ok(None),
-    }
-}
-
-/// Comma-separated allowlist parsing; split from `env_allowlist` for the same
-/// reason as `parse_bool`.
-fn parse_allowlist(value: &str) -> AppResult<Option<Vec<String>>> {
-    let hosts: Vec<String> = value
-        .split(',')
-        .map(str::trim)
-        .filter(|entry| !entry.is_empty())
-        .map(str::to_owned)
-        .collect();
-    if hosts.is_empty() {
-        return Err(AppError::InvalidInput);
-    }
-    Ok(Some(hosts))
-}
-
-fn default_allowlist() -> Vec<String> {
-    vec![
-        "huggingface.co".to_owned(),
-        "cdn-lfs.huggingface.co".to_owned(),
-        "models.torviello.local".to_owned(),
-    ]
-}
-
-fn env_parse<T>(name: &str) -> AppResult<Option<T>>
-where
-    T: std::str::FromStr,
-{
-    match env::var(name) {
-        Ok(value) => parse_value(&value).map(Some),
-        Err(_) => Ok(None),
-    }
-}
-
-/// `FromStr` parsing with the config error mapping; split from `env_parse` for
-/// the same reason as `parse_bool`.
-fn parse_value<T: std::str::FromStr>(value: &str) -> AppResult<T> {
-    value.parse().map_err(|_| AppError::InvalidInput)
-}
-
 pub fn reload_config() -> AppResult<Config> {
     let next = Config::load()?;
     next.validate()?;
@@ -463,3 +461,5 @@ pub fn watch_config() -> AppResult<()> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod url_unit;

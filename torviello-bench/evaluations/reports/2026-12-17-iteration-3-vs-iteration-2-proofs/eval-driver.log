@@ -1,0 +1,601 @@
+13:54:21 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-1
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-1/results.json
+13:55:06 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-1
+13:55:06 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-1
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-1/results.json
+13:55:56 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-1
+13:55:56 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-2
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-2/results.json
+13:56:44 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-2
+13:56:44 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-2
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-2/results.json
+13:57:29 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-2
+13:57:29 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-3
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-3/results.json
+13:58:17 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-3
+13:58:17 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-3
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-3/results.json
+13:59:01 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-3
+13:59:01 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-4
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-4/results.json
+13:59:45 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-4
+13:59:45 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-4
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-4/results.json
+14:00:30 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-4
+14:00:30 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-5
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-5/results.json
+14:01:11 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-5
+14:01:11 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-5
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-5/results.json
+14:01:50 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-5
+14:01:50 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-6
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-6/results.json
+14:02:27 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/new-6
+14:02:27 start ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-6
+phase A: lifecycle
+phase A: model load/unload
+phase A: E30 GET /health/live (liveness)
+phase A: E31 GET /health (status)
+phase A: E32 GET /health/ready (readiness + accelerator)
+phase A: E33 GET /models (catalog list)
+phase A: E34 GET /models/{id} (catalog entry)
+phase A: E35 GET /models/{id}/status (acquisition status)
+phase A: E36 GET /metrics (Prometheus render)
+phase A: E37 GET /system (system info)
+phase A: E38 GET /openapi.yaml (contract)
+phase A: E39 GET /docs (Scalar page)
+phase A: E40 GET /assets/scalar.js (static bundle)
+phase A: E41 Auth reject: no bearer token (401)
+phase A: E42 Auth reject: bad HS256 signature (401)
+phase A: E43 Unknown route (404 after auth)
+phase A: E44 Wrong method (405)
+phase A: E45 Not implemented route (501 /v1/chat/completions)
+phase A: E46 Body over limit (413)
+phase A: E47 Invalid image bytes (400 decode failure)
+phase A: E48 Task mismatch (409 detect on a classifier)
+phase A: E50 POST /classify demo 32x32, 1 image
+phase A: E51 POST /classify demo 32x32, 8 images
+phase A: E52 POST /classify ResNet-18 224x224 JPEG, 1 image
+phase A: E53 POST /classify ResNet-18, 8 images in one request
+phase A: E54 POST /classify ResNet-18, 1024x1024 JPEG (decode + resize heavy)
+phase A: E55 POST /classify ResNet-18, 8 concurrent clients (one op = 8 requests)
+phase A: E56 POST /api/v1/classify alias (demo, 1 image)
+phase A: E57 POST /detect demo 64x64 (forward + NMS)
+phase A: E58 POST /infer affine float32 [1,1024] JSON
+phase A: E59 POST /infer affine float32 [1,3,128,128] JSON (49k values, 1 MB)
+phase A: E60 POST /stt demo, 1 s 16 kHz WAV
+phase A: E61 POST /stt demo, 10 s 16 kHz WAV
+phase A: E62 POST /stt demo, 1 s 44.1 kHz WAV (resample path)
+phase A: E63 POST /tts demo, PCM (audio/L16)
+phase A: E64 POST /tts demo, WAV container
+phase A: E65 POST /tts/stream demo (chunked)
+phase A: E66 POST /classify demo, protobuf wire (1 image)
+phase A: E67 POST /classify ResNet-18, protobuf wire (1 image)
+phase A: E75 CORS preflight (OPTIONS /classify with Origin)
+phase A: websocket
+/Users/evintleovonzko/Documents/projects/evint/torch-inference/.claude/worktrees/iteration-3/torviello-bench/benchmarks/benchlib/process_eval/run.py:352: DeprecationWarning: connect() must be used as a context manager: with connect(...) as websocket: ...; alternatively, use websocket = connect(..., legacy=True) to connect directly
+  socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
+phase A: rate limit
+phase A: download (local source)
+phase A: dynamic batching
+phase B: stage breakdown (debug logs)
+wrote ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-6/results.json
+14:03:05 done ../evaluations/reports/2026-12-17-iteration-3-vs-iteration-2-proofs/after/old-6
+14:03:05 ALL DONE

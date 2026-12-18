@@ -6,8 +6,8 @@ from benchlib.paths import DEFAULT_BINARY, DEFAULT_CONFIG, MODEL_ID, MODEL_ROOT,
 
 
 def test_repo_root_is_the_cargo_workspace() -> None:
-    assert (REPO_ROOT / "Cargo.toml").is_file()
-    assert (REPO_ROOT / "Cargo.lock").is_file()
+    assert (REPO_ROOT / "torviello-engine" / "Cargo.toml").is_file()
+    assert (REPO_ROOT / "torviello-engine" / "Cargo.lock").is_file()
 
 
 def test_default_config_is_the_engine_config() -> None:
@@ -15,7 +15,7 @@ def test_default_config_is_the_engine_config() -> None:
 
 
 def test_binary_lives_in_the_workspace_target() -> None:
-    assert DEFAULT_BINARY.parts[:2] == ("target", "release")
+    assert DEFAULT_BINARY.parts[:3] == ("torviello-engine", "target", "release")
 
 
 def test_model_asset_lives_under_the_engine_model_root() -> None:

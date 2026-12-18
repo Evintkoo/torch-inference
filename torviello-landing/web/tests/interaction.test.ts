@@ -36,7 +36,7 @@ test("the slice-two audience actions are reachable interactive links", () => {
   const app = mount(App, { target });
 
   const actions = [
-    ...document.querySelectorAll<HTMLAnchorElement>(".tv-audience-card .tv-button--ghost"),
+    ...document.querySelectorAll<HTMLAnchorElement>(".tv-audience .tv-button--ghost"),
   ];
   expect(actions.map((a) => a.textContent?.trim())).toEqual([
     "Start building",
@@ -92,7 +92,7 @@ test("the redesigned page mounts the sticky nav, hero, proof, and bands in place
 
   // LP-02…LP-07: the redesigned sections all mount.
   expect(document.querySelector(".tv-hero")).toBeTruthy();
-  expect(document.querySelector(".tv-values")).toBeTruthy();
+  expect(document.querySelector(".tv-ledger")).toBeTruthy();
   expect(document.querySelector(".tv-proof")).toBeTruthy();
   expect(document.querySelector(".tv-terminal-band")).toBeTruthy();
   expect(document.querySelector(".tv-cta")).toBeTruthy();
@@ -103,13 +103,14 @@ test("the redesigned page mounts the sticky nav, hero, proof, and bands in place
   target.remove();
 });
 
-test("the hero renders the decorative artwork and the pending proof band", () => {
+test("the hero renders the request path and the pending proof band", () => {
   const target = document.createElement("div");
   document.body.appendChild(target);
   const app = mount(App, { target });
 
   const hero = document.querySelector(".tv-hero")!;
-  expect(hero.querySelector(".tv-artwork")?.getAttribute("aria-hidden")).toBe("true");
+  expect(hero.querySelector(".tv-path__signal")?.getAttribute("aria-hidden")).toBe("true");
+  expect(hero.querySelectorAll(".tv-path__stage")).toHaveLength(4);
   expect(hero.textContent).not.toContain("Documented engine session");
 
   // The verified transcript lives in the session band.

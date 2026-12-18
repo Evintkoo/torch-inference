@@ -49,6 +49,14 @@ python packaging/torviello_package.py verify dist/<artifact>.manifest.json
 [packaging/README.md](../packaging/README.md) for profiles, outputs, and the
 prepared libtorch-cache limitation for the `full` profile.
 
+## Run and call it
+
+The step-by-step quickstart (libtorch provisioning, build, model export, token,
+start, load, classify, stop) lives in the engine
+[README](../../torviello-engine/README.md#quickstart-macos-apple-silicon-verified-on-this-host).
+Readiness (`GET /health/ready`) reports which device is in use under
+`accelerator`.
+
 ## Upgrade
 
 1. Back up the SQLite database and model registry.

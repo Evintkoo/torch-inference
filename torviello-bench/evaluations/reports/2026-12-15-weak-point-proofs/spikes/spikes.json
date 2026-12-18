@@ -1,0 +1,153 @@
+{
+  "binary": "/Users/evintleovonzko/.cache/torviello/candidate/torviello-engine-49df9ea1",
+  "q1": {
+    "cycles": [
+      {
+        "status": 202,
+        "wall_ms": 108.32608409691602,
+        "cpu_ms": 96.638544,
+        "digest_ms": 99.833,
+        "bytes": 46735394,
+        "share": 1.033055713256607
+      },
+      {
+        "status": 202,
+        "wall_ms": 90.66645801067352,
+        "cpu_ms": 90.45031999999998,
+        "digest_ms": 85.006,
+        "bytes": 46735394,
+        "share": 0.9398087259392783
+      },
+      {
+        "status": 202,
+        "wall_ms": 90.23766696918756,
+        "cpu_ms": 89.89244000000002,
+        "digest_ms": 85.008,
+        "bytes": 46735394,
+        "share": 0.945663506297081
+      },
+      {
+        "status": 202,
+        "wall_ms": 101.04337497614324,
+        "cpu_ms": 100.84780000000005,
+        "digest_ms": 95.538,
+        "bytes": 46735394,
+        "share": 0.9473483804307079
+      },
+      {
+        "status": 202,
+        "wall_ms": 126.83787499554455,
+        "cpu_ms": 122.65331999999995,
+        "digest_ms": 120.401,
+        "bytes": 46735394,
+        "share": 0.9816366976450376
+      },
+      {
+        "status": 202,
+        "wall_ms": 102.13150002527982,
+        "cpu_ms": 101.4660799999999,
+        "digest_ms": 94.875,
+        "bytes": 46735394,
+        "share": 0.9350415429471611
+      },
+      {
+        "status": 202,
+        "wall_ms": 98.97037502378225,
+        "cpu_ms": 96.87453599999995,
+        "digest_ms": 93.81,
+        "bytes": 46735394,
+        "share": 0.9683659284830025
+      },
+      {
+        "status": 202,
+        "wall_ms": 114.59241691045463,
+        "cpu_ms": 111.12957599999996,
+        "digest_ms": 107.342,
+        "bytes": 46735394,
+        "share": 0.965917479969509
+      },
+      {
+        "status": 202,
+        "wall_ms": 122.6423749467358,
+        "cpu_ms": 112.57527999999995,
+        "digest_ms": 114.347,
+        "bytes": 46735394,
+        "share": 1.015738090991202
+      },
+      {
+        "status": 202,
+        "wall_ms": 93.03095901850611,
+        "cpu_ms": 92.82161600000016,
+        "digest_ms": 87.532,
+        "bytes": 46735394,
+        "share": 0.9430131016034007
+      }
+    ],
+    "cpu_ms_p50": 96.87453599999995,
+    "digest_ms_p50": 94.875,
+    "share_p50": 0.9473483804307079
+  },
+  "q2": {
+    "224": {
+      "samples": 40,
+      "wall_ms_p50": 6.667582900263369,
+      "prepare_us_p50": 389.0,
+      "decode_us_p50": 339.0,
+      "resize_us_p50": 50.0,
+      "decode_share_p50": 0.8668341708542714,
+      "resize_share_p50": 0.13089005235602094
+    },
+    "512": {
+      "samples": 40,
+      "wall_ms_p50": 8.634916041046381,
+      "prepare_us_p50": 2117.0,
+      "decode_us_p50": 1776.0,
+      "resize_us_p50": 340.0,
+      "decode_share_p50": 0.838923004251299,
+      "resize_share_p50": 0.16098029793368573
+    },
+    "1024": {
+      "samples": 40,
+      "wall_ms_p50": 14.769917004741728,
+      "prepare_us_p50": 7799.0,
+      "decode_us_p50": 7056.0,
+      "resize_us_p50": 746.0,
+      "decode_share_p50": 0.9044337537381355,
+      "resize_share_p50": 0.09543622415810687
+    }
+  },
+  "q3": {
+    "E58": {
+      "samples": 200,
+      "wall_us_p50": 184.20908600091934,
+      "parse_us_p50": 32.0,
+      "infer_us_p50": 7.0,
+      "encode_us_p50": 16.0,
+      "total_us_p50": 85.0,
+      "hops_us_p50 (total - steps)": 30.0,
+      "outside_handler_us_p50 (wall - total)": 99.20908600091934,
+      "forward_run_us_p50": 16.0
+    },
+    "E59": {
+      "samples": 25,
+      "wall_us_p50": 3362.041083164513,
+      "parse_us_p50": 1768.0,
+      "infer_us_p50": 55.0,
+      "encode_us_p50": 986.0,
+      "total_us_p50": 2860.0,
+      "hops_us_p50 (total - steps)": 51.0,
+      "outside_handler_us_p50 (wall - total)": 502.0410831645131,
+      "forward_run_us_p50": 987.0
+    }
+  },
+  "q4": {
+    "E33": {
+      "file": "q4-E33.txt",
+      "requests": 233273
+    },
+    "E50": {
+      "file": "q4-E50.txt",
+      "requests": 169889
+    }
+  }
+}

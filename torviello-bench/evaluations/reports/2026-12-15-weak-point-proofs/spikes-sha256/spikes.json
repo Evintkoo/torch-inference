@@ -1,0 +1,143 @@
+{
+  "binary": "/Users/evintleovonzko/.cache/torviello/candidate/torviello-engine-89114de5",
+  "q1": {
+    "cycles": [
+      {
+        "status": 202,
+        "wall_ms": 48.4129999531433,
+        "cpu_ms": 46.848431999999995,
+        "digest_ms": 37.989,
+        "bytes": 46735394,
+        "share": 0.8108916003848325
+      },
+      {
+        "status": 202,
+        "wall_ms": 43.12054195906967,
+        "cpu_ms": 42.68324799999995,
+        "digest_ms": 35.33,
+        "bytes": 46735394,
+        "share": 0.8277252002940366
+      },
+      {
+        "status": 202,
+        "wall_ms": 42.507459060288966,
+        "cpu_ms": 42.13647999999998,
+        "digest_ms": 34.921,
+        "bytes": 46735394,
+        "share": 0.8287593078491611
+      },
+      {
+        "status": 202,
+        "wall_ms": 45.80833297222853,
+        "cpu_ms": 45.52742399999998,
+        "digest_ms": 36.002,
+        "bytes": 46735394,
+        "share": 0.7907761264946599
+      },
+      {
+        "status": 202,
+        "wall_ms": 42.5567920319736,
+        "cpu_ms": 42.42819200000003,
+        "digest_ms": 32.311,
+        "bytes": 46735394,
+        "share": 0.7615455308583494
+      },
+      {
+        "status": 202,
+        "wall_ms": 38.46891701687127,
+        "cpu_ms": 37.96582400000004,
+        "digest_ms": 29.524,
+        "bytes": 46735394,
+        "share": 0.7776467593591534
+      },
+      {
+        "status": 202,
+        "wall_ms": 37.78949996922165,
+        "cpu_ms": 35.971167999999885,
+        "digest_ms": 27.398,
+        "bytes": 46735394,
+        "share": 0.7616655650436507
+      },
+      {
+        "status": 202,
+        "wall_ms": 34.20599992386997,
+        "cpu_ms": 31.542736000000016,
+        "digest_ms": 24.794,
+        "bytes": 46735394,
+        "share": 0.7860446855339368
+      },
+      {
+        "status": 202,
+        "wall_ms": 29.657665989361703,
+        "cpu_ms": 29.504160000000002,
+        "digest_ms": 23.408,
+        "bytes": 46735394,
+        "share": 0.7933796454466082
+      },
+      {
+        "status": 202,
+        "wall_ms": 29.853457934223115,
+        "cpu_ms": 29.598047999999988,
+        "digest_ms": 23.504,
+        "bytes": 46735394,
+        "share": 0.7941064221532451
+      }
+    ],
+    "cpu_ms_p50": 37.96582400000004,
+    "digest_ms_p50": 29.524,
+    "share_p50": 0.7907761264946599
+  },
+  "q2": {
+    "224": {
+      "samples": 40,
+      "wall_ms_p50": 9.086333098821342,
+      "prepare_us_p50": 521.0,
+      "decode_us_p50": 456.0,
+      "resize_us_p50": 66.0,
+      "decode_share_p50": 0.8772563176895307,
+      "resize_share_p50": 0.12079207920792079
+    },
+    "512": {
+      "samples": 40,
+      "wall_ms_p50": 12.398708029650152,
+      "prepare_us_p50": 3172.0,
+      "decode_us_p50": 2673.0,
+      "resize_us_p50": 498.0,
+      "decode_share_p50": 0.8440460081190798,
+      "resize_share_p50": 0.15561569688768606
+    },
+    "1024": {
+      "samples": 40,
+      "wall_ms_p50": 22.47045806143433,
+      "prepare_us_p50": 11962.0,
+      "decode_us_p50": 10839.0,
+      "resize_us_p50": 1137.0,
+      "decode_share_p50": 0.9050440081245769,
+      "resize_share_p50": 0.09485503603150662
+    }
+  },
+  "q3": {
+    "E58": {
+      "samples": 200,
+      "wall_us_p50": 229.91595324128866,
+      "parse_us_p50": 39.0,
+      "infer_us_p50": 8.0,
+      "encode_us_p50": 21.0,
+      "total_us_p50": 104.0,
+      "hops_us_p50 (total - steps)": 36.0,
+      "outside_handler_us_p50 (wall - total)": 125.91595324128866,
+      "forward_run_us_p50": 21.0
+    },
+    "E59": {
+      "samples": 25,
+      "wall_us_p50": 5465.792026370764,
+      "parse_us_p50": 2816.0,
+      "infer_us_p50": 201.0,
+      "encode_us_p50": 1598.0,
+      "total_us_p50": 4770.0,
+      "hops_us_p50 (total - steps)": 155.0,
+      "outside_handler_us_p50 (wall - total)": 695.7920263707638,
+      "forward_run_us_p50": 1599.0
+    }
+  }
+}

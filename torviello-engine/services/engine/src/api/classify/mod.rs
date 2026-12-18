@@ -3,17 +3,24 @@
 use std::io::Cursor;
 use std::time::Instant;
 
+pub mod prepared;
+pub mod preprocess;
+
+use prepared::run_inference;
+pub use prepared::{Prepared, infer_prepared, prepare_images, rank_rows};
+pub use preprocess::normalize;
+
 use axum::Json;
+use axum::body::Bytes;
 use axum::extract::multipart::MultipartRejection;
-use axum::extract::{Extension, Multipart, State};
-use image::imageops::FilterType;
+use axum::extract::{Extension, FromRequest, Multipart, Request, State};
+use axum::response::{IntoResponse, Response};
 use image::{ImageReader, Limits};
 use serde::Serialize;
 
-use crate::api::schemas::Envelope;
+use crate::api::wire::{self, Wire, pb};
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
-use crate::runtime::{ImageSpec, TensorInput};
 
 const MAX_CLASSIFY_IMAGES: usize = 128;
 const MAX_TOP_K: u32 = 1_000;
@@ -32,19 +39,28 @@ pub struct Prediction {
     pub score: f32,
 }
 
-#[allow(clippy::too_many_lines)]
-pub async fn classify(
-    State(state): State<AppState>,
-    Extension(context): Extension<RequestContext>,
-    multipart: Result<Multipart, MultipartRejection>,
-) -> AppResult<Json<Envelope<Vec<Classification>>>> {
-    let started = Instant::now();
-    let mut multipart = multipart.map_err(|_| AppError::UnsupportedMediaType)?;
-    let mut images: Vec<Vec<u8>> = Vec::new();
-    let mut model_id: Option<String> = None;
-    let mut top_k: Option<u32> = None;
-    let limit = state.config.max_batch_size.clamp(1, MAX_CLASSIFY_IMAGES);
+/// The request as either wire delivers it, before validation.
+#[derive(Default)]
+struct ClassifyForm {
+    images: Vec<Bytes>,
+    model_id: Option<String>,
+    top_k: Option<u32>,
+}
 
+/// A validated request: a well-formed model ID, 1..=`limit` non-empty
+/// images, and `top_k` in 1..=`MAX_TOP_K`.
+struct ClassifyInput {
+    model_id: String,
+    images: Vec<Bytes>,
+    top_k: u32,
+}
+
+async fn read_multipart(
+    multipart: Result<Multipart, MultipartRejection>,
+    limit: usize,
+) -> AppResult<ClassifyForm> {
+    let mut multipart = multipart.map_err(|_| AppError::UnsupportedMediaType)?;
+    let mut form = ClassifyForm::default();
     while let Some(field) = multipart
         .next_field()
         .await
@@ -52,7 +68,7 @@ pub async fn classify(
     {
         match field.name().unwrap_or_default() {
             "images" => {
-                if images.len() >= limit {
+                if form.images.len() >= limit {
                     return Err(AppError::PayloadTooLarge);
                 }
                 if let Some(content_type) = field.content_type()
@@ -60,103 +76,175 @@ pub async fn classify(
                 {
                     return Err(AppError::UnsupportedMediaType);
                 }
-                let bytes = field.bytes().await.map_err(|_| AppError::InvalidInput)?;
+                let bytes = crate::api::upload::read_part(field).await?;
                 if bytes.is_empty() {
                     return Err(AppError::InvalidInput);
                 }
-                images.push(bytes.to_vec());
+                form.images.push(bytes);
             }
             "model_id" => {
                 let value = field.text().await.map_err(|_| AppError::InvalidInput)?;
-                model_id = Some(value.trim().to_owned());
+                form.model_id = Some(value.trim().to_owned());
             }
             "top_k" => {
                 let value = field.text().await.map_err(|_| AppError::InvalidInput)?;
-                top_k = Some(value.trim().parse().map_err(|_| AppError::InvalidInput)?);
+                form.top_k = Some(value.trim().parse().map_err(|_| AppError::InvalidInput)?);
             }
             _ => {}
         }
     }
+    Ok(form)
+}
 
-    let model_id = model_id.ok_or(AppError::InvalidInput)?;
+fn read_protobuf(body: Bytes, limit: usize) -> AppResult<ClassifyForm> {
+    let request: pb::ClassifyRequest = wire::decode("classify", body)?;
+    if request.images.len() > limit {
+        return Err(AppError::PayloadTooLarge);
+    }
+    Ok(ClassifyForm {
+        images: request.images,
+        model_id: wire::present(&request.model_id),
+        top_k: request.top_k,
+    })
+}
+
+/// The one validation both wires share.
+fn validate_form(form: ClassifyForm) -> AppResult<ClassifyInput> {
+    let model_id = form.model_id.ok_or(AppError::InvalidInput)?;
     crate::model::validate_model_id(&model_id)?;
-    if images.is_empty() {
+    if form.images.is_empty() || form.images.iter().any(Bytes::is_empty) {
         return Err(AppError::InvalidInput);
     }
-    let top_k = top_k.unwrap_or(5);
+    let top_k = form.top_k.unwrap_or(5);
     if !(1..=MAX_TOP_K).contains(&top_k) {
         return Err(AppError::InvalidInput);
     }
+    Ok(ClassifyInput {
+        model_id,
+        images: form.images,
+        top_k,
+    })
+}
+
+async fn read_input(request: Request, limit: usize) -> (Wire, AppResult<ClassifyInput>) {
+    if wire::is_protobuf(request.headers()) {
+        let form = match wire::body(request).await {
+            Ok(body) => read_protobuf(body, limit),
+            Err(error) => Err(error),
+        };
+        return (Wire::Protobuf, form.and_then(validate_form));
+    }
+    let multipart = Multipart::from_request(request, &()).await;
+    let form = read_multipart(multipart, limit).await;
+    (Wire::Multipart, form.and_then(validate_form))
+}
+
+pub async fn classify(
+    State(state): State<AppState>,
+    Extension(context): Extension<RequestContext>,
+    request: Request,
+) -> AppResult<Response> {
+    let started = Instant::now();
+    let limit = state.config.max_batch_size.clamp(1, MAX_CLASSIFY_IMAGES);
+    let protobuf = wire::respond_protobuf(request.headers(), wire::is_protobuf(request.headers()));
+    let (encoding, input) = read_input(request, limit).await;
+    wire::record("classify", encoding, &input);
+    let ClassifyInput {
+        model_id,
+        images,
+        top_k,
+    } = input?;
 
     let guard = state.models.acquire(&model_id)?;
-    let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
-    let labels = guard.labels();
-    let spec = guard.image_spec().ok_or(AppError::BackendUnavailable)?;
-    let mut input = Vec::with_capacity(
-        images.len() * spec.channels as usize * spec.height as usize * spec.width as usize,
-    );
-    for image in &images {
-        input.extend(decode_and_normalize(image, spec)?);
-    }
-    let batch = i64::try_from(images.len()).map_err(|_| AppError::PayloadTooLarge)?;
-    let shape = [
-        batch,
-        i64::from(spec.channels),
-        i64::from(spec.height),
-        i64::from(spec.width),
-    ];
-    let output = match guard.infer(TensorInput {
-        data: &input,
-        shape: &shape,
-    }) {
-        Ok(output) => output,
-        Err(error) => {
-            crate::api::finish_audit(&state, audit_id, Some(&error)).await;
-            return Err(error);
-        }
-    };
-    let columns = labels.len();
-    if columns == 0 || output.data.len() != images.len() * columns {
-        let error = AppError::Internal;
-        crate::api::finish_audit(&state, audit_id, Some(&error)).await;
-        return Err(error);
-    }
+    guard.require_task(crate::runtime::TASK_CLASSIFICATION)?;
+    let backend = crate::api::backend_of(&guard);
+    let (audit_id, result) =
+        run_inference(&state, &context, &model_id, guard, images, top_k).await?;
+    crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
+    let classifications = result?;
 
-    let top_k = usize::try_from(top_k).unwrap_or(columns).min(columns);
-    let classifications = output
-        .data
-        .chunks(columns)
+    let mut response =
+        crate::api::schemas::envelope(classifications, &model_id, &backend, Vec::new());
+    response.meta.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    response.meta.request_id.clone_from(&context.request_id);
+    if !protobuf {
+        return Ok(Json(response).into_response());
+    }
+    Ok(wire::protobuf(&pb::ClassifyResponse {
+        data: response
+            .data
+            .into_iter()
+            .map(|classification| pb::Classification {
+                index: wire::count(classification.index),
+                predictions: classification
+                    .predictions
+                    .into_iter()
+                    .map(|prediction| pb::Prediction {
+                        label: prediction.label,
+                        score: prediction.score,
+                    })
+                    .collect(),
+            })
+            .collect(),
+        meta: Some(wire::meta(response.meta)),
+    }))
+}
+
+/// Decode, run, and rank a batch of images; shared by HTTP and WebSocket.
+pub(crate) fn classify_images(
+    guard: &crate::runtime::ModelGuard,
+    images: &[Bytes],
+    top_k: u32,
+) -> AppResult<Vec<Classification>> {
+    infer_prepared(guard, &prepare_images(guard, images)?, top_k)
+}
+
+/// Rank every `columns`-wide row of `data`: the `top_k` scores, highest first,
+/// ties by class index. One scratch buffer serves every row, and only the top
+/// `top_k` entries are sorted. The order is total (scores by `total_cmp`, then
+/// a unique index), so the result is identical to a full sort and truncate.
+#[must_use]
+pub fn rank(data: &[f32], columns: usize, labels: &[String], top_k: usize) -> Vec<Classification> {
+    if columns == 0 {
+        return Vec::new();
+    }
+    let mut scored: Vec<(usize, f32)> = Vec::with_capacity(columns);
+    data.chunks(columns)
         .enumerate()
         .map(|(index, row)| Classification {
             index,
-            predictions: top_predictions(row, labels, top_k),
+            predictions: top_predictions(row, labels, top_k, &mut scored),
         })
-        .collect();
-
-    let mut response = crate::api::schemas::envelope(
-        classifications,
-        &model_id,
-        guard.slot().backend.as_deref().unwrap_or("cpu"),
-        Vec::new(),
-    );
-    response.meta.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    response.meta.request_id.clone_from(&context.request_id);
-    crate::api::finish_audit(&state, audit_id, None).await;
-    Ok(Json(response))
+        .collect()
 }
 
-fn top_predictions(row: &[f32], labels: &[String], top_k: usize) -> Vec<Prediction> {
-    let mut scored: Vec<(usize, f32)> = row.iter().copied().enumerate().collect();
-    scored.sort_by(|left, right| {
-        right
-            .1
-            .total_cmp(&left.1)
-            .then_with(|| left.0.cmp(&right.0))
-    });
-    scored.truncate(top_k);
+fn by_score_then_index(left: &(usize, f32), right: &(usize, f32)) -> std::cmp::Ordering {
+    right
+        .1
+        .total_cmp(&left.1)
+        .then_with(|| left.0.cmp(&right.0))
+}
+
+fn top_predictions(
+    row: &[f32],
+    labels: &[String],
+    top_k: usize,
+    scored: &mut Vec<(usize, f32)>,
+) -> Vec<Prediction> {
+    scored.clear();
+    scored.extend(row.iter().copied().enumerate());
+    let keep = top_k.min(scored.len());
+    if keep == 0 {
+        return Vec::new();
+    }
+    if keep < scored.len() {
+        scored.select_nth_unstable_by(keep - 1, by_score_then_index);
+        scored.truncate(keep);
+    }
+    scored.sort_unstable_by(by_score_then_index);
     scored
-        .into_iter()
-        .map(|(index, score)| Prediction {
+        .iter()
+        .map(|&(index, score)| Prediction {
             label: labels
                 .get(index)
                 .cloned()
@@ -166,79 +254,29 @@ fn top_predictions(row: &[f32], labels: &[String], top_k: usize) -> Vec<Predicti
         .collect()
 }
 
-fn decode_and_normalize(bytes: &[u8], spec: ImageSpec) -> AppResult<Vec<f32>> {
+/// Decode an image under the shared dimension and allocation limits.
+pub fn decode_image(bytes: &[u8]) -> AppResult<image::DynamicImage> {
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_DECODE_DIMENSION);
     limits.max_image_height = Some(MAX_DECODE_DIMENSION);
     limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
     let mut reader = ImageReader::new(Cursor::new(bytes));
     reader.limits(limits);
-    let image = reader
+    reader
         .with_guessed_format()
         .map_err(|_| AppError::InvalidInput)?
         .decode()
-        .map_err(|_| AppError::InvalidInput)?;
-
-    let mut channels = Vec::with_capacity(spec.channels as usize);
-    match spec.channels {
-        1 => {
-            let resized = image::imageops::resize(
-                &image.to_luma8(),
-                spec.width,
-                spec.height,
-                FilterType::Triangle,
-            );
-            channels.push(resized.pixels().map(|pixel| pixel[0]).collect::<Vec<_>>());
-        }
-        3 => {
-            let resized = image::imageops::resize(
-                &image.to_rgb8(),
-                spec.width,
-                spec.height,
-                FilterType::Triangle,
-            );
-            for channel in 0..3 {
-                channels.push(
-                    resized
-                        .pixels()
-                        .map(|pixel| pixel[channel])
-                        .collect::<Vec<_>>(),
-                );
-            }
-        }
-        4 => {
-            let resized = image::imageops::resize(
-                &image.to_rgba8(),
-                spec.width,
-                spec.height,
-                FilterType::Triangle,
-            );
-            for channel in 0..4 {
-                channels.push(
-                    resized
-                        .pixels()
-                        .map(|pixel| pixel[channel])
-                        .collect::<Vec<_>>(),
-                );
-            }
-        }
-        _ => return Err(AppError::BackendUnavailable),
-    }
-
-    Ok(channels
-        .into_iter()
-        .flat_map(|channel| {
-            channel
-                .into_iter()
-                .map(|value| f32::from(value) / 255.0)
-                .collect::<Vec<_>>()
-        })
-        .collect())
+        .map_err(|_| AppError::InvalidInput)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::runtime::ImageSpec;
+
+    fn decode_and_normalize(bytes: &[u8], spec: ImageSpec) -> AppResult<Vec<f32>> {
+        normalize(&decode_image(bytes)?, spec)
+    }
 
     fn png(pixel: [u8; 3]) -> Vec<u8> {
         use image::{ImageFormat, RgbImage};
@@ -297,12 +335,14 @@ mod tests {
     #[test]
     fn top_predictions_are_ordered_tied_by_index_and_capped() {
         let labels = vec!["a".to_owned(), "b".to_owned(), "c".to_owned()];
-        let predictions = top_predictions(&[0.1, 0.5, 0.5], &labels, 2);
+        let mut scored = Vec::new();
+        let predictions = top_predictions(&[0.1, 0.5, 0.5], &labels, 2, &mut scored);
         assert_eq!(predictions.len(), 2);
         assert_eq!(predictions[0].label, "b");
         assert_eq!(predictions[1].label, "c");
-        let missing = top_predictions(&[0.9], &[], 1);
+        let missing = top_predictions(&[0.9], &[], 1, &mut scored);
         assert_eq!(missing[0].label, "class_0");
-        assert!(top_predictions(&[0.1], &labels, 0).is_empty());
+        assert!(top_predictions(&[0.1], &labels, 0, &mut scored).is_empty());
+        assert!(rank(&[0.1, 0.2], 0, &labels, 1).is_empty());
     }
 }

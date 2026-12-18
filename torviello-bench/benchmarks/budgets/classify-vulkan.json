@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "profile": "vulkan-torchscript",
+  "device": "vulkan",
+  "frozen": false,
+  "freeze_rule": "null thresholds are written once from the first accepted run on an isolated runner labelled accel-isolated and vulkan (benchlib.budget.freeze, margin regression_tolerance_percent), then never edited; the gate refuses this file outside a --bootstrap run",
+  "owner": "Evint Koo",
+  "review_date": "2026-11-24",
+  "workload": {
+    "model_id": "engine-demo-torchscript",
+    "input": "32x32 PNG",
+    "batch_size": 1,
+    "top_k": 1,
+    "concurrency": 1,
+    "throughput_concurrency": 8
+  },
+  "metrics": {
+    "p50_latency_ms_max": null,
+    "p95_latency_ms_max": null,
+    "p99_latency_ms_max": null,
+    "throughput_rps_min": null,
+    "idle_rss_bytes_max": null,
+    "idle_cpu_percent_max": null,
+    "peak_rss_bytes_max": null,
+    "device_memory_peak_bytes_max": null,
+    "parity_max_abs_diff_max": 0.01,
+    "quality_accuracy_min": 1.0
+  },
+  "regression_tolerance_percent": 20
+}

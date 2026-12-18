@@ -25,6 +25,7 @@ tags:
   - name: Models
   - name: Speech
   - name: Vision
+  - name: Tensor
   - name: Assistant
   - name: Observability
   - name: Administration
@@ -130,7 +131,6 @@ paths:
       summary: Report effective runtime information.
       description: Reports version, selected backend, devices, loaded models, uptime, and limits. Secrets and absolute host paths are redacted.
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: System snapshot.
@@ -138,6 +138,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SystemInfo" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /system/logs:
     get:
       tags: [Observability]
@@ -329,14 +330,17 @@ paths:
       tags: [Speech]
       operationId: synthesizeSpeech
       summary: Synthesize speech and return audio.
-      description: Default output is 24 kHz mono 16-bit little-endian PCM unless a supported format is requested. Text, speed, and pitch are validated before synthesis.
+      description: Requires a ready tts model (409 model.task_mismatch for another task). Default output is 24 kHz mono 16-bit little-endian PCM (audio/L16); format wav wraps it in a WAV header. The engine tokenizes with the model vocabulary and resamples to 24 kHz. Each model has one fixed voice and unmodified rate, so voice other than default, speed or pitch other than 1.0, and sample_rate other than 24000 are 400; text of more than 5000 characters or more than 400 model tokens is 413 and must be split by the client. Also accepts a torviello.v1.SynthesizeRequest protobuf body (application/x-protobuf or application/protobuf; contracts/proto/torviello/v1/inference.proto) with the same validation, limits, and statuses; the response is audio either way. Errors are always application/problem+json.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/TtsRequest" }
+          application/x-protobuf:
+            x-protobuf-message: torviello.v1.SynthesizeRequest
+          application/protobuf:
+            x-protobuf-message: torviello.v1.SynthesizeRequest
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Audio bytes with synthesis metadata in headers.
@@ -357,6 +361,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -365,14 +370,17 @@ paths:
       tags: [Speech]
       operationId: streamSpeech
       summary: Stream synthesized speech.
-      description: Returns ordered binary chunks with a declared framing. The producer observes disconnect and releases worker resources.
+      description: Returns ordered audio/L16 chunks of at most 9600 bytes (200 ms) with the same validation and limits as /tts. Synthesis completes before the first chunk because the model is not incremental; a disconnect stops the transfer. Also accepts a torviello.v1.SynthesizeRequest protobuf body (application/x-protobuf or application/protobuf; contracts/proto/torviello/v1/inference.proto) with the same validation, limits, and statuses; the response is audio either way. Errors are always application/problem+json.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/TtsRequest" }
+          application/x-protobuf:
+            x-protobuf-message: torviello.v1.SynthesizeRequest
+          application/protobuf:
+            x-protobuf-message: torviello.v1.SynthesizeRequest
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Ordered audio stream.
@@ -381,25 +389,33 @@ paths:
               schema: { type: string, format: binary }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /stt:
     post:
       tags: [Speech]
       operationId: transcribeSpeech
       summary: Transcribe an audio payload.
-      description: Audio is bounded before decode. Response carries transcript, detected language, duration, and timing.
+      description: Requires a ready transcription model (409 model.task_mismatch for another task). Accepts RIFF/WAVE PCM or float audio up to 120 seconds, downmixed to mono and resampled to the model rate; other containers are 415. The model returns [1, frames, vocab] CTC logits decoded greedily. Response carries transcript, the model language, and duration; segments are omitted. Also accepts a torviello.v1.TranscribeRequest protobuf body (application/x-protobuf or application/protobuf; contracts/proto/torviello/v1/inference.proto) with the same validation, limits, and statuses, and returns a torviello.v1.TranscribeResponse when Accept prefers application/x-protobuf (a protobuf request without an Accept preference gets protobuf). Errors are always application/problem+json.
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema: { $ref: "#/components/schemas/SttRequest" }
+          application/x-protobuf:
+            x-protobuf-message: torviello.v1.TranscribeRequest
+          application/protobuf:
+            x-protobuf-message: torviello.v1.TranscribeRequest
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Transcript result.
           content:
+            application/x-protobuf:
+              x-protobuf-message: torviello.v1.TranscribeResponse
             application/json:
               schema:
                 allOf:
@@ -407,27 +423,75 @@ paths:
                   - type: object
                     properties:
                       data: { $ref: "#/components/schemas/Transcript" }
+            text/plain:
+              schema: { type: string, description: Transcript text when response_format is text. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /infer:
+    post:
+      tags: [Tensor]
+      operationId: inferTensor
+      summary: Run a generic float32 tensor through a loaded tensor model.
+      description: Requires a ready model whose task is tensor (409 model.task_mismatch for another task). The input and output carry an explicit dtype, shape, and data envelope. Only float32 is supported; rank is at most 8 and each of input and output holds at most 1048576 elements. A shape and data length that disagree, a non-finite value, or an unsupported dtype is 400; an oversize tensor is 413. Also accepts a torviello.v1.InferRequest protobuf body (application/x-protobuf or application/protobuf; contracts/proto/torviello/v1/inference.proto) with the same validation, limits, and statuses, and returns a torviello.v1.InferResponse when Accept prefers application/x-protobuf (a protobuf request without an Accept preference gets protobuf). Errors are always application/problem+json.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TensorRequest" }
+          application/x-protobuf:
+            x-protobuf-message: torviello.v1.InferRequest
+          application/protobuf:
+            x-protobuf-message: torviello.v1.InferRequest
+      responses:
+        "500": { $ref: "#/components/responses/InternalError" }
+        "200":
+          description: Output tensor.
+          content:
+            application/x-protobuf:
+              x-protobuf-message: torviello.v1.InferResponse
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Envelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/TensorValue" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /classify:
     post:
       tags: [Vision]
       operationId: classifyImages
       summary: Classify one or more images.
-      description: Preserves input order. Each request is bounded by image count and dimension; top_k is validated before inference.
+      description: Preserves input order. Each request is bounded by image count and dimension; top_k is validated before inference. Also accepts a torviello.v1.ClassifyRequest protobuf body (application/x-protobuf or application/protobuf; contracts/proto/torviello/v1/inference.proto) with the same validation, limits, and statuses, and returns a torviello.v1.ClassifyResponse when Accept prefers application/x-protobuf (a protobuf request without an Accept preference gets protobuf). Errors are always application/problem+json.
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema: { $ref: "#/components/schemas/ClassifyRequest" }
+          application/x-protobuf:
+            x-protobuf-message: torviello.v1.ClassifyRequest
+          application/protobuf:
+            x-protobuf-message: torviello.v1.ClassifyRequest
       responses:
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Classification results in input order.
           content:
+            application/x-protobuf:
+              x-protobuf-message: torviello.v1.ClassifyResponse
             application/json:
               schema:
                 allOf:
@@ -443,24 +507,30 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /detect:
     post:
       tags: [Vision]
       operationId: detectObjects
       summary: Detect objects in an image.
-      description: Validates model family and size, applies confidence and IoU thresholds, and returns stable class and box fields.
+      description: Requires a ready detection model (409 model.task_mismatch for another task). Applies confidence and per-class IoU thresholds, then returns stable class and box fields in source-image pixels, ordered by confidence. The model returns [1, N, 5 + classes] rows of cx, cy, w, h, objectness, and class probabilities in model-input pixels. Also accepts a torviello.v1.DetectRequest protobuf body (application/x-protobuf or application/protobuf; contracts/proto/torviello/v1/inference.proto) with the same validation, limits, and statuses, and returns a torviello.v1.DetectResponse when Accept prefers application/x-protobuf (a protobuf request without an Accept preference gets protobuf). Errors are always application/problem+json.
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema: { $ref: "#/components/schemas/DetectRequest" }
+          application/x-protobuf:
+            x-protobuf-message: torviello.v1.DetectRequest
+          application/protobuf:
+            x-protobuf-message: torviello.v1.DetectRequest
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
           description: Detection result.
           content:
+            application/x-protobuf:
+              x-protobuf-message: torviello.v1.DetectResponse
             application/json:
               schema:
                 allOf:
@@ -470,8 +540,11 @@ paths:
                       data: { $ref: "#/components/schemas/DetectionResult" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /v1/chat/completions:
     post:
@@ -575,12 +648,16 @@ paths:
     get:
       tags: [Speech]
       operationId: audioWebSocket
-      summary: Realtime audio session.
-      description: WebSocket upgrade. Negotiates audio framing, applies bounded buffers and ordered frames, and releases work on disconnect.
+      summary: "Realtime transcription session: audio messages carry base64 WAV and receive transcript messages."
+      description: "Protocol torviello.v1. The client must offer Sec-WebSocket-Protocol torviello.v1 and authenticate with the normal bearer header on the upgrade request (no token in the URL; a browser needs a gateway that adds the header). Only JSON text frames are accepted, each at most max_frame_bytes; media travels base64 inside JSON. Every message is an object with v (1), type, an optional client id that the server echoes, and, from the server, correlation_id (the connection's request id). The client sends config first, then media messages; the server answers each with its result or an error message and may interleave pong. Request-level failures (bad base64, model not ready) produce an error message and keep the session open; protocol violations (invalid JSON, wrong v, unknown type, media before config, binary frame) close the session. Close codes: 1000 normal, 1001 going away or two missed pongs, 1003 binary frame, 1009 frame over max_frame_bytes, 1011 internal error, 4400 protocol violation. The server pings every 20 seconds. Each session holds one slot of max_queue_depth; when none is free the upgrade is refused with 503."
+      parameters:
+        - name: Sec-WebSocket-Protocol
+          in: header
+          required: true
+          schema: { type: string, enum: [torviello.v1] }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
-        "101": { description: Switching protocols. }
+        "101": { description: Switching protocols; messages follow the WsClientMessage and WsServerMessage schemas. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -588,24 +665,36 @@ paths:
     get:
       tags: [Vision]
       operationId: classifyWebSocket
-      summary: Realtime classification session.
+      summary: "Realtime classification session: image messages receive classification messages."
+      description: "Protocol torviello.v1. The client must offer Sec-WebSocket-Protocol torviello.v1 and authenticate with the normal bearer header on the upgrade request (no token in the URL; a browser needs a gateway that adds the header). Only JSON text frames are accepted, each at most max_frame_bytes; media travels base64 inside JSON. Every message is an object with v (1), type, an optional client id that the server echoes, and, from the server, correlation_id (the connection's request id). The client sends config first, then media messages; the server answers each with its result or an error message and may interleave pong. Request-level failures (bad base64, model not ready) produce an error message and keep the session open; protocol violations (invalid JSON, wrong v, unknown type, media before config, binary frame) close the session. Close codes: 1000 normal, 1001 going away or two missed pongs, 1003 binary frame, 1009 frame over max_frame_bytes, 1011 internal error, 4400 protocol violation. The server pings every 20 seconds. Each session holds one slot of max_queue_depth; when none is free the upgrade is refused with 503."
+      parameters:
+        - name: Sec-WebSocket-Protocol
+          in: header
+          required: true
+          schema: { type: string, enum: [torviello.v1] }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
-        "101": { description: Switching protocols. }
+        "101": { description: Switching protocols; messages follow the WsClientMessage and WsServerMessage schemas. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /ws/detect:
     get:
       tags: [Vision]
       operationId: detectWebSocket
-      summary: Realtime detection session.
+      summary: "Realtime detection session: image messages receive detections messages."
+      description: "Protocol torviello.v1. The client must offer Sec-WebSocket-Protocol torviello.v1 and authenticate with the normal bearer header on the upgrade request (no token in the URL; a browser needs a gateway that adds the header). Only JSON text frames are accepted, each at most max_frame_bytes; media travels base64 inside JSON. Every message is an object with v (1), type, an optional client id that the server echoes, and, from the server, correlation_id (the connection's request id). The client sends config first, then media messages; the server answers each with its result or an error message and may interleave pong. Request-level failures (bad base64, model not ready) produce an error message and keep the session open; protocol violations (invalid JSON, wrong v, unknown type, media before config, binary frame) close the session. Close codes: 1000 normal, 1001 going away or two missed pongs, 1003 binary frame, 1009 frame over max_frame_bytes, 1011 internal error, 4400 protocol violation. The server pings every 20 seconds. Each session holds one slot of max_queue_depth; when none is free the upgrade is refused with 503."
+      parameters:
+        - name: Sec-WebSocket-Protocol
+          in: header
+          required: true
+          schema: { type: string, enum: [torviello.v1] }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
-        "101": { description: Switching protocols. }
+        "101": { description: Switching protocols; messages follow the WsClientMessage and WsServerMessage schemas. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/v1/health:
     get:
       tags: [Health]
@@ -624,12 +713,12 @@ paths:
       x-alias-of: /tts
       requestBody: { $ref: "#/paths/~1tts/post/requestBody" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200": { $ref: "#/paths/~1tts/post/responses/200" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
@@ -641,12 +730,12 @@ paths:
       x-alias-of: /tts/stream
       requestBody: { $ref: "#/paths/~1tts~1stream/post/requestBody" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200": { $ref: "#/paths/~1tts~1stream/post/responses/200" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "413": { $ref: "#/components/responses/TooLarge" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /api/v1/stt:
     post:
@@ -656,13 +745,15 @@ paths:
       x-alias-of: /stt
       requestBody: { $ref: "#/paths/~1stt/post/requestBody" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200": { $ref: "#/paths/~1stt/post/responses/200" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /api/v1/classify:
     post:
@@ -680,6 +771,7 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
   /api/v1/detect:
     post:
@@ -689,13 +781,15 @@ paths:
       x-alias-of: /detect
       requestBody: { $ref: "#/paths/~1detect/post/requestBody" }
       responses:
-        "501": { $ref: "#/components/responses/NotImplemented" }
         "500": { $ref: "#/components/responses/InternalError" }
         "200": { $ref: "#/paths/~1detect/post/responses/200" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/RateLimited" }
         "503": { $ref: "#/components/responses/Unavailable" }
 components:
   securitySchemes:
@@ -761,7 +855,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/ErrorEnvelope" }
     RateLimited:
-      description: Caller exceeded its budget.
+      description: Caller exceeded its budget, or every inference permit is busy (the engine sheds instead of queueing; retry after Retry-After seconds).
       headers:
         Retry-After:
           schema: { type: integer, minimum: 0 }
@@ -844,7 +938,7 @@ components:
         model_id: { type: string }
         display_name: { type: string }
         task: { type: string, enum: [tts, stt, classification, detection, chat, tensor] }
-        format: { type: string }
+        format: { type: string, description: "Asset format: torchscript (default), onnx (classification only, engine built with the onnx feature, otherwise load fails with model.backend_unavailable), torviello-tensor-v1." }
         catalog_present: { type: boolean }
         locally_available: { type: boolean }
         download_state: { type: string, enum: [absent, queued, downloading, verifying, ready, failed, cancelled] }
@@ -889,7 +983,8 @@ components:
           properties:
             scheme: { type: string, enum: [huggingface, https, local] }
             repository: { type: string }
-            revision: { type: string }
+            revision: { type: string, description: "Pinned branch, tag, or commit; required for huggingface." }
+            file: { type: string, description: "File path inside the repository; required for huggingface. The engine builds https://huggingface.co/<repository>/resolve/<revision>/<file>." }
             url: { type: string, format: uri }
             path: { type: string, description: Path relative to the configured model root. }
         expected_digest:
@@ -926,7 +1021,7 @@ components:
         error_code: { type: string }
     TtsRequest:
       type: object
-      required: [text]
+      required: [text, model_id]
       properties:
         text: { type: string, minLength: 1, maxLength: 5000 }
         model_id: { type: string }
@@ -986,6 +1081,84 @@ components:
             properties:
               label: { type: string }
               score: { type: number, minimum: 0, maximum: 1 }
+    TensorValue:
+      type: object
+      required: [dtype, shape, data]
+      properties:
+        dtype: { type: string, enum: [float32] }
+        shape:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: { type: integer, minimum: 1 }
+        data:
+          type: array
+          maxItems: 1048576
+          items: { type: number }
+    TensorRequest:
+      type: object
+      required: [model_id, input]
+      properties:
+        model_id: { type: string }
+        input: { $ref: "#/components/schemas/TensorValue" }
+    WsClientMessage:
+      description: "Client message on a torviello.v1 session. The type field selects the shape."
+      oneOf:
+        - type: object
+          required: [v, type, model_id]
+          properties:
+            v: { type: integer, enum: [1] }
+            type: { type: string, enum: [config] }
+            id: { type: string, maxLength: 64 }
+            model_id: { type: string }
+        - type: object
+          required: [v, type, data]
+          description: "audio on /ws/audio (base64 WAV) or image on /ws/classify and /ws/detect (base64 JPEG or PNG)."
+          properties:
+            v: { type: integer, enum: [1] }
+            type: { type: string, enum: [audio, image] }
+            id: { type: string, maxLength: 64 }
+            data: { type: string, contentEncoding: base64 }
+            top_k: { type: integer, minimum: 1, maximum: 1000, description: "/ws/classify only." }
+            confidence_threshold: { type: number, minimum: 0, maximum: 1, description: "/ws/detect only." }
+            iou_threshold: { type: number, minimum: 0, maximum: 1, description: "/ws/detect only." }
+            max_detections: { type: integer, minimum: 1, maximum: 1000, description: "/ws/detect only." }
+        - type: object
+          required: [v, type]
+          properties:
+            v: { type: integer, enum: [1] }
+            type: { type: string, enum: [ping, close] }
+            id: { type: string, maxLength: 64 }
+    WsServerMessage:
+      description: "Server message on a torviello.v1 session. Every message carries the connection correlation_id."
+      type: object
+      required: [v, type, correlation_id]
+      properties:
+        v: { type: integer, enum: [1] }
+        type: { type: string, enum: [ready, transcript, classification, detections, pong, error] }
+        id: { type: string, description: Echo of the client message id. }
+        correlation_id: { type: string }
+        model_id: { type: string, description: ready only. }
+        backend: { type: string, description: ready only. }
+        text: { type: string, description: transcript only. }
+        language: { type: string, description: transcript only. }
+        duration_ms: { type: integer, minimum: 0, description: transcript only. }
+        predictions:
+          type: array
+          description: classification only.
+          items:
+            type: object
+            required: [label, score]
+            properties:
+              label: { type: string }
+              score: { type: number }
+        detection_count: { type: integer, minimum: 0, description: detections only. }
+        detections:
+          type: array
+          description: detections only; same item shape as DetectionResult.
+          items: { type: object }
+        code: { type: string, description: error only; the stable problem code. }
+        message: { type: string, description: error only; never raw upstream text. }
     DetectRequest:
       type: object
       required: [image, model_id]
@@ -1093,6 +1266,43 @@ components:
           items: { type: string }
         backend: { type: string }
         loaded_models: { type: integer, minimum: 0 }
+        accelerator: { $ref: "#/components/schemas/AcceleratorDecision" }
+    AcceleratorDecision:
+      type: object
+      description: "Device chosen at startup, independent of any loaded model. A fallback is explicit, never silent. Identity is reported as class buckets, never raw driver or device strings."
+      additionalProperties: false
+      required: [requested, selected, compiled, fallback_policy, device_name_class, driver_class, precision]
+      properties:
+        requested: { type: string, enum: [cpu, metal, vulkan], description: "First accelerator enabled in configuration, or cpu." }
+        selected: { type: string, enum: [cpu, metal, vulkan], description: Device the engine will load models on. }
+        compiled:
+          type: array
+          description: Backends compiled into this binary.
+          items: { type: string, enum: [cpu, metal, vulkan] }
+        fallback_reason:
+          type: string
+          enum: [not_compiled, device_unavailable, device_exec_failed]
+          description: "Present only when selected differs from requested. device_exec_failed means the device was reported present but a one-op tensor did not execute on it."
+        fallback_policy:
+          type: string
+          enum: [cpu, fail]
+          description: "accelerator_fallback in effect: cpu falls back and reports the reason, fail refuses to start."
+        device_name_class:
+          type: string
+          enum: [cpu, apple_silicon, mac_gpu, vulkan_gpu, unknown]
+          description: Class of the selected device, determined by a one-op execution probe.
+        memory_total_mib:
+          type: integer
+          minimum: 1
+          description: "Memory the selected device can address, in MiB. Absent when the host cannot state it (the CPU, Vulkan). On Metal it is the unified memory size."
+        driver_class:
+          type: string
+          enum: [none, libtorch_mps, libtorch_vulkan, unknown]
+          description: libtorch backend bucket of the selected device. No raw driver string is ever reported.
+        precision:
+          type: string
+          enum: [fp32]
+          description: Numeric precision models execute in on the selected device.
     SystemInfo:
       type: object
       required: [version, backend, device, models, limits]
@@ -1135,7 +1345,7 @@ components:
           pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         display_name: { type: string }
         task: { type: string, enum: [tts, stt, classification, detection, chat, tensor] }
-        format: { type: string }
+        format: { type: string, description: "Asset format: torchscript (default), onnx (classification only, engine built with the onnx feature, otherwise load fails with model.backend_unavailable), torviello-tensor-v1." }
         version: { type: string }
         asset_digest:
           type: object

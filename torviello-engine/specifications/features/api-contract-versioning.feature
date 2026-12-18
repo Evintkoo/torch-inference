@@ -36,6 +36,13 @@ Feature: Publish, version, and evolve the HTTP contract
     Then previously required fields and status codes are unchanged
     And the contract version records the additive change
 
+  Scenario: Inference routes speak Protocol Buffers on request
+    Given a loaded model and a request body encoded as its torviello.v1 protobuf message
+    When the client posts it with Content-Type application/x-protobuf
+    Then the engine applies the same validation, limits, and statuses as the JSON or multipart form
+    And the result equals the JSON result, encoded as application/x-protobuf when Accept prefers it
+    And every error is still application/problem+json
+
   Scenario: Unknown routes return the standard envelope
     Given a client calls an undocumented path
     When the router has no match

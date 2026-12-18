@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "policy": "Third-party images must be CC0-1.0, Unsplash, Pexels or Pixabay (checked on each file's own page); project-original files use LicenseRef-project-original. No attribution/share-alike/non-commercial/no-derivatives licenses, no recognizable people, no third-party marks.",
+  "entries": [
+    {
+      "id": "hero-light-path",
+      "title": "Light trails near Paris, 27 May 2022",
+      "files": [
+        "lic-hero.jpg",
+        "lic-hero.webp",
+        "lic-hero-sm.webp"
+      ],
+      "license": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal (Public Domain Dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+      "licenseVerifiedOn": "https://commons.wikimedia.org/wiki/File:Light_trails_near_Paris,_27_May_2022.jpg (file page carries the cc-zero license template; API extmetadata LicenseShortName CC0, AttributionRequired false)",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Light_trails_near_Paris,_27_May_2022.jpg",
+      "author": "Pierre Blaché",
+      "platform": "Wikimedia Commons",
+      "retrieved": "2026-11-12",
+      "originalWidth": 5920,
+      "originalHeight": 3330,
+      "downloadedAs": "Commons-generated 1920px-wide JPEG rendition of the original (sha256 1ab4e95b9a5dd607)",
+      "processing": "Cropped to the road below the skyline (1920x740 at +0+340, drops the landmarks), resized to 1600x617. Duotone grade (midnight #080d14, navy #16233f, orange #ff683b to warm white): grayscale, level 4%,96%, sigmoidal contrast 3,45%, mapped through one shared 5-stop clut, metadata stripped. jpg (q76, progressive) fallback plus webp (q74) at full and half width.",
+      "attributionText": "\"Light trails near Paris, 27 May 2022\" by Pierre Blaché, CC0 1.0, via Wikimedia Commons."
+    },
+    {
+      "id": "ledger-rack",
+      "title": "Rear of rack at NERSC data center - closeup",
+      "files": [
+        "lic-ledger.jpg",
+        "lic-ledger.webp",
+        "lic-ledger-sm.webp"
+      ],
+      "license": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal (Public Domain Dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+      "licenseVerifiedOn": "https://commons.wikimedia.org/wiki/File:Rear_of_rack_at_NERSC_data_center_-_closeup.jpg (file page carries the cc-zero license template; API extmetadata LicenseShortName CC0, AttributionRequired false)",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rear_of_rack_at_NERSC_data_center_-_closeup.jpg",
+      "author": "Derrick Coetzee (uploaded by Dcoetzee)",
+      "platform": "Wikimedia Commons",
+      "retrieved": "2026-11-12",
+      "originalWidth": 2860,
+      "originalHeight": 4304,
+      "downloadedAs": "Commons-generated 1920px-wide JPEG rendition of the original (sha256 914677e176dc369f)",
+      "processing": "Cropped to the patched server faces (1200x1500 at +360+1350, drops the rack-maker text), resized to 800x1000. Duotone grade (midnight #080d14, navy #16233f, orange #ff683b to warm white): grayscale, level 4%,96%, sigmoidal contrast 3,45%, mapped through one shared 5-stop clut, metadata stripped. jpg (q76, progressive) fallback plus webp (q74) at full and half width.",
+      "attributionText": "\"Rear of rack at NERSC data center - closeup\" by Derrick Coetzee (uploaded by Dcoetzee), CC0 1.0, via Wikimedia Commons."
+    },
+    {
+      "id": "guarantees-wafer",
+      "title": "Micro-chips wafer",
+      "files": [
+        "lic-guarantees.jpg",
+        "lic-guarantees.webp",
+        "lic-guarantees-sm.webp"
+      ],
+      "license": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal (Public Domain Dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+      "licenseVerifiedOn": "https://commons.wikimedia.org/wiki/File:Micro-chips_wafer.jpg (file page carries the cc-zero license template; API extmetadata LicenseShortName CC0, AttributionRequired false)",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Micro-chips_wafer.jpg",
+      "author": "Syced",
+      "platform": "Wikimedia Commons",
+      "retrieved": "2026-11-12",
+      "originalWidth": 4000,
+      "originalHeight": 3000,
+      "downloadedAs": "Commons-generated 1920px-wide JPEG rendition of the original (sha256 8173084fa552944b)",
+      "processing": "Cropped to the die grid (1920x640 at +0+800), resized to 1280x427. Duotone grade (midnight #080d14, navy #16233f, orange #ff683b to warm white): grayscale, level 4%,96%, sigmoidal contrast 3,45%, mapped through one shared 5-stop clut, metadata stripped. jpg (q76, progressive) fallback plus webp (q74) at full and half width.",
+      "attributionText": "\"Micro-chips wafer\" by Syced, CC0 1.0, via Wikimedia Commons."
+    },
+    {
+      "id": "proof-circuit",
+      "title": "Amiga A500+ motherboard and chips closeup",
+      "files": [
+        "lic-proof.jpg",
+        "lic-proof.webp",
+        "lic-proof-sm.webp"
+      ],
+      "license": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal (Public Domain Dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+      "licenseVerifiedOn": "https://commons.wikimedia.org/wiki/File:Amiga_A500%2B_motherboard_and_chips_closeup_(35178333722).jpg (file page carries the cc-zero license template; API extmetadata LicenseShortName CC0, AttributionRequired false)",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Amiga_A500%2B_motherboard_and_chips_closeup_(35178333722).jpg",
+      "author": "Werner Ziegelwanger",
+      "platform": "Wikimedia Commons",
+      "retrieved": "2026-11-12",
+      "originalWidth": 5456,
+      "originalHeight": 3632,
+      "downloadedAs": "Commons-generated 1920px-wide JPEG rendition of the original (sha256 e6af7251da2d72dc)",
+      "processing": "Cropped to the chip rows (1220x407 at +560+330), resized to 1280x427. Duotone grade (midnight #080d14, navy #16233f, orange #ff683b to warm white): grayscale, level 4%,96%, sigmoidal contrast 3,45%, mapped through one shared 5-stop clut, metadata stripped. jpg (q76, progressive) fallback plus webp (q74) at full and half width.",
+      "attributionText": "\"Amiga A500+ motherboard and chips closeup\" by Werner Ziegelwanger, CC0 1.0, via Wikimedia Commons."
+    },
+    {
+      "id": "closing-fibers",
+      "title": "Fujikura optic fiber at Science Museum",
+      "files": [
+        "lic-closing.jpg",
+        "lic-closing.webp",
+        "lic-closing-sm.webp"
+      ],
+      "license": "CC0-1.0",
+      "licenseName": "Creative Commons Zero 1.0 Universal (Public Domain Dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+      "licenseVerifiedOn": "https://commons.wikimedia.org/wiki/File:Fujikura_optic_fiber_at_Science_Museum.jpg (file page carries the cc-zero license template; API extmetadata LicenseShortName CC0, AttributionRequired false)",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Fujikura_optic_fiber_at_Science_Museum.jpg",
+      "author": "Syced",
+      "platform": "Wikimedia Commons",
+      "retrieved": "2026-11-12",
+      "originalWidth": 4032,
+      "originalHeight": 3024,
+      "downloadedAs": "Commons-generated 1920px-wide JPEG rendition of the original (sha256 6124e93e8ba8a090)",
+      "processing": "Cropped to the fibre run only (1000x333 at +0+250, excludes the manufacturer label), resized to 1000x333. Duotone grade (midnight #080d14, navy #16233f, orange #ff683b to warm white): grayscale, level 4%,96%, sigmoidal contrast 3,45%, mapped through one shared 5-stop clut, metadata stripped. jpg (q76, progressive) fallback plus webp (q74) at full and half width.",
+      "attributionText": "\"Fujikura optic fiber at Science Museum\" by Syced, CC0 1.0, via Wikimedia Commons."
+    },
+    {
+      "id": "board-photos",
+      "title": "Showcase photos sliced from the approved brand board",
+      "files": [
+        "builders.jpg",
+        "builders-trim.jpg",
+        "builders.webp",
+        "builders-sm.webp",
+        "teams.jpg",
+        "teams-trim.jpg",
+        "teams.webp",
+        "teams-sm.webp",
+        "city.jpg",
+        "city-trim.jpg",
+        "city.webp",
+        "city-sm.webp"
+      ],
+      "license": "LicenseRef-project-original",
+      "licenseName": "Project original (MIT, same as the repository)",
+      "author": "Torviello project",
+      "retrieved": "2026-11-12",
+      "processing": "Derived from torviello-design/brand/reference-board.png; see README.md. Not stock photography."
+    },
+    {
+      "id": "hand-drawn-svgs",
+      "title": "Hand-authored SVG illustrations (superseded on the page by the licensed photographs)",
+      "files": [
+        "request-path.svg",
+        "result-horizon.svg"
+      ],
+      "license": "LicenseRef-project-original",
+      "licenseName": "Project original (MIT, same as the repository)",
+      "author": "Torviello project",
+      "retrieved": "2026-11-12",
+      "processing": "Hand-authored SVG in this repository; no third-party material."
+    }
+  ]
+}

@@ -43,3 +43,25 @@ test("button pairs an icon with its label per house rule 10", () => {
   expect(before).toBeLessThan(html.indexOf(">Get Started</button>"));
   expect(html).toContain('aria-hidden="true"');
 });
+
+test("button with an href renders a link, not a button, and carries no button state", () => {
+  const html = render(Button, { props: { label: "Docs", href: "#docs" } }).html;
+  expect(html).toContain('<a class="tv-button tv-button--primary" href="#docs"');
+  expect(html).toContain(">Docs</a>");
+  expect(html).not.toContain("<button");
+  expect(html).not.toContain("data-state");
+  expect(html).not.toContain("target=");
+});
+
+test("external links get target and rel from the one helper", () => {
+  const html = render(Button, {
+    props: { label: "GitHub", href: "https://github.com/x", external: true, variant: "ghost" },
+  }).html;
+  expect(html).toContain('target="_blank"');
+  expect(html).toContain('rel="noopener noreferrer"');
+});
+
+test("the inverse variant is available for the closing band", () => {
+  const html = render(Button, { props: { label: "Go", href: "#x", variant: "inverse" } }).html;
+  expect(html).toContain("tv-button--inverse");
+});

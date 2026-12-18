@@ -234,6 +234,15 @@ def test_governance_12_independent_unit_packaging() -> None:
         require(re.search(r"packag", readme.read_text(encoding="utf-8"), re.I), f"{unit.name}: README declares no packaging status")
     agents = read("AGENTS.md")
     require("Never create new loose files" in agents, "agent policy does not fix the root file set")
+    require("no build manifest" in agents.lower(), "agent policy does not forbid root manifests and setup files (GOV-12.08)")
+    root_setup = sorted(
+        entry.name
+        for entry in SOURCE.iterdir()
+        if entry.name in {".python-version", ".cargo", ".prettierrc", "eslint.config.mjs", "eslint.config.js"}
+        or entry.suffix in {".toml", ".lock"}
+        or (entry.is_file() and entry.name.startswith(("package", "tsconfig", "pnpm-lock", "yarn.lock", "bun.lock")))
+    )
+    require(not root_setup, f"manifests, lockfiles and setup files belong in their module, not the root (GOV-12.08): {root_setup}")
     require("torviello-media" in agents and "torviello-design" in agents, "agent policy does not route artifacts to units")
     root_readme = read("README.md")
     require(re.search(r"packageable|packaged as", root_readme, re.I), "root README does not state the unit packaging requirement")

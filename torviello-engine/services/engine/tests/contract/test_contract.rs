@@ -8,16 +8,16 @@ fn openapi_contract_declares_the_registered_route() {
     assert!(contract.contains("openapi: 3.2.1"));
     assert!(contract.contains("/classify:"));
     assert!(contract.contains("ErrorEnvelope"));
-    assert_eq!(contract.matches("\n  /").count(), 33);
+    assert_eq!(contract.matches("\n  /").count(), 34);
 }
 
 #[test]
-fn implemented_subset_is_twelve_routes() {
+fn implemented_subset_is_twenty_one_routes() {
     let contract =
         fs::read_to_string("../../../torviello-engine/contracts/openapi.first-slice.yaml")
             .expect("first-slice contract must be readable");
     assert!(contract.contains("openapi: 3.2.1"));
-    assert_eq!(contract.matches("\n  /").count(), 12);
+    assert_eq!(contract.matches("\n  /").count(), 21);
     for path in [
         "/health/live",
         "/health/ready",
@@ -29,7 +29,16 @@ fn implemented_subset_is_twelve_routes() {
         "/models/{modelId}/load",
         "/models/{modelId}/unload",
         "/classify",
+        "/detect",
+        "/stt",
+        "/tts",
+        "/tts/stream",
+        "/infer",
+        "/ws/audio",
+        "/ws/classify",
+        "/ws/detect",
         "/metrics",
+        "/system",
     ] {
         assert!(
             contract.contains(path),

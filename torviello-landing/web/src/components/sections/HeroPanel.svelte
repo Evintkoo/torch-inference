@@ -1,0 +1,132 @@
+<!-- Copyright (c) 2026 Torviello. -->
+<!-- Landing redesign, fourth round (ticket 0052, LP-02): the asymmetric hero.
+     A left-aligned display promise, a right-hand column with the body copy,
+     the actions and the trust list, and beneath them the request path — the
+     page's one idea. Ticket 0071 (LP-18): the visual and the path are one
+     unit — the path line runs along the photograph's lower edge, and the
+     hero is sized so the stage names land in the first desktop viewport. -->
+<script lang="ts">
+  import type { HeroContent, PathStage } from "../../content/types";
+  import Button from "../ui/Button.svelte";
+  import Picture from "../ui/Picture.svelte";
+  import RequestPath from "./RequestPath.svelte";
+
+  let { content, stages }: { content: HeroContent; stages: readonly PathStage[] } = $props();
+</script>
+
+<section class="tv-hero">
+  <div class="tv-hero__top">
+    <h1 class="tv-hero__heading">
+      <span class="tv-hero__line">{content.lead}</span>
+      <span class="tv-hero__line">{content.finale}<span class="tv-hero__stop">.</span></span>
+    </h1>
+    <div class="tv-hero__aside">
+      <p class="tv-hero__body-copy">{content.body}</p>
+      <div class="tv-hero__actions">
+        <Button variant="primary" {...content.primary} />
+        <Button variant="ghost" {...content.secondary} />
+      </div>
+      <ul class="tv-hero__trust">
+        {#each content.trust as item (item)}<li>{item}</li>{/each}
+      </ul>
+    </div>
+  </div>
+  <figure class="tv-hero__visual">
+    <Picture picture={content.picture} sizes="(min-width: 1200px) 1200px, 100vw" eager />
+  </figure>
+  <RequestPath {stages} attached />
+</section>
+
+<style>
+  .tv-hero {
+    padding-top: clamp(32px, 5vw, 72px);
+  }
+
+  .tv-hero__top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--tv-space-8);
+    align-items: end;
+  }
+
+  .tv-hero__heading {
+    margin: 0;
+    color: var(--tv-text-primary);
+    font-size: clamp(60px, 11.5vw, 148px);
+    font-weight: var(--tv-weight-semibold);
+    letter-spacing: -0.055em;
+    line-height: 0.9;
+  }
+
+  .tv-hero__line {
+    display: block;
+  }
+
+  .tv-hero__stop {
+    color: var(--tv-action-primary);
+  }
+
+  .tv-hero__aside {
+    max-width: 44ch;
+    padding-bottom: var(--tv-space-2);
+  }
+
+  .tv-hero__body-copy {
+    margin: 0 0 var(--tv-space-6);
+    color: var(--tv-text-muted);
+    font-size: 17px;
+    line-height: 1.65;
+  }
+
+  .tv-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tv-space-3);
+  }
+
+  .tv-hero__trust {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tv-space-2) var(--tv-space-6);
+    margin: var(--tv-space-6) 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--tv-text-muted);
+    font-size: var(--tv-size-label);
+  }
+
+  .tv-hero__trust li + li {
+    padding-left: var(--tv-space-6);
+    border-left: 1px solid var(--tv-border-panel-strong);
+  }
+
+  /* LP-15: the request path made visible — a real image, sized by its
+     aspect ratio so nothing shifts, fading into the canvas toward the path */
+  .tv-hero__visual {
+    aspect-ratio: 2 / 1;
+    margin: clamp(32px, 4vw, 56px) 0 0;
+    overflow: hidden;
+    border: 1px solid var(--tv-border-panel);
+    border-radius: var(--tv-radius-card);
+    background: var(--tv-surface-canvas);
+  }
+
+  @media (min-width: 768px) {
+    .tv-hero__visual {
+      aspect-ratio: 21 / 9;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .tv-hero__visual {
+      aspect-ratio: 7 / 2;
+      border-bottom: 0;
+      border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
+    }
+
+    .tv-hero__top {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--tv-space-12);
+    }
+  }
+</style>

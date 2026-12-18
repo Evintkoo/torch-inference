@@ -237,7 +237,11 @@ def test_models_06_model_provenance_installation_and_update_trust() -> None:
         "python": "uv.lock",
         "go": "go.sum",
     }
-    missing = [lock for language, lock in required.items() if language in detected and not (SOURCE / lock).exists()]
+    # Lockfiles live in their units, not at the root (GOV-12.08, ticket 0068).
+    def unit_lock(name: str) -> bool:
+        return any(not EXCLUDED_PARTS.intersection(path.relative_to(SOURCE).parts) for path in SOURCE.rglob(name))
+
+    missing = [lock for language, lock in required.items() if language in detected and not unit_lock(lock)]
     require(not missing, f"missing lockfiles for detected languages: {missing}")
     ci = workflow_text()
     require(re.search(r"audit|trivy|osv|dependabot|snyk|cargo deny", ci, re.I), "CI has no dependency-policy gate")

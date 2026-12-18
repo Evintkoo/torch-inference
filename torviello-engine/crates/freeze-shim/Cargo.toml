@@ -1,0 +1,48 @@
+# Copyright (c) 2026 Torviello.
+[package]
+name = "torviello-freeze-shim"
+version = "1.0.0"
+edition.workspace = true
+license-file.workspace = true
+build = "build.rs"
+description = "Calls libtorch freeze and optimize_for_inference on a TorchScript file (ticket 0065, C5)"
+
+# RECORDED UNSAFE EXCEPTION (owner direction 2026-12-04, ticket 0065 C5, FR-C4):
+# this is the only crate in the workspace that may use `unsafe`, and only in
+# src/lib.rs, to call the two C functions of shim.cpp. The workspace and every
+# other crate keep `unsafe_code = "forbid"`. See docs/adr/0008 and the enforcer
+# allow-list in torviello-enforcer/code-quality/tests/test_03_*.py.
+[lints.rust]
+unsafe_code = "allow"
+
+# Cargo cannot mix `workspace = true` with an override, so the clippy table is
+# repeated here; tests/unsafe_guard.rs fails if it drifts from the workspace.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+too_many_lines = "warn"
+too_many_arguments = "warn"
+missing_errors_doc = "allow"
+
+[features]
+# Parity tests run both modules through tch, so tch is only built on request.
+parity = ["dep:tch"]
+
+[dependencies]
+tch = { version = "0.27", optional = true }
+
+[build-dependencies]
+cc = "1"
+
+[[test]]
+name = "freeze_to"
+path = "tests/freeze_to.rs"
+
+[[test]]
+name = "freeze_parity"
+path = "tests/freeze_parity.rs"
+required-features = ["parity"]
+
+[[test]]
+name = "unsafe_guard"
+path = "tests/unsafe_guard.rs"

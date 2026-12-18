@@ -5,8 +5,11 @@ ARG RUNTIME_IMAGE=debian:bookworm-slim
 FROM ${RUST_IMAGE} AS build
 ARG CARGO_FEATURES=engine
 WORKDIR /src
-COPY Cargo.toml Cargo.lock ./
+COPY LICENSE ./LICENSE
+COPY torviello-engine/Cargo.toml torviello-engine/Cargo.lock ./torviello-engine/
+COPY torviello-engine/.cargo ./torviello-engine/.cargo
 COPY torviello-engine/services/engine ./torviello-engine/services/engine
+WORKDIR /src/torviello-engine
 RUN cargo build --release --locked --no-default-features --features "${CARGO_FEATURES}"
 
 FROM ${RUNTIME_IMAGE}
@@ -17,7 +20,7 @@ LABEL org.opencontainers.image.title="torviello-engine" \
 RUN groupadd --system torviello \
     && useradd --system --gid torviello --home-dir /opt/torviello --shell /usr/sbin/nologin torviello
 WORKDIR /opt/torviello
-COPY --from=build /src/target/release/torviello-engine /usr/local/bin/torviello-engine
+COPY --from=build /src/torviello-engine/target/release/torviello-engine /usr/local/bin/torviello-engine
 COPY torviello-engine/config ./config
 COPY torviello-engine/services/engine/api/contracts/schema.json ./torviello-engine/services/engine/api/contracts/schema.json
 COPY LICENSE NOTICE COMMERCIAL_LICENSE.md /usr/share/doc/torviello/

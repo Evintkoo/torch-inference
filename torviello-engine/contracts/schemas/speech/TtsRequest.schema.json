@@ -4,7 +4,8 @@
   "title": "TtsRequest",
   "type": "object",
   "required": [
-    "text"
+    "text",
+    "model_id"
   ],
   "properties": {
     "text": {
