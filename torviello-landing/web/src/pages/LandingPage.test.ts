@@ -25,8 +25,8 @@ test("the hero promises one line with a full-stop accent and no brand-name line 
 
 test("the hero carries the trust list and the request path, no artwork or icon rail (LP-02)", () => {
   const hero = html.slice(html.indexOf('class="tv-hero"'), html.indexOf('class="tv-session"'));
-  expect(hero).toContain(">MIT licensed</li>");
-  expect(hero).toContain(">Runs on your machine</li>");
+  expect(hero).toContain(">Source-available</li>");
+  expect(hero).toContain(">Runs on your hardware</li>");
   expect(hero.match(/class="tv-path__stage"/g)).toHaveLength(4);
   expect(html).not.toContain("tv-artwork");
   expect(html).not.toContain("tv-hero__rail");
@@ -94,7 +94,7 @@ test("the footer closes with the oversized decorative wordmark and legal bar (LP
   expect(footer).toContain(">Resources</p>");
   expect(footer).toContain(">Community</p>");
   expect(footer).toContain("© 2026 Torviello");
-  expect(footer).toContain("MIT licensed");
+  expect(footer).toContain("Source-available");
 });
 
 test("the CTA band closes the page above the footer (LP-07)", () => {

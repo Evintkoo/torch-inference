@@ -33,7 +33,7 @@
         <div class="tv-footer__column">
           <p class="tv-footer__column-title">{column.title}</p>
           {#each column.links as link (link.label)}
-            <a class="tv-footer__link" href={link.href} {...linkAttrs(true)}>{link.label}</a>
+            <a class="tv-footer__link" href={link.href} {...linkAttrs(link.href.startsWith("https://"))}>{link.label}</a>
           {/each}
         </div>
       {/each}

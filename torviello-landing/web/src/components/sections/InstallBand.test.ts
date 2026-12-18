@@ -12,7 +12,9 @@ test("the band is a labelled region with its heading and docs action", () => {
   expect(html).toContain('<section class="tv-terminal-band" aria-labelledby="tv-install-title">');
   expect(html).toContain('id="tv-install-title">Up and running in minutes.</h2>');
   expect(html).toContain(">Read the docs</a>");
-  expect(html).toContain('target="_blank"');
+  // The rendered docs are part of this site: same tab.
+  expect(html).toContain('href="./docs/"');
+  expect(html).not.toContain('target="_blank"');
 });
 
 test("the example stays visibly illustrative and is never labelled as the real session", () => {

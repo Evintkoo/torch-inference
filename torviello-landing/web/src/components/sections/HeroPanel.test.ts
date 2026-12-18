@@ -28,7 +28,7 @@ const content = {
     icon: "github",
     external: true,
   },
-  trust: ["MIT licensed", "Runs on your machine"],
+  trust: ["Source-available", "Runs on your hardware"],
   picture: {
     src: "/hero.jpg",
     width: 1600,
@@ -66,8 +66,8 @@ test("copy and actions sit in their own column beside the display heading", () =
   ];
   expect(order.every((position) => position > -1)).toBe(true);
   for (let i = 1; i < order.length; i += 1) expect(order[i - 1]).toBeLessThan(order[i]!);
-  expect(html).toContain(">MIT licensed</li>");
-  expect(html).toContain(">Runs on your machine</li>");
+  expect(html).toContain(">Source-available</li>");
+  expect(html).toContain(">Runs on your hardware</li>");
 });
 
 test("the request path lists the four stages in order with a fact and evidence each", () => {

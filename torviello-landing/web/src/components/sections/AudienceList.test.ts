@@ -30,7 +30,7 @@ test("external actions open safely and every action pairs an icon", () => {
   const actions = html.match(/<a class="tv-button[^>]*>.*?<\/a>/gs) ?? [];
   expect(actions).toHaveLength(3);
   for (const a of actions) expect(a).toContain('class="tv-icon"');
-  expect(actions.filter((a) => a.includes('rel="noopener noreferrer"'))).toHaveLength(2);
+  expect(actions.filter((a) => a.includes('rel="noopener noreferrer"'))).toHaveLength(1);
 });
 
 test("each row has a photo slot with intrinsic size, meaningful alt text and lazy loading (LP-15)", () => {

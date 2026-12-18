@@ -34,6 +34,11 @@ test("the columns link install, docs, reference, github, issues, contributing", 
   const links = html.match(/<a class="tv-footer__link"[^>]*>[\s\S]*?<\/a>/g) ?? [];
   expect(links.length).toBe(7);
   for (const link of links) {
+    if (link.includes('href="./docs/"')) {
+      // The rendered docs live on this site: same tab, no external attributes.
+      expect(link).not.toContain("target=");
+      continue;
+    }
     expect(link).toContain('target="_blank"');
     expect(link).toContain('rel="noopener noreferrer"');
     expect(link).toMatch(/https:\/\/github\.com\/Evintkoo\/torch-inference/);
@@ -55,7 +60,7 @@ test("an oversized decorative wordmark sits above the legal bar", () => {
   expect(mega).toBeGreaterThan(-1);
   expect(legal).toBeGreaterThan(mega);
   expect(html).toContain("© 2026 Torviello");
-  expect(html).toContain("MIT licensed");
+  expect(html).toContain("Source-available");
 });
 
 test("the footer names the image authors and their license (LP-16)", () => {
