@@ -4,6 +4,10 @@ ARG RUST_IMAGE=rust:1.96-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-slim
 FROM ${RUST_IMAGE} AS build
 ARG CARGO_FEATURES=engine
+# .cargo/config.toml links the Linux targets with clang, which the rust image lacks.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends clang \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY LICENSE ./LICENSE
 COPY torviello-engine/Cargo.toml torviello-engine/Cargo.lock ./torviello-engine/
