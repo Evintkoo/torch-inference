@@ -214,9 +214,12 @@ jobs:
       - if: startsWith(github.ref, 'refs/tags/v')
         uses: sigstore/cosign-installer@f713795cb21599bc4e5c4b58cbad1da852d7eeb9 # v3
       - if: startsWith(github.ref, 'refs/tags/v')
-        run: >-
-          cosign sign --yes
-          ghcr.io/${{ github.repository }}-${{ matrix.variant }}@${{ steps.push.outputs.digest }}
+        env:
+          REPOSITORY: ${{ github.repository }}
+          VARIANT: ${{ matrix.variant }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        # GHCR names are lower case; github.repository keeps the owner's capitals.
+        run: cosign sign --yes "ghcr.io/${REPOSITORY,,}-${VARIANT}@${DIGEST}"
 
   release:
     name: release
