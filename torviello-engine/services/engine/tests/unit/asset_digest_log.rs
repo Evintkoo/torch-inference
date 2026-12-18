@@ -40,7 +40,7 @@ fn serialized() -> MutexGuard<'static, ()> {
     });
     SERIAL
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Forget everything logged so far (setup noise) before the measured call.
