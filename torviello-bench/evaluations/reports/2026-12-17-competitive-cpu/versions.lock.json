@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-17",
+  "host": {
+    "chip": "Apple M4",
+    "cores": 10,
+    "os": "macOS 26.6.2",
+    "ram_gb": 24
+  },
+  "contenders": {
+    "engine": "1.0.0",
+    "engine-auth": "1.0.0",
+    "fastapi-torch": "fastapi (resolved in the contender environment)",
+    "fastapi-ort": "fastapi (resolved in the contender environment)",
+    "litserve": "litserve (resolved in the contender environment)",
+    "bentoml": "bentoml 1.4.40",
+    "torchserve": "torchserve 0.12.0"
+  },
+  "engine_binary_sha256": "0031d30b74bb698c1211a43975e56d66037e22a5078e34c9e4139c2a66f099e9",
+  "git_commit": "567ab667f692b4f7eb6095f4d211d7bb32e6c412",
+  "load_generator": "oha 1.17.0"
+}
