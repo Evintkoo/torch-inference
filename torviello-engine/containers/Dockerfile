@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Torviello.
 # syntax=docker/dockerfile:1
-ARG RUST_IMAGE=rust:1.85-bookworm
+ARG RUST_IMAGE=rust:1.96-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-slim
 FROM ${RUST_IMAGE} AS build
 ARG CARGO_FEATURES=engine
