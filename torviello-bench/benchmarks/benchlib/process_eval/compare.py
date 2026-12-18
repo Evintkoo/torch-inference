@@ -52,7 +52,9 @@ def band(a: dict[str, dict[str, Any]], b: dict[str, dict[str, Any]]) -> dict[str
     return out
 
 
-def verdict(frozen: dict[str, dict[str, Any]], after: list[dict[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+def verdict(
+    frozen: dict[str, dict[str, Any]], after: list[dict[str, dict[str, Any]]]
+) -> list[dict[str, Any]]:
     """One record per row and metric: baseline mean, after mean, ratio, band, and whether it regressed."""
     out = []
     for pid, entry in frozen.items():
@@ -78,7 +80,9 @@ def _median(values: list[float]) -> float:
     return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
 
 
-def interleaved(old: list[dict[str, dict[str, Any]]], new: list[dict[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+def interleaved(
+    old: list[dict[str, dict[str, Any]]], new: list[dict[str, dict[str, Any]]]
+) -> list[dict[str, Any]]:
     """One record per row and metric present in every run: medians, ratio new/old, outcome and regression."""
     common = set.intersection(*(set(run) for run in old + new))
     out = []
@@ -128,17 +132,23 @@ def main(argv: list[str] | None = None) -> int:
         Path(args[-1]).write_text(json.dumps(result, indent=2))
         bad = [r for r in result if r["regressed"]]
         for r in bad:
-            print(f"regressed {r['process_id']} {r['metric']}: ratio {r['ratio']} > 1 + {r['band']:.3f}")
+            print(
+                f"regressed {r['process_id']} {r['metric']}: ratio {r['ratio']} > 1 + {r['band']:.3f}"
+            )
         return 1 if bad else 0
     if args[:1] == ["interleaved"] and "--old" in args and "--new" in args:
         old_at, new_at = args.index("--old"), args.index("--new")
         old_paths, new_paths = args[old_at + 1 : new_at], args[new_at + 1 :]
         if args[1:old_at] and old_paths and new_paths:
-            result = interleaved([rows(Path(p)) for p in old_paths], [rows(Path(p)) for p in new_paths])
+            result = interleaved(
+                [rows(Path(p)) for p in old_paths], [rows(Path(p)) for p in new_paths]
+            )
             Path(args[1]).write_text(json.dumps(result, indent=2))
             bad = [r for r in result if r["regressed"]]
             for r in bad:
-                print(f"regressed {r['process_id']} {r['metric']}: median ratio {r['ratio']:.3f}, every run slower")
+                print(
+                    f"regressed {r['process_id']} {r['metric']}: median ratio {r['ratio']:.3f}, every run slower"
+                )
             return 1 if bad else 0
     if args[:1] == ["typical"] and len(args) >= 2:
         print(args[1 + typical([rows(Path(p)) for p in args[1:]])])

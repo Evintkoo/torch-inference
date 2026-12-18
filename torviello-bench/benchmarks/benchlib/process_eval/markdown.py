@@ -69,8 +69,25 @@ def scaling_sections(scaling: dict[str, Any]) -> list[str]:
             _cell(100 * speedup / row["clients"], 0) if speedup else "—", _cell(_level_note(row)),
         ])  # fmt: skip
     parts += [
-        _table(["ID", "Process", "Clients", "Req/s", "p50 ms", "p95 ms", "p99 ms", "Errors", "Engine cores",
-                "CPU ms/req", "RSS peak", "Speedup", "Efficiency %", "Notes"], rows),  # fmt: skip
+        _table(
+            [
+                "ID",
+                "Process",
+                "Clients",
+                "Req/s",
+                "p50 ms",
+                "p95 ms",
+                "p99 ms",
+                "Errors",
+                "Engine cores",
+                "CPU ms/req",
+                "RSS peak",
+                "Speedup",
+                "Efficiency %",
+                "Notes",
+            ],
+            rows,
+        ),  # fmt: skip
         "",
         "## Scaling — input size",
         "",
@@ -112,8 +129,15 @@ def render(results: dict[str, Any], inventory: list[dict[str, Any]], scaling: di
         "[README.md](README.md). Wall = client round trip; CPU = engine user+system time; "
         "CPU util is in percent of one core; RSS in MiB.",
         "",
-        *(["## Charts", "", *[line for name in images or [] for line in (f"![{_alt(name)}](media/{name})", "")]]
-          if images else []),
+        *(
+            [
+                "## Charts",
+                "",
+                *[line for name in images or [] for line in (f"![{_alt(name)}](media/{name})", "")],
+            ]
+            if images
+            else []
+        ),
         "## Summary",
         "",
         _table(["Item", "Value"], [[_cell(k), _cell(v)] for k, v in meta["summary_rows"]]),
@@ -134,15 +158,31 @@ def render(results: dict[str, Any], inventory: list[dict[str, Any]], scaling: di
         ])  # fmt: skip
     parts += [
         _table(
-            ["ID", "Operation", "Area", "N", "Wall p50 ms", "Wall p95 ms", "Wall p99 ms",
-             "CPU ms/op", "CPU util %", "RSS peak", "RSS Δ", "Ops/s at c=1", "Statuses", "Load 1m"],
+            [
+                "ID",
+                "Operation",
+                "Area",
+                "N",
+                "Wall p50 ms",
+                "Wall p95 ms",
+                "Wall p99 ms",
+                "CPU ms/op",
+                "CPU util %",
+                "RSS peak",
+                "RSS Δ",
+                "Ops/s at c=1",
+                "Statuses",
+                "Load 1m",
+            ],
             eval_rows,
         ),  # fmt: skip
         "",
         "Notes per row:",
         "",
     ]
-    parts += [f"- **{row['process_id']}** — {row['notes']}" for row in processes if row.get("notes")]
+    parts += [
+        f"- **{row['process_id']}** — {row['notes']}" for row in processes if row.get("notes")
+    ]
     parts += ["", "## Stages", "", "Engine debug-log split of inference requests (separate run, "
               "`TORCH_PREPARE_SLOTS=4`). Times in µs except wall. Permit work is the forward (plus decode on detect "
               "and stt, plus encoding on tts). On `/infer` the forward runs before the permit step, so its wait covers "
@@ -158,9 +198,17 @@ def render(results: dict[str, Any], inventory: list[dict[str, Any]], scaling: di
         ])  # fmt: skip
     parts += [
         _table(
-            ["ID", "Route", "Samples", "Client wall p50 ms", "Decode+preprocess p50",
-             "Admitted to permit work p50", "Permit work p50", "Permit work p95",
-             "Outside logged stages p50 ms"],
+            [
+                "ID",
+                "Route",
+                "Samples",
+                "Client wall p50 ms",
+                "Decode+preprocess p50",
+                "Admitted to permit work p50",
+                "Permit work p50",
+                "Permit work p95",
+                "Outside logged stages p50 ms",
+            ],
             stage_rows,
         ),  # fmt: skip
         "",
@@ -187,8 +235,19 @@ def render(results: dict[str, Any], inventory: list[dict[str, Any]], scaling: di
         ])  # fmt: skip
     parts.append(
         _table(
-            ["ID", "Area", "Process", "What it does", "Source", "Feature", "Eval", "Measurement",
-             "Wall p50 ms", "CPU ms/op", "RSS peak"],
+            [
+                "ID",
+                "Area",
+                "Process",
+                "What it does",
+                "Source",
+                "Feature",
+                "Eval",
+                "Measurement",
+                "Wall p50 ms",
+                "CPU ms/op",
+                "RSS peak",
+            ],
             inv_rows,
         )  # fmt: skip
     )

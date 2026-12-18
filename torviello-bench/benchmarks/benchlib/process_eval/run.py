@@ -234,12 +234,25 @@ def model_rows(engine: Engine, client: Http, cycles: int) -> list[ProcessResult]
         ):  # fmt: skip
             rows.append(
                 ProcessResult(
-                    pid, f"Model {kind}: {model}", "Model lifecycle", len(walls),
-                    statistics.fmean(walls), percentile(walls, 0.5), percentile(walls, 0.95),
-                    percentile(walls, 0.99), min(walls), max(walls), statistics.fmean(cpu),
-                    100 * sum(cpu) / sum(walls), 0.0, max(peaks), 0.0,
+                    pid,
+                    f"Model {kind}: {model}",
+                    "Model lifecycle",
+                    len(walls),
+                    statistics.fmean(walls),
+                    percentile(walls, 0.5),
+                    percentile(walls, 0.95),
+                    percentile(walls, 0.99),
+                    min(walls),
+                    max(walls),
+                    statistics.fmean(cpu),
+                    100 * sum(cpu) / sum(walls),
+                    0.0,
+                    max(peaks),
+                    0.0,
                     max(deltas) if kind == "load" else 0.0,
-                    {k: v for k, v in statuses.items() if k.startswith(kind)}, load, extra,
+                    {k: v for k, v in statuses.items() if k.startswith(kind)},
+                    load,
+                    extra,
                 )  # fmt: skip
             )
     return rows
@@ -318,7 +331,11 @@ def cases(n: int) -> list[Case]:
 
 
 def run_case(engine: Engine, case: Case, warmup: int) -> ProcessResult:
-    headers = {"valid": engine.headers, "none": {}, "bad": {"Authorization": f"Bearer {engine.token[:-4]}AAAA"}}[case.auth]
+    headers = {
+        "valid": engine.headers,
+        "none": {},
+        "bad": {"Authorization": f"Bearer {engine.token[:-4]}AAAA"},
+    }[case.auth]
     if case.method == "OPTIONS":
         headers = {"Origin": CORS_ORIGIN, "Access-Control-Request-Method": "POST",
                    "Access-Control-Request-Headers": "authorization,content-type"}  # fmt: skip
@@ -330,7 +347,9 @@ def run_case(engine: Engine, case: Case, warmup: int) -> ProcessResult:
         pool = ThreadPoolExecutor(case.concurrency)
 
         def operation() -> str:
-            results = list(pool.map(lambda c: c.call(case.method, case.path, body, ctype, headers)[0], clients))
+            results = list(
+                pool.map(lambda c: c.call(case.method, case.path, body, ctype, headers)[0], clients)
+            )
             return "/".join(sorted({str(s) for s in results}))
 
     return measure(engine.ps, case.pid, case.name, case.area, operation, case.n, warmup, case.notes)
@@ -348,7 +367,9 @@ def ws_rows(engine: Engine, n: int) -> list[ProcessResult]:
     audio = base64.b64encode(pcm).decode()
 
     def session(path: str, model: str) -> Any:
-        socket = ws_connect(url + path, additional_headers=headers, subprotocols=["torviello.v1"], max_size=None)
+        socket = ws_connect(
+            url + path, additional_headers=headers, subprotocols=["torviello.v1"], max_size=None
+        )
         socket.send(json.dumps({"v": 1, "type": "config", "id": "c1", "model_id": model}))
         reply = json.loads(socket.recv(timeout=30))
         if reply.get("type") != "ready":
@@ -394,7 +415,9 @@ def ws_rows(engine: Engine, n: int) -> list[ProcessResult]:
 
 
 def rate_limit_row(binary: Path, root: Path, libtorch: str, n: int) -> ProcessResult:
-    engine = start_engine(binary, root / "ratelimit", libtorch, {"TORCH_RATE_LIMIT_PER_MINUTE": "1"})
+    engine = start_engine(
+        binary, root / "ratelimit", libtorch, {"TORCH_RATE_LIMIT_PER_MINUTE": "1"}
+    )
     try:
         client = Http(engine.port)
         client.call("GET", "/models", headers=engine.headers)  # spend the one allowed request
@@ -433,7 +456,9 @@ def download_row(binary: Path, root: Path, libtorch: str, runs: int) -> ProcessR
             rss0, cpu0 = engine.ps.memory_info().rss, cpu_seconds(engine.ps)
             with RssSampler(engine.ps) as sampler:
                 started = time.perf_counter()
-                status, reply = client.call("POST", f"/models/{RESNET}/download", body, "application/json", engine.headers)
+                status, reply = client.call(
+                    "POST", f"/models/{RESNET}/download", body, "application/json", engine.headers
+                )
                 state = "?"
                 while status == 202 and time.perf_counter() - started < 120:
                     _, raw = client.call("GET", f"/models/{RESNET}/status", headers=engine.headers)
@@ -473,8 +498,10 @@ def batching_row(binary: Path, root: Path, libtorch: str, n: int, warmup: int) -
     result.process_id = "E68"
     result.name = "POST /classify ResNet-18, 8 concurrent clients, dynamic batching on"
     result.area = "Batching"
-    result.notes = ("Same wave as E55 with TORCH_PREPARE_SLOTS=10, TORCH_BATCH_MAX=8, TORCH_BATCH_WAIT_US=2000: "
-                    "prepare stage + batch gather + one batched forward. Separate engine instance.")
+    result.notes = (
+        "Same wave as E55 with TORCH_PREPARE_SLOTS=10, TORCH_BATCH_MAX=8, TORCH_BATCH_WAIT_US=2000: "
+        "prepare stage + batch gather + one batched forward. Separate engine instance."
+    )
     return result
 
 
@@ -484,8 +511,15 @@ def batching_row(binary: Path, root: Path, libtorch: str, n: int, warmup: int) -
 STAGE_CASES = ("E50", "E51", "E52", "E53", "E54", "E57", "E58", "E59", "E60", "E61", "E63")
 
 
-def stage_rows(binary: Path, root: Path, libtorch: str, n: int, warmup: int) -> list[dict[str, Any]]:
-    engine = start_engine(binary, root / "stages", libtorch, {"RUST_LOG": "info,torviello_engine=debug", "TORCH_PREPARE_SLOTS": "4"})
+def stage_rows(
+    binary: Path, root: Path, libtorch: str, n: int, warmup: int
+) -> list[dict[str, Any]]:
+    engine = start_engine(
+        binary,
+        root / "stages",
+        libtorch,
+        {"RUST_LOG": "info,torviello_engine=debug", "TORCH_PREPARE_SLOTS": "4"},
+    )
     rows = []
     try:
         client = Http(engine.port)
@@ -566,14 +600,20 @@ MAX_CPU_BUSY = 60.0
 
 
 def add_gate_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--max-load", type=float, default=MAX_LOAD, help="refuse to start above this 1-minute load")
-    parser.add_argument("--max-cpu-busy", type=float, default=MAX_CPU_BUSY, help="refuse above this CPU busy %%")
+    parser.add_argument(
+        "--max-load", type=float, default=MAX_LOAD, help="refuse to start above this 1-minute load"
+    )
+    parser.add_argument(
+        "--max-cpu-busy", type=float, default=MAX_CPU_BUSY, help="refuse above this CPU busy %%"
+    )
 
 
 def gate(args: argparse.Namespace) -> dict[str, Any] | None:
     """The host record, or None after printing why the host is refused (the caller exits 3)."""
     try:
-        return hostgate.check(hostgate.HostLimits(max_load1=args.max_load, max_cpu_busy_pct=args.max_cpu_busy))
+        return hostgate.check(
+            hostgate.HostLimits(max_load1=args.max_load, max_cpu_busy_pct=args.max_cpu_busy)
+        )
     except hostgate.HostBusy as busy:
         print(f"host_gate refused: {busy}", flush=True)
         return None
@@ -583,7 +623,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--libtorch-lib", default=os.environ.get("BENCH_LIBTORCH_LIB", str(Path.home() / ".cache/torviello/libtorch/torch/lib")))
+    parser.add_argument(
+        "--libtorch-lib",
+        default=os.environ.get(
+            "BENCH_LIBTORCH_LIB", str(Path.home() / ".cache/torviello/libtorch/torch/lib")
+        ),
+    )
     parser.add_argument("-n", type=int, default=100, help="base iterations per request row")
     parser.add_argument("--warmup", type=int, default=10)
     parser.add_argument("--restarts", type=int, default=5)
@@ -634,7 +679,9 @@ def main(argv: list[str] | None = None) -> int:
         meta["load_avg_at_end"] = os.getloadavg()
     results.sort(key=lambda r: r.process_id)
     (args.out / "results.json").write_text(
-        json.dumps({"meta": meta, "processes": [r.row() for r in results], "stages": stages}, indent=2)
+        json.dumps(
+            {"meta": meta, "processes": [r.row() for r in results], "stages": stages}, indent=2
+        )
     )
     shutil.rmtree(root, ignore_errors=True)
     print(f"wrote {args.out / 'results.json'}", flush=True)

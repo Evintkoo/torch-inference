@@ -82,7 +82,15 @@ def _clean(ax: Any, axis: str = "x") -> None:
 
 def _title(fig: Any, title: str, subtitle: str) -> None:
     fig.text(0.01, 0.995, title, ha="left", va="top", fontsize=12, fontweight="bold", color=TEXT)
-    fig.text(0.01, 0.995 - 0.33 / fig.get_figheight(), subtitle, ha="left", va="top", fontsize=9, color=TEXT_2)
+    fig.text(
+        0.01,
+        0.995 - 0.33 / fig.get_figheight(),
+        subtitle,
+        ha="left",
+        va="top",
+        fontsize=9,
+        color=TEXT_2,
+    )
 
 
 def _save(fig: Any, media: Path, name: str) -> list[str]:
@@ -107,7 +115,14 @@ def _ranked_bars(media: Path, name: str, rows: list[dict[str, Any]], key: str, t
     ax.xaxis.set_minor_formatter(NullFormatter())
     ax.set_xlabel(xlabel)
     for index, value in enumerate(values):
-        ax.text(value * 1.08, index, _ms(round(value, 3 if value < 1 else 1)), va="center", fontsize=7, color=TEXT_2)
+        ax.text(
+            value * 1.08,
+            index,
+            _ms(round(value, 3 if value < 1 else 1)),
+            va="center",
+            fontsize=7,
+            color=TEXT_2,
+        )
     ax.set_xlim(min(values) / 1.5, max(values) * 4)
     _clean(ax)
     fig.subplots_adjust(left=0.42, right=0.98, top=1 - 0.75 / height, bottom=0.55 / height)
@@ -121,22 +136,49 @@ def _lifecycle(media: Path, rows: list[dict[str, Any]]) -> list[str]:
     fig, ax = plt.subplots(figsize=(10, 3.6))
     positions = range(len(picked))
     width = 0.36
-    ax.barh([p + width / 2 for p in positions], [r["wall_ms_p50"] for r in picked], height=width,
-            color=SERIES[0], edgecolor=SURFACE, linewidth=1, label="Wall time p50")
+    ax.barh(
+        [p + width / 2 for p in positions],
+        [r["wall_ms_p50"] for r in picked],
+        height=width,
+        color=SERIES[0],
+        edgecolor=SURFACE,
+        linewidth=1,
+        label="Wall time p50",
+    )
     ax.barh([p - width / 2 for p in positions], [r["cpu_ms_per_op"] for r in picked], height=width,
             color=SERIES[1], edgecolor=SURFACE, linewidth=1, label="Engine CPU per operation")  # fmt: skip
     for p, r in zip(positions, picked, strict=True):
-        ax.text(r["wall_ms_p50"] * 1.08, p + width / 2, _ms(round(r["wall_ms_p50"], 1)), va="center", fontsize=7, color=TEXT_2)
-        ax.text(r["cpu_ms_per_op"] * 1.08, p - width / 2, _ms(round(r["cpu_ms_per_op"], 1)), va="center", fontsize=7, color=TEXT_2)
+        ax.text(
+            r["wall_ms_p50"] * 1.08,
+            p + width / 2,
+            _ms(round(r["wall_ms_p50"], 1)),
+            va="center",
+            fontsize=7,
+            color=TEXT_2,
+        )
+        ax.text(
+            r["cpu_ms_per_op"] * 1.08,
+            p - width / 2,
+            _ms(round(r["cpu_ms_per_op"], 1)),
+            va="center",
+            fontsize=7,
+            color=TEXT_2,
+        )
     ax.set_xscale("log")
     ax.xaxis.set_major_formatter(FuncFormatter(_ms))
     ax.xaxis.set_minor_formatter(NullFormatter())
-    ax.set_yticks(list(positions), [_short(f"{r['process_id']}  {r['name']}") for r in picked], fontsize=8)
+    ax.set_yticks(
+        list(positions), [_short(f"{r['process_id']}  {r['name']}") for r in picked], fontsize=8
+    )
     ax.set_xlim(0.1, max(r["wall_ms_p50"] for r in picked) * 4)
     ax.legend(loc="lower right", fontsize=8)
     _clean(ax)
     fig.subplots_adjust(left=0.36, right=0.98, top=0.80, bottom=0.14)
-    _title(fig, "Lifecycle: wall time and engine CPU", "Start, shutdown, model load/unload and local download (p50 wall; CPU per operation). Log scale.")
+    _title(
+        fig,
+        "Lifecycle: wall time and engine CPU",
+        "Start, shutdown, model load/unload and local download (p50 wall; CPU per operation). Log scale.",
+    )
     return _save(fig, media, "03-lifecycle-wall-vs-cpu")
 
 
@@ -158,7 +200,7 @@ def _stages(media: Path, stages: list[dict[str, Any]], names: dict[str, str]) ->
         rows.append((stage, {k: v / total for k, v in parts.items()}, wall_us))
     height = 0.42 * len(rows) + 1.8
     fig, ax = plt.subplots(figsize=(10, height))
-    for index, (stage, shares, wall_us) in enumerate(rows):
+    for index, (_stage, shares, wall_us) in enumerate(rows):
         left = 0.0
         for slot, (key, label) in enumerate(STAGE_PARTS):
             width = shares[key]
@@ -166,19 +208,40 @@ def _stages(media: Path, stages: list[dict[str, Any]], names: dict[str, str]) ->
                     label=label if index == 0 else None)  # fmt: skip
             if width >= 0.09:
                 ink = "#ffffff" if slot == 0 else TEXT
-                ax.text(left + width / 2, index, f"{width:.0%}", ha="center", va="center", fontsize=7.5, color=ink)
+                ax.text(
+                    left + width / 2,
+                    index,
+                    f"{width:.0%}",
+                    ha="center",
+                    va="center",
+                    fontsize=7.5,
+                    color=ink,
+                )
             left += width
         ax.text(1.01, index, _ms(round(wall_us / 1000, 3)), va="center", fontsize=7.5, color=TEXT_2)
-    ax.set_yticks(range(len(rows)), [_short(f"{s['eval_id']}  {names.get(s['eval_id'], s['route'])}") for s, _, _ in rows], fontsize=7.5)
+    ax.set_yticks(
+        range(len(rows)),
+        [_short(f"{s['eval_id']}  {names.get(s['eval_id'], s['route'])}") for s, _, _ in rows],
+        fontsize=7.5,
+    )
     ax.set_xlim(0, 1.09)
     ax.set_xticks([0, 0.25, 0.5, 0.75, 1], ["0%", "25%", "50%", "75%", "100%"])
     ax.invert_yaxis()
-    fig.legend(*ax.get_legend_handles_labels(), loc="lower left", bbox_to_anchor=(0.01, 0.005), ncol=4, fontsize=7.5)
+    fig.legend(
+        *ax.get_legend_handles_labels(),
+        loc="lower left",
+        bbox_to_anchor=(0.01, 0.005),
+        ncol=4,
+        fontsize=7.5,
+    )
     _clean(ax)
     fig.subplots_adjust(left=0.40, right=0.94, top=1 - 0.8 / height, bottom=0.75 / height)
-    _title(fig, "Where an inference request spends its time",
-           "Share of client p50 wall time per stage (engine debug-log run). Number at right = p50 wall.\n"
-           "On /infer the forward runs before the permit step, so its wait covers parse + forward and its permit work is response encoding.")
+    _title(
+        fig,
+        "Where an inference request spends its time",
+        "Share of client p50 wall time per stage (engine debug-log run). Number at right = p50 wall.\n"
+        "On /infer the forward runs before the permit step, so its wait covers parse + forward and its permit work is response encoding.",
+    )
     return _save(fig, media, "04-inference-stage-shares")
 
 
@@ -193,7 +256,15 @@ def _small_multiples(media: Path, name: str, rows: list[dict[str, Any]], key: st
     for ax, (label, series) in zip(axes.flat, groups.items(), strict=False):
         series.sort(key=lambda r: r["clients"])
         xs, ys = [r["clients"] for r in series], [r[key] for r in series]
-        ax.plot(xs, ys, color=SERIES[0], marker="o", markersize=4.5, markeredgecolor=SURFACE, markeredgewidth=1.5)
+        ax.plot(
+            xs,
+            ys,
+            color=SERIES[0],
+            marker="o",
+            markersize=4.5,
+            markeredgecolor=SURFACE,
+            markeredgewidth=1.5,
+        )
         # A level that closed above the host load limit is drawn hollow: shown, but not a valid measurement.
         bad = [(x, y) for x, y, r in zip(xs, ys, series, strict=True) if not r.get("valid", True)]
         if bad:
@@ -216,10 +287,17 @@ def _small_multiples(media: Path, name: str, rows: list[dict[str, Any]], key: st
         for side in ("top", "right"):
             ax.spines[side].set_visible(False)
         ax.grid(axis="x", visible=False)
-    for ax in list(axes.flat)[len(groups):]:
+    for ax in list(axes.flat)[len(groups) :]:
         ax.set_visible(False)
     fig.supxlabel("Concurrent clients (log2)", fontsize=8, color=TEXT_2)
-    fig.subplots_adjust(left=0.06, right=0.98, top=1 - 0.85 / fig.get_figheight(), bottom=0.11, hspace=0.55, wspace=0.28)
+    fig.subplots_adjust(
+        left=0.06,
+        right=0.98,
+        top=1 - 0.85 / fig.get_figheight(),
+        bottom=0.11,
+        hspace=0.55,
+        wspace=0.28,
+    )
     _title(fig, title, subtitle)
     return _save(fig, media, name)
 
@@ -251,12 +329,30 @@ def _input_size(media: Path, rows: list[dict[str, Any]]) -> list[str]:
         ax.margins(x=0.08, y=0.25)
         for side in ("top", "right"):
             ax.spines[side].set_visible(False)
-    for ax in list(axes.flat)[len(sweeps):]:
+    for ax in list(axes.flat)[len(sweeps) :]:
         ax.set_visible(False)
     handles, labels = axes.flat[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper right", ncol=2, fontsize=8, bbox_to_anchor=(0.99, 1 - 0.3 / fig.get_figheight()))
-    fig.subplots_adjust(left=0.06, right=0.98, top=1 - 0.95 / fig.get_figheight(), bottom=0.12, hspace=0.75, wspace=0.25)
-    _title(fig, "Scaling with input size (1 client)", "Wall p50 and engine CPU per request as the input grows. Log-log: a slope of 1 is linear growth.")
+    fig.legend(
+        handles,
+        labels,
+        loc="upper right",
+        ncol=2,
+        fontsize=8,
+        bbox_to_anchor=(0.99, 1 - 0.3 / fig.get_figheight()),
+    )
+    fig.subplots_adjust(
+        left=0.06,
+        right=0.98,
+        top=1 - 0.95 / fig.get_figheight(),
+        bottom=0.12,
+        hspace=0.75,
+        wspace=0.25,
+    )
+    _title(
+        fig,
+        "Scaling with input size (1 client)",
+        "Wall p50 and engine CPU per request as the input grows. Log-log: a slope of 1 is linear growth.",
+    )
     return _save(fig, media, "09-scaling-input-size")
 
 
@@ -268,10 +364,24 @@ def build(out: Path) -> list[str]:
     names = {r["process_id"]: r["name"] for r in processes}
     written: list[str] = []
     timed = [r for r in processes if r["process_id"] != "E02"]
-    written += _ranked_bars(media, "01-wall-time-per-process", timed, "wall_ms_p50",
-                            "Wall time per process", "Client round trip, p50, one client. Log scale.", "Wall time p50")
-    written += _ranked_bars(media, "02-engine-cpu-per-process", timed, "cpu_ms_per_op",
-                            "Engine CPU per process", "Engine user + system CPU time per operation. Log scale.", "CPU per operation")
+    written += _ranked_bars(
+        media,
+        "01-wall-time-per-process",
+        timed,
+        "wall_ms_p50",
+        "Wall time per process",
+        "Client round trip, p50, one client. Log scale.",
+        "Wall time p50",
+    )
+    written += _ranked_bars(
+        media,
+        "02-engine-cpu-per-process",
+        timed,
+        "cpu_ms_per_op",
+        "Engine CPU per process",
+        "Engine user + system CPU time per operation. Log scale.",
+        "CPU per operation",
+    )
     written += _lifecycle(media, processes)
     written += _stages(media, results["stages"], names)
     scaling_path = out / "scaling.json"
@@ -283,14 +393,43 @@ def build(out: Path) -> list[str]:
         note = f" Host load at start {load:.0f} on {cpus} CPUs."
         if any(not row.get("valid", True) for row in conc):
             note += " Hollow = other processes used more than 2 cores during that level (invalid)."
-        written += _small_multiples(media, "05-scaling-throughput", conc, "rps", "Throughput vs concurrent clients",
-                                    "Requests per second (oha closed loop)." + note, lambda v, _=None: f"{v:,.0f}" if v >= 10 else f"{v:,.1f}")
-        written += _small_multiples(media, "06-scaling-latency-p95", conc, "p95_ms", "p95 latency vs concurrent clients",
-                                    "Client p95 latency; log scale." + note, _ms, logy=True)
-        written += _small_multiples(media, "07-scaling-engine-cores", conc, "engine_cores", "Engine CPU vs concurrent clients",
-                                    "Cores the engine kept busy during the window (1.0 = one core)." + note, lambda v, _=None: f"{v:.1f}")
-        written += _small_multiples(media, "08-scaling-memory", conc, "rss_peak_mib", "Engine memory vs concurrent clients",
-                                    "Peak resident memory (MiB) during the window." + note, lambda v, _=None: f"{v:,.0f} MiB")
+        written += _small_multiples(
+            media,
+            "05-scaling-throughput",
+            conc,
+            "rps",
+            "Throughput vs concurrent clients",
+            "Requests per second (oha closed loop)." + note,
+            lambda v, _=None: f"{v:,.0f}" if v >= 10 else f"{v:,.1f}",
+        )
+        written += _small_multiples(
+            media,
+            "06-scaling-latency-p95",
+            conc,
+            "p95_ms",
+            "p95 latency vs concurrent clients",
+            "Client p95 latency; log scale." + note,
+            _ms,
+            logy=True,
+        )
+        written += _small_multiples(
+            media,
+            "07-scaling-engine-cores",
+            conc,
+            "engine_cores",
+            "Engine CPU vs concurrent clients",
+            "Cores the engine kept busy during the window (1.0 = one core)." + note,
+            lambda v, _=None: f"{v:.1f}",
+        )
+        written += _small_multiples(
+            media,
+            "08-scaling-memory",
+            conc,
+            "rss_peak_mib",
+            "Engine memory vs concurrent clients",
+            "Peak resident memory (MiB) during the window." + note,
+            lambda v, _=None: f"{v:,.0f} MiB",
+        )
         written += _input_size(media, scaling["input_size"])
     return written
 

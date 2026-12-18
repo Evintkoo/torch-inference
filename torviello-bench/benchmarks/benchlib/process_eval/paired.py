@@ -30,7 +30,7 @@ SEED = 7
 def pair_orders(n: int, seed: int = SEED) -> list[bool]:
     """True means a goes first. Half and half, shuffled, so the position effect cancels."""
     orders = [True] * (n // 2) + [False] * (n - n // 2)
-    random.Random(seed).shuffle(orders)
+    random.Random(seed).shuffle(orders)  # noqa: S311  a fair order, not a secret
     return orders
 
 
@@ -40,7 +40,11 @@ def paired_ratio(a: list[float], b: list[float], seed: int = SEED) -> tuple[floa
     rng = np.random.default_rng(seed)
     picks = rng.integers(0, len(ratios), size=(BOOT, len(ratios)))
     medians = np.median(ratios[picks], axis=1)
-    return float(np.median(ratios)), float(np.percentile(medians, 2.5)), float(np.percentile(medians, 97.5))
+    return (
+        float(np.median(ratios)),
+        float(np.percentile(medians, 2.5)),
+        float(np.percentile(medians, 97.5)),
+    )
 
 
 def mark(blocks: list[tuple[float, float, float]]) -> str:
@@ -57,7 +61,9 @@ def cpu_s(engine: R.Engine) -> float:
     return times.user + times.system
 
 
-def measure(engines: tuple[R.Engine, R.Engine], case: R.Case, pairs: int, warmup: int, seed: int) -> dict[str, Any]:
+def measure(
+    engines: tuple[R.Engine, R.Engine], case: R.Case, pairs: int, warmup: int, seed: int
+) -> dict[str, Any]:
     clients = (R.Http(engines[0].port), R.Http(engines[1].port))
     for _ in range(warmup):
         for engine, client in zip(engines, clients, strict=True):
@@ -89,8 +95,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pairs", type=int, default=PAIRS)
     parser.add_argument("--blocks", type=int, default=2)
     parser.add_argument("--warmup", type=int, default=50)
-    parser.add_argument("--b-env", action="append", default=[], help="KEY=VALUE for engine b only (positive control)")
-    parser.add_argument("--libtorch-lib", default=str(Path.home() / ".cache/torviello/libtorch/torch/lib"))
+    parser.add_argument(
+        "--b-env",
+        action="append",
+        default=[],
+        help="KEY=VALUE for engine b only (positive control)",
+    )
+    parser.add_argument(
+        "--libtorch-lib", default=str(Path.home() / ".cache/torviello/libtorch/torch/lib")
+    )
     R.add_gate_args(parser)
     args = parser.parse_args(argv)
     start = R.gate(args)
@@ -121,7 +134,10 @@ def main(argv: list[str] | None = None) -> int:
         for engine in engines:
             R.terminate(engine.process)
         shutil.rmtree(root, ignore_errors=True)
-    verdicts = {pid: mark([(r["median_ratio"], r["ci_lo"], r["ci_hi"]) for r in rows]) for pid, rows in blocks.items()}
+    verdicts = {
+        pid: mark([(r["median_ratio"], r["ci_lo"], r["ci_hi"]) for r in rows])
+        for pid, rows in blocks.items()
+    }
     (args.out / "paired.json").write_text(json.dumps(
         {"meta": {"a": str(args.a), "b": str(args.b), "b_env": args.b_env, "pairs": args.pairs, "blocks": args.blocks,
                   "host_gate_start": start, "host_gate_end": R.gate(args)},

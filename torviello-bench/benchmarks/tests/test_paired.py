@@ -3,8 +3,12 @@
 
 from pathlib import Path
 
-import numpy as np
-from benchlib.process_eval import paired
+import pytest
+
+np = pytest.importorskip("numpy")
+pytest.importorskip("psutil")
+
+from benchlib.process_eval import paired  # noqa: E402  (needs the optional packages above)
 
 
 def test_paired_order_is_balanced() -> None:
@@ -38,7 +42,9 @@ def test_a_ten_percent_shift_is_detected_and_an_identical_pair_is_not() -> None:
 
 def test_paired_refuses_a_busy_host(tmp_path: Path) -> None:
     out = tmp_path / "out"
-    code = paired.main(["--a", "/nonexistent-a", "--b", "/nonexistent-b", "--out", str(out), "--max-load", "0"])
+    code = paired.main(
+        ["--a", "/nonexistent-a", "--b", "/nonexistent-b", "--out", str(out), "--max-load", "0"]
+    )
     assert code == 3
     assert not (out / "paired.json").exists()
 

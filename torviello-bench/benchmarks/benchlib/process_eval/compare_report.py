@@ -58,7 +58,7 @@ def _load(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text())
 
 
-def render(folder: Path, title: str, head: str = "") -> str:
+def render(folder: Path, title: str, head: str = "") -> str:  # noqa: C901  one flat writer: section order is the report order
     after = folder / "after"
     old_runs = [_load(p) for p in sorted(after.glob("old-*/results.json"))]
     new_runs = [_load(p) for p in sorted(after.glob("new-*/results.json"))]
@@ -79,7 +79,10 @@ def render(folder: Path, title: str, head: str = "") -> str:
     w(f"| Binary sha256 | `{old_runs[0]['meta'].get('binary_sha256', '?')[:8]}` | "
       f"`{new_runs[0]['meta'].get('binary_sha256', '?')[:8]}` |")  # fmt: skip
     w(f"| Runs | {len(old_runs)} (`after/old-*`) | {len(new_runs)} (`after/new-*`) |")
-    loads = lambda runs: ", ".join(f"{r['meta'].get('load_avg_at_start', [0])[0]:.1f}" for r in runs)
+
+    def loads(runs: list[dict]) -> str:
+        return ", ".join(f"{r['meta'].get('load_avg_at_start', [0])[0]:.1f}" for r in runs)
+
     w(f"| Host load at each run's start | {loads(old_runs)} | {loads(new_runs)} |\n")
     w("Old and new ran alternately on the same host. Each value is the median of the runs. **faster** or "
       "**SLOWER** means every new run was beyond every old run; **overlap** means the runs overlap and no claim is "
@@ -115,7 +118,10 @@ def render(folder: Path, title: str, head: str = "") -> str:
           f"{pct(wall['old_median'], wall['new_median'])} | {num(cpu['old_median'])} → {num(cpu['new_median'])} | "
           f"{pct(cpu['old_median'], cpu['new_median'])} | {OUTCOME[wall['outcome']]} / {OUTCOME[cpu['outcome']]} | "
           f"{num(first_old[pid]['rss_peak_mib'])} → {num(row['rss_peak_mib'])} | {status} |")  # fmt: skip
-    counts = {m: Counter(v["outcome"] for (_, metric), v in inter.items() if metric == m) for m in compare.METRICS}
+    counts = {
+        m: Counter(v["outcome"] for (_, metric), v in inter.items() if metric == m)
+        for m in compare.METRICS
+    }
     w(f"\n**Totals over {len({k[0] for k in inter})} processes.** "
       f"Wall: {counts['wall_ms_p50']['faster']} faster, {counts['wall_ms_p50']['slower']} slower, "
       f"{counts['wall_ms_p50']['overlap']} overlap. CPU: {counts['cpu_ms_per_op']['faster']} faster, "
@@ -134,18 +140,25 @@ def render(folder: Path, title: str, head: str = "") -> str:
             if not levels:
                 continue
             w(f"\n**{eid} {kn[(eid, levels[0])]['name']}**\n")
-            w("| Clients | req/s old → new | Δ | p95 ms old → new | CPU ms/request old → new | Δ CPU | Status new |")
+            w(
+                "| Clients | req/s old → new | Δ | p95 ms old → new | CPU ms/request old → new | Δ CPU | Status new |"
+            )
             w("|---|---|---|---|---|---|---|")
             for c in levels:
                 x, y = ko[(eid, c)], kn[(eid, c)]
-                ok = lambda r: "✓" if r.get("valid", True) else ""
+
+                def ok(r: dict) -> str:
+                    return "✓" if r.get("valid", True) else ""
+
                 w(f"| {c} | {num(x['rps'])}{ok(x)} → {num(y['rps'])}{ok(y)} | {pct(x['rps'], y['rps'])} | "
                   f"{num(x['p95_ms'])} → {num(y['p95_ms'])} | {num(x['cpu_ms_per_request'])} → "
                   f"{num(y['cpu_ms_per_request'])} | {pct(x['cpu_ms_per_request'], y['cpu_ms_per_request'])} | "
                   f"{statuses(y['statuses'])} |")  # fmt: skip
         w("\n## Scaling with input size, old vs new\n")
         w("One run per binary, so this shows direction, not proof.\n")
-        w("| Sweep | Step | Wall p50 old → new (ms) | Δ | CPU old → new (ms) | Δ CPU | Status new |")
+        w(
+            "| Sweep | Step | Wall p50 old → new (ms) | Δ | CPU old → new (ms) | Δ CPU | Status new |"
+        )
         w("|---|---|---|---|---|---|---|")
         steps = {(r["sweep"], r["size"]): r for r in a["input_size"]}
         for y in b["input_size"]:
@@ -171,7 +184,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="compare_report")
     parser.add_argument("folder", type=Path)
     parser.add_argument("--title", required=True)
-    parser.add_argument("--head", type=Path, help="hand-written Markdown placed under the title, verbatim")
+    parser.add_argument(
+        "--head", type=Path, help="hand-written Markdown placed under the title, verbatim"
+    )
     parser.add_argument("--out", default="results.md")
     args = parser.parse_args(argv)
     head = args.head.read_text() if args.head else ""

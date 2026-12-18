@@ -93,7 +93,9 @@ def _evaluation(book: Workbook, results: list[dict[str, Any]]) -> None:
         )
         throughput.number_format, throughput.font = "0.0", BODY_FONT
         share = sheet.cell(
-            row=row, column=base + 2, value=f"=IF({mean_col}{row}>0,{cpu_col}{row}/{mean_col}{row},0)"
+            row=row,
+            column=base + 2,
+            value=f"=IF({mean_col}{row}>0,{cpu_col}{row}/{mean_col}{row},0)",
         )
         share.number_format, share.font = "0.0%", BODY_FONT
     _table(sheet, "Evaluation", len(results), len(EVAL_COLUMNS) + len(extra))
@@ -139,7 +141,7 @@ def _inventory(book: Workbook, inventory: list[dict[str, Any]], eval_rows: int) 
             target = get_column_letter(1 + keys.index(key))
             formula = (
                 f'=IF({eval_col}{row}="","",IFERROR(INDEX(Evaluation!${target}$2:${target}${last},'
-                f"MATCH({eval_col}{row},Evaluation!$A$2:$A${last},0)),\"\"))"
+                f'MATCH({eval_col}{row},Evaluation!$A$2:$A${last},0)),""))'
             )
             cell = sheet.cell(row=row, column=offset, value=formula)
             cell.number_format, cell.font = fmt, LINK_FONT
@@ -228,7 +230,11 @@ SIZE_COLUMNS = [
 def _rows(sheet: Any, columns: list[tuple[str, str, int, str | None]], records: list[dict[str, Any]],
           extra: list[tuple[str, int, str, Any]], name: str) -> None:  # fmt: skip
     """Write `records` under `columns`, then formula columns `extra` = (title, width, format, f(row))."""
-    _header(sheet, [c[1] for c in columns] + [e[0] for e in extra], [c[2] for c in columns] + [e[1] for e in extra])
+    _header(
+        sheet,
+        [c[1] for c in columns] + [e[0] for e in extra],
+        [c[2] for c in columns] + [e[1] for e in extra],
+    )
     for row, record in enumerate(records, start=2):
         for column, (key, _, _, fmt) in enumerate(columns, start=1):
             value = record.get(key)
@@ -257,13 +263,16 @@ def _scaling(book: Workbook, scaling: dict[str, Any]) -> None:
         base = f'SUMIFS($D$2:$D${last},$A$2:$A${last},A{r},$C$2:$C${last},1,${ok}$2:${ok}${last},"yes")'
         return f'=IF({ok}{r}<>"yes","",IF({base}>0,D{r}/{base},""))'
 
-    records = [row | {"valid": "yes" if row.get("valid", True) else "no"} for row in scaling["concurrency"]]
+    records = [
+        row | {"valid": "yes" if row.get("valid", True) else "no"} for row in scaling["concurrency"]
+    ]
     _rows(conc, CONC_COLUMNS, records, [
         ("Speedup vs 1 client", 10, "0.00", speedup),
         ("Scaling efficiency (speedup / clients)", 12, "0%",
          lambda r, _: f'=IF(ISNUMBER({gain}{r}),{gain}{r}/C{r},"")'),
     ], "ScalingConcurrency")  # fmt: skip
     size = book.create_sheet("Scaling - input size")
+
     # A = sweep, C = size, G = wall p50, I = CPU. Ratios against the sweep's first step (MATCH finds it).
     def first(col: str, r: int, last: int) -> str:
         return f"INDEX(${col}$2:${col}${last},MATCH(A{r},$A$2:$A${last},0))"
@@ -282,9 +291,9 @@ def _charts(book: Workbook, images: list[Path]) -> None:
     from openpyxl.drawing.image import Image
 
     sheet = book.create_sheet("Charts", 1)
-    sheet.cell(row=1, column=1, value="Charts (rendered from this workbook's data; SVG copies in media/)").font = Font(
-        name=FONT, bold=True, size=12
-    )
+    sheet.cell(
+        row=1, column=1, value="Charts (rendered from this workbook's data; SVG copies in media/)"
+    ).font = Font(name=FONT, bold=True, size=12)
     row = 3
     for path in images:
         picture = Image(str(path))

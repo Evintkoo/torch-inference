@@ -110,7 +110,9 @@ class LevelVerdict:
 
 def statuses_of(report: dict[str, Any]) -> dict[str, int]:
     """Every HTTP status oha saw in one level, 2xx and not (the shared LoadResult keeps only totals)."""
-    return {str(code): int(count) for code, count in report.get("statusCodeDistribution", {}).items()}
+    return {
+        str(code): int(count) for code, count in report.get("statusCodeDistribution", {}).items()
+    }
 
 
 def system_busy_seconds() -> float:
@@ -129,7 +131,9 @@ def foreign_cores(busy_s: float, engine_s: float, generator_s: float, window_s: 
 def classify_level(foreign: float, limit: float) -> LevelVerdict:
     """A level is kept either way; one where other processes used more than `limit` cores is invalid."""
     if foreign > limit:
-        return LevelVerdict(False, f"invalid: other processes used {foreign:.1f} cores > {limit:.1f}")
+        return LevelVerdict(
+            False, f"invalid: other processes used {foreign:.1f} cores > {limit:.1f}"
+        )
     return LevelVerdict(True, "")
 
 
@@ -150,12 +154,19 @@ def _oha(url: str, route: Route, clients: int, seconds: float, headers: dict[str
     after = resource.getrusage(resource.RUSAGE_CHILDREN)
     if done.returncode != 0:
         raise RuntimeError(f"oha failed ({done.returncode}): {done.stderr[-300:]}")
-    busy = ((after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)) / (wall * threads)
+    busy = ((after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)) / (
+        wall * threads
+    )
     return json.loads(done.stdout), busy
 
 
-def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[int, ...],
-                max_foreign: float = MAX_FOREIGN_CORES) -> list[ConcurrencyRow]:
+def concurrency(
+    engine: Any,
+    warmup_s: float,
+    measure_s: float,
+    levels: tuple[int, ...],
+    max_foreign: float = MAX_FOREIGN_CORES,
+) -> list[ConcurrencyRow]:
     rows = []
     with tempfile.TemporaryDirectory() as scratch:
         for route in routes():
@@ -170,14 +181,20 @@ def concurrency(engine: Any, warmup_s: float, measure_s: float, levels: tuple[in
                 _oha(url, route, clients, warmup_s, headers, body_path)
                 rss0, cpu0 = engine.ps.memory_info().rss, cpu_seconds(engine.ps)
                 system0 = system_busy_seconds()
-                children0, self0 = resource.getrusage(resource.RUSAGE_CHILDREN), resource.getrusage(resource.RUSAGE_SELF)
+                children0, self0 = (
+                    resource.getrusage(resource.RUSAGE_CHILDREN),
+                    resource.getrusage(resource.RUSAGE_SELF),
+                )
                 with RssSampler(engine.ps) as sampler:
                     started = time.perf_counter()
                     report, busy = _oha(url, route, clients, measure_s, headers, body_path)
                     window = time.perf_counter() - started
                 cpu = cpu_seconds(engine.ps) - cpu0
                 # oha (a child) and this harness (its RSS sampler thread) are the sweep's own load too.
-                children, self1 = resource.getrusage(resource.RUSAGE_CHILDREN), resource.getrusage(resource.RUSAGE_SELF)
+                children, self1 = (
+                    resource.getrusage(resource.RUSAGE_CHILDREN),
+                    resource.getrusage(resource.RUSAGE_SELF),
+                )
                 generator = sum(getattr(after, f) - getattr(before, f) for after, before in
                                 ((children, children0), (self1, self0)) for f in ("ru_utime", "ru_stime"))  # fmt: skip
                 foreign = foreign_cores(system_busy_seconds() - system0, cpu, generator, window)
@@ -248,7 +265,12 @@ def input_size(engine: Any, n: int, warmup: int) -> list[dict[str, Any]]:
         def operation(c: Http = client, s: SizeStep = step, b: bytes = body, t: str = ctype) -> str:
             return str(c.call(s.method, s.path, b, t, engine.headers)[0])
 
-        heavy = step.size >= 4 and step.unit == "images" or step.size >= 0.25 and step.unit == "megapixels"
+        heavy = (
+            step.size >= 4
+            and step.unit == "images"
+            or step.size >= 0.25
+            and step.unit == "megapixels"
+        )
         result = measure(engine.ps, f"S{index:02d}", step.label, step.sweep, operation,
                          max(10, n // 4) if heavy else n, warmup)  # fmt: skip
         row = result.row()
@@ -269,8 +291,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-n", type=int, default=60)
     parser.add_argument("--warmup", type=int, default=5)
     add_gate_args(parser)
-    parser.add_argument("--max-foreign-cores", type=float, default=MAX_FOREIGN_CORES,
-                        help="a level is invalid if other processes used more cores than this")
+    parser.add_argument(
+        "--max-foreign-cores",
+        type=float,
+        default=MAX_FOREIGN_CORES,
+        help="a level is invalid if other processes used more cores than this",
+    )
     args = parser.parse_args(argv)
     host = gate(args)
     if host is None:
@@ -288,7 +314,9 @@ def main(argv: list[str] | None = None) -> int:
         for model in ALL_MODELS:
             client.call("POST", f"/models/{model}/load", headers=engine.headers)
         size_rows = input_size(engine, args.n, args.warmup)
-        concurrency_rows = concurrency(engine, args.warmup_s, args.measure_s, levels, args.max_foreign_cores)
+        concurrency_rows = concurrency(
+            engine, args.warmup_s, args.measure_s, levels, args.max_foreign_cores
+        )
     finally:
         terminate(engine.process)
         meta["load_avg_at_end"] = os.getloadavg()
