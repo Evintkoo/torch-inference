@@ -18,6 +18,7 @@
   import { buildStory } from "../content/benchmark-story";
   import { cta, footer as footerContent } from "../content/landing";
   import { links } from "../content/site";
+  import { footerFromRoot, fromRoot } from "../lib/site-links";
 
   interface Props {
     report: BenchmarkReport;
@@ -49,28 +50,21 @@
 
   // This page is served one level down (/benchmark/), so same-site links written
   // for the landing page ("./docs/", "#download") must climb to the site root.
-  const fromRoot = (href: string) =>
-    href.startsWith("./") ? `../${href.slice(2)}` : href === "#download" ? "../#download" : href;
+  const DEPTH = 1;
 
   const navLinks = [
     { label: "Home", href: "../" },
     { label: "Benchmark", href: "#top" },
-    { label: "Docs", href: fromRoot(links.docs) },
+    { label: "Docs", href: fromRoot(links.docs, DEPTH) },
     { label: "Community", href: "../#community" },
   ] as const;
-  const ctaPrimary = { ...cta.primary, href: fromRoot(cta.primary.href) };
-  const siteFooter = {
-    ...footerContent,
-    columns: footerContent.columns.map((column) => ({
-      ...column,
-      links: column.links.map((link) => ({ ...link, href: fromRoot(link.href) })),
-    })),
-  };
+  const ctaPrimary = { ...cta.primary, href: fromRoot(cta.primary.href, DEPTH) };
+  const siteFooter = footerFromRoot(footerContent, DEPTH);
 </script>
 
 <LandingTemplate>
   {#snippet nav()}
-    <NavBar links={navLinks} currentHref="#top" getStartedHref={fromRoot("#download")} githubHref={links.repo} />
+    <NavBar links={navLinks} currentHref="#top" getStartedHref={fromRoot("#download", DEPTH)} githubHref={links.repo} />
   {/snippet}
 
   {#snippet children()}

@@ -26,3 +26,15 @@ declare module "virtual:benchmark-report" {
   const data: { report: unknown; sha256: string };
   export default data;
 }
+
+// The docs site, built from the docs unit's Markdown by scripts/docs-plugin.ts.
+declare module "virtual:docs-site" {
+  import type { DocsSiteData } from "./content/docs-types";
+  const data: DocsSiteData;
+  export default data;
+}
+declare module "virtual:docs-search" {
+  import type { DocsSearchEntry } from "./content/docs-types";
+  const entries: DocsSearchEntry[];
+  export default entries;
+}

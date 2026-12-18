@@ -25,6 +25,8 @@ on:
     branches: [main]
     paths:
       - "torviello-landing/**"
+      # The docs pages are rendered from this unit's Markdown at build time.
+      - "torviello-docs/**"
       - ".github/workflows/deploy-landing.yml"
 
 # Two thin CI invokers in one file:
@@ -137,18 +139,11 @@ jobs:
       - name: Install web dependencies
         run: cd torviello-landing/web && bun install --frozen-lockfile
 
-      - name: Build the landing site
+      # One build: the landing page, the benchmark report and the docs pages
+      # (rendered from torviello-docs/docs by the docs plugin; a dead link in
+      # the docs source fails it).
+      - name: Build the site
         run: cd torviello-landing/web && bun run build
-
-      - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2
-        with:
-          tool: mdbook
-
-      - name: Build the rendered docs into the site (served at ./docs/)
-        run: mdbook build torviello-docs/docs -d "$GITHUB_WORKSPACE/torviello-landing/web/dist/docs"
-
-      - name: Point links that leave the book at the repository
-        run: cd torviello-landing/web && bun run scripts/rewrite-docs-links.ts dist/docs
 
       - name: Upload pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

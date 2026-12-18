@@ -8,10 +8,3 @@ src = "."
 [build]
 build-dir = "../target/docs-book"
 create-missing = false
-
-[output.html]
-# Dark by default, like the landing page and the benchmark report.
-default-theme = "navy"
-preferred-dark-theme = "navy"
-git-repository-url = "https://github.com/Evintkoo/torch-inference"
-edit-url-template = "https://github.com/Evintkoo/torch-inference/edit/main/torviello-docs/docs/{path}"
