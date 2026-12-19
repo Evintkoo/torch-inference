@@ -146,12 +146,6 @@
   font-family: var(--tv-font-mono);
   font-size: var(--tv-size-small);
   cursor: pointer;
-  opacity: 0;
-}
-
-.tv-prose pre:hover .tv-prose__copy,
-.tv-prose__copy:focus-visible {
-  opacity: 1;
 }
 
 .tv-prose__table {
