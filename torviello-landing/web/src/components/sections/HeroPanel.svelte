@@ -27,9 +27,9 @@
     }
   }
 
-  // The 3D brand mark (three.js, loaded on demand) sits over the photograph.
-  // Without WebGL, with reduced motion or data saving, the photograph alone
-  // is the hero and nothing is downloaded.
+  // The hero photograph becomes a 3D relief (three.js, loaded on demand): the
+  // still photograph is the poster until the scene is ready, and the whole hero
+  // without WebGL, with reduced motion or data saving; nothing is downloaded then.
   onMount(() => {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     const allowed = shouldRenderMark({
@@ -41,10 +41,14 @@
     const host = stage;
     let mounted: { dispose(): void } | undefined;
     let cancelled = false;
-    import("../../lib/hero-mark")
-      .then(({ mountHeroMark }) => {
-        if (cancelled) return;
-        mounted = mountHeroMark(host);
+    import("../../lib/hero-scene")
+      .then(({ mountHeroScene }) => mountHeroScene(host, content.picture.src))
+      .then((scene) => {
+        if (cancelled) {
+          scene.dispose();
+          return;
+        }
+        mounted = scene;
         live = true;
       })
       .catch(() => {
@@ -156,24 +160,15 @@
     position: relative;
   }
 
-  /* Once the mark is live the photograph steps aside completely (it stays in
-     the DOM as the fallback), leaving a clean dark stage lit from behind. */
+  /* The 3D scene is made from this same photograph, so at rest it matches the
+     poster: the photograph fades out under it once the scene is ready, and
+     stays in the DOM as the fallback. */
   .tv-hero__visual :global(.tv-picture) {
-    transition: opacity 500ms ease;
+    transition: opacity 600ms ease;
   }
 
   .tv-hero__visual--live :global(.tv-picture) {
     opacity: 0;
-  }
-
-  .tv-hero__visual--live {
-    background:
-      radial-gradient(
-        ellipse 46% 62% at 50% 58%,
-        color-mix(in srgb, var(--tv-action-primary) 26%, transparent),
-        transparent 72%
-      ),
-      var(--tv-surface-canvas);
   }
 
   .tv-hero__stage {
