@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- Ticket 0052 (LP-05 superseded): three audience rows as a typographic
-     list, one action each. No photography. -->
+     list, one action each. Photographs share one brand grade. -->
 <script lang="ts">
   import type { Audience } from "../../content/types";
   import Button from "../ui/Button.svelte";
@@ -54,6 +54,30 @@
     border: 1px solid var(--tv-border-panel);
     border-radius: var(--tv-radius-panel);
     background: var(--tv-surface-canvas);
+  }
+
+  /* One grade for all three photographs: mono, then a midnight-to-orange
+     wash, so a screen, two faces and a skyline read as one set. */
+  .tv-audience__photo {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .tv-audience__photo :global(img) {
+    filter: grayscale(1) contrast(1.08) brightness(0.92);
+  }
+
+  .tv-audience__photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--tv-surface-canvas) 70%, transparent),
+      color-mix(in srgb, var(--tv-action-primary) 55%, transparent)
+    );
+    mix-blend-mode: color;
+    pointer-events: none;
   }
 
   .tv-audience__name {

@@ -6,12 +6,55 @@
      unit — the path line runs along the photograph's lower edge, and the
      hero is sized so the stage names land in the first desktop viewport. -->
 <script lang="ts">
+  import { onMount } from "svelte";
+
   import type { HeroContent, PathStage } from "../../content/types";
+  import { shouldRenderMark } from "../../lib/hero-motion";
   import Button from "../ui/Button.svelte";
   import Picture from "../ui/Picture.svelte";
   import RequestPath from "./RequestPath.svelte";
 
   let { content, stages }: { content: HeroContent; stages: readonly PathStage[] } = $props();
+
+  let stage = $state<HTMLElement | undefined>();
+  let live = $state(false);
+
+  function webglAvailable(): boolean {
+    try {
+      return document.createElement("canvas").getContext("webgl2") !== null;
+    } catch {
+      return false;
+    }
+  }
+
+  // The 3D brand mark (three.js, loaded on demand) sits over the photograph.
+  // Without WebGL, with reduced motion or data saving, the photograph alone
+  // is the hero and nothing is downloaded.
+  onMount(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    const allowed = shouldRenderMark({
+      webgl: webglAvailable(),
+      reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      saveData: connection?.saveData === true,
+    });
+    if (!allowed || !stage) return;
+    const host = stage;
+    let mounted: { dispose(): void } | undefined;
+    let cancelled = false;
+    import("../../lib/hero-mark")
+      .then(({ mountHeroMark }) => {
+        if (cancelled) return;
+        mounted = mountHeroMark(host);
+        live = true;
+      })
+      .catch(() => {
+        live = false;
+      });
+    return () => {
+      cancelled = true;
+      mounted?.dispose();
+    };
+  });
 </script>
 
 <section class="tv-hero">
@@ -31,8 +74,9 @@
       </ul>
     </div>
   </div>
-  <figure class="tv-hero__visual">
+  <figure class="tv-hero__visual" class:tv-hero__visual--live={live}>
     <Picture picture={content.picture} sizes="(min-width: 1200px) 1200px, 100vw" eager />
+    <div class="tv-hero__stage" bind:this={stage} aria-hidden="true"></div>
   </figure>
   <RequestPath {stages} attached />
 </section>
@@ -109,6 +153,30 @@
     border: 1px solid var(--tv-border-panel);
     border-radius: var(--tv-radius-card);
     background: var(--tv-surface-canvas);
+    position: relative;
+  }
+
+  /* The photograph is the backdrop once the mark is live: dimmed so the
+     mark reads, never removed, so it is also the fallback. */
+  .tv-hero__visual :global(.tv-picture) {
+    transition: opacity 600ms ease, filter 600ms ease;
+  }
+
+  .tv-hero__visual--live :global(.tv-picture) {
+    opacity: 0.38;
+    filter: saturate(0.8);
+  }
+
+  .tv-hero__stage {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .tv-hero__stage :global(.tv-hero__canvas) {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 
   @media (min-width: 768px) {
