@@ -50,8 +50,8 @@
   .tv-session {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--tv-space-12);
-    align-items: center;
+    gap: var(--tv-space-8);
+    align-items: start;
   }
 
   .tv-session__fields {
@@ -117,9 +117,50 @@
   }
 
   @media (min-width: 1024px) {
+    /* Heading and lede sit beside the window, the annotated fields run
+       beneath both as two ruled columns: no side is left with empty space. */
     .tv-session {
       grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-      gap: var(--tv-space-16);
+      gap: 0 var(--tv-space-16);
+    }
+
+    .tv-session__copy {
+      display: contents;
+    }
+
+    .tv-session :global(.tv-section__title) {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .tv-session :global(.tv-section__sub) {
+      grid-column: 1;
+      grid-row: 2;
+      margin-bottom: 0;
+    }
+
+    .tv-session__window {
+      grid-column: 2;
+      grid-row: 1 / 3;
+    }
+
+    .tv-session__fields {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--tv-space-16);
+      margin: var(--tv-space-12) 0 var(--tv-space-8);
+    }
+
+    .tv-session__field:nth-last-child(2) {
+      border-bottom: 1px solid var(--tv-border-panel);
+    }
+
+    .tv-session__copy > :global(.tv-button) {
+      grid-column: 1;
+      grid-row: 4;
+      justify-self: start;
     }
   }
 </style>
