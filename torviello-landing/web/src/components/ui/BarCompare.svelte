@@ -129,8 +129,6 @@
     color: var(--tv-text-primary);
     font-size: var(--tv-size-label);
     font-weight: var(--tv-weight-semibold);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
 
   .tv-bars__list {

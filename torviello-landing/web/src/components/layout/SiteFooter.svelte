@@ -116,8 +116,6 @@
     font-family: var(--tv-font-sans);
     font-size: var(--tv-size-small);
     font-weight: var(--tv-weight-semibold);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
   }
 
   .tv-footer__link {
@@ -159,7 +157,6 @@
     color: color-mix(in srgb, var(--tv-text-muted) 72%, transparent);
     font-family: var(--tv-font-mono);
     font-size: var(--tv-size-small);
-    letter-spacing: 0.06em;
   }
 
   @media (max-width: 767px) {

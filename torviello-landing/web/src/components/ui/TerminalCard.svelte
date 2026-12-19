@@ -99,8 +99,6 @@
     color: var(--tv-text-muted);
     font-family: var(--tv-font-mono);
     font-size: var(--tv-size-micro);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
     cursor: pointer;
     white-space: nowrap;
     transition:

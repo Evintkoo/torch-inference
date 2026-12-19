@@ -78,14 +78,11 @@
     color: var(--tv-action-primary);
     font-family: var(--tv-font-mono);
     font-weight: var(--tv-weight-semibold);
-    letter-spacing: 0.08em;
   }
 
   .tv-benchhead__k {
     margin-right: var(--tv-space-2);
     color: var(--tv-text-muted);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .tv-benchhead__scope {

@@ -93,3 +93,11 @@ PYTHONPATH=torviello-bench/benchmarks:torviello-bench/benchmarks/contenders/_sha
   --project torviello-bench/benchmarks/contenders/_shared --with psutil --with websockets --with openpyxl \
   --with matplotlib --with pytest pytest -q -c /dev/null --rootdir . torviello-bench/benchmarks/tests/test_process_eval.py
 ```
+
+## Publish to the landing page (after a competitive report, spec LP-23)
+
+```sh
+just bench-publish torviello-bench/evaluations/reports/<date>-competitive-cpu/results.json   # branch + PR, never merges
+```
+
+The landing's `benchmark-fresh` test fails until the newest competitive report is the one on the pages.
