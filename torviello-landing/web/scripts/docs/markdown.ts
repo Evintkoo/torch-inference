@@ -90,6 +90,6 @@ export function renderMarkdown(source: string, resolveHref: (href: string) => st
     title,
     description,
     headings: all.filter((heading) => heading.depth === 2 || heading.depth === 3),
-    text: stripTags(html),
+    text: stripTags(html.replace(/<a class="tv-prose__anchor"[^>]*>#<\/a>/g, " ")),
   };
 }
