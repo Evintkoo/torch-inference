@@ -7,6 +7,7 @@ import fixture from "../../tests/fixtures/benchmark-results.fixture.json";
 import { parseReport } from "./benchmark-report";
 import {
   cellsFor, comparisonWords, floorSummary, footprint, isFloor, isServerRival, proofSummary, contenderName, fmtMs, fmtRps, headlineFor, outcomeOf, tally,
+  CEILING_TAG, footprintCharts, latencyChart, throughputChart, toneOf,
 } from "./benchmark-derive";
 
 const report = parseReport(structuredClone(fixture));
@@ -117,4 +118,71 @@ test("the typical-rival footprint uses rival servers only", () => {
   // A no-server runner with no memory figure must not drag the median down.
   for (const c of r.cells) if (c.contender === "torch-raw") c.rss_peak_mb = 0;
   expect(footprint(r)[0]!.rival).toBe(before);
+});
+
+// LP-21: chart data is derived from the report.
+const everyValue = (g: { rows: readonly { value: number }[] }[]) => g.flatMap((x) => x.rows.map((y) => y.value));
+
+test("tones: engine, no-server ceilings and rivals are told apart, login-on is its own tone", () => {
+  expect(toneOf(report, "torviello")).toBe("engine");
+  expect(toneOf(report, "torch-raw")).toBe("ceiling");
+  expect(toneOf(report, "litserve")).toBe("rival");
+  const raw = structuredClone(fixture) as any;
+  raw.contenders.push({ id: "engine-auth", name: "Engine (login on)", kind: "server", version: "1", role: "extra (login on)", excluded: null });
+  expect(toneOf(parseReport(raw), "engine-auth")).toBe("auth");
+});
+
+test("the throughput chart plots only report medians, with the ceiling marked and the run range kept", () => {
+  const c = throughputChart(report, "classify-resnet18", 8);
+  const rows = c.groups[0]!.rows;
+  expect(rows.map((r) => r.value).sort()).toEqual(report.cells.filter((x) => x.workload === "classify-resnet18" && x.concurrency === 8).map((x) => x.median.rps).sort());
+  const ceiling = rows.find((r) => r.id === "torch-raw")!;
+  expect(ceiling.tag).toBe(CEILING_TAG);
+  expect(rows.find((r) => r.id === "litserve")!.tag).toBeUndefined();
+  const eng = rows.find((r) => r.id === "torviello")!;
+  expect(eng.lo).toBeLessThanOrEqual(eng.value);
+  expect(eng.hi).toBeGreaterThanOrEqual(eng.value);
+  expect(c.finding).toContain("with no server at all the model reaches 220");
+});
+
+test("a parity-rejected contender is not charted and the note says so", () => {
+  const c = throughputChart(report, "detect", 1);
+  expect(c.groups[0]!.rows.map((r) => r.id)).not.toContain("litserve");
+  expect(c.note).toContain("LitServe");
+  expect(throughputChart(report, "tts", 1).note).toBeNull();
+});
+
+test("throughput charts share one log axis whose decades contain every plotted value", () => {
+  const a = throughputChart(report, "tts", 1);
+  const b = throughputChart(report, "classify-resnet18", 8);
+  expect(a.scale.lo).toBe(b.scale.lo);
+  expect(a.scale.hi).toBe(b.scale.hi);
+  for (const v of everyValue(a.groups)) expect(v).toBeGreaterThanOrEqual(a.scale.lo);
+  expect(a.ticks[0]).toBe(a.scale.lo);
+});
+
+test("the latency chart pairs the engine p99 with the fastest rival's, straight from the verdicts", () => {
+  const c = latencyChart(report);
+  expect(c.groups).toHaveLength(report.verdicts.length);
+  const g = c.groups[0]!;
+  const vd = report.verdicts.find((x) => g.heading!.startsWith(report.workloads.find((w) => w.id === x.workload)!.title))!;
+  expect(g.rows.map((r) => r.value)).toEqual([vd.engine_p99_ms, vd.rival_p99_ms]);
+  expect(c.finding).toMatch(/in \d+ of 6 comparisons/);
+});
+
+test("memory, start-up and size: three charts, no zeros, no ceiling in memory or start-up, ceiling kept in size", () => {
+  const [mem, cold, size] = footprintCharts(report) as [any, any, any];
+  expect(mem.title).toBe("Peak memory");
+  for (const c of [mem, cold, size]) for (const v of everyValue(c.groups)) expect(v).toBeGreaterThan(0);
+  expect(mem.groups.flatMap((g: any) => g.rows).some((r: any) => r.id === "torch-raw")).toBe(false);
+  expect(cold.groups.flatMap((g: any) => g.rows).some((r: any) => r.id === "torch-raw")).toBe(false);
+  expect(size.groups.flatMap((g: any) => g.rows).some((r: any) => r.id === "torch-raw" && r.tag === CEILING_TAG)).toBe(true);
+  expect(mem.scale.kind).toBe("linear");
+});
+
+test("a floor that reports zero memory is skipped even where floors are allowed", () => {
+  const raw = structuredClone(fixture) as any;
+  for (const c of raw.cells) if (c.contender === "torch-raw") c.artifact_mb = 0;
+  const [, , size] = footprintCharts(parseReport(raw)) as [any, any, any];
+  expect(size.groups.flatMap((g: any) => g.rows).some((r: any) => r.id === "torch-raw")).toBe(false);
 });

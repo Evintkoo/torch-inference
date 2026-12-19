@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Torviello.
 // LP-17: pure derivations from the validated report. No sentence or outcome
 // is written by hand: wins, ties and losses all come from `verdicts`.
+import type { ChartGroup, ChartRow, Tone } from "../lib/chart-layout";
+import { linearScale, linearTicks, logScale, logTicks, niceLogDomain, type Scale } from "../lib/chart-scale";
 import { ENGINE_ID, type BenchmarkReport, type Cell, type Verdict } from "./benchmark-report";
 
 export type Outcome = "win" | "tie" | "loss";
@@ -238,4 +240,142 @@ export function proofSummary(r: BenchmarkReport): ProofSummary {
     ],
     outcomes: OUTCOME_ORDER.flatMap((o) => Array.from({ length: t[o] }, () => o)),
   };
+}
+
+// ---------------------------------------------------------------------------
+// LP-21: chart data. Every plotted figure and every finding sentence below is
+// read from the validated report; nothing is typed.
+
+export const CEILING_TAG = "no server: ceiling";
+
+export interface ChartData {
+  /** Short title; the unit and the scale are stated beside it. */
+  title: string;
+  finding: string;
+  unit: string;
+  scale: Scale;
+  ticks: number[];
+  groups: ChartGroup[];
+  /** Plain note on contenders left off the chart, or null. */
+  note: string | null;
+}
+
+export function toneOf(r: BenchmarkReport, id: string): Tone {
+  if (id === ENGINE_ID) return "engine";
+  if (isFloor(r, id)) return "ceiling";
+  return r.contenders.find((c) => c.id === id)?.role.startsWith("extra") ? "auth" : "rival";
+}
+
+const workloadTitle = (r: BenchmarkReport, id: string): string => r.workloads.find((w) => w.id === id)?.title ?? id;
+const maxLevel = (r: BenchmarkReport): number => (r.protocol.concurrencies.length > 0 ? Math.max(...r.protocol.concurrencies) : 1);
+
+/** A parity-rejected cell is a failed answer check: it is never charted as a result. */
+function withheldNote(r: BenchmarkReport, cells: readonly Cell[]): string | null {
+  const names = [...new Set(cells.filter((c) => c.parity.verdict === "reject").map((c) => contenderName(r, c.contender)))];
+  return names.length === 0 ? null : `Not charted: ${names.join(", ")} failed the answer check, so no result is shown for it here.`;
+}
+
+function rowOf(r: BenchmarkReport, c: Cell, value: number, text: string, extra: Partial<ChartRow> = {}): ChartRow {
+  const tone = toneOf(r, c.contender);
+  return { id: c.contender, label: contenderName(r, c.contender), value, text, tone, tag: tone === "ceiling" ? CEILING_TAG : undefined, ...extra };
+}
+
+/** Every throughput chart shares one log axis so bars compare across tests. */
+function throughputScale(r: BenchmarkReport): { scale: Scale; ticks: number[] } {
+  const ok = r.cells.filter((c) => c.parity.verdict === "pass");
+  const [lo, hi] = niceLogDomain(ok.flatMap((c) => [c.min_rps, c.median.rps, c.max_rps]));
+  return { scale: logScale(lo, hi), ticks: logTicks(lo, hi) };
+}
+
+/** Answers per second for one test at one load: median bar, min..max whisker, per contender. */
+export function throughputChart(r: BenchmarkReport, workload: string, k: number): ChartData {
+  const cells = cellsFor(r, workload, k);
+  const rows = cells
+    .filter((c) => c.parity.verdict === "pass")
+    .map((c) => rowOf(r, c, c.median.rps, fmtRps(c.median.rps), { lo: c.min_rps, hi: c.max_rps }));
+  const v = r.verdicts.find((x) => x.workload === workload && x.concurrency === k);
+  const best = Math.max(0, ...rows.filter((x) => x.tone === "ceiling").map((x) => x.value));
+  const ceiling = best > 0 ? `; with no server at all the model reaches ${fmtRps(best)}` : "";
+  const finding = v
+    ? `With ${concurrencyWords(k)}, the engine answers ${fmtRps(v.engine_rps)} per second, ${comparisonWords(v, contenderName(r, v.fastest_rival))}${ceiling}.`
+    : `With ${concurrencyWords(k)}: ${rows.length} contenders measured.`;
+  const { scale, ticks } = throughputScale(r);
+  return {
+    title: `${workloadTitle(r, workload)}, ${concurrencyWords(k)}`,
+    finding,
+    unit: "answers per second (median of runs, whisker = slowest to fastest run)",
+    scale,
+    ticks,
+    groups: [{ rows }],
+    note: withheldNote(r, cells),
+  };
+}
+
+/** p99 latency of the engine against the fastest rival server, per test and load, on a log axis. */
+export function latencyChart(r: BenchmarkReport): ChartData {
+  const groups: ChartGroup[] = [];
+  const values: number[] = [];
+  let lower = 0;
+  for (const w of r.workloads) {
+    for (const v of verdictsFor(r, w.id)) {
+      const eng = r.cells.find((c) => c.contender === ENGINE_ID && c.workload === v.workload && c.concurrency === v.concurrency);
+      if (!eng || eng.parity.verdict === "reject") continue;
+      const rows: ChartRow[] = [
+        { id: ENGINE_ID, label: contenderName(r, ENGINE_ID), value: v.engine_p99_ms, text: fmtMs(v.engine_p99_ms), tone: "engine" },
+        { id: v.fastest_rival, label: contenderName(r, v.fastest_rival), value: v.rival_p99_ms, text: fmtMs(v.rival_p99_ms), tone: "rival" },
+      ];
+      if (v.engine_p99_ms > 0 && v.rival_p99_ms > 0) {
+        values.push(v.engine_p99_ms, v.rival_p99_ms);
+        if (v.engine_p99_ms < v.rival_p99_ms) lower += 1;
+      }
+      groups.push({ heading: `${w.title}, ${concurrencyWords(v.concurrency)}`, rows });
+    }
+  }
+  const [lo, hi] = niceLogDomain(values);
+  return {
+    title: "Slowest 1% of answers (p99), engine against the fastest rival server",
+    finding: `The engine's p99 reply time is lower than the fastest rival server's in ${lower} of ${groups.length} comparisons; shorter bars are better.`,
+    unit: "milliseconds (p99, median of runs)",
+    scale: logScale(lo, hi),
+    ticks: logTicks(lo, hi),
+    groups,
+    note: null,
+  };
+}
+
+const FAMILIES = [
+  { key: "rss_peak_mb", title: "Peak memory", unit: "megabytes (peak resident memory at the busiest load)", fmt: fmtMb, floors: false },
+  { key: "cold_start_ms", title: "Start-up time", unit: "milliseconds from launch to first answer", fmt: fmtMs, floors: false },
+  { key: "artifact_mb", title: "Size on disk", unit: "megabytes (deployable artifact)", fmt: fmtMb, floors: true },
+] as const;
+
+/** Memory, start-up and size: one chart per family, one group per test, linear axis from zero. */
+export function footprintCharts(r: BenchmarkReport): ChartData[] {
+  const k = maxLevel(r);
+  return FAMILIES.map((f) => {
+    const groups: ChartGroup[] = [];
+    const all: Cell[] = [];
+    for (const w of r.workloads) {
+      const cells = cellsFor(r, w.id, k);
+      all.push(...cells);
+      // The no-server runners report no memory or start-up: they are left out, never plotted as zero.
+      const rows = cells
+        .filter((c) => c.parity.verdict === "pass" && (f.floors || !isFloor(r, c.contender)) && c[f.key] > 0)
+        .map((c) => rowOf(r, c, c[f.key], f.fmt(c[f.key])));
+      groups.push({ heading: w.title, rows });
+    }
+    const engine = all.filter((c) => c.contender === ENGINE_ID).map((c) => c[f.key]).filter((n) => n > 0);
+    const rivals = all.filter((c) => isServerRival(r, c.contender) && c.parity.verdict === "pass").map((c) => c[f.key]).filter((n) => n > 0);
+    const span = (xs: number[]): string => (xs.length === 0 ? "none" : `${f.fmt(Math.min(...xs))} to ${f.fmt(Math.max(...xs))}`);
+    const { ticks, hi } = linearTicks(Math.max(0, ...groups.flatMap((g) => g.rows.map((x) => x.value))), 4);
+    return {
+      title: f.title,
+      finding: `${f.title}: the engine runs from ${span(engine)} across the tests, the rival servers from ${span(rivals)}; shorter bars are better.`,
+      unit: f.unit,
+      scale: linearScale(hi),
+      ticks,
+      groups,
+      note: withheldNote(r, all),
+    };
+  });
 }
