@@ -9,6 +9,7 @@
     name: string;
     engine: boolean;
     sitsOut: string | null;
+    reference?: boolean;
   }
 
   let { runners, uid }: { runners: readonly Runner[]; uid: string } = $props();
@@ -27,6 +28,7 @@
       >
         <span class="tv-race__name">{runner.name}</span>
         {#if runner.sitsOut !== null}<span class="tv-race__note">Sat out: {runner.sitsOut}</span>{/if}
+        {#if runner.reference}<span class="tv-race__note">Reference: the model alone, no web layer</span>{/if}
         <svg class="tv-race__svg" width="100%" height="20" aria-hidden="true" focusable="false">
           <title>{runner.name}{runner.sitsOut !== null ? ", sat out" : ""}</title>
           <line class="tv-race__line" x1="8" x2="calc(100% - 8px)" y1="10" y2="10" stroke-dasharray={runner.sitsOut !== null ? "4 6" : undefined} />
