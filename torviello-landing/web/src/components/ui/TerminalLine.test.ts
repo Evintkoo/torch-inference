@@ -22,7 +22,7 @@ test("terminal line renders status lines with the teal bullet", () => {
     },
   }).html;
   expect(html).toContain("tv-terminal-line--status");
-  expect(html).toContain('aria-hidden="true">•</span>');
+  expect(html).toContain('aria-hidden="true">›</span>');
   expect(html).toContain(">{\"event\":\"startup\",\"message\":\"engine started\"}<");
 });
 
