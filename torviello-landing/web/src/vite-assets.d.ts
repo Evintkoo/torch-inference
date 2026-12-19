@@ -38,9 +38,3 @@ declare module "virtual:docs-search" {
   const entries: DocsSearchEntry[];
   export default entries;
 }
-
-// The brand mark source, read as text so the hero can extrude its outlines.
-declare module "*.svg?raw" {
-  const text: string;
-  export default text;
-}

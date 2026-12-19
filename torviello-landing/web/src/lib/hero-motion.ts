@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Torviello.
 // Whether the hero may run its 3D mark, and the camera pose for a pointer
-// position. Pure functions: the WebGL scene lives in hero-mark.ts and is
+// position. Pure functions: the WebGL scene lives in hero-scene.ts and is
 // loaded only when this says yes.
 
 export interface HeroCapabilities {
