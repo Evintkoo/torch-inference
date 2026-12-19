@@ -1,45 +1,66 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- LP-17: technical results. Per workload: a grouped-bar figure (zero
-     baseline, run min-max whiskers, parity-rejected rows hatched) plus the full
-     table (the figure's text alternative): rps, spread, p50/p95/p99, memory,
-     cold start, artifact size and the parity verdict. -->
+<!-- LP-21: technical results as charts. Per test and load, answers per second on a log
+     axis (median bar, run min-max whisker, no-server ceilings dashed); then memory,
+     start-up and size per contender. The exact figures sit in a collapsible table. -->
 <script lang="ts">
-  import { cellsFor, concurrencyWords, contenderName, fmtMb, fmtMs, fmtRps } from "../../content/benchmark-derive";
+  import {
+    cellsFor, contenderName, fmtMb, fmtMs, fmtRps, footprintCharts, throughputChart, toneOf,
+  } from "../../content/benchmark-derive";
   import { technical } from "../../content/benchmark-copy";
   import { ENGINE_ID, type BenchmarkReport } from "../../content/benchmark-report";
-  import BarCompare, { type BarGroup } from "../ui/BarCompare.svelte";
+  import ChartBars from "../charts/ChartBars.svelte";
+  import ChartLegend from "../charts/ChartLegend.svelte";
 
   let { report }: { report: BenchmarkReport } = $props();
 
-  function groups(workload: string): BarGroup[] {
-    return report.protocol.concurrencies.map((k) => ({
-      heading: concurrencyWords(k),
-      rows: cellsFor(report, workload, k).map((c) => ({
-        id: c.contender,
-        label: contenderName(report, c.contender),
-        value: c.median.rps,
-        text: `${fmtRps(c.median.rps)} rps`,
-        tone: c.parity.verdict === "reject" ? ("withheld" as const) : c.contender === ENGINE_ID ? ("engine" as const) : ("rival" as const),
-        lo: c.min_rps,
-        hi: c.max_rps,
-        note: c.parity.verdict === "reject" ? "parity rejected: not ranked" : undefined,
-      })),
-    }));
-  }
+  const levels = $derived([...report.protocol.concurrencies].sort((a, b) => a - b));
+  const footprint = $derived(footprintCharts(report));
+  const hasAuth = $derived(report.contenders.some((c) => toneOf(report, c.id) === "auth"));
 </script>
 
 <section class="tv-tech__block" aria-labelledby="tech-results">
   <h2 class="tv-section__title" id="tech-results">{technical.resultsTitle}</h2>
-  <p class="tv-tech__note">{technical.resultsNote}</p>
+  <p class="tv-tech__stamp" data-stamp>
+    <span class="tv-tech__label">{report.label}</span>
+    <span>{report.date}</span>
+    <span>{report.host.chip}, {report.host.cores} cores</span>
+    <span>median of {report.protocol.runs} runs</span>
+  </p>
+  <p class="tv-tech__note">
+    Answers per second for each test at each load. Bars are the median over the repeated runs and the whisker spans the
+    slowest to the fastest run. The no-server ceilings run the model with no web layer, so they are 10 to 100 times
+    faster than any server; the axis is logarithmic so both stay readable. A contender whose answers failed the check
+    against the reference is not charted as a result.
+  </p>
+  <ChartLegend {hasAuth} />
+
   {#each report.workloads as w, i (w.id)}
-    <article class="tv-tech__workload">
+    <article class="tv-tech__workload" data-workload={w.id}>
       <h3 class="tv-tech__workload-title">{w.title} <span class="tv-tech__mono">{w.route} · {w.model_id}</span></h3>
-      <BarCompare
-        uid="tech-{i}"
-        title="Median requests per second by concurrency"
-        description="Bars start at zero. The whisker spans the slowest to fastest run. Hatched bars failed the parity check."
-        groups={groups(w.id)}
-      />
+      <div class="tv-tech__charts">
+        {#each levels as k (k)}
+          <ChartBars uid="tp-{i}-{k}" data={throughputChart(report, w.id, k)} />
+        {/each}
+      </div>
+    </article>
+  {/each}
+
+  <article class="tv-tech__workload" data-family="footprint">
+    <h3 class="tv-tech__workload-title">Memory, start-up and size</h3>
+    <p class="tv-tech__note">
+      The engine row is the TorchScript build plus libtorch. The no-server runners report no memory and no start-up
+      time, so they are left off those two charts rather than drawn as zero. Memory is the peak at the busiest load.
+    </p>
+    <div class="tv-tech__charts">
+      {#each footprint as c, j (c.title)}
+        <ChartBars uid="fp-{j}" data={c} />
+      {/each}
+    </div>
+  </article>
+
+  <details class="tv-tech__details">
+    <summary>Show the exact numbers</summary>
+    {#each report.workloads as w (w.id)}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard-scrollable region) -->
       <div class="tv-tech__scroll" role="region" aria-label="{w.title} results table" tabindex="0">
         <table class="tv-tech__table">
@@ -52,7 +73,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each report.protocol.concurrencies as k (k)}
+            {#each levels as k (k)}
               {#each cellsFor(report, w.id, k) as c (c.contender)}
                 <tr class="tv-tech__cell" data-engine={c.contender === ENGINE_ID ? "true" : "false"} data-parity={c.parity.verdict}>
                   <th scope="row">{contenderName(report, c.contender)}</th>
@@ -76,8 +97,8 @@
           </tbody>
         </table>
       </div>
-    </article>
-  {/each}
+    {/each}
+  </details>
 </section>
 
 <style>
@@ -91,6 +112,41 @@
     color: var(--tv-text-muted);
     font-size: var(--tv-size-label);
     line-height: 1.6;
+  }
+
+  .tv-tech__stamp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tv-space-1) var(--tv-space-4);
+    margin: var(--tv-space-3) 0 0;
+    color: var(--tv-text-muted);
+    font-family: var(--tv-font-mono);
+    font-size: var(--tv-size-label);
+  }
+
+  .tv-tech__label {
+    color: var(--tv-action-primary);
+    font-weight: var(--tv-weight-semibold);
+  }
+
+  .tv-tech__charts {
+    display: grid;
+    gap: var(--tv-space-12);
+    min-width: 0;
+  }
+
+  .tv-tech__details {
+    margin-top: var(--tv-space-8);
+  }
+
+  .tv-tech__details summary {
+    cursor: pointer;
+    color: var(--tv-accent-secondary);
+    font-size: var(--tv-size-label);
+  }
+
+  .tv-tech__details .tv-tech__scroll {
+    margin-top: var(--tv-space-4);
   }
 
   .tv-tech__workload {
@@ -119,7 +175,6 @@
   }
 
   .tv-tech__scroll {
-    margin-top: var(--tv-space-6);
     overflow-x: auto;
     border: 1px solid var(--tv-border-panel-strong);
     border-radius: var(--tv-radius-panel);
@@ -168,5 +223,11 @@
     display: block;
     color: var(--tv-text-muted);
     font-size: var(--tv-size-small);
+  }
+
+  @media (max-width: 599px) {
+    .tv-tech__workload {
+      padding: var(--tv-space-4);
+    }
   }
 </style>
