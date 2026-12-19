@@ -3,13 +3,14 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 import { benchmarkReport } from "./scripts/benchmark-plugin";
+import { docsSite } from "./scripts/docs-plugin";
 
 // The Svelte plugin is imported lazily: some config bundlers drop the named
 // static import during config transformation, so resolve it at config time.
 export default defineConfig(async () => {
   const { svelte } = await import("@sveltejs/vite-plugin-svelte");
   return {
-    plugins: [svelte(), benchmarkReport()],
+    plugins: [svelte(), benchmarkReport(), docsSite()],
     build: {
       // LP-17: two static entries — the landing page and the benchmark report.
       rollupOptions: {

@@ -31,8 +31,8 @@ export const navItems = [
 export const hero = {
   lead: "Built to",
   finale: "infer",
-  body: "Torviello is an AI-native inference engine that runs on your machine. It classifies images, detects objects, and transcribes and synthesizes speech today; an assistant proxy is specified in the contract.",
-  primary: { label: "Get Started", href: links.install, icon: "arrow-right" },
+  body: "Torviello is an AI-native inference engine that runs on your hardware. It classifies images, detects objects, and transcribes and synthesizes speech today; an assistant proxy is specified in the contract.",
+  primary: { label: "Get Started", href: "#download", icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
   trust: ["Source-available", "Runs on your hardware"],
   picture: heroVisual,
@@ -62,9 +62,10 @@ export const pathStages = [
   },
 ] as const satisfies readonly PathStage[];
 
-// The documented engine session — the only transcript presented as verified.
+// The documented engine session. The binary takes no flags (a `--help` run starts
+// the server), so the session is the start command alone.
 export const engineSession = {
-  commands: ["torviello-engine --help", "TORCH_PORT=8000 torviello-engine"],
+  commands: ["TORCH_PORT=8000 torviello-engine"],
   output: '{"event":"startup","version":"1.0.0","correlation_id":"…","message":"engine started"}',
 } as const satisfies EngineSession;
 
@@ -118,7 +119,7 @@ export const audiences = [
   {
     name: "For builders",
     statement: "From idea to impact.",
-    body: "The inference engine that moves with you, from notebooks to production.",
+    body: "The inference engine that moves with you, from a laptop to a server.",
     action: { label: "Start building", href: links.install, icon: "arrow-right" },
     picture: builderPhoto,
   },
@@ -132,20 +133,34 @@ export const audiences = [
   {
     name: "For real-world AI",
     statement: "Models in motion.",
-    body: "Efficient, adaptable, and ready for production use cases.",
+    body: "Efficient, adaptable local inference for images, objects and speech.",
     action: { label: "See it on GitHub", href: links.repo, icon: "github", external: true },
     picture: cityPhoto,
   },
 ] as const satisfies readonly Audience[];
 
-// LP-06: the pip/serve example stays visibly ILLUSTRATIVE (BC-06 carried).
+// The download band links the newest release (built by the Release workflow)
+// and shows the real session: the commands and log lines below were run against
+// the macOS bundle that workflow produced. No model ships in the bundle, so the
+// engine starts degraded until one is loaded; the docs cover that step.
 export const installBand = {
-  heading: "Up and running in minutes.",
-  body: "Install the package, point it at a model, and serve. The docs walk through every step, from local experiments to production deployments.",
+  heading: "Download. Unpack. Serve.",
+  body: "One self-contained engine bundle per platform, built and signed by the release workflow. Unpack it, start it, and call it on 127.0.0.1:8000. The docs cover models, configuration and deployment.",
   docs: docsAction,
+  downloads: [
+    { label: "macOS arm64", href: links.downloadMacos, icon: "package" },
+    { label: "Linux x86_64", href: links.downloadLinux, icon: "package" },
+    { label: "Windows .msi", href: links.downloadWindows, icon: "package" },
+  ],
+  verify: { label: "Checksums and all releases", href: links.releases, icon: "arrow-right", external: true },
   example: {
-    commands: ["pip install torviello", "torviello serve --model my-model"],
-    steps: ["Loading model...", "Optimizing graph...", "Starting inference server...", "Ready."],
+    note: "macOS, Apple silicon",
+    commands: [
+      `curl -LO ${links.downloadMacos}`,
+      "tar -xzf torviello-engine-macos-arm64.tar.gz && cd share/torviello",
+      "../../bin/torviello-engine",
+    ],
+    steps: ["Device selected: cpu", "Inference pool configured", "Inference stages configured", "Engine started"],
   },
 } as const satisfies InstallBandContent;
 
@@ -153,7 +168,7 @@ export const cta = {
   heading: "Start building today.",
   body: "From install to a running server, the docs walk you through every step.",
   picture: closingVisual,
-  primary: { label: "Get Started", href: links.install, icon: "arrow-right" },
+  primary: { label: "Get Started", href: "#download", icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
 } as const satisfies CtaContent;
 
@@ -182,7 +197,7 @@ export const footer = {
       links: [
         { label: "GitHub", href: links.repo },
         { label: "Issues", href: links.issues },
-        { label: "Contributing", href: links.repo },
+        { label: "Contributing", href: links.contributing },
       ],
     },
   ],

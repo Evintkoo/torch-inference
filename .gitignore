@@ -36,3 +36,4 @@ coverage/
 # torviello-bench/benchmarks benchlib.variants / export_models; manifests stay tracked
 /torviello-bench/benchmarks/fixtures/models/resnet18/*.pt
 /torviello-bench/benchmarks/fixtures/models/resnet18/*.onnx
+/torviello-landing/web/docs/

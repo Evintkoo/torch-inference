@@ -21,8 +21,8 @@
   <div class="tv-session__copy">
     <h2 class="tv-section__title" id="tv-session-title">A real session.</h2>
     <p class="tv-section__sub">
-      This window is the documented engine session, the only transcript on the
-      page presented as verified behavior. The engine logs structured JSON; the
+      This window is the documented engine session, presented as verified behavior.
+      The engine logs structured JSON; the
       startup event is read field by field.
     </p>
     <dl class="tv-session__fields">

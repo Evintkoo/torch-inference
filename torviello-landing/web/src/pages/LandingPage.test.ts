@@ -32,11 +32,13 @@ test("the hero carries the trust list and the request path, no artwork or icon r
   expect(html).not.toContain("tv-hero__rail");
 });
 
-test("the verified session sits directly under the hero and is the only transcript (LP-10)", () => {
+test("the verified session sits directly under the hero (LP-10)", () => {
   const session = html.slice(html.indexOf('class="tv-session"'), html.indexOf('id="product"'));
   expect(session).toContain(">A real session.</h2>");
   expect(session).toContain("Documented engine session");
-  expect(session).toContain(">torviello-engine --help</span>");
+  // The binary takes no flags: --help would start the server, so it is not shown.
+  expect(session).not.toContain("--help");
+  expect(session).toContain(">TORCH_PORT=8000 torviello-engine</span>");
   expect(session).toContain('"event":"startup"');
   expect(session).not.toContain("Illustrative example");
 });
@@ -75,14 +77,17 @@ test("the audiences are three rows, each with its own photo slot (LP-05, LP-15)"
   expect(rows.match(/<img /g)).toHaveLength(3);
 });
 
-test("the terminal band pairs explanatory copy with the illustrative example (LP-06)", () => {
+test("the download band pairs the platform downloads with the real install session", () => {
   const band = html.slice(html.indexOf('class="tv-terminal-band"'), html.indexOf('class="tv-cta"'));
-  expect(band).toContain(">Up and running in minutes.</h2>");
-  const copyAt = band.indexOf(">Up and running in minutes.</h2>");
-  const terminalAt = band.indexOf("Illustrative example");
+  expect(band).toContain(">Download. Unpack. Serve.</h2>");
+  const copyAt = band.indexOf(">Download. Unpack. Serve.</h2>");
+  const terminalAt = band.indexOf("macOS, Apple silicon</p>");
   expect(copyAt).toBeLessThan(terminalAt);
-  expect(band).toContain(">pip install torviello</span>");
-  expect(band).toContain(">torviello serve --model my-model</span>");
+  expect(band).toContain("Linux x86_64</a>");
+  expect(band).toContain("Windows .msi</a>");
+  expect(band).toContain("releases/latest/download/torviello-engine-macos-arm64.tar.gz");
+  expect(band).not.toContain("pip install");
+  expect(band).not.toContain("Illustrative example");
   expect(band).toContain(">Read the docs</a>");
   expect(band).toContain('aria-label="Copy install command"');
 });
@@ -100,7 +105,7 @@ test("the footer closes with the oversized decorative wordmark and legal bar (LP
 test("the CTA band closes the page above the footer (LP-07)", () => {
   const cta = html.slice(html.indexOf('class="tv-cta"'), html.indexOf('class="tv-template__footer"'));
   expect(cta).toContain(">Start building today.</h2>");
-  expect(cta).toContain('class="tv-button tv-button--inverse" href="https://github.com/Evintkoo/torch-inference/blob/main/torviello-docs/docs/INSTALL.md"');
+  expect(cta).toContain('class="tv-button tv-button--inverse" href="#download"');
   expect(cta).toContain(">View on GitHub</a>");
 });
 
@@ -143,7 +148,7 @@ test("the page keeps one h1, navigable h2 headings, and no h3 (LP-09)", () => {
     ">Local by default.</h2>",
     ">Numbers, not claims.</h2>",
     ">Start where you are.</h2>",
-    ">Up and running in minutes.</h2>",
+    ">Download. Unpack. Serve.</h2>",
     ">Start building today.</h2>",
   ]) {
     expect(html).toContain(heading);
@@ -163,7 +168,7 @@ test("nav anchors resolve to their sections (LP-01)", () => {
 test("the hero and cta actions keep their destinations (LP-02, LP-07)", () => {
   expect(html.match(/tv-button--primary"/g)).toHaveLength(2);
   expect(html.match(/tv-button--inverse"/g)).toHaveLength(1);
-  expect(html).toContain('class="tv-button tv-button--primary" href="https://github.com/Evintkoo/torch-inference/blob/main/torviello-docs/docs/INSTALL.md"');
+  expect(html).toContain('class="tv-button tv-button--primary" href="#download"');
 });
 
 test("the audience actions keep the m4 destinations (carried from BC/0038)", () => {

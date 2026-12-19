@@ -94,12 +94,18 @@ export interface HeroContent {
 export interface InstallExample {
   commands: readonly string[];
   steps: readonly string[];
+  /** The chrome label. Defaults to "Illustrative example" for invented sessions. */
+  note?: string;
 }
 
 export interface InstallBandContent {
   heading: string;
   body: string;
   docs: Action;
+  /** One direct download per platform, from the latest release. */
+  downloads: readonly Action[];
+  /** Where the checksums and every other release file live. */
+  verify: Action;
   example: InstallExample;
 }
 

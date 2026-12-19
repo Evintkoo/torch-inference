@@ -38,3 +38,14 @@ test("the nav links back to the landing page and the footer is present", () => {
   expect(plain).toContain('href="../"');
   expect(plain).toContain("tv-footer");
 });
+
+test("same-site links climb one level: this page is served from /benchmark/", () => {
+  const hrefs = [...plain.matchAll(/href="([^"]+)"/g)].map((match) => match[1]!);
+  // "./docs/x" would resolve to /benchmark/docs/x, which does not exist.
+  expect(hrefs.filter((href) => href.startsWith("./"))).toEqual([]);
+  // The landing page's in-page "#download" anchor does not exist here.
+  expect(hrefs).not.toContain("#download");
+  expect(hrefs).toContain("../docs/");
+  expect(hrefs).toContain("../docs/INSTALL.html");
+  expect(hrefs).toContain("../#download");
+});

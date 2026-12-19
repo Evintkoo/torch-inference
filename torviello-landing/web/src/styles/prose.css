@@ -1,0 +1,209 @@
+/*
+ * Copyright (c) 2026 Torviello.
+ * The docs article typography. The article is rendered from Markdown at build
+ * time, so it cannot carry component-scoped styles; every rule is namespaced
+ * under .tv-prose and consumes the semantic tokens only.
+ */
+
+.tv-prose {
+  max-width: 76ch;
+  color: var(--tv-text-muted);
+  font-size: var(--tv-size-body);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.tv-prose > :first-child {
+  margin-top: 0;
+}
+
+.tv-prose h1,
+.tv-prose h2,
+.tv-prose h3,
+.tv-prose h4 {
+  position: relative;
+  margin: var(--tv-space-12) 0 var(--tv-space-4);
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  scroll-margin-top: 112px;
+}
+
+.tv-prose h1 {
+  margin-top: 0;
+  font-size: clamp(30px, 3.4vw, 44px);
+  letter-spacing: -0.035em;
+}
+
+.tv-prose h2 {
+  padding-top: var(--tv-space-6);
+  border-top: 1px solid var(--tv-border-panel);
+  font-size: 26px;
+}
+
+.tv-prose h1 + h2 {
+  margin-top: var(--tv-space-8);
+  padding-top: 0;
+  border-top: 0;
+}
+
+.tv-prose h3 {
+  font-size: 20px;
+}
+
+.tv-prose h4 {
+  font-size: var(--tv-size-body);
+}
+
+.tv-prose__anchor {
+  position: absolute;
+  left: -1.1em;
+  color: var(--tv-action-primary);
+  font-weight: var(--tv-weight-regular);
+  text-decoration: none;
+  opacity: 0;
+}
+
+.tv-prose h1:hover .tv-prose__anchor,
+.tv-prose h2:hover .tv-prose__anchor,
+.tv-prose h3:hover .tv-prose__anchor,
+.tv-prose h4:hover .tv-prose__anchor,
+.tv-prose__anchor:focus-visible {
+  opacity: 1;
+}
+
+.tv-prose p,
+.tv-prose ul,
+.tv-prose ol {
+  margin: 0 0 var(--tv-space-4);
+}
+
+.tv-prose ul,
+.tv-prose ol {
+  padding-left: var(--tv-space-6);
+}
+
+.tv-prose li + li {
+  margin-top: var(--tv-space-1);
+}
+
+.tv-prose strong {
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-weight-semibold);
+}
+
+.tv-prose a {
+  color: var(--tv-accent-orange-light);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--tv-accent-orange-light) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+.tv-prose a:hover {
+  text-decoration-color: currentColor;
+}
+
+.tv-prose :not(pre) > code {
+  padding: 0.12em 0.4em;
+  background: var(--tv-surface-glass);
+  border: 1px solid var(--tv-border-panel);
+  border-radius: 6px;
+  color: var(--tv-text-primary);
+  font-family: var(--tv-font-mono);
+  font-size: 0.86em;
+}
+
+.tv-prose pre {
+  position: relative;
+  margin: 0 0 var(--tv-space-6);
+  padding: var(--tv-space-4);
+  overflow-x: auto;
+  background: var(--tv-surface-card);
+  border: 1px solid var(--tv-border-panel-strong);
+  border-radius: var(--tv-radius-panel);
+  color: var(--tv-text-primary);
+  font-family: var(--tv-font-mono);
+  font-size: var(--tv-size-label);
+  line-height: 1.65;
+}
+
+.tv-prose pre code {
+  font-family: inherit;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+
+.tv-prose__copy {
+  position: absolute;
+  top: var(--tv-space-2);
+  right: var(--tv-space-2);
+  padding: var(--tv-space-1) var(--tv-space-3);
+  background: var(--tv-surface-elevated);
+  border: 1px solid var(--tv-border-glass);
+  border-radius: var(--tv-radius-control);
+  color: var(--tv-text-muted);
+  font-family: var(--tv-font-mono);
+  font-size: var(--tv-size-small);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.tv-prose pre:hover .tv-prose__copy,
+.tv-prose__copy:focus-visible {
+  opacity: 1;
+}
+
+.tv-prose__table {
+  margin: 0 0 var(--tv-space-6);
+  overflow-x: auto;
+  border: 1px solid var(--tv-border-panel-strong);
+  border-radius: var(--tv-radius-panel);
+}
+
+.tv-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tv-size-label);
+}
+
+.tv-prose th,
+.tv-prose td {
+  padding: var(--tv-space-2) var(--tv-space-4);
+  border-bottom: 1px solid var(--tv-border-panel);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tv-prose th {
+  background: var(--tv-surface-glass);
+  color: var(--tv-text-primary);
+  font-weight: var(--tv-weight-semibold);
+}
+
+.tv-prose tr:last-child td {
+  border-bottom: 0;
+}
+
+.tv-prose blockquote {
+  margin: 0 0 var(--tv-space-6);
+  padding: var(--tv-space-2) var(--tv-space-4);
+  border-left: 3px solid var(--tv-action-primary);
+  background: var(--tv-surface-glass);
+  border-radius: 0 var(--tv-radius-control) var(--tv-radius-control) 0;
+}
+
+.tv-prose blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.tv-prose hr {
+  margin: var(--tv-space-12) 0;
+  border: 0;
+  border-top: 1px solid var(--tv-border-panel);
+}
+
+.tv-prose img {
+  max-width: 100%;
+  border-radius: var(--tv-radius-panel);
+}

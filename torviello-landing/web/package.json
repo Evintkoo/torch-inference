@@ -8,7 +8,7 @@
     "prebuild": "bun run scripts/seo-assets.ts",
     "build": "bunx --bun vite build",
     "typecheck": "bunx --bun tsc --noEmit",
-    "test": "bun test src tests/sync-benchmark.test.ts",
+    "test": "bun test src tests/sync-benchmark.test.ts tests/docs-site.test.ts",
     "sync:benchmark": "bun run scripts/sync-benchmark.ts",
     "test:interaction": "SVELTE_COMPILE_MODE=client bun test tests/interaction.test.ts tests/benchmark-interaction.test.ts"
   },
@@ -17,6 +17,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@types/bun": "latest",
     "happy-dom": "^21.0.3",
+    "marked": "^18.4.2",
     "playwright-core": "^1.64.1",
     "svelte": "^5.57.2",
     "typescript": "^7.0.2",
