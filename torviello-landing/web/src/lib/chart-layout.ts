@@ -80,8 +80,8 @@ interface Dims {
 }
 
 const DIMS: Record<Mode, Dims> = {
-  wide: { width: 640, font: 12, labelW: 212, padL: 0, gutter: 78, rowH: 30, barH: 14, head: 26, gap: 12, top: 8, axis: 44 },
-  narrow: { width: 340, font: 13, labelW: 0, padL: 8, gutter: 70, rowH: 40, barH: 12, head: 26, gap: 10, top: 8, axis: 44 },
+  wide: { width: 640, font: 12, labelW: 212, padL: 0, gutter: 78, rowH: 30, barH: 14, head: 26, gap: 12, top: 8, axis: 24 },
+  narrow: { width: 320, font: 13, labelW: 0, padL: 8, gutter: 70, rowH: 40, barH: 12, head: 26, gap: 10, top: 8, axis: 24 },
 };
 
 const plottable = (r: ChartRow): boolean => Number.isFinite(r.value) && r.value > 0;
@@ -103,7 +103,9 @@ export function layoutChart(spec: ChartSpec, mode: Mode): Layout {
       y += d.head;
     }
     for (const r of list) {
-      const barY = mode === "wide" ? y + (d.rowH - d.barH) / 2 : y + 20;
+      // Stacked layout: a ceiling's tag gets its own line between the name and the bar.
+      const extra = mode === "narrow" && r.tag ? 14 : 0;
+      const barY = mode === "wide" ? y + (d.rowH - d.barH) / 2 : y + 20 + extra;
       const w = Math.max(2, px(r.value) - x0);
       const hasWhisker = r.lo !== undefined && r.hi !== undefined && r.lo > 0 && r.hi >= r.lo;
       const reach = hasWhisker ? Math.max(px(r.value), px(r.hi!)) : px(r.value);
@@ -119,15 +121,15 @@ export function layoutChart(spec: ChartSpec, mode: Mode): Layout {
         barH: d.barH,
         labelX: mode === "wide" ? x0 - 12 : d.padL,
         labelY: mode === "wide" ? (r.tag ? y + 12 : y + d.rowH / 2 + 4) : y + 12,
-        tagX: mode === "wide" ? x0 - 12 : x1,
-        tagY: mode === "wide" ? y + 25 : y + 12,
+        tagX: mode === "wide" ? x0 - 12 : d.padL,
+        tagY: mode === "wide" ? y + 25 : y + 26,
         anchor: mode === "wide" ? "end" : "start",
-        tagAnchor: mode === "wide" ? "end" : "end",
+        tagAnchor: mode === "wide" ? "end" : "start",
         textX: reach + 8,
         textY: barY + d.barH / 2 + 4,
         whisker: hasWhisker ? { x1: px(r.lo!), x2: px(r.hi!), y: barY + d.barH / 2 } : null,
       });
-      y += d.rowH;
+      y += d.rowH + extra;
     }
     y += d.gap;
   }

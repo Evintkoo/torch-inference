@@ -30,7 +30,6 @@
         <text x={t.x} y={l.axisY + 16} text-anchor="middle">{t.label}</text>
       {/each}
       <line class="tv-chart__axis" x1={l.plot.x0} x2={l.plot.x1} y1={l.axisY} y2={l.axisY} />
-      <text class="tv-chart__unit" x={l.plot.x0} y={l.axisY + 36}>{data.unit}, {scaleWords}</text>
     </g>
     {#each l.groups as g (g.y)}
       <text class="tv-chart__group" x={l.mode === "wide" ? 0 : 8} y={g.y}>{g.heading}</text>
@@ -65,6 +64,7 @@
       {@render plot(narrow, "n")}
     </div>
   {/if}
+  {#if !empty}<p class="tv-chart__axis-note">Axis: {data.unit}; {scaleWords}.</p>{/if}
   {#if data.note}<p class="tv-chart__note">{data.note}</p>{/if}
 </figure>
 
@@ -96,7 +96,8 @@
   }
 
   .tv-chart__finding,
-  .tv-chart__note {
+  .tv-chart__note,
+  .tv-chart__axis-note {
     margin: var(--tv-space-2) 0 0;
     max-width: 70ch;
     color: var(--tv-text-muted);
@@ -119,6 +120,10 @@
 
   .tv-chart__svg[data-layout="wide"] {
     display: none;
+  }
+
+  .tv-chart__svg[data-layout="wide"] {
+    max-width: 800px;
   }
 
   .tv-chart__svg[data-layout="narrow"] {
@@ -146,11 +151,6 @@
   .tv-chart__grid text {
     fill: var(--tv-text-muted);
     font-family: var(--tv-font-mono);
-    font-size: 0.92em;
-  }
-
-  .tv-chart__grid .tv-chart__unit {
-    font-family: var(--tv-font-sans);
   }
 
   .tv-chart__group {
@@ -164,7 +164,6 @@
 
   .tv-chart__tag {
     fill: var(--tv-accent-secondary);
-    font-size: 0.92em;
   }
 
   .tv-chart__value {

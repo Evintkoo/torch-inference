@@ -296,8 +296,10 @@ export function throughputChart(r: BenchmarkReport, workload: string, k: number)
   const v = r.verdicts.find((x) => x.workload === workload && x.concurrency === k);
   const best = Math.max(0, ...rows.filter((x) => x.tone === "ceiling").map((x) => x.value));
   const ceiling = best > 0 ? `; with no server at all the model reaches ${fmtRps(best)}` : "";
+  const rival = v ? contenderName(r, v.fastest_rival) : "";
+  const versus = v && outcomeOf(v) === "win" && v.ratio >= 2 ? `${ratioText(v.ratio)} times as fast as ${rival}` : v ? comparisonWords(v, rival) : "";
   const finding = v
-    ? `With ${concurrencyWords(k)}, the engine answers ${fmtRps(v.engine_rps)} per second, ${comparisonWords(v, contenderName(r, v.fastest_rival))}${ceiling}.`
+    ? `With ${concurrencyWords(k)}, the engine answers ${fmtRps(v.engine_rps)} per second, ${versus}${ceiling}.`
     : `With ${concurrencyWords(k)}: ${rows.length} contenders measured.`;
   const { scale, ticks } = throughputScale(r);
   return {
