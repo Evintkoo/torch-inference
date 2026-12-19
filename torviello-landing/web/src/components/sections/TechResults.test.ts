@@ -1,39 +1,68 @@
 // Copyright (c) 2026 Torviello.
-// LP-17: per-workload tables of rps/p50/p95/p99 per concurrency with run spread,
-// memory, cold start, artifact size and parity.
+// LP-21: the results are charts; the exact numbers stay in a collapsible table.
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
 import fixture from "../../../tests/fixtures/benchmark-results.fixture.json";
+import { fmtMb, fmtMs, fmtRps } from "../../content/benchmark-derive";
 import { parseReport } from "../../content/benchmark-report";
 import TechResults from "./TechResults.svelte";
 
 const report = parseReport(structuredClone(fixture));
 const html = render(TechResults, { props: { report } }).html;
+const figures = html.match(/<figure/g)!.length;
 
-test("one section per workload, each with a chart and a table", () => {
-  expect(html.match(/tv-tech__workload"/g)).toHaveLength(3);
-  expect(html.match(/<table/g)).toHaveLength(3);
-  expect(html.match(/<figure/g)).toHaveLength(3);
+test("one throughput chart per test and load, plus memory, start-up and size", () => {
+  expect(figures).toBe(report.workloads.length * report.protocol.concurrencies.length + 3);
+  expect(html.match(/role="img"/g)).toHaveLength(figures * 2);
 });
 
-test("a table row exists for every cell with its percentiles and spread", () => {
-  expect(html.match(/tv-tech__cell"/g)).toHaveLength(report.cells.length);
-  const c = report.cells[0]!;
-  expect(html).toContain(String(c.median.p99_ms.toFixed(1)));
-  expect(html).toContain("min 116");
+test("each chart has its finding as text", () => {
+  expect(html.match(/tv-chart__finding/g)).toHaveLength(figures);
+  expect(html).toContain("the engine answers 264 per second");
 });
 
-test("memory, cold start and artifact size columns are present", () => {
-  for (const h of ["RSS peak", "RSS idle", "Cold start", "Artifact", "Parity"]) expect(html).toContain(h);
+test("every plotted throughput figure is a figure in the report", () => {
+  const plotted = [...html.matchAll(/class="tv-chart__value"[^>]*>([^<]+)</g)].map((m) => m[1]!);
+  expect(plotted.length).toBeGreaterThan(0);
+  const known = new Set(
+    report.cells.flatMap((c) => [fmtRps(c.median.rps), fmtMb(c.rss_peak_mb), fmtMs(c.cold_start_ms), fmtMb(c.artifact_mb)]),
+  );
+  for (const p of plotted) expect({ p, known: known.has(p) }).toEqual({ p, known: true });
 });
 
-test("a rejected parity cell is flagged and withheld from the chart ranking", () => {
-  expect(html).toContain("reject");
+test("no-server ceilings are marked and never charted as rivals; the log axis is stated", () => {
+  expect(html).toContain("no server: ceiling");
+  expect(html).toContain('data-tone="ceiling"');
+  expect(html).toContain("log scale");
+  expect(html).toContain("linear scale from zero");
+});
+
+test("a parity-rejected contender is not charted and the page says so", () => {
+  expect(html).toContain("Not charted: LitServe");
   expect(html).toContain('data-parity="reject"');
-  expect(html).toContain('data-tone="withheld"');
 });
 
-test("the engine row is marked", () => {
+test("the memory note says what the engine row is and that no-server runners report none", () => {
+  expect(html).toContain("TorchScript build plus libtorch");
+  expect(html).toContain("report no memory and no start-up");
+});
+
+test("the local-only label, date and host stay beside the charts", () => {
+  expect(html).toContain("LOCAL-ONLY");
+  expect(html).toContain(report.date);
+  expect(html).toContain(report.host.chip);
+});
+
+test("the exact numbers sit in a collapsible block with a table row for every cell", () => {
+  expect(html).toContain("<details");
+  expect(html).toContain("Show the exact numbers");
+  expect(html.match(/<table/g)).toHaveLength(report.workloads.length);
+  expect(html.match(/tv-tech__cell"/g)).toHaveLength(report.cells.length);
   expect(html).toContain('data-engine="true"');
+});
+
+test("no list markup is used for the results", () => {
+  expect(html).not.toContain("<ul");
+  expect(html).not.toContain("<ol");
 });
