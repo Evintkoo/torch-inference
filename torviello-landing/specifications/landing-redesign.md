@@ -494,3 +494,6 @@ rules, imagery rules (LP-15, LP-16) and every other requirement are unchanged.
 
 Screenshots archive as evaluation evidence under
 `torviello-landing/evaluations/reports/` on the ticket's report.
+
+Standing rules added later (LP-19 no bullet points, LP-20 meaning, LP-21 technical charts) are in
+[`landing-rules.md`](landing-rules.md).

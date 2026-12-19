@@ -118,11 +118,19 @@
     overflow-wrap: anywhere;
   }
 
+  /* LP-19: no bullet markers; each limit is a ruled row. */
   .tv-tech__list {
     margin: var(--tv-space-3) 0 0;
-    padding-left: var(--tv-space-6);
+    padding: 0;
+    list-style: none;
     color: var(--tv-text-muted);
     line-height: 1.7;
+    border-top: 1px solid var(--tv-border-panel-strong);
+  }
+
+  .tv-tech__list li {
+    padding: var(--tv-space-3) 0;
+    border-bottom: 1px solid var(--tv-border-panel);
   }
 
   .tv-tech__scroll {
