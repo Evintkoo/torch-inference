@@ -88,10 +88,8 @@ def plan(source: Path, results: dict, sha: str, worktree_root: Path) -> Plan:
 
 def main_checkout() -> Path:
     """The primary checkout, even when run from inside a worktree: worktrees live only at ``<repo>/.claude/worktrees``."""
-    out = subprocess.run(  # noqa: S603
-        ("git", "rev-parse", "--path-format=absolute", "--git-common-dir"),
-        cwd=REPO, check=True, capture_output=True, text=True,
-    ).stdout.strip()
+    command = ("git", "rev-parse", "--path-format=absolute", "--git-common-dir")  # noqa: S607 - git from PATH
+    out = subprocess.run(command, cwd=REPO, check=True, capture_output=True, text=True).stdout.strip()  # noqa: S603
     return Path(out).parent
 
 
