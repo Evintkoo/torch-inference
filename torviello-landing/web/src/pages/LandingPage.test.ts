@@ -92,9 +92,9 @@ test("the download band pairs the platform downloads with the real install sessi
   expect(band).toContain('aria-label="Copy install command"');
 });
 
-test("the footer closes with the oversized decorative wordmark and legal bar (LP-08)", () => {
+test("the footer closes with its columns and legal bar, no decorative wordmark (LP-08, LP-20)", () => {
   const footer = html.slice(html.indexOf('class="tv-footer"'));
-  expect(footer).toContain('class="tv-container tv-footer__mega" aria-hidden="true"');
+  expect(footer).not.toContain("tv-footer__mega");
   expect(footer).toContain(">Product</p>");
   expect(footer).toContain(">Resources</p>");
   expect(footer).toContain(">Community</p>");

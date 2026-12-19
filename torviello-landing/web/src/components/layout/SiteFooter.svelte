@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- Landing redesign (ticket 0041, LP-08 second amendment): the footer —
-     brand block, link columns, an oversized decorative wordmark, and the legal
-     bar. Every link resolves to a real, reachable location (ticket 0047);
+     brand block, link columns, credits, and the legal bar (the ghost wordmark
+     went with LP-20: nothing decorative). Every link resolves to a real, reachable location (ticket 0047);
      externals carry safe rel attributes through the link helper. -->
 <script lang="ts">
   import type { FooterColumn } from "../../content/types";
@@ -39,7 +39,6 @@
       {/each}
     </nav>
   </div>
-  <div class="tv-container tv-footer__mega" aria-hidden="true">torviello</div>
   <p class="tv-container tv-footer__credits">{content.credits}</p>
   <div class="tv-container tv-footer__bottom">
     <p class="tv-footer__copyright">© {year} Torviello</p>
@@ -49,7 +48,7 @@
 
 <style>
   .tv-footer__credits {
-    margin-top: 0;
+    margin-top: var(--tv-space-12);
     margin-bottom: var(--tv-space-4);
     color: var(--tv-text-muted);
     font-size: var(--tv-size-label);
@@ -161,22 +160,6 @@
     font-family: var(--tv-font-mono);
     font-size: var(--tv-size-small);
     letter-spacing: 0.06em;
-  }
-
-  /* The oversized decorative wordmark — the signature reference-site close.
-     Clipped by the footer's overflow so it can never widen the page. */
-  .tv-footer__mega {
-    margin-top: var(--tv-space-12);
-    color: color-mix(in srgb, var(--tv-color-warm-white) 4%, transparent);
-    font-family: var(--tv-font-sans);
-    font-size: clamp(96px, 17vw, 280px);
-    font-weight: var(--tv-weight-semibold);
-    letter-spacing: -0.04em;
-    line-height: 0.72;
-    white-space: nowrap;
-    text-align: center;
-    user-select: none;
-    pointer-events: none;
   }
 
   @media (max-width: 767px) {
