@@ -82,14 +82,14 @@
     max-width: 1200px;
     margin: 0 auto;
     padding: var(--tv-space-2) var(--tv-space-4) var(--tv-space-2) var(--tv-space-6);
-    background: color-mix(in srgb, var(--tv-surface-canvas) 78%, transparent);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
-    backdrop-filter: blur(16px) saturate(1.4);
+    background: color-mix(in srgb, var(--tv-surface-canvas) 94%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.2);
+    backdrop-filter: blur(24px) saturate(1.2);
     border: 1px solid var(--tv-border-glass);
     border-radius: 999px;
     box-shadow:
       inset 0 1px 0 color-mix(in srgb, var(--tv-color-warm-white) 8%, transparent),
-      0 12px 40px color-mix(in srgb, var(--tv-color-canvas) 55%, transparent);
+      0 8px 24px color-mix(in srgb, var(--tv-color-canvas) 50%, transparent);
   }
 
   /* Menu button: hidden at desktop widths, the sole nav control below 768px */
@@ -131,7 +131,24 @@
   .tv-navbar__actions {
     display: flex;
     align-items: center;
-    gap: var(--tv-space-3);
+    gap: var(--tv-space-2);
+  }
+
+  /* Inside the pill the actions are pills too, one height: the quiet one is a
+     text link with an icon, the primary one is flat orange. */
+  .tv-navbar__actions :global(.tv-button) {
+    min-height: 40px;
+    padding: 0 var(--tv-space-4);
+    border-radius: 999px;
+    font-size: var(--tv-size-label);
+  }
+
+  .tv-navbar__actions :global(.tv-button--ghost) {
+    border-color: transparent;
+  }
+
+  .tv-navbar__actions :global(.tv-button--ghost:hover) {
+    border-color: var(--tv-border-glass);
   }
 
   /* Tablet rail (T1 1024 step): the nav drops the GitHub ghost — the hero
@@ -177,6 +194,10 @@
       flex-direction: column;
       align-items: stretch;
       gap: var(--tv-space-2);
+    }
+
+    .tv-navbar__actions :global(.tv-button) {
+      justify-content: center;
     }
   }
 </style>

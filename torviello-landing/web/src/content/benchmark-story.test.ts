@@ -76,13 +76,18 @@ describe("plain words", () => {
 
 describe("the race slide counts servers and ceilings apart", () => {
   const race = buildStory(mixed)[1]!;
+  test("the engine leads the rows and the no-server ceilings come after every rival server", () => {
+    const order = (buildStory(mixed)[1]!.visual as any).runners.map((x: any) => x.role);
+    expect(order[0]).toBe("engine");
+    expect(order.indexOf("ceiling")).toBeGreaterThan(order.lastIndexOf("server"));
+  });
   test("rival servers and no-server runners are counted separately", () => {
     expect(race.body).toBe("Torviello engine against 2 well-known servers, plus 1 no-server runner as a ceiling, on the same machine.");
   });
   test("a no-server runner is marked as a reference lane", () => {
     const runners = (race.visual as any).runners;
-    expect(runners.find((x: any) => x.id === "torch-raw").reference).toBe(true);
-    expect(runners.find((x: any) => x.id === "fastapi-torch").reference).toBe(false);
+    expect(runners.find((x: any) => x.id === "torch-raw").role).toBe("ceiling");
+    expect(runners.find((x: any) => x.id === "fastapi-torch").role).toBe("server");
   });
 });
 

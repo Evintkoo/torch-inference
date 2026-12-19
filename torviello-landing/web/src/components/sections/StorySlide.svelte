@@ -42,13 +42,24 @@
   <div class="tv-slide__visual">
     {#if v.type === "question"}
       <figure class="tv-slide__queue">
-        <svg viewBox="0 0 280 60" width="100%" aria-hidden="true" focusable="false">
-          <title>A queue of people waiting, the first one at the front</title>
-          {#each [0, 1, 2, 3, 4, 5, 6] as k (k)}
-            <circle class="tv-slide__person" data-first={k === 0} cx={20 + k * 40} cy="30" r="14" />
-          {/each}
-        </svg>
-        <figcaption class="tv-slide__caption">Every answer someone waits for is a queue like this one.</figcaption>
+        <div class="tv-slide__queue-row">
+          <span class="tv-slide__queue-label">Fastest rival server</span>
+          <svg viewBox="0 0 {Math.max(v.answers, 1) * 28} 24" height="24" aria-hidden="true" focusable="false">
+            <circle class="tv-slide__person" cx="12" cy="12" r="10" />
+          </svg>
+        </div>
+        <div class="tv-slide__queue-row">
+          <span class="tv-slide__queue-label">Torviello engine</span>
+          <svg viewBox="0 0 {v.answers * 28} 24" height="24" aria-hidden="true" focusable="false">
+            {#each Array.from({ length: v.answers }, (_, k) => k) as k (k)}
+              <circle class="tv-slide__person" data-first="true" cx={12 + k * 28} cy="12" r="10" />
+            {/each}
+          </svg>
+        </div>
+        <figcaption class="tv-slide__caption">
+          Each dot is one answer. In the time the fastest rival server gives one, the engine gives about {v.answers}
+          (the middle result of {v.tests} tests, {v.concurrency} requests at once).
+        </figcaption>
       </figure>
     {:else if v.type === "race"}
       <RaceTrack runners={v.runners} uid="story-race" />
@@ -181,10 +192,27 @@
   }
 
   .tv-slide__queue {
-    max-width: 560px;
+    max-width: 640px;
     margin: 0;
     display: grid;
-    gap: var(--tv-space-3);
+    gap: var(--tv-space-4);
+  }
+
+  .tv-slide__queue-row {
+    display: grid;
+    gap: var(--tv-space-2);
+  }
+
+  .tv-slide__queue-label {
+    color: var(--tv-text-primary);
+    font-size: var(--tv-size-label);
+  }
+
+  .tv-slide__queue svg {
+    display: block;
+    max-width: 100%;
+    height: 24px;
+    width: auto;
   }
 
   .tv-slide__person {

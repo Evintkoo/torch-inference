@@ -3,7 +3,7 @@
 // from the engine contract or README; the only transcript presented as
 // verified is the documented engine session, and the pip/serve example keeps
 // its visible ILLUSTRATIVE label (LP-06, BC-06).
-import { builderPhoto, cityPhoto, closingVisual, heroVisual, teamPhoto } from "./images";
+import { builderPhoto, cityPhoto, heroVisual, teamPhoto } from "./images";
 import { links } from "./site";
 import type {
   Audience,
@@ -167,7 +167,6 @@ export const installBand = {
 export const cta = {
   heading: "Start building today.",
   body: "From install to a running server, the docs walk you through every step.",
-  picture: closingVisual,
   primary: { label: "Get Started", href: "#download", icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
 } as const satisfies CtaContent;

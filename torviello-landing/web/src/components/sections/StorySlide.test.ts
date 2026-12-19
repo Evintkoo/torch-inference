@@ -29,10 +29,13 @@ test("every slide is a section with its own heading and slide semantics", () => 
   }
 });
 
-test("the hook shows the question and a queue picture", () => {
+test("the hook shows the question and two rows of dots that mean answers", () => {
   const out = html(byType("question"));
   expect(out).toContain("How fast can AI answer?");
-  expect(out).toContain("<svg");
+  expect(out).toContain("Fastest rival server");
+  expect(out).toContain("Torviello engine");
+  expect(out).toContain("Each dot is one answer.");
+  expect(out).toMatch(/the middle result of \d+ tests, \d+ requests at once/);
 });
 
 test("the race slide lists the runners", () => {

@@ -27,7 +27,7 @@ import { poseFor } from "./hero-motion";
 
 // The SVG paints the bar and leg with gradients, which the loader does not
 // resolve: use the gradients' mid tones. Order follows the file: bar, leg, tip.
-const FILLS = ["#F96D41", "#F8663B", "#F5F4F4"] as const;
+const FILLS = ["#F96D41", "#F8663B", "#EDEAE6"] as const;
 const DEPTH = [5, 5, 6.5] as const;
 
 export interface HeroMark {
@@ -38,10 +38,12 @@ function buildMark(): Group {
   const data = new SVGLoader().parse(markSvg);
   const group = new Group();
   data.paths.forEach((path, index) => {
+    // The orange parts are satin; the pale tip is matte so the orange rim light
+    // does not stain it pink.
     const material = new MeshStandardMaterial({
       color: new Color(FILLS[index] ?? FILLS[0]),
-      metalness: 0.35,
-      roughness: 0.38,
+      metalness: index === 2 ? 0.05 : 0.3,
+      roughness: index === 2 ? 0.55 : 0.4,
     });
     for (const shape of path.toShapes()) {
       const geometry = new ExtrudeGeometry(shape, {
@@ -80,7 +82,7 @@ export function mountHeroMark(host: HTMLElement): HeroMark {
   const key = new DirectionalLight(0xffe2d2, 2.4);
   key.position.set(-30, 40, 60);
   scene.add(key);
-  const glow = new PointLight(0xff683b, 3200, 220);
+  const glow = new PointLight(0xff683b, 1800, 220);
   glow.position.set(34, -14, 26);
   scene.add(glow);
 
@@ -101,7 +103,7 @@ export function mountHeroMark(host: HTMLElement): HeroMark {
     renderer.setSize(clientWidth, clientHeight, false);
     camera.aspect = clientWidth / clientHeight;
     // Keep the whole mark in frame on a short, wide stage.
-    camera.position.z = camera.aspect < 2.4 ? 130 : 96;
+    camera.position.z = camera.aspect < 2.4 ? 130 : 74;
     camera.updateProjectionMatrix();
   }
 

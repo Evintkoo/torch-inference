@@ -10,17 +10,9 @@ const rows = [
   { route: "POST /tts", purpose: "Text to speech, with a streaming variant.", status: "specified" },
 ];
 const contractHref = "https://github.com/Evintkoo/torch-inference/blob/main/torviello-engine/contracts/openapi.yaml";
-const picture = {
-  src: "/lic.jpg",
-  width: 800,
-  height: 1000,
-  alt: "A rack of servers with ordered cabling in cool light",
-  sources: [{ type: "image/webp", srcset: "/lic-sm.webp 400w, /lic.webp 800w" }],
-} as const;
 const props = {
   rows,
-  picture,
-  contract: { label: "Read the contract", href: contractHref, icon: "book-open", external: true },
+    contract: { label: "Read the contract", href: contractHref, icon: "book-open", external: true },
 } as const;
 
 test("the ledger is the product section with a heading and one row per route group", () => {
@@ -53,13 +45,10 @@ test("the ledger claims no performance figures", () => {
   expect(html).not.toMatch(/\d+\s?(ms|%|x|rps|req)/i);
 });
 
-test("the ledger carries one lazy, sized, described photo beside its heading (LP-16)", () => {
+test("the ledger has no photograph and counts its own rows (every mark means something)", () => {
   const html = render(CapabilityLedger, { props }).html;
-  const img = html.match(/<img [^>]*>/)?.[0] ?? "";
-  expect(html.match(/<img /g)).toHaveLength(1);
-  expect(img).toContain('loading="lazy"');
-  expect(img).toContain('width="800"');
-  expect(img).toContain('height="1000"');
-  expect(img).toContain('alt="A rack of servers with ordered cabling in cool light"');
-  expect(html.indexOf("<img ")).toBeLessThan(html.indexOf("tv-ledger__rows"));
+  expect(html).not.toContain("<img ");
+  const count = html.match(/<p class="tv-ledger__count"[^>]*>(.*?)<\/p>/s)?.[1].replace(/<!--.*?-->/g, "") ?? "";
+  expect(count).toContain("<strong>1</strong> of 2 routes implemented");
+  expect(count).toContain("1 in the contract");
 });

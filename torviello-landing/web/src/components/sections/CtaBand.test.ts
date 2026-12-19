@@ -14,13 +14,6 @@ const content = {
     href: "https://github.com/Evintkoo/torch-inference/blob/main/torviello-docs/docs/INSTALL.md",
     icon: "arrow-right",
   },
-  picture: {
-    src: "/close.jpg",
-    width: 1600,
-    height: 560,
-    alt: "An orange line of light arriving at a lit horizon over dark water",
-    sources: [{ type: "image/webp", srcset: "/close.webp 1600w" }],
-  },
   secondary: { label: "View on GitHub", href: "https://github.com/torviello", icon: "github", external: true },
 } as const;
 const base = { content };
@@ -42,12 +35,8 @@ test("the ghost action stays a safe external link with a paired icon", () => {
   expect(html).toContain('class="tv-icon"');
 });
 
-test("the closing band carries one lazy, sized image above its copy (LP-15)", () => {
+test("the closing band is words and actions only: no photograph", () => {
   const html = render(CtaBand, { props: base }).html;
-  const img = html.match(/<img [^>]*>/)?.[0] ?? "";
-  expect(html.match(/<img /g)).toHaveLength(1);
-  expect(img).toContain('loading="lazy"');
-  expect(img).toContain('width="1600"');
-  expect(img).toContain('height="560"');
-  expect(html.indexOf("<img ")).toBeLessThan(html.indexOf("tv-cta__copy"));
+  expect(html).not.toContain("<img ");
+  expect(html.indexOf("tv-cta__copy")).toBeGreaterThan(-1);
 });

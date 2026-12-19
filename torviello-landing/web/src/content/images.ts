@@ -16,18 +16,6 @@ import teamsSmWebp from "@torviello/media/assets/landing/teams-sm.webp";
 import heroJpg from "@torviello/media/assets/landing/lic-hero.jpg";
 import heroWebp from "@torviello/media/assets/landing/lic-hero.webp";
 import heroSmWebp from "@torviello/media/assets/landing/lic-hero-sm.webp";
-import ledgerJpg from "@torviello/media/assets/landing/lic-ledger.jpg";
-import ledgerWebp from "@torviello/media/assets/landing/lic-ledger.webp";
-import ledgerSmWebp from "@torviello/media/assets/landing/lic-ledger-sm.webp";
-import guaranteesJpg from "@torviello/media/assets/landing/lic-guarantees.jpg";
-import guaranteesWebp from "@torviello/media/assets/landing/lic-guarantees.webp";
-import guaranteesSmWebp from "@torviello/media/assets/landing/lic-guarantees-sm.webp";
-import proofJpg from "@torviello/media/assets/landing/lic-proof.jpg";
-import proofWebp from "@torviello/media/assets/landing/lic-proof.webp";
-import proofSmWebp from "@torviello/media/assets/landing/lic-proof-sm.webp";
-import closingJpg from "@torviello/media/assets/landing/lic-closing.jpg";
-import closingWebp from "@torviello/media/assets/landing/lic-closing.webp";
-import closingSmWebp from "@torviello/media/assets/landing/lic-closing-sm.webp";
 
 import type { Picture } from "./types";
 
@@ -43,46 +31,6 @@ export const heroVisual = {
   alt: "Long-exposure streaks of orange light bending along a road at dusk, one continuous path",
   sources: webp(heroSmWebp, heroWebp, 1600),
   focus: "40% 70%",
-} as const satisfies Picture;
-
-/** Closing image: light carried through a run of optical fibre. */
-export const closingVisual = {
-  src: closingJpg,
-  width: 1000,
-  height: 333,
-  alt: "Close-up of optical fibres running in parallel, lit orange against midnight blue",
-  sources: webp(closingSmWebp, closingWebp, 1000),
-  focus: "30% 50%",
-} as const satisfies Picture;
-
-/** Beside the capability ledger: patched server faces in a rack. */
-export const ledgerPhoto = {
-  src: ledgerJpg,
-  width: 800,
-  height: 1000,
-  alt: "A rack of servers with a patch cable plugged into each machine",
-  sources: webp(ledgerSmWebp, ledgerWebp, 800),
-  focus: "50% 50%",
-} as const satisfies Picture;
-
-/** Over the guarantees: the repeating cells of a silicon wafer. */
-export const guaranteesPhoto = {
-  src: guaranteesJpg,
-  width: 1280,
-  height: 427,
-  alt: "Macro view of a silicon wafer, a grid of identical chip dies catching orange light",
-  sources: webp(guaranteesSmWebp, guaranteesWebp, 1280),
-  focus: "50% 60%",
-} as const satisfies Picture;
-
-/** Over the proof band: chips and traces on a circuit board. */
-export const proofPhoto = {
-  src: proofJpg,
-  width: 1280,
-  height: 427,
-  alt: "Close-up of integrated circuits and solder pins on a circuit board in warm orange light",
-  sources: webp(proofSmWebp, proofWebp, 1280),
-  focus: "50% 50%",
 } as const satisfies Picture;
 
 export const builderPhoto = {

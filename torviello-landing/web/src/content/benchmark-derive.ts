@@ -70,6 +70,16 @@ export function floorSummary(r: BenchmarkReport): FloorSummary {
   return { names: floors.map((f) => f.name), ahead, total: r.verdicts.length };
 }
 
+const ratioText = (n: number): string => (n >= 1.1 ? n.toFixed(1) : n.toFixed(2));
+
+/** "1.2x faster", "1.7x slower" or "no clear difference", from the verdict only. */
+export function multipleOf(v: Verdict): string {
+  const o = outcomeOf(v);
+  if (o === "win") return `${ratioText(v.ratio)}x faster`;
+  if (o === "loss") return v.ratio <= 0 ? "far slower" : `${ratioText(1 / v.ratio)}x slower`;
+  return "no clear difference";
+}
+
 /** "20% faster than X", "40% slower than X" or "level with X". */
 export function comparisonWords(v: Verdict, rivalName: string): string {
   const o = outcomeOf(v);
@@ -167,8 +177,23 @@ export function footprint(r: BenchmarkReport): FootprintRow[] {
 }
 
 /** What the landing page's proof band shows when benchmark data exists. */
+/** One test at the busiest load: the engine's answers per second against the fastest rival server's. */
+export interface ProofBar {
+  title: string;
+  engine: number;
+  rival: number;
+  rivalName: string;
+  outcome: Outcome;
+  multiple: string;
+}
+
 export interface ProofSummary {
   headline: string;
+  /** How many requests arrive at once in the bars below. */
+  barsConcurrency: number;
+  bars: readonly ProofBar[];
+  /** Plain note about the no-server runners that out-ran the engine, or null when none did. */
+  ceiling: string | null;
   label: string;
   date: string;
   host: string;
@@ -181,8 +206,28 @@ const OUTCOME_ORDER: readonly Outcome[] = ["win", "tie", "loss"];
 
 export function proofSummary(r: BenchmarkReport): ProofSummary {
   const t = tally(r.verdicts);
+  const bars: ProofBar[] = [];
+  for (const w of r.workloads) {
+    const v = verdictsFor(r, w.id).at(-1);
+    if (!v) continue;
+    bars.push({
+      title: w.title,
+      engine: v.engine_rps,
+      rival: v.rival_rps,
+      rivalName: contenderName(r, v.fastest_rival),
+      outcome: outcomeOf(v),
+      multiple: multipleOf(v),
+    });
+  }
+  const floors = floorSummary(r);
   return {
     headline: headlineFor(r.verdicts),
+    barsConcurrency: r.protocol.concurrencies.length > 0 ? Math.max(...r.protocol.concurrencies) : 1,
+    bars,
+    ceiling:
+      floors.ahead > 0
+        ? `${floors.names.join(" and ")} run the model with no web layer and were faster in ${floors.ahead} of ${floors.total} comparisons. They are the ceiling for any server; the report shows them.`
+        : null,
     label: r.label,
     date: r.date,
     host: r.host.chip,
