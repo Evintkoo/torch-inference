@@ -55,6 +55,11 @@ bench-compete-container report="2026-12-03-competitive-cpu":
 package profile="engine":
     uv run --project torviello-enforcer python torviello-engine/packaging/torviello_package.py build --profile {{profile}} --offline
 
+# After a competitive run: validate the report, put it on a bench-sync branch, push it and open a PR that
+# resyncs the landing and benchmark pages (spec LP-23). Never merges; the repository gates decide.
+bench-publish report:
+    PYTHONPATH=torviello-bench/benchmarks uv run --project torviello-enforcer python -m benchlib.publish_landing {{report}}
+
 package-prepare profile="engine":
     uv run --project torviello-enforcer python torviello-engine/packaging/torviello_package.py prepare --profile {{profile}}
 

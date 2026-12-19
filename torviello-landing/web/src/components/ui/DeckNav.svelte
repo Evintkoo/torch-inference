@@ -104,7 +104,6 @@
     color: var(--tv-action-primary);
     font-family: var(--tv-font-mono);
     font-weight: var(--tv-weight-semibold);
-    letter-spacing: 0.06em;
   }
 
   .tv-deck-nav__host {
