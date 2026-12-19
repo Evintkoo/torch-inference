@@ -39,7 +39,7 @@
     scroll-margin-top: 112px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    align-items: center;
+    align-items: start;
     gap: var(--tv-space-8);
     padding-top: var(--tv-space-12);
     border-top: 1px solid var(--tv-border-panel-strong);
