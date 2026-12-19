@@ -97,19 +97,14 @@
     cursor: default;
   }
 
+  /* Flat orange: no gradient, no glow, so it stays clean on any backdrop */
   .tv-button--primary {
-    background: linear-gradient(135deg, var(--tv-accent-orange-light), var(--tv-action-primary) 55%);
+    background: var(--tv-action-primary);
     color: var(--tv-action-label);
-    box-shadow:
-      0 1px 0 color-mix(in srgb, var(--tv-color-warm-white) 28%, transparent) inset,
-      0 10px 30px color-mix(in srgb, var(--tv-action-primary) 22%, transparent);
   }
 
   .tv-button--primary:hover:not([aria-disabled="true"]) {
-    background: linear-gradient(135deg, var(--tv-accent-orange-light), var(--tv-action-primary-hover) 55%);
-    box-shadow:
-      0 1px 0 color-mix(in srgb, var(--tv-color-warm-white) 28%, transparent) inset,
-      0 14px 40px color-mix(in srgb, var(--tv-action-primary) 32%, transparent);
+    background: var(--tv-action-primary-hover);
   }
 
   /* A2 Button — ghost: secondary pairing with a glass hairline */

@@ -156,15 +156,24 @@
     position: relative;
   }
 
-  /* The photograph is the backdrop once the mark is live: dimmed so the
-     mark reads, never removed, so it is also the fallback. */
+  /* Once the mark is live the photograph steps aside completely (it stays in
+     the DOM as the fallback), leaving a clean dark stage lit from behind. */
   .tv-hero__visual :global(.tv-picture) {
-    transition: opacity 600ms ease, filter 600ms ease;
+    transition: opacity 500ms ease;
   }
 
   .tv-hero__visual--live :global(.tv-picture) {
-    opacity: 0.38;
-    filter: saturate(0.8);
+    opacity: 0;
+  }
+
+  .tv-hero__visual--live {
+    background:
+      radial-gradient(
+        ellipse 46% 62% at 50% 58%,
+        color-mix(in srgb, var(--tv-action-primary) 26%, transparent),
+        transparent 72%
+      ),
+      var(--tv-surface-canvas);
   }
 
   .tv-hero__stage {
@@ -187,7 +196,7 @@
 
   @media (min-width: 1024px) {
     .tv-hero__visual {
-      aspect-ratio: 7 / 2;
+      aspect-ratio: 16 / 6;
       border-bottom: 0;
       border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
     }
