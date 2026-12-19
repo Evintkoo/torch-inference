@@ -92,10 +92,10 @@ test("with benchmark data each test is a bar pair of real figures, the engine ag
   expect(html).not.toContain("<img ");
 });
 
-test("the bars are scaled to the longer figure of each pair, so the engine bar is full when it leads", () => {
+test("the bars are scaled to the longer figure of each pair, so the leading bar carries share 100", () => {
   const summary = proofSummary(parseReport(structuredClone(fixture)));
   const html = render(ProofBand, { props: { metrics, summary } }).html;
   const lead = summary.bars.findIndex((b) => b.engine > b.rival);
   expect(lead).toBeGreaterThanOrEqual(0);
-  expect(html).toContain("width: 100%");
+  expect(html).toContain("--share: 100");
 });

@@ -41,11 +41,11 @@
           <span class="tv-proof__bar-title">{bar.title}</span>
           <span class="tv-proof__bar-lines">
             <span class="tv-proof__line">
-              <span class="tv-proof__fill tv-proof__fill--engine" style:width="{share(bar.engine, bar.rival)}%"></span>
+              <span class="tv-proof__fill tv-proof__fill--engine" style:--share={share(bar.engine, bar.rival)}></span>
               <span class="tv-proof__figure">{fmtRps(bar.engine)}</span>
             </span>
             <span class="tv-proof__line">
-              <span class="tv-proof__fill tv-proof__fill--rival" style:width="{share(bar.rival, bar.engine)}%"></span>
+              <span class="tv-proof__fill tv-proof__fill--rival" style:--share={share(bar.rival, bar.engine)}></span>
               <span class="tv-proof__figure tv-proof__figure--rival">{fmtRps(bar.rival)} · {bar.rivalName}</span>
             </span>
           </span>
@@ -98,6 +98,7 @@
 
   /* one bar pair per test */
   .tv-proof__bars {
+    --k: 0.5;
     display: grid;
     margin: var(--tv-space-8) 0 0;
     padding: 0;
@@ -131,8 +132,11 @@
     min-width: 0;
   }
 
+  /* The longer bar of a pair takes --k of the line, leaving room for its figure
+     beside it: the share stays exact, only the scale changes with the width. */
   .tv-proof__fill {
     flex: none;
+    width: calc(var(--share) * var(--k, 0.5) * 1%);
     height: 10px;
     min-width: 2px;
     border-radius: 999px;
@@ -155,7 +159,9 @@
   }
 
   .tv-proof__figure--rival {
+    min-width: 0;
     color: var(--tv-text-muted);
+    white-space: normal;
   }
 
   .tv-proof__multiple {
@@ -179,6 +185,10 @@
   }
 
   @media (min-width: 900px) {
+    .tv-proof__bars {
+      --k: 0.86;
+    }
+
     .tv-proof__bar {
       grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) 11rem;
       align-items: center;
