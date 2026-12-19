@@ -31,3 +31,8 @@ test("template keeps the skip link and the #top anchor", () => {
   expect(html).toContain('class="tv-skip-link" href="#main"');
   expect(html).toContain('id="top"');
 });
+
+test("anchored sections stop below the sticky nav pill (112px, not 80px)", async () => {
+  const source = await Bun.file(new URL("./LandingTemplate.svelte", import.meta.url)).text();
+  expect(source).toContain("scroll-margin-top: calc(var(--tv-space-16) + var(--tv-space-12));");
+});

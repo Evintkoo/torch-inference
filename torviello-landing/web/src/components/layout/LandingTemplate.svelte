@@ -62,7 +62,7 @@
     width: 100%;
     max-width: 1200px;
     justify-self: center;
-    scroll-margin-top: calc(var(--tv-space-16) + var(--tv-space-4));
+    scroll-margin-top: calc(var(--tv-space-16) + var(--tv-space-12));
   }
 
   .tv-template__footer {
