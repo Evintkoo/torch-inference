@@ -48,9 +48,9 @@ test("the rules slide has three icons with text", () => {
 test("the verdict shows three equal figures: faster, level, slower", () => {
   const out = html(byType("tally"));
   expect(out.match(/tv-slide__tally-item"/g)).toHaveLength(3);
-  expect(out).toContain("tests faster");
-  expect(out).toContain("tests level");
-  expect(out).toContain("tests slower");
+  expect(out).toContain("comparisons faster");
+  expect(out).toContain("comparisons level");
+  expect(out).toContain("comparisons slower");
 });
 
 test("a workload slide shows the duel; a loss, a tie and a win render the same structure", () => {
@@ -59,9 +59,10 @@ test("a workload slide shows the duel; a loss, a tie and a win render the same s
   expect(new Set(shapes).size).toBe(1);
 });
 
-test("the where-it-loses slide lists every non-win with an outcome badge", () => {
+test("the where-it-loses slide lists every non-win and the no-server ceiling, each with an outcome badge", () => {
   const out = html(byType("list"));
-  expect(out.match(/tv-slide__list-item"/g)).toHaveLength(4);
+  expect(out.match(/tv-slide__list-item"/g)).toHaveLength(5);
+  expect(out).toContain("No-server runners");
   expect(out).toContain('data-outcome="loss"');
   expect(out).toContain('data-outcome="tie"');
 });

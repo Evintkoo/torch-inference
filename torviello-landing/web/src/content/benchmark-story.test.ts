@@ -74,21 +74,38 @@ describe("plain words", () => {
   }
 });
 
+describe("the race slide counts servers and ceilings apart", () => {
+  const race = buildStory(mixed)[1]!;
+  test("rival servers and no-server runners are counted separately", () => {
+    expect(race.body).toBe("Torviello engine against 2 well-known servers, plus 1 no-server runner as a ceiling, on the same machine.");
+  });
+  test("a no-server runner is marked as a reference lane", () => {
+    const runners = (race.visual as any).runners;
+    expect(runners.find((x: any) => x.id === "torch-raw").reference).toBe(true);
+    expect(runners.find((x: any) => x.id === "fastapi-torch").reference).toBe(false);
+  });
+});
+
 describe("the verdict slide tells the truth in every outcome", () => {
   const verdict = (r: BenchmarkReport) => buildStory(r)[3]!;
   test("mixed: counts from the verdicts", () => {
-    expect(verdict(mixed).heading).toBe("Faster in 2 of 6 tests.");
+    expect(verdict(mixed).heading).toBe("Faster in 2 of 6 comparisons.");
     expect((verdict(mixed).visual as any).items.map((i: any) => i.value)).toEqual([2, 2, 2]);
   });
   test("all wins says so and shows no losses", () => {
-    expect(verdict(allWins).heading).toBe("Faster in every test.");
-    expect(byKind(buildStory(allWins), "list")).toHaveLength(0);
+    expect(verdict(allWins).heading).toBe("Faster in every comparison.");
+    // The only entry left is the no-server ceiling, never a rival result.
+    const items = (byKind(buildStory(allWins), "list")[0]!.visual as any).items;
+    expect(items.map((i: any) => i.title)).toEqual(["No-server runners"]);
   });
   test("all losses says so, shows zero wins and what happens next", () => {
-    expect(verdict(allLosses).heading).toBe("Slower in every test.");
+    expect(verdict(allLosses).heading).toBe("Slower in every comparison.");
     expect((verdict(allLosses).visual as any).items[0].value).toBe(0);
     expect(verdict(allLosses).body).toContain("slow spots are where we work next");
-    expect((byKind(buildStory(allLosses), "list")[0]!.visual as any).items).toHaveLength(6);
+    expect((byKind(buildStory(allLosses), "list")[0]!.visual as any).items).toHaveLength(7);
+  });
+  test("the body names the unit: tests at load levels, against other servers", () => {
+    expect(verdict(mixed).body).toContain("3 tests at 2 load levels, against other servers");
   });
   test("a win, a tie and a loss keep the same slide shape and the same three equal figures", () => {
     const items = (verdict(mixed).visual as any).items;

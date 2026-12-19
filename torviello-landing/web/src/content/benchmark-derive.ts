@@ -28,11 +28,46 @@ export function tally(verdicts: readonly Verdict[]): Tally {
 
 export function headlineFor(verdicts: readonly Verdict[]): string {
   const t = tally(verdicts);
-  return `Faster in ${t.win} of ${t.total} tests, level in ${t.tie}, slower in ${t.loss}.`;
+  return `Faster in ${t.win} of ${t.total} comparisons, level in ${t.tie}, slower in ${t.loss}.`;
 }
 
 export function contenderName(r: BenchmarkReport, id: string): string {
   return r.contenders.find((c) => c.id === id)?.name ?? id;
+}
+
+const FLOOR_ROLE = "in-process floor";
+
+/** A no-server runner: the model alone, with no web layer, so a ceiling and not a rival. */
+export function isFloor(r: BenchmarkReport, id: string): boolean {
+  return r.contenders.find((c) => c.id === id)?.role.includes(FLOOR_ROLE) ?? false;
+}
+
+/** A rival server: it takes part in the verdicts and in the typical-rival footprint. */
+export function isServerRival(r: BenchmarkReport, id: string): boolean {
+  return r.contenders.find((c) => c.id === id)?.role === "rival";
+}
+
+export interface FloorSummary {
+  names: string[];
+  /** Comparisons in which at least one floor out-ran the engine. */
+  ahead: number;
+  total: number;
+}
+
+/** How the no-server ceilings compare with the engine, from the same cells the verdicts use. */
+export function floorSummary(r: BenchmarkReport): FloorSummary {
+  const floors = r.contenders.filter((c) => c.excluded === null && isFloor(r, c.id));
+  let ahead = 0;
+  for (const v of r.verdicts) {
+    const best = Math.max(
+      0,
+      ...floors.map(
+        (f) => r.cells.find((c) => c.contender === f.id && c.workload === v.workload && c.concurrency === v.concurrency)?.median.rps ?? 0,
+      ),
+    );
+    if (best > v.engine_rps) ahead += 1;
+  }
+  return { names: floors.map((f) => f.name), ahead, total: r.verdicts.length };
 }
 
 /** "20% faster than X", "40% slower than X" or "level with X". */
@@ -112,7 +147,9 @@ const FOOTPRINT: readonly {
 
 /** Engine against the typical (median) comparable rival; lower is better for all three. */
 export function footprint(r: BenchmarkReport): FootprintRow[] {
-  const comparable = r.cells.filter((c) => c.contender !== ENGINE_ID && c.parity.verdict === "pass");
+  // Rival servers only: the engine's own login-on row is not a rival, and the no-server
+  // runners report no memory or start-up, which would drag the median toward zero.
+  const comparable = r.cells.filter((c) => isServerRival(r, c.contender) && c.parity.verdict === "pass");
   const engine = r.cells.filter((c) => c.contender === ENGINE_ID);
   if (comparable.length === 0 || engine.length === 0) return [];
   return FOOTPRINT.map((f) => {
@@ -136,7 +173,7 @@ export interface ProofSummary {
   date: string;
   host: string;
   slots: readonly { label: string; value: number; outcome: Outcome }[];
-  /** One entry per test, wins first, then ties, then losses (the tally strip). */
+  /** One entry per comparison, wins first, then ties, then losses (the tally strip). */
   outcomes: readonly Outcome[];
 }
 
@@ -150,9 +187,9 @@ export function proofSummary(r: BenchmarkReport): ProofSummary {
     date: r.date,
     host: r.host.chip,
     slots: [
-      { label: "Tests faster", value: t.win, outcome: "win" },
-      { label: "Tests level", value: t.tie, outcome: "tie" },
-      { label: "Tests slower", value: t.loss, outcome: "loss" },
+      { label: "Comparisons faster", value: t.win, outcome: "win" },
+      { label: "Comparisons level", value: t.tie, outcome: "tie" },
+      { label: "Comparisons slower", value: t.loss, outcome: "loss" },
     ],
     outcomes: OUTCOME_ORDER.flatMap((o) => Array.from({ length: t[o] }, () => o)),
   };
