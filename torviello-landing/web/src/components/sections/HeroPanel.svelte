@@ -27,9 +27,9 @@
     }
   }
 
-  // The hero photograph becomes a 3D relief (three.js, loaded on demand): the
-  // still photograph is the poster until the scene is ready, and the whole hero
-  // without WebGL, with reduced motion or data saving; nothing is downloaded then.
+  // The hero is a 3D scene (three.js, loaded on demand): a road with lanes of light
+  // flowing along it. The still photograph is the poster until the scene is ready,
+  // and the whole hero without WebGL, with reduced motion or data saving.
   onMount(() => {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     const allowed = shouldRenderMark({
@@ -42,7 +42,7 @@
     let mounted: { dispose(): void } | undefined;
     let cancelled = false;
     import("../../lib/hero-scene")
-      .then(({ mountHeroScene }) => mountHeroScene(host, content.picture.src))
+      .then(({ mountHeroScene }) => mountHeroScene(host))
       .then((scene) => {
         if (cancelled) {
           scene.dispose();
@@ -160,15 +160,24 @@
     position: relative;
   }
 
-  /* The 3D scene is made from this same photograph, so at rest it matches the
-     poster: the photograph fades out under it once the scene is ready, and
-     stays in the DOM as the fallback. */
+  /* The 3D scene replaces the photograph once it is ready; the photograph
+     stays in the DOM as the poster and the fallback. */
   .tv-hero__visual :global(.tv-picture) {
     transition: opacity 600ms ease;
   }
 
   .tv-hero__visual--live :global(.tv-picture) {
     opacity: 0;
+  }
+
+  .tv-hero__visual--live {
+    background:
+      radial-gradient(
+        ellipse 38% 34% at 47% 52%,
+        color-mix(in srgb, var(--tv-action-primary) 38%, transparent),
+        transparent 72%
+      ),
+      linear-gradient(180deg, var(--tv-surface-canvas), color-mix(in srgb, var(--tv-surface-canvas) 82%, var(--tv-action-primary)));
   }
 
   .tv-hero__stage {
