@@ -112,7 +112,6 @@ export interface InstallBandContent {
 export interface CtaContent {
   heading: string;
   body: string;
-  picture: Picture;
   primary: Action;
   secondary: Action;
 }

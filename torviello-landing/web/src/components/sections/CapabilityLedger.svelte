@@ -4,20 +4,18 @@
      serves it today (engine README); specified means it is in the OpenAPI
      contract only. No performance claims. -->
 <script lang="ts">
-  import type { Action, LedgerRow, Picture as PictureData } from "../../content/types";
+  import type { Action, LedgerRow } from "../../content/types";
   import Button from "../ui/Button.svelte";
-  import Picture from "../ui/Picture.svelte";
 
   const statusText = {
     implemented: "Implemented",
     specified: "In the contract",
   } as const satisfies Record<LedgerRow["status"], string>;
 
-  let {
-    rows,
-    contract,
-    picture,
-  }: { rows: readonly LedgerRow[]; contract: Action; picture: PictureData } = $props();
+  let { rows, contract }: { rows: readonly LedgerRow[]; contract: Action } = $props();
+
+  const implemented = $derived(rows.filter((row) => row.status === "implemented").length);
+  const specified = $derived(rows.length - implemented);
 </script>
 
 <section id="product" class="tv-ledger" aria-labelledby="tv-ledger-title">
@@ -27,10 +25,10 @@
       Implemented routes are served by the engine today. Routes marked in the
       contract are specified in the OpenAPI document and not yet built.
     </p>
+    <p class="tv-ledger__count" data-ledger-count>
+      <strong>{implemented}</strong> of {rows.length} routes implemented{#if specified > 0}, {specified} in the contract{/if}.
+    </p>
     <Button variant="ghost" {...contract} />
-    <figure class="tv-ledger__visual">
-      <Picture {picture} sizes="(min-width: 1024px) 380px, 100vw" />
-    </figure>
   </div>
   <ul class="tv-ledger__rows">
     {#each rows as row (row.route)}
@@ -57,14 +55,16 @@
     line-height: 1.65;
   }
 
-  /* LP-16: a graded licensed photograph in a reserved aspect-ratio slot */
-  .tv-ledger__visual {
-    aspect-ratio: 16 / 9;
-    margin: var(--tv-space-8) 0 0;
-    overflow: hidden;
-    border: 1px solid var(--tv-border-panel);
-    border-radius: var(--tv-radius-card);
-    background: var(--tv-surface-canvas);
+  .tv-ledger__count {
+    margin: 0 0 var(--tv-space-6);
+    color: var(--tv-text-muted);
+    font-size: var(--tv-size-label);
+  }
+
+  .tv-ledger__count strong {
+    color: var(--tv-accent-secondary);
+    font-family: var(--tv-font-mono);
+    font-size: var(--tv-size-body);
   }
 
   .tv-ledger__rows {
@@ -143,10 +143,6 @@
     .tv-ledger {
       grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
       gap: var(--tv-space-16);
-    }
-
-    .tv-ledger__visual {
-      aspect-ratio: 4 / 5;
     }
 
     .tv-ledger__head {

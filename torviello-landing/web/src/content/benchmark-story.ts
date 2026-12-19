@@ -4,7 +4,7 @@
 // verdicts, cells and summary; no outcome is written by hand and the word
 // "fastest" is never used. Body copy stays at about 25 words per slide.
 import {
-  contenderName, floorSummary, fmtMb, fmtRps, footprint, isFloor, isServerRival, outcomeOf, tally, verdictsFor, type Outcome,
+  contenderName, floorSummary, fmtMb, fmtRps, footprint, isFloor, isServerRival, multipleOf, outcomeOf, tally, verdictsFor, type Outcome,
 } from "./benchmark-derive";
 import { ENGINE_ID, type BenchmarkReport, type Verdict } from "./benchmark-report";
 
@@ -16,8 +16,8 @@ export interface Side {
 }
 
 export type Visual =
-  | { type: "question" }
-  | { type: "race"; runners: readonly { id: string; name: string; engine: boolean; sitsOut: string | null; reference: boolean }[] }
+  | { type: "question"; answers: number; tests: number; concurrency: number }
+  | { type: "race"; runners: readonly { id: string; name: string; engine: boolean; sitsOut: string | null; role: "engine" | "server" | "ceiling" | "extra" }[] }
   | { type: "rules"; items: readonly { icon: "computer" | "check" | "repeat"; text: string }[] }
   | { type: "tally"; total: number; items: readonly { outcome: Outcome; value: number; label: string }[] }
   | { type: "duel"; engine: Side; rival: Side; multiple: string; outcome: Outcome; context: string; takeaway: string }
@@ -38,19 +38,34 @@ export interface Slide {
   visual: Visual;
 }
 
-const x = (n: number): string => (n >= 1.1 ? n.toFixed(1) : n.toFixed(2));
-
 /** When the test ran: how many people asked at once, in everyday words. */
 function when(k: number): string {
   return k <= 1 ? "one person asks at a time" : `${k} people ask at the same time`;
 }
 
-/** "1.2x faster", "1.7x slower" or "no clear difference", from the verdict only. */
-export function multipleOf(v: Verdict): string {
-  const o = outcomeOf(v);
-  if (o === "win") return `${x(v.ratio)}x faster`;
-  if (o === "loss") return v.ratio <= 0 ? "far slower" : `${x(1 / v.ratio)}x slower`;
-  return "no clear difference";
+export { multipleOf };
+
+/** Row order on the race slide: the engine, its login-on row, rival servers, then the no-server ceilings. */
+function rank(r: BenchmarkReport, id: string): number {
+  if (id === ENGINE_ID) return 0;
+  if (isServerRival(r, id)) return 2;
+  if (isFloor(r, id)) return 3;
+  return 1;
+}
+
+/** The middle result across the tests, at the busiest load: how many answers the engine gives for each one the fastest rival gives. */
+function hookFigures(r: BenchmarkReport): { answers: number; tests: number; concurrency: number } {
+  const ratios = r.workloads
+    .map((w) => verdictsFor(r, w.id).at(-1))
+    .filter((v): v is Verdict => v !== undefined && v.rival_rps > 0)
+    .map((v) => v.engine_rps / v.rival_rps)
+    .sort((p, q) => p - q);
+  const middle = ratios.length === 0 ? 1 : ratios.length % 2 ? ratios[(ratios.length - 1) / 2]! : (ratios[ratios.length / 2 - 1]! + ratios[ratios.length / 2]!) / 2;
+  return {
+    answers: Math.min(20, Math.max(1, Math.round(middle))),
+    tests: ratios.length,
+    concurrency: r.protocol.concurrencies.length > 0 ? Math.max(...r.protocol.concurrencies) : 1,
+  };
 }
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} seconds`;
@@ -91,7 +106,7 @@ export function buildStory(r: BenchmarkReport): Slide[] {
     eyebrow: "The story",
     heading: "How fast can AI answer?",
     body: "Think of a checkout queue. Every extra second someone waits is a person thinking about leaving. We timed it.",
-    visual: { type: "question" },
+    visual: { type: "question", ...hookFigures(r) },
   });
 
   slides.push({
@@ -104,9 +119,9 @@ export function buildStory(r: BenchmarkReport): Slide[] {
         : `${engine} ran on this machine. No rival could take part.`,
     visual: {
       type: "race",
-      runners: r.contenders.map((c) => ({
+      runners: [...r.contenders].sort((p, q) => rank(r, p.id) - rank(r, q.id)).map((c) => ({
         id: c.id, name: c.name, engine: c.id === ENGINE_ID, sitsOut: c.excluded?.reason ?? null,
-        reference: isFloor(r, c.id),
+        role: c.id === ENGINE_ID ? "engine" : isFloor(r, c.id) ? "ceiling" : isServerRival(r, c.id) ? "server" : "extra",
       })),
     },
   });

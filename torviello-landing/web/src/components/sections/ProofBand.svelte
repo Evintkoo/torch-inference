@@ -4,38 +4,63 @@
      footnote says so (no claimed numbers). With benchmark data (LP-17) the
      band shows the derived headline, the faster/level/slower counts, the
      LOCAL-ONLY label and a link to the report page. Ticket 0071 (LP-18):
-     the counts are drawn as a tally strip, one cell per test, attached to
-     the photograph's lower edge; the three counts are its key. -->
+     the counts are drawn as a tally strip, one cell per comparison; the three
+     counts are its key. Above it, one bar pair per test: the engine's answers
+     per second against the fastest rival server's, at the busiest load. No
+     photograph: every mark on this band is a measurement. -->
 <script lang="ts">
   import type { ProofSummary } from "../../content/benchmark-derive";
-  import type { Picture as PictureData, ProofMetric } from "../../content/types";
+  import { fmtRps } from "../../content/benchmark-derive";
+  import type { ProofMetric } from "../../content/types";
   import Button from "../ui/Button.svelte";
-  import Picture from "../ui/Picture.svelte";
 
   interface Props {
     metrics: readonly ProofMetric[];
-    picture: PictureData;
     /** Present only when the build carries benchmark data. */
     summary?: ProofSummary | null;
     /** Relative link to the report page. */
     reportHref?: string;
   }
 
-  let { metrics, picture, summary = null, reportHref = "./benchmark/" }: Props = $props();
+  let { metrics, summary = null, reportHref = "./benchmark/" }: Props = $props();
+
+  /** Bar length as a share of the longer figure in the pair. */
+  const share = (value: number, other: number): number => (Math.max(value, other) === 0 ? 0 : (value / Math.max(value, other)) * 100);
 </script>
 
 <section class="tv-proof" aria-labelledby="tv-proof-title">
   <h2 class="tv-section__title" id="tv-proof-title">Numbers, not claims.</h2>
-  <figure class="tv-proof__visual" class:tv-proof__visual--tallied={summary !== null}>
-    <Picture {picture} sizes="(min-width: 1200px) 1200px, 100vw" />
-  </figure>
   {#if summary}
+    <p class="tv-proof__headline">{summary.headline}</p>
+    <ul
+      class="tv-proof__bars"
+      aria-label="Answers per second, the engine against the fastest rival server, {summary.barsConcurrency} at once"
+    >
+      {#each summary.bars as bar (bar.title)}
+        <li class="tv-proof__bar" data-outcome={bar.outcome}>
+          <span class="tv-proof__bar-title">{bar.title}</span>
+          <span class="tv-proof__bar-lines">
+            <span class="tv-proof__line">
+              <span class="tv-proof__fill tv-proof__fill--engine" style:width="{share(bar.engine, bar.rival)}%"></span>
+              <span class="tv-proof__figure">{fmtRps(bar.engine)}</span>
+            </span>
+            <span class="tv-proof__line">
+              <span class="tv-proof__fill tv-proof__fill--rival" style:width="{share(bar.rival, bar.engine)}%"></span>
+              <span class="tv-proof__figure tv-proof__figure--rival">{fmtRps(bar.rival)} · {bar.rivalName}</span>
+            </span>
+          </span>
+          <span class="tv-proof__multiple">{bar.multiple}</span>
+        </li>
+      {/each}
+    </ul>
+    <p class="tv-proof__scale">
+      Orange: Torviello engine. Grey: the fastest rival server in that test. Answers per second, {summary.barsConcurrency} requests at once.
+    </p>
     <div class="tv-proof__tally" aria-hidden="true">
       {#each summary.outcomes as outcome, index (index)}
         <span class="tv-proof__cell" data-outcome={outcome}></span>
       {/each}
     </div>
-    <p class="tv-proof__headline">{summary.headline}</p>
     <dl class="tv-proof__grid tv-proof__grid--key">
       {#each summary.slots as slot (slot.label)}
         <div class="tv-proof__slot" data-outcome={slot.outcome}>
@@ -48,6 +73,7 @@
       <strong class="tv-proof__label-tag">{summary.label}</strong> run on {summary.date}, {summary.host}. One machine,
       not a production or cross-hardware claim. Wins, ties and losses are all in the report.
     </p>
+    {#if summary.ceiling}<p class="tv-proof__footnote tv-proof__footnote--ceiling">{summary.ceiling}</p>{/if}
     <div class="tv-proof__action">
       <Button label="Read the benchmark report" href={reportHref} variant="ghost" icon="arrow-right" />
     </div>
@@ -70,14 +96,98 @@
 
 <style>
 
-  /* LP-16: a graded licensed photograph in a reserved aspect-ratio slot */
-  .tv-proof__visual {
-    aspect-ratio: 2 / 1;
+  /* one bar pair per test */
+  .tv-proof__bars {
+    display: grid;
     margin: var(--tv-space-8) 0 0;
-    overflow: hidden;
-    border: 1px solid var(--tv-border-panel);
-    border-radius: var(--tv-radius-card);
-    background: var(--tv-surface-canvas);
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--tv-border-panel-strong);
+  }
+
+  .tv-proof__bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--tv-space-2);
+    padding: var(--tv-space-4) 0;
+    border-bottom: 1px solid var(--tv-border-panel);
+  }
+
+  .tv-proof__bar-title {
+    color: var(--tv-text-primary);
+    font-size: 15px;
+    font-weight: var(--tv-weight-semibold);
+  }
+
+  .tv-proof__bar-lines {
+    display: grid;
+    gap: var(--tv-space-2);
+  }
+
+  .tv-proof__line {
+    display: flex;
+    align-items: center;
+    gap: var(--tv-space-3);
+    min-width: 0;
+  }
+
+  .tv-proof__fill {
+    flex: none;
+    height: 10px;
+    min-width: 2px;
+    border-radius: 999px;
+  }
+
+  .tv-proof__fill--engine {
+    background: var(--tv-action-primary);
+  }
+
+  .tv-proof__fill--rival {
+    background: var(--tv-text-muted);
+    opacity: 0.55;
+  }
+
+  .tv-proof__figure {
+    color: var(--tv-text-primary);
+    font-family: var(--tv-font-mono);
+    font-size: var(--tv-size-label);
+    white-space: nowrap;
+  }
+
+  .tv-proof__figure--rival {
+    color: var(--tv-text-muted);
+  }
+
+  .tv-proof__multiple {
+    font-family: var(--tv-font-mono);
+    font-size: var(--tv-size-label);
+    color: var(--tv-accent-secondary);
+  }
+
+  .tv-proof__bar[data-outcome="tie"] .tv-proof__multiple {
+    color: var(--tv-text-muted);
+  }
+
+  .tv-proof__bar[data-outcome="loss"] .tv-proof__multiple {
+    color: var(--tv-accent-orange-light);
+  }
+
+  .tv-proof__scale {
+    margin: var(--tv-space-3) 0 var(--tv-space-8);
+    color: var(--tv-text-muted);
+    font-size: var(--tv-size-label);
+  }
+
+  @media (min-width: 900px) {
+    .tv-proof__bar {
+      grid-template-columns: minmax(0, 15rem) minmax(0, 1fr) 11rem;
+      align-items: center;
+      gap: var(--tv-space-6);
+    }
+
+    .tv-proof__multiple {
+      text-align: right;
+    }
   }
 
   .tv-proof__grid {
@@ -136,13 +246,8 @@
     border-radius: 50%;
   }
 
-  /* LP-18: the tally strip closes the photograph like a readout under a
-     screen: one cell per test, in the order faster, level, slower */
-  .tv-proof__visual--tallied {
-    border-bottom: 0;
-    border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
-  }
-
+  /* LP-18: the tally strip: one cell per comparison, in the order faster,
+     level, slower */
   .tv-proof__tally {
     display: flex;
     gap: var(--tv-space-1);
@@ -157,10 +262,12 @@
   }
 
   .tv-proof__cell:first-child {
+    border-top-left-radius: var(--tv-radius-control);
     border-bottom-left-radius: var(--tv-radius-control);
   }
 
   .tv-proof__cell:last-child {
+    border-top-right-radius: var(--tv-radius-control);
     border-bottom-right-radius: var(--tv-radius-control);
   }
 
@@ -184,7 +291,7 @@
   }
 
   .tv-proof__headline {
-    margin: var(--tv-space-8) 0 0;
+    margin: var(--tv-space-6) 0 0;
     max-width: 22ch;
     font-size: clamp(28px, 4.4vw, 56px);
     font-weight: var(--tv-weight-semibold);
@@ -252,6 +359,10 @@
     margin-top: var(--tv-space-6);
   }
 
+  .tv-proof__footnote--ceiling {
+    margin-top: var(--tv-space-3);
+  }
+
   .tv-proof__footnote {
     margin: var(--tv-space-8) 0 0;
     max-width: 60ch;
@@ -261,18 +372,9 @@
   }
 
   @media (min-width: 768px) {
-    .tv-proof__visual {
-      aspect-ratio: 3 / 1;
-    }
-
-    .tv-proof__visual--tallied {
-      aspect-ratio: 4 / 1;
-    }
-
     .tv-proof__tally {
       height: var(--tv-space-8);
     }
-
 
     .tv-proof__grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));

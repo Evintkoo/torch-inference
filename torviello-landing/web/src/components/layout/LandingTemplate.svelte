@@ -44,7 +44,7 @@
   .tv-canvas {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: clamp(72px, 9vw, 136px);
+    gap: clamp(64px, 7vw, 104px);
     max-width: 1600px;
     margin: 0 auto;
     padding: 0 var(--tv-space-3) var(--tv-space-16);
