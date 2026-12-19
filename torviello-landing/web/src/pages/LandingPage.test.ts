@@ -258,6 +258,6 @@ test("with benchmark data the proof band links to the report page (LP-17)", () =
   const withData = render(LandingPage, { props: { benchmark: parseReport(structuredClone(fixture)) } }).html;
   const proof = withData.slice(withData.indexOf('class="tv-proof"'), withData.indexOf('id="use-cases"'));
   expect(proof).toContain('href="./benchmark/"');
-  expect(proof).toContain("Faster in 2 of 6 tests, level in 2, slower in 2.");
+  expect(proof).toContain("Faster in 2 of 6 comparisons, level in 2, slower in 2.");
   expect(proof).not.toContain("data-pending");
 });

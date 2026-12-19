@@ -6,7 +6,7 @@ import { expect, test } from "bun:test";
 import fixture from "../../tests/fixtures/benchmark-results.fixture.json";
 import { parseReport } from "./benchmark-report";
 import {
-  cellsFor, comparisonWords, footprint, proofSummary, contenderName, fmtMs, fmtRps, headlineFor, outcomeOf, tally,
+  cellsFor, comparisonWords, floorSummary, footprint, isFloor, isServerRival, proofSummary, contenderName, fmtMs, fmtRps, headlineFor, outcomeOf, tally,
 } from "./benchmark-derive";
 
 const report = parseReport(structuredClone(fixture));
@@ -29,10 +29,10 @@ test("the tally counts every verdict exactly once", () => {
 
 test("the headline is built from the tally and states wins, ties and losses", () => {
   expect(headlineFor(report.verdicts)).toBe(
-    "Faster in 2 of 6 tests, level in 2, slower in 2.",
+    "Faster in 2 of 6 comparisons, level in 2, slower in 2.",
   );
   const none = report.verdicts.map((x) => ({ ...x, beat: false, ratio: 0.5 }));
-  expect(headlineFor(none)).toBe("Faster in 0 of 6 tests, level in 0, slower in 6.");
+  expect(headlineFor(none)).toBe("Faster in 0 of 6 comparisons, level in 0, slower in 6.");
 });
 
 test("comparison words say how much faster, slower or level", () => {
@@ -84,8 +84,37 @@ test("a level footprint reads 'as', not 'than'", () => {
 
 test("the proof summary carries the derived headline, the label, date and three slots", () => {
   const s = proofSummary(report);
-  expect(s.headline).toBe("Faster in 2 of 6 tests, level in 2, slower in 2.");
+  expect(s.headline).toBe("Faster in 2 of 6 comparisons, level in 2, slower in 2.");
   expect(s.label).toBe("LOCAL-ONLY");
   expect(s.slots.map((x) => x.value)).toEqual([2, 2, 2]);
   expect(s.outcomes).toEqual(["win", "win", "tie", "tie", "loss", "loss"]);
+});
+
+test("a no-server runner is a floor, a rival server is not, and the engine is neither", () => {
+  const r = report;
+  expect(isFloor(r, "torch-raw")).toBe(true);
+  expect(isFloor(r, "fastapi-torch")).toBe(false);
+  expect(isServerRival(r, "fastapi-torch")).toBe(true);
+  expect(isServerRival(r, "torch-raw")).toBe(false);
+  expect(isServerRival(r, "torviello")).toBe(false);
+});
+
+test("the floor summary counts the comparisons where a no-server runner out-ran the engine", () => {
+  const r = report;
+  const summary = floorSummary(r);
+  expect(summary.total).toBe(r.verdicts.length);
+  const expected = r.verdicts.filter((v) => {
+    const cell = r.cells.find((c) => c.contender === "torch-raw" && c.workload === v.workload && c.concurrency === v.concurrency);
+    return (cell?.median.rps ?? 0) > v.engine_rps;
+  }).length;
+  expect(summary.ahead).toBe(expected);
+  expect(summary.names).toEqual(["Raw torch"]);
+});
+
+test("the typical-rival footprint uses rival servers only", () => {
+  const r = structuredClone(report);
+  const before = footprint(r)[0]!.rival;
+  // A no-server runner with no memory figure must not drag the median down.
+  for (const c of r.cells) if (c.contender === "torch-raw") c.rss_peak_mb = 0;
+  expect(footprint(r)[0]!.rival).toBe(before);
 });

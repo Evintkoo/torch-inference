@@ -4,7 +4,7 @@
 // verdicts, cells and summary; no outcome is written by hand and the word
 // "fastest" is never used. Body copy stays at about 25 words per slide.
 import {
-  contenderName, fmtMb, fmtRps, footprint, outcomeOf, tally, verdictsFor, type Outcome,
+  contenderName, floorSummary, fmtMb, fmtRps, footprint, isFloor, isServerRival, outcomeOf, tally, verdictsFor, type Outcome,
 } from "./benchmark-derive";
 import { ENGINE_ID, type BenchmarkReport, type Verdict } from "./benchmark-report";
 
@@ -17,7 +17,7 @@ export interface Side {
 
 export type Visual =
   | { type: "question" }
-  | { type: "race"; runners: readonly { id: string; name: string; engine: boolean; sitsOut: string | null }[] }
+  | { type: "race"; runners: readonly { id: string; name: string; engine: boolean; sitsOut: string | null; reference: boolean }[] }
   | { type: "rules"; items: readonly { icon: "computer" | "check" | "repeat"; text: string }[] }
   | { type: "tally"; total: number; items: readonly { outcome: Outcome; value: number; label: string }[] }
   | { type: "duel"; engine: Side; rival: Side; multiple: string; outcome: Outcome; context: string; takeaway: string }
@@ -72,16 +72,18 @@ function takeaway(vs: readonly Verdict[], engine: string, rival: string): string
 
 function verdictHeading(t: ReturnType<typeof tally>): string {
   if (t.total === 0) return "No head-to-head result.";
-  if (t.win === t.total) return "Faster in every test.";
-  if (t.loss === t.total) return "Slower in every test.";
-  if (t.win === 0) return "It did not win a test.";
-  return `Faster in ${t.win} of ${t.total} tests.`;
+  if (t.win === t.total) return "Faster in every comparison.";
+  if (t.loss === t.total) return "Slower in every comparison.";
+  if (t.win === 0) return "It did not win a comparison.";
+  return `Faster in ${t.win} of ${t.total} comparisons.`;
 }
 
 export function buildStory(r: BenchmarkReport): Slide[] {
   const engine = contenderName(r, ENGINE_ID);
   const t = tally(r.verdicts);
   const ranked = r.contenders.filter((c) => c.excluded === null);
+  const servers = ranked.filter((c) => isServerRival(r, c.id)).length;
+  const ceilings = ranked.filter((c) => isFloor(r, c.id)).length;
   const slides: Slide[] = [];
 
   slides.push({
@@ -97,13 +99,14 @@ export function buildStory(r: BenchmarkReport): Slide[] {
     eyebrow: "The race",
     heading: `${ranked.length} ${ranked.length === 1 ? "runner" : "runners"}. One track.`,
     body:
-      ranked.length > 1
-        ? `${engine} and ${ranked.length - 1} well-known ${ranked.length - 1 === 1 ? "alternative" : "alternatives"}, on the same machine.`
+      servers > 0
+        ? `${engine} against ${servers} well-known ${servers === 1 ? "server" : "servers"}${ceilings > 0 ? `, plus ${ceilings} no-server ${ceilings === 1 ? "runner" : "runners"} as a ceiling` : ""}, on the same machine.`
         : `${engine} ran on this machine. No rival could take part.`,
     visual: {
       type: "race",
       runners: r.contenders.map((c) => ({
         id: c.id, name: c.name, engine: c.id === ENGINE_ID, sitsOut: c.excluded?.reason ?? null,
+        reference: isFloor(r, c.id),
       })),
     },
   });
@@ -130,14 +133,14 @@ export function buildStory(r: BenchmarkReport): Slide[] {
     body:
       t.total === 0
         ? "Nothing in this run could be compared head to head."
-        : `Level in ${t.tie}, slower in ${t.loss}. Nothing is left out.${t.win === 0 ? " That is the result; the slow spots are where we work next." : ""}`,
+        : `${r.workloads.length} tests at ${r.protocol.concurrencies.length} load levels, against other servers. Level in ${t.tie}, slower in ${t.loss}.${t.win === 0 ? " The slow spots are where we work next." : ""}`,
     visual: {
       type: "tally",
       total: t.total,
       items: [
-        { outcome: "win", value: t.win, label: "tests faster" },
-        { outcome: "tie", value: t.tie, label: "tests level" },
-        { outcome: "loss", value: t.loss, label: "tests slower" },
+        { outcome: "win", value: t.win, label: "comparisons faster" },
+        { outcome: "tie", value: t.tie, label: "comparisons level" },
+        { outcome: "loss", value: t.loss, label: "comparisons slower" },
       ],
     },
   });
@@ -172,7 +175,8 @@ export function buildStory(r: BenchmarkReport): Slide[] {
   });
 
   const notWins = r.verdicts.filter((v) => outcomeOf(v) !== "win");
-  if (notWins.length > 0) {
+  const floors = floorSummary(r);
+  if (notWins.length > 0 || floors.ahead > 0) {
     const title = (id: string): string => r.workloads.find((w) => w.id === id)?.title ?? id;
     slides.push({
       id: "where-it-loses",
@@ -181,7 +185,7 @@ export function buildStory(r: BenchmarkReport): Slide[] {
       body: "Here the others were as quick, or quicker. We show it so you can judge.",
       visual: {
         type: "list",
-        items: notWins.map((v) => {
+        items: [...notWins.map((v) => {
           const rival = contenderName(r, v.fastest_rival);
           const o = outcomeOf(v);
           return {
@@ -193,6 +197,13 @@ export function buildStory(r: BenchmarkReport): Slide[] {
                 : `No clear difference from ${rival}, when ${when(v.concurrency)}.`,
           };
         }),
+        ...(floors.ahead > 0
+          ? [{
+              outcome: "loss" as const,
+              title: "No-server runners",
+              text: `${floors.names.join(" and ")} ran the model alone, with no web layer, and were faster than the engine in ${floors.ahead} of ${floors.total} comparisons. They are the ceiling for any server.`,
+            }]
+          : [])],
       },
     });
   }
@@ -204,7 +215,7 @@ export function buildStory(r: BenchmarkReport): Slide[] {
       id: "footprint",
       eyebrow: "Beyond speed",
       heading: "Memory, start-up and size.",
-      body: "Compared with the typical rival across every test. Smaller is better for all three.",
+      body: "Compared with the typical rival server across every test. Smaller is better for all three.",
       visual: {
         type: "compare",
         items: rows.map((row) => {
