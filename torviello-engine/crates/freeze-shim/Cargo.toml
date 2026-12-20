@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Torviello.
 [package]
 name = "torviello-freeze-shim"
-version = "1.0.0"
+version = "1.1.0"
 edition.workspace = true
 license-file.workspace = true
 build = "build.rs"
