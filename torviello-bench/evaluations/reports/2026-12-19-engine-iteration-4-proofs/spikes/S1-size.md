@@ -14,3 +14,9 @@ Findings:
 2. ONNX Runtime linked statically adds 18.9 MB to the binary over the `engine` build and removes the 434 MB libtorch dependency: 32.3 MB against 455 MB, 14 times smaller, still one self-contained file.
 3. The `onnx` build does not link on macOS as is: `___isPlatformVersionAtLeast` from ort's CoreML objects is undefined. Linking `libclang_rt.osx` fixes it (`-C link-arg=-L$(clang --print-resource-dir)/lib/darwin -C link-arg=-lclang_rt.osx`); the same step is needed in CI for the macOS release.
 4. Only classification has an ONNX adapter; detection, speech-to-text and text-to-speech workloads have none, so an ONNX-only engine cannot yet run all six benchmark workloads.
+
+## Result of Task 1 (the macOS link fix)
+
+`build.rs` now probes `clang --print-resource-dir` and links `clang_rt.osx` when the `onnx` feature is built for macOS.
+`cargo build --release --locked --no-default-features --features engine,onnx -j 2` on the M4 finished and linked in 1m16s
+(incremental): binary 32,286,288 bytes, `otool -L` lists no library outside `/usr/lib` and `/System` (H1 on macOS, H2 on macOS).

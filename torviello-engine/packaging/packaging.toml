@@ -9,8 +9,8 @@ version_table = "workspace.package"
 output_dir = "dist"
 
 [profiles.engine]
-description = "Engine-only inference backend without persistence, telemetry, or accelerators."
-features = ["engine"]
+description = "The one engine as a single self-contained file: the HTTP service and ONNX Runtime linked in, without persistence, telemetry, TorchScript or accelerators."
+features = ["engine", "onnx"]
 binary = "torviello-engine"
 include = [
   "LICENSE",
