@@ -54,7 +54,7 @@
 
   .tv-benchhead__intro {
     margin: var(--tv-space-6) 0 0;
-    max-width: 62ch;
+    max-width: var(--tv-measure);
     color: var(--tv-text-muted);
     font-size: var(--tv-size-md);
     line-height: 1.65;
@@ -87,7 +87,7 @@
 
   .tv-benchhead__scope {
     margin: var(--tv-space-4) 0 0;
-    max-width: 62ch;
+    max-width: var(--tv-measure);
     color: var(--tv-text-muted);
     font-size: var(--tv-size-sm);
   }

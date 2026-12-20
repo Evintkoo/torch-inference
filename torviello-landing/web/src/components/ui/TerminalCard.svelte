@@ -91,7 +91,7 @@
   .tv-terminal-card__copy {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
+    min-height: 44px;
     padding: var(--tv-space-1) var(--tv-space-3);
     background: transparent;
     border: 1px solid var(--tv-border-glass);

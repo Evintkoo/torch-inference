@@ -157,7 +157,7 @@
   /* Inside the pill the actions are pills too, one height: the quiet one is a
      text link with an icon, the primary one is flat orange. */
   .tv-navbar__actions :global(.tv-button) {
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 var(--tv-space-4);
     border-radius: 999px;
     font-size: var(--tv-size-sm);

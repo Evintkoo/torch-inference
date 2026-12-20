@@ -39,7 +39,7 @@
       {/each}
     </nav>
   </div>
-  <p class="tv-container tv-footer__credits">{content.credits}</p>
+  <div class="tv-container"><p class="tv-footer__credits">{content.credits}</p></div>
   <div class="tv-container tv-footer__bottom">
     <p class="tv-footer__copyright">© {year} Torviello</p>
     <p class="tv-footer__legal">{content.legal}</p>
@@ -52,7 +52,7 @@
     margin-bottom: var(--tv-space-4);
     color: var(--tv-text-muted);
     font-size: var(--tv-size-sm);
-    line-height: 1.6;
+    line-height: var(--tv-leading-body);
   }
 
   .tv-footer {
@@ -87,6 +87,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    min-width: 44px;
   }
 
   .tv-footer__tagline {
@@ -126,6 +127,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    min-width: 44px;
   }
 
   .tv-footer__link:hover {

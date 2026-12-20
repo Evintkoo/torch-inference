@@ -99,7 +99,7 @@
   .tv-chart__note,
   .tv-chart__axis-note {
     margin: var(--tv-space-2) 0 0;
-    max-width: 70ch;
+    max-width: var(--tv-measure);
     color: var(--tv-text-muted);
     font-size: var(--tv-size-sm);
     line-height: 1.6;

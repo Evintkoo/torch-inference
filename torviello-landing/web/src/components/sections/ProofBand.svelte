@@ -375,10 +375,10 @@
 
   .tv-proof__footnote {
     margin: var(--tv-space-8) 0 0;
-    max-width: 60ch;
+    max-width: var(--tv-measure);
     color: var(--tv-text-muted);
     font-size: var(--tv-size-sm);
-    line-height: 1.6;
+    line-height: var(--tv-leading-body);
   }
 
   @media (min-width: 768px) {

@@ -117,7 +117,7 @@
 
   .tv-tech__note {
     margin: var(--tv-space-3) 0 var(--tv-space-4);
-    max-width: 70ch;
+    max-width: var(--tv-measure);
     color: var(--tv-text-muted);
     font-size: var(--tv-size-sm);
     line-height: 1.6;
