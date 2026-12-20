@@ -1,0 +1,218 @@
+{
+  "artifacts": {
+    "artifact_bytes": 15190212,
+    "binary_bytes": 15186936,
+    "dependency_count": 251,
+    "model_bytes": 3276,
+    "runtime_libraries": [
+      "/home/runner/work/torch-inference/torch-inference/torviello-engine/target/release/build/torch-sys/27ced60309e74ef1/out/libtorch/libtorch/lib/libc10.so",
+      "/home/runner/work/torch-inference/torch-inference/torviello-engine/target/release/build/torch-sys/27ced60309e74ef1/out/libtorch/libtorch/lib/libtorch_cpu.so"
+    ],
+    "runtime_libraries_bytes": 441463312
+  },
+  "cold_start": {
+    "load_ms": 13.821,
+    "process_to_live_ms": 203.875,
+    "process_to_ready_ms": 218.104,
+    "ready_after_load_ms": 0.408
+  },
+  "command": "torviello-bench/benchmarks/classify_bench.py --binary ab/engine-a --requests 2000 --warmup 50 --idle-seconds 3 --output ab/results/a-2.json",
+  "config": {
+    "auth": "HS256 bearer",
+    "file": "torviello-engine/config/default.toml",
+    "overrides": [
+      "TORCH_CONFIG",
+      "TORCH_PORT",
+      "TORCH_AUTH_JWT_SECRET",
+      "TORCH_RATE_LIMIT_PER_MINUTE"
+    ],
+    "rate_limit_per_minute": 100000
+  },
+  "device": "cpu",
+  "device_memory": null,
+  "environment": {
+    "captured_at": "2026-12-20T07:07:58.149820+00:00",
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cpu_count": 4,
+    "libtorch": "/opt/homebrew",
+    "machine": "x86_64",
+    "os": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+    "os_build": "7.0.0-1024-azure",
+    "os_version": "Ubuntu 26.04.1 LTS",
+    "physical_memory_bytes": 16758362112,
+    "python": "3.15.3",
+    "runtime_libraries": [
+      "/home/runner/work/torch-inference/torch-inference/torviello-engine/target/release/build/torch-sys/27ced60309e74ef1/out/libtorch/libtorch/lib/libc10.so",
+      "/home/runner/work/torch-inference/torch-inference/torviello-engine/target/release/build/torch-sys/27ced60309e74ef1/out/libtorch/libtorch/lib/libtorch_cpu.so"
+    ],
+    "runtime_libraries_bytes": 441463312,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
+  },
+  "generated_at": "2026-12-20T07:07:58.118600+00:00",
+  "idle": {
+    "cpu_percent": 0.0,
+    "cpu_seconds_delta": 0.0,
+    "rss_before_bytes": 134832128,
+    "rss_bytes": 134832128,
+    "window_seconds": 3.005
+  },
+  "latency": {
+    "concurrency_1": {
+      "concurrency": 1,
+      "error_count": 0,
+      "errors": [],
+      "max_ms": 0.847,
+      "p50_ms": 0.259,
+      "p95_ms": 0.36,
+      "p99_ms": 0.442,
+      "requests": 2000,
+      "throughput_rps": 3709.419,
+      "wall_seconds": 0.539168
+    },
+    "concurrency_8": {
+      "concurrency": 8,
+      "error_count": 25,
+      "errors": [
+        "status=429 code=rate_limited",
+        "status=429 code=rate_limited",
+        "status=429 code=rate_limited",
+        "status=429 code=rate_limited",
+        "status=429 code=rate_limited",
+        "status=429 code=rate_limited",
+        "status=429 code=rate_limited",
+        "status=429 code=rate_limited",
+        "status=429 code=rate_limited",
+        "status=429 code=rate_limited"
+      ],
+      "max_ms": 5.713,
+      "p50_ms": 1.484,
+      "p95_ms": 3.038,
+      "p99_ms": 3.951,
+      "requests": 2000,
+      "throughput_rps": 4785.11,
+      "wall_seconds": 0.417963
+    }
+  },
+  "memory": {
+    "peak_rss_bytes": 136605696
+  },
+  "parity_observed": {
+    "cases": [
+      {
+        "name": "red",
+        "scores": {
+          "blue": 0.0122997705,
+          "bright": 0.12683843,
+          "dark": 0.17701724,
+          "green": 0.0122997705,
+          "red": 0.6715447
+        }
+      },
+      {
+        "name": "green",
+        "scores": {
+          "blue": 0.0122997705,
+          "bright": 0.12683843,
+          "dark": 0.17701724,
+          "green": 0.6715447,
+          "red": 0.0122997705
+        }
+      },
+      {
+        "name": "blue",
+        "scores": {
+          "blue": 0.67154473,
+          "bright": 0.12683845,
+          "dark": 0.17701726,
+          "green": 0.012299771,
+          "red": 0.012299771
+        }
+      },
+      {
+        "name": "bright",
+        "scores": {
+          "blue": 0.17431936,
+          "bright": 0.47384912,
+          "dark": 0.0031927703,
+          "green": 0.17431936,
+          "red": 0.17431936
+        }
+      },
+      {
+        "name": "dark",
+        "scores": {
+          "blue": 0.016579231,
+          "bright": 0.04506702,
+          "dark": 0.9051953,
+          "green": 0.016579231,
+          "red": 0.016579231
+        }
+      }
+    ],
+    "device": "cpu",
+    "metric": "max_abs_diff_of_log_scores",
+    "schema_version": 1
+  },
+  "passed": true,
+  "profile": "minimal-cpu-torchscript",
+  "quality": {
+    "accuracy": 1.0,
+    "cases": [
+      {
+        "actual": "red",
+        "expected": "red",
+        "name": "red",
+        "passed": true,
+        "status": 200
+      },
+      {
+        "actual": "green",
+        "expected": "green",
+        "name": "green",
+        "passed": true,
+        "status": 200
+      },
+      {
+        "actual": "blue",
+        "expected": "blue",
+        "name": "blue",
+        "passed": true,
+        "status": 200
+      },
+      {
+        "actual": "bright",
+        "expected": "bright",
+        "name": "bright",
+        "passed": true,
+        "status": 200
+      },
+      {
+        "actual": "dark",
+        "expected": "dark",
+        "name": "dark",
+        "passed": true,
+        "status": 200
+      }
+    ],
+    "passed": 5,
+    "total": 5
+  },
+  "revision": {
+    "binary_sha256": "25b64d0d6aba42f4eac4562f85d26983f2bf53686517a46514ea764f27006406",
+    "commit": "b177f4ac82bcf4ccaad3ea24cf6e2021085147a1",
+    "dirty": true,
+    "model_sha256": "5bb25630b7e6c0ecb7ad7ad232c320499f38104ab9f68166160d7272e8e2fb22"
+  },
+  "schema_version": 1,
+  "server_log": "ab/results/server.log",
+  "workload": {
+    "batch_size": 1,
+    "description": "32x32 PNG, batch 1, top_k 1, one warm model",
+    "image_height": 32,
+    "image_width": 32,
+    "model_id": "engine-demo-torchscript",
+    "top_k": 1,
+    "warmup_requests": 50
+  }
+}

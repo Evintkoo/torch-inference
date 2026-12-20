@@ -42,7 +42,12 @@ fn config() -> Config {
         inference_batch_queue: 4,
         model_variant: torviello_engine::asset::variant::ModelVariant::Plain,
         inference_input_layout: torviello_engine::runtime::layout::InputLayout::Nchw,
-        inference_intra_threads: 0,
+        // One intra-op thread: libtorch splits a forward into chunks by the number of
+        // threads, and the vectorised and scalar parts of a kernel such as `sin` differ
+        // by one ulp, so two forwards of the same text could round to samples one
+        // step apart when other tests in this process were busy (seen once in CI on a
+        // docs-only change). A single chunk makes the audio exactly repeatable.
+        inference_intra_threads: 1,
         inference_adaptive_threads: false,
         freeze_at_load: false,
         digest_cache: true,

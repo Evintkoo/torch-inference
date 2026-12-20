@@ -15,6 +15,7 @@
   import type { DocsSearchEntry, DocsSiteData } from "../content/docs-types";
   import { footer as footerContent } from "../content/landing";
   import { links } from "../content/site";
+  import { renderDiagrams } from "../features/diagrams/render-diagrams";
   import { copyText } from "../features/copy-command/copy-command";
   import { footerFromRoot, fromRoot, relativeUrl } from "../lib/site-links";
 
@@ -47,7 +48,7 @@
     const article = document.getElementById("docs-article");
     if (article && slot) {
       slot.append(article);
-      for (const pre of article.querySelectorAll("pre")) {
+      for (const pre of article.querySelectorAll("pre:not(.mermaid)")) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "tv-prose__copy";
@@ -61,6 +62,7 @@
         });
         pre.append(button);
       }
+      void renderDiagrams(article);
     }
     // The browser tried the hash before the article was in the document.
     if (window.location.hash) document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView();

@@ -5,8 +5,10 @@ linker = "clang"
 [target.aarch64-unknown-linux-gnu]
 linker = "clang"
 
-[target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+# Windows links the dynamic C runtime (the Microsoft Visual C++ Redistributable,
+# present on current Windows): ONNX Runtime's prebuilt static library is built
+# against it, and a static-CRT link fails with unresolved `__imp_*` symbols
+# (iteration 4, release dry run 50593202843).
 
 # zip 9.5 (via tch 0.27) pulls zstd-sys, whose C objects must match rustc's
 # aarch64-apple-darwin deployment target (11.0) or the final link rejects

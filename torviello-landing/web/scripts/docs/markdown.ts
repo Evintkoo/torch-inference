@@ -4,10 +4,13 @@
  *
  * Links are resolved by the caller (`resolveHref`), which decides whether a
  * relative link is another docs page, a repository file, or dead; this module
- * only walks the tokens. Headings get stable ids and an anchor, tables get a
+ * only walks the tokens. A mermaid fence becomes a figure the browser draws.
+ * Headings get stable ids and an anchor, tables get a
  * scroll wrapper, and code blocks are escaped, never executed.
  */
 import { Marked } from "marked";
+
+import { diagramLabel } from "../../src/lib/diagram-label";
 
 export interface Heading {
   depth: number;
@@ -64,6 +67,15 @@ export function renderMarkdown(source: string, resolveHref: (href: string) => st
       },
       code({ text, lang }) {
         const language = (lang ?? "").split(/\s+/)[0] ?? "";
+        if (language === "mermaid") {
+          // The caption is the heading the diagram sits under.
+          const caption = all[all.length - 1]?.text ?? "";
+          const figcaption = caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : "";
+          return (
+            `<figure class="tv-diagram"><pre class="mermaid" data-label="${escapeHtml(diagramLabel(text, caption))}">${escapeHtml(text)}</pre>` +
+            `<p class="tv-diagram__note">Diagram source. It is drawn as a diagram when JavaScript is on.</p>${figcaption}</figure>\n`
+          );
+        }
         const cls = language ? ` class="language-${escapeHtml(language)}"` : "";
         return `<pre><code${cls}>${escapeHtml(text)}</code></pre>\n`;
       },
@@ -90,6 +102,10 @@ export function renderMarkdown(source: string, resolveHref: (href: string) => st
     title,
     description,
     headings: all.filter((heading) => heading.depth === 2 || heading.depth === 3),
-    text: stripTags(html.replace(/<a class="tv-prose__anchor"[^>]*>#<\/a>/g, " ")),
+    text: stripTags(
+      html
+        .replace(/<a class="tv-prose__anchor"[^>]*>#<\/a>/g, " ")
+        .replace(/<pre class="mermaid"[\s\S]*?<\/pre>/g, " "),
+    ),
   };
 }

@@ -41,6 +41,8 @@ flowchart LR
   Engine --> Storage[(SQLite metadata)]
   Engine --> Telemetry[OpenTelemetry collector]
   Engine --> Prometheus[Prometheus]
+  classDef accent stroke-width:2px
+  class Engine accent
 ```
 
 ## Component view
