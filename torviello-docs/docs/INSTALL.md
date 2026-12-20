@@ -56,6 +56,10 @@ and writes models under `/var/lib/torviello/models`.
 
 ### Windows
 
+The engine uses the Microsoft Visual C++ Redistributable (x64, 2015 to 2022), which
+is present on current Windows; install it from Microsoft if the engine reports a
+missing `VCRUNTIME140.dll`.
+
 1. Download `torviello-engine-windows-x86_64.msi` and check its SHA-256 against
    `checksums.txt`.
 2. Run the MSI (double-click, or `msiexec /i <file> /qn` for a silent install).
