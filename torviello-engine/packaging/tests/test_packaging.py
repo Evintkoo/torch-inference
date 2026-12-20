@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -20,7 +21,10 @@ SPEC.loader.exec_module(package)
 
 def test_validate_reads_the_committed_definition() -> None:
     data = package.load_manifest()
-    assert package.validate(data) == "1.0.0"
+    cargo = (Path(__file__).resolve().parents[2] / "Cargo.toml").read_text()
+    expected = re.search(r"\[workspace\.package\]\s+version = \"([^\"]+)\"", cargo)
+    assert expected, "the workspace declares a version"
+    assert package.validate(data) == expected.group(1)
     assert set(data["profiles"]) == {"engine", "full"}
 
 

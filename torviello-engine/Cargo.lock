@@ -3435,7 +3435,7 @@ dependencies = [
 
 [[package]]
 name = "torviello-engine"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "allocation-counter",
  "argon2",
@@ -3479,7 +3479,7 @@ dependencies = [
 
 [[package]]
 name = "torviello-freeze-shim"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "cc",
  "tch",
