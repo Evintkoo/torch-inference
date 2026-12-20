@@ -225,7 +225,7 @@ export function buildStory(r: BenchmarkReport): Slide[] {
 
   const rows = footprint(r);
   if (rows.length > 0) {
-    const labels = { rss_peak_mb: "Memory used", cold_start_ms: "Time to get ready", artifact_mb: "Size on disk" } as const;
+    const labels = { rss_peak_mb: "Memory used", cold_start_ms: "Time to get ready", artifact_mb: "Size on disk (TorchScript build plus libtorch)" } as const;
     slides.push({
       id: "footprint",
       eyebrow: "Beyond speed",
