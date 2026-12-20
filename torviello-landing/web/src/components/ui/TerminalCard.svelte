@@ -98,7 +98,7 @@
     border-radius: var(--tv-radius-control);
     color: var(--tv-text-muted);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-micro);
+    font-size: var(--tv-size-xs);
     cursor: pointer;
     white-space: nowrap;
     transition:
@@ -116,12 +116,12 @@
     padding: var(--tv-space-4);
     overflow-x: auto;
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-small);
+    font-size: var(--tv-size-xs);
     white-space: pre;
   }
 
   .tv-terminal-card__transcript :global(.tv-terminal-line) {
-    font-size: var(--tv-size-small);
+    font-size: var(--tv-size-xs);
   }
 
   .tv-terminal-card__rail {
@@ -164,7 +164,7 @@
   .tv-terminal-card__step-text {
     color: var(--tv-text-muted);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-small);
+    font-size: var(--tv-size-xs);
   }
 
   .tv-terminal-card__step:last-child .tv-terminal-card__step-text {

@@ -25,7 +25,7 @@
     gap: var(--tv-space-2) var(--tv-space-6);
     margin-top: var(--tv-space-4);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-legend__item {

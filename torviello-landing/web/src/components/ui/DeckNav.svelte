@@ -94,7 +94,7 @@
     align-items: center;
     gap: var(--tv-space-1) var(--tv-space-3);
     margin: 0;
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-deck-nav__label {
@@ -151,7 +151,7 @@
     margin: 0;
     min-width: 5ch;
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     text-align: center;
   }
 
@@ -163,7 +163,7 @@
     border: 1px solid var(--tv-border-glass);
     border-radius: var(--tv-radius-control);
     color: var(--tv-text-primary);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     font-weight: var(--tv-weight-semibold);
     text-decoration: none;
   }

@@ -82,7 +82,7 @@
   }
 
   .tv-chart__title {
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-base);
     font-weight: var(--tv-weight-semibold);
   }
 
@@ -92,7 +92,7 @@
     border-radius: var(--tv-radius-control);
     color: var(--tv-accent-secondary);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-small);
+    font-size: var(--tv-size-xs);
   }
 
   .tv-chart__finding,
@@ -101,7 +101,7 @@
     margin: var(--tv-space-2) 0 0;
     max-width: 70ch;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     line-height: 1.6;
   }
 

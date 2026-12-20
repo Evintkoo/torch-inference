@@ -54,7 +54,7 @@
 
   .tv-duel__cap {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-base);
   }
 
   .tv-duel__side {
@@ -65,7 +65,7 @@
   .tv-duel__name {
     margin: 0;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-base);
   }
 
   .tv-duel__side[data-side="engine"] .tv-duel__name {
@@ -83,7 +83,7 @@
 
   .tv-duel__figure span {
     font-family: var(--tv-font-mono);
-    font-size: clamp(48px, 11vw, 112px);
+    font-size: var(--tv-size-stat);
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.04em;
     line-height: 1;
@@ -91,7 +91,7 @@
 
   .tv-duel__figure small {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-duel__svg {
@@ -124,7 +124,7 @@
 
   .tv-duel__multiple {
     margin: 0;
-    font-size: clamp(28px, 6vw, 56px);
+    font-size: var(--tv-size-h2);
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.03em;
     line-height: 1.05;
@@ -133,7 +133,7 @@
   .tv-duel__takeaway {
     margin: 0;
     color: var(--tv-text-muted);
-    font-size: calc(var(--tv-size-body) * 1.125);
+    font-size: var(--tv-size-md);
     line-height: 1.5;
   }
 </style>

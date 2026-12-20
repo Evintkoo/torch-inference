@@ -33,7 +33,7 @@
   .tv-benchhead__title {
     margin: 0;
     max-width: 18ch;
-    font-size: clamp(40px, 7vw, var(--tv-size-display));
+    font-size: var(--tv-size-h1);
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.04em;
     line-height: 1;
@@ -44,7 +44,7 @@
   }
 
   .tv-benchhead[data-compact="true"] .tv-benchhead__title {
-    font-size: clamp(28px, 5vw, 40px);
+    font-size: var(--tv-size-xl);
     max-width: none;
   }
 
@@ -56,7 +56,7 @@
     margin: var(--tv-space-6) 0 0;
     max-width: 62ch;
     color: var(--tv-text-muted);
-    font-size: calc(var(--tv-size-body) * 1.125);
+    font-size: var(--tv-size-md);
     line-height: 1.65;
   }
 
@@ -68,7 +68,7 @@
     margin: var(--tv-space-8) 0 0;
     padding: 0;
     list-style: none;
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-benchhead__label {
@@ -89,6 +89,6 @@
     margin: var(--tv-space-4) 0 0;
     max-width: 62ch;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 </style>

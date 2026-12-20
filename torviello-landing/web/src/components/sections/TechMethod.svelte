@@ -83,7 +83,7 @@
 
   .tv-tech__sub {
     margin: var(--tv-space-8) 0 var(--tv-space-3);
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-base);
     font-weight: var(--tv-weight-semibold);
   }
 
@@ -102,7 +102,7 @@
     gap: var(--tv-space-4);
     padding: var(--tv-space-2) 0;
     border-bottom: 1px solid var(--tv-border-panel);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__dl dt {
@@ -125,7 +125,7 @@
   .tv-tech__table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__table caption {

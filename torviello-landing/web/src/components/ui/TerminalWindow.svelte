@@ -89,6 +89,6 @@
     margin: 0;
     color: var(--tv-text-muted);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-small);
+    font-size: var(--tv-size-xs);
   }
 </style>

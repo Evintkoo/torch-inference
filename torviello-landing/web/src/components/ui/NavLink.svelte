@@ -23,7 +23,7 @@
   .tv-navlink {
     color: var(--tv-text-primary);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     text-decoration: none;
     padding: var(--tv-space-2) var(--tv-space-3);
     border-radius: var(--tv-radius-control);

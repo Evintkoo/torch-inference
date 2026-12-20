@@ -100,14 +100,14 @@
 
   .tv-bars__caption {
     color: var(--tv-text-primary);
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-base);
     font-weight: var(--tv-weight-semibold);
   }
 
   .tv-bars__desc {
     margin: var(--tv-space-1) 0 var(--tv-space-4);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-bars__group + .tv-bars__group {
@@ -127,7 +127,7 @@
   .tv-bars__group-title {
     margin: 0;
     color: var(--tv-text-primary);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     font-weight: var(--tv-weight-semibold);
   }
 
@@ -149,7 +149,7 @@
 
   .tv-bars__label {
     color: var(--tv-text-primary);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-bars__row[data-tone="engine"] .tv-bars__label {
@@ -159,7 +159,7 @@
   .tv-bars__value {
     color: var(--tv-text-primary);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-bars__svg {
@@ -206,6 +206,6 @@
   .tv-bars__note {
     margin: var(--tv-space-1) 0 0;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-small);
+    font-size: var(--tv-size-xs);
   }
 </style>

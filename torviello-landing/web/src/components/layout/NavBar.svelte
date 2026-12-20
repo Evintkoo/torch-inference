@@ -123,7 +123,7 @@
     border-radius: var(--tv-radius-control);
     color: var(--tv-text-primary);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     cursor: pointer;
   }
 
@@ -160,7 +160,7 @@
     min-height: 40px;
     padding: 0 var(--tv-space-4);
     border-radius: 999px;
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-navbar__actions :global(.tv-button--ghost) {

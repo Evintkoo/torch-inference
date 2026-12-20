@@ -42,7 +42,7 @@
   .tv-guarantees__item dt {
     margin: 0 0 var(--tv-space-3);
     color: var(--tv-text-primary);
-    font-size: clamp(22px, 2vw, 28px);
+    font-size: var(--tv-size-lg);
     text-wrap: balance;
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.03em;
@@ -53,7 +53,7 @@
     margin: 0;
     max-width: 30ch;
     color: var(--tv-text-muted);
-    font-size: 15px;
+    font-size: var(--tv-size-ui);
     line-height: 1.55;
   }
 

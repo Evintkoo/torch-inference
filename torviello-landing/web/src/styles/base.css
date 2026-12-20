@@ -10,7 +10,22 @@ body {
   background: var(--tv-surface-base);
   color: var(--tv-text-primary);
   font-family: var(--tv-font-sans);
-  font-size: var(--tv-size-body);
+  font-size: var(--tv-size-base);
+  line-height: var(--tv-leading-body);
+}
+
+/* LP-22 numbers: text blocks stop at the measure; headings balance their
+   lines so none ends on one orphan word; paragraphs avoid widows. */
+:where(p, dd, figcaption, blockquote) {
+  max-width: var(--tv-measure);
+}
+
+:where(h1, h2, h3, h4, .tv-section__title) {
+  text-wrap: balance;
+}
+
+:where(p, dd, li, figcaption) {
+  text-wrap: pretty;
 }
 
 :focus-visible {
@@ -36,16 +51,17 @@ body {
   margin: 0;
   color: var(--tv-text-primary);
   font-family: var(--tv-font-sans);
-  font-size: clamp(30px, 3.8vw, 48px);
+  max-width: 20ch;
+  font-size: var(--tv-size-h2);
   font-weight: var(--tv-weight-semibold);
-  letter-spacing: -0.035em;
-  line-height: 1.05;
+  letter-spacing: var(--tv-tracking-heading);
+  line-height: var(--tv-leading-heading);
 }
 
 .tv-section__sub {
   margin: var(--tv-space-4) 0 var(--tv-space-8);
-  max-width: 52ch;
+  max-width: var(--tv-measure-narrow);
   color: var(--tv-text-muted);
-  font-size: var(--tv-size-body);
-  line-height: 1.65;
+  font-size: var(--tv-size-base);
+  line-height: var(--tv-leading-body);
 }

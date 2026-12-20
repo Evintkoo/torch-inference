@@ -44,7 +44,7 @@
   .tv-cta__heading {
     margin: 0;
     color: var(--tv-text-primary);
-    font-size: clamp(40px, 7vw, 96px);
+    font-size: var(--tv-size-stat);
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.05em;
     line-height: 0.95;

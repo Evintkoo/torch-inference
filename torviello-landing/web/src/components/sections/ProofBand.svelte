@@ -116,7 +116,7 @@
 
   .tv-proof__bar-title {
     color: var(--tv-text-primary);
-    font-size: 15px;
+    font-size: var(--tv-size-ui);
     font-weight: var(--tv-weight-semibold);
   }
 
@@ -154,7 +154,7 @@
   .tv-proof__figure {
     color: var(--tv-text-primary);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     white-space: nowrap;
   }
 
@@ -166,7 +166,7 @@
 
   .tv-proof__multiple {
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     color: var(--tv-accent-secondary);
   }
 
@@ -181,7 +181,7 @@
   .tv-proof__scale {
     margin: var(--tv-space-3) 0 var(--tv-space-8);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   @media (min-width: 900px) {
@@ -214,14 +214,14 @@
 
   .tv-proof__label {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-proof__value {
     margin: var(--tv-space-2) 0 0;
     color: var(--tv-text-muted);
     font-family: var(--tv-font-mono);
-    font-size: clamp(44px, 5vw, 64px);
+    font-size: var(--tv-size-h1);
     line-height: 1.2;
   }
 
@@ -244,7 +244,7 @@
     gap: var(--tv-space-2);
     margin: var(--tv-space-3) 0 0;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-proof__state::before {
@@ -303,7 +303,7 @@
   .tv-proof__headline {
     margin: var(--tv-space-6) 0 0;
     max-width: 22ch;
-    font-size: clamp(28px, 4.4vw, 56px);
+    font-size: var(--tv-size-xl);
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.035em;
     line-height: 1.05;
@@ -356,7 +356,7 @@
 
   .tv-proof__grid--key .tv-proof__value {
     margin: 0 0 0 auto;
-    font-size: var(--tv-size-heading);
+    font-size: var(--tv-size-h2);
     line-height: 1;
   }
 
@@ -377,7 +377,7 @@
     margin: var(--tv-space-8) 0 0;
     max-width: 60ch;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     line-height: 1.6;
   }
 

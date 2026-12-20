@@ -87,7 +87,7 @@
 
 <style>
   .tv-hero {
-    padding-top: clamp(32px, 5vw, 72px);
+    padding-top: clamp(var(--tv-space-8), 4vw, var(--tv-space-16));
   }
 
   .tv-hero__top {
@@ -100,10 +100,10 @@
   .tv-hero__heading {
     margin: 0;
     color: var(--tv-text-primary);
-    font-size: clamp(60px, 11.5vw, 148px);
+    font-size: var(--tv-size-hero);
     font-weight: var(--tv-weight-semibold);
-    letter-spacing: -0.055em;
-    line-height: 0.9;
+    letter-spacing: var(--tv-tracking-display);
+    line-height: var(--tv-leading-display);
   }
 
   .tv-hero__line {
@@ -115,15 +115,15 @@
   }
 
   .tv-hero__aside {
-    max-width: 44ch;
+    max-width: var(--tv-measure-narrow);
     padding-bottom: var(--tv-space-2);
   }
 
   .tv-hero__body-copy {
     margin: 0 0 var(--tv-space-6);
     color: var(--tv-text-muted);
-    font-size: 17px;
-    line-height: 1.65;
+    font-size: var(--tv-size-base);
+    line-height: var(--tv-leading-body);
   }
 
   .tv-hero__actions {
@@ -140,7 +140,7 @@
     padding: 0;
     list-style: none;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-hero__trust li + li {
@@ -151,8 +151,8 @@
   /* LP-15: the request path made visible — a real image, sized by its
      aspect ratio so nothing shifts, fading into the canvas toward the path */
   .tv-hero__visual {
-    aspect-ratio: 2 / 1;
-    margin: clamp(32px, 4vw, 56px) 0 0;
+    aspect-ratio: 16 / 9;
+    margin: var(--tv-space-8) 0 0;
     overflow: hidden;
     border: 1px solid var(--tv-border-panel);
     border-radius: var(--tv-radius-card);
@@ -200,7 +200,6 @@
 
   @media (min-width: 1024px) {
     .tv-hero__visual {
-      aspect-ratio: 16 / 6;
       border-bottom: 0;
       border-radius: var(--tv-radius-card) var(--tv-radius-card) 0 0;
     }

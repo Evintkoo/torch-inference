@@ -49,7 +49,7 @@
   .tv-race__cap {
     margin-bottom: var(--tv-space-4);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-race__lanes {
@@ -71,7 +71,7 @@
   }
 
   .tv-race__name {
-    font-size: calc(var(--tv-size-body) * 1.125);
+    font-size: var(--tv-size-md);
     font-weight: var(--tv-weight-semibold);
   }
 
@@ -81,7 +81,7 @@
 
   .tv-race__role {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-race__lane[data-role="ceiling"] .tv-race__role,

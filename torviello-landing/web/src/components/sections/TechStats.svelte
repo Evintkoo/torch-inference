@@ -110,7 +110,7 @@
 
   .tv-tech__h2 {
     margin: var(--tv-space-12) 0 0;
-    font-size: var(--tv-size-heading);
+    font-size: var(--tv-size-h2);
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.02em;
   }
@@ -119,7 +119,7 @@
     margin: var(--tv-space-3) 0 var(--tv-space-4);
     max-width: 70ch;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     line-height: 1.6;
   }
 
@@ -166,7 +166,7 @@
     margin-bottom: var(--tv-space-4);
     cursor: pointer;
     color: var(--tv-accent-secondary);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   @media (max-width: 599px) {
@@ -184,7 +184,7 @@
   .tv-tech__table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__table caption {
@@ -236,7 +236,7 @@
     gap: var(--tv-space-1);
     padding: var(--tv-space-2) 0;
     border-bottom: 1px solid var(--tv-border-panel);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__dl dt {

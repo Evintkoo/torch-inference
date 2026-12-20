@@ -58,13 +58,13 @@
   .tv-ledger__count {
     margin: 0 0 var(--tv-space-6);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-ledger__count strong {
     color: var(--tv-accent-secondary);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-base);
   }
 
   .tv-ledger__rows {
@@ -85,14 +85,14 @@
   .tv-ledger__route {
     color: var(--tv-text-primary);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     overflow-wrap: anywhere;
   }
 
   .tv-ledger__purpose {
     margin: 0;
     color: var(--tv-text-muted);
-    font-size: 15px;
+    font-size: var(--tv-size-ui);
     line-height: 1.5;
   }
 
@@ -101,7 +101,7 @@
     align-items: center;
     gap: var(--tv-space-2);
     margin: 0;
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     white-space: nowrap;
   }
 
