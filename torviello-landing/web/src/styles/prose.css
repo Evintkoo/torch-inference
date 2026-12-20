@@ -238,3 +238,27 @@
 .tv-diagram figcaption {
   text-align: center;
 }
+
+.tv-diagram__canvas .node rect,
+.tv-diagram__canvas .cluster rect,
+.tv-diagram__canvas .actor,
+.tv-diagram__canvas .note {
+  rx: 8px;
+  ry: 8px;
+}
+
+/* Orange marks the engine or the emphasised step, teal a secondary one; a
+   diagram opts in with `class X accent` or `class X secondary`. */
+.tv-diagram__canvas .node.accent rect,
+.tv-diagram__canvas .node.accent polygon,
+.tv-diagram__canvas .node.accent circle {
+  stroke: var(--tv-action-primary);
+  stroke-width: 2px;
+}
+
+.tv-diagram__canvas .node.secondary rect,
+.tv-diagram__canvas .node.secondary polygon,
+.tv-diagram__canvas .node.secondary circle {
+  stroke: var(--tv-accent-secondary);
+  stroke-width: 2px;
+}

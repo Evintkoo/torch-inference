@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { blend, mermaidConfig, mermaidThemeCss, mermaidThemeVariables, parseColor, readTokens, TOKEN_NAMES } from "./mermaid-theme";
+import { blend, mermaidConfig, mermaidThemeVariables, parseColor, readTokens, TOKEN_NAMES } from "./mermaid-theme";
 
 // The tokens come from the stylesheet itself, so a renamed token fails here.
 const css = readFileSync(join(import.meta.dir, "..", "styles", "tokens.css"), "utf8");
@@ -22,6 +22,7 @@ test("every token the theme reads is declared in tokens.css", () => {
 test("colours parse from hex and rgba and blend over the base", () => {
   expect(parseColor("#0b1020")).toEqual({ r: 11, g: 16, b: 32, a: 1 });
   expect(parseColor("rgba(247, 248, 250, 0.1)")).toEqual({ r: 247, g: 248, b: 250, a: 0.1 });
+  expect(parseColor("#f7f8fa1a")).toEqual({ r: 247, g: 248, b: 250, a: 0.1 });
   expect(blend("rgba(255, 255, 255, 0.5)", "#000000")).toBe("#808080");
   expect(blend("#ff0000", "#000000")).toBe("#ff0000");
 });
@@ -41,15 +42,14 @@ test("orange is the accent and teal the secondary, nothing else is coloured", ()
   expect(v.specialStateColor).toBe("#ff683b");
   expect(v.activationBorderColor).toBe("#ff683b");
   expect(v.sequenceNumberColor).toBe("#ff683b");
-  const css2 = mermaidThemeCss(tokens);
-  expect(css2).toContain("#ff683b");
-  expect(css2).toContain("#22d3c5");
+  expect(v.noteBorderColor).toBe("#22d3c5");
 });
 
 test("the font is at least 14px and corners are rounded", () => {
   const v = mermaidThemeVariables(tokens);
   expect(parseInt(v.fontSize, 10)).toBeGreaterThanOrEqual(14);
-  expect(mermaidThemeCss(tokens)).toMatch(/rx:\s*8px/);
+  const prose = readFileSync(join(import.meta.dir, "..", "styles", "prose.css"), "utf8");
+  expect(prose).toMatch(/\.tv-diagram__canvas \.node rect[^{]*\{[^}]*rx:\s*8px/);
 });
 
 test("the config uses the base theme, strict security, natural diagram width and no logging", () => {

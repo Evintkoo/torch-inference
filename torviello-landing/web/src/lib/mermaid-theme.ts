@@ -3,8 +3,10 @@
 // else. Pure: the browser passes in the computed token values, the tests pass
 // in the values parsed from the stylesheet. Mermaid's colour maths needs
 // opaque colours, so translucent surfaces are blended over the page base.
-// Orange marks the accent (start state, activations, `accent` class), teal the
-// secondary (notes, `secondary` class); everything else is neutral.
+// Orange marks the accent (start state, activations), teal the secondary
+// (notes); everything else is neutral. Shape rules (corner radius, the
+// `accent` and `secondary` node classes) live in prose.css, because Mermaid 13
+// ignores themeCSS.
 
 export const TOKEN_NAMES = [
   "--tv-surface-base",
@@ -33,10 +35,12 @@ export function readTokens(get: (name: string) => string): Tokens {
 
 export function parseColor(value: string): Rgba {
   const text = value.trim();
-  const hex = /^#([0-9a-f]{6})$/i.exec(text);
+  // Browsers hand back computed colours as #rrggbb or #rrggbbaa.
+  const hex = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(text);
   if (hex) {
     const n = parseInt(hex[1]!, 16);
-    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: 1 };
+    const a = hex[2] === undefined ? 1 : Math.round((parseInt(hex[2], 16) / 255) * 100) / 100;
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a };
   }
   const rgb = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s/]+([\d.]+))?\s*\)$/i.exec(text);
   if (rgb) return { r: +rgb[1]!, g: +rgb[2]!, b: +rgb[3]!, a: rgb[4] === undefined ? 1 : +rgb[4] };
@@ -115,20 +119,6 @@ export function mermaidThemeVariables(t: Tokens): Record<string, string> {
   };
 }
 
-/** Extra rules scoped to one diagram: corner radius, line weight, the two accents. */
-export function mermaidThemeCss(t: Tokens): string {
-  const base = t["--tv-surface-base"];
-  const orange = blend(t["--tv-action-primary"], base);
-  const teal = blend(t["--tv-accent-secondary"], base);
-  return [
-    ".node rect, .cluster rect, .actor, .labelBox, .note, .statediagram-state rect, .classBox rect { rx: 8px; ry: 8px; }",
-    ".flowchart-link, .messageLine0, .messageLine1, .transition, .relation { stroke-width: 1.5px; }",
-    ".edgeLabel, .edgeLabel p, .edgeLabel span { background-color: transparent; }",
-    `.node.accent rect, .node.accent polygon, .node.accent circle, .node.accent path, .accent > rect { stroke: ${orange}; stroke-width: 2px; }`,
-    `.node.secondary rect, .node.secondary polygon, .node.secondary circle, .node.secondary path, .secondary > rect { stroke: ${teal}; stroke-width: 2px; }`,
-  ].join("\n");
-}
-
 export function mermaidConfig(t: Tokens) {
   // useMaxWidth is off everywhere: a diagram keeps its natural size (so its
   // text stays 14px) and a wide one scrolls inside its figure.
@@ -140,7 +130,6 @@ export function mermaidConfig(t: Tokens) {
     logLevel: "fatal" as const,
     fontFamily: t["--tv-font-sans"],
     themeVariables: mermaidThemeVariables(t),
-    themeCSS: mermaidThemeCss(t),
     flowchart: { ...natural, curve: "basis" as const, padding: 12, nodeSpacing: 40, rankSpacing: 48 },
     sequence: { ...natural },
     state: { ...natural },
