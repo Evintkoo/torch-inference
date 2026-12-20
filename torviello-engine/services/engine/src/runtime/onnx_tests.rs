@@ -228,5 +228,5 @@ fn a_head_that_needs_labels_is_refused_without_them_but_a_tensor_model_is_not() 
         Err(AppError::BackendUnavailable)
     ));
     let runtime = load_demo("engine-demo-affine", "tensor", &[], (3, 1, 1));
-    assert!(runtime.labels().is_empty());
+    assert_eq!(runtime.labels(), Vec::<String>::new());
 }
