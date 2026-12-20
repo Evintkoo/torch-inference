@@ -69,7 +69,7 @@ export function mermaidThemeVariables(t: Tokens): Record<string, string> {
   return {
     background: "transparent",
     fontFamily: t["--tv-font-sans"],
-    fontSize: "14px",
+    fontSize: "16px",
     textColor: text,
     primaryColor: node,
     primaryTextColor: text,
@@ -120,8 +120,9 @@ export function mermaidThemeVariables(t: Tokens): Record<string, string> {
 }
 
 export function mermaidConfig(t: Tokens) {
-  // useMaxWidth is off everywhere: a diagram keeps its natural size (so its
-  // text stays 14px) and a wide one scrolls inside its figure.
+  // useMaxWidth is off: mermaid emits the natural pixel width and the docs stylesheet
+  // scales the svg to the column (down to 600px, then it scrolls inside its figure).
+  // Text is 16px at natural size, so it stays above 12px when scaled to the column.
   const natural = { useMaxWidth: false };
   return {
     startOnLoad: false,

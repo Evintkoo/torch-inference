@@ -221,9 +221,15 @@
   white-space: pre;
 }
 
+/* A diagram keeps its natural size, shrinks to the column so the whole picture is
+   visible at once, and stops shrinking at 600px (the text would be too small),
+   where it scrolls inside its figure, never the page. It is never scaled up. */
 .tv-diagram__canvas svg {
   display: block;
-  max-width: none;
+  width: auto;
+  min-width: min(600px, var(--natural, 600px));
+  max-width: 100%;
+  height: auto;
   margin: 0 auto;
 }
 

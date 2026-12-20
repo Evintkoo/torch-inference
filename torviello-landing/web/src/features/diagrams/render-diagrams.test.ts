@@ -62,3 +62,12 @@ test("a failed library load also keeps the source", async () => {
   });
   expect(root.querySelector(".tv-diagram__note")?.textContent).toBe(FAILED_NOTE);
 });
+
+test("the canvas records the natural width of the diagram", async () => {
+  const root = page();
+  await renderDiagrams(root, async () => ({
+    render: async () => ({ svg: '<svg width="852" viewBox="0 0 852 334"></svg>' }),
+  }));
+  const canvas = root.querySelector(".tv-diagram__canvas") as HTMLElement;
+  expect(canvas.style.getPropertyValue("--natural")).toBe("852px");
+});
