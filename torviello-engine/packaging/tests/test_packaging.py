@@ -29,10 +29,17 @@ def test_unknown_profile_is_rejected() -> None:
         package.profile(package.load_manifest(), "missing")
 
 
+def test_the_engine_profile_stays_self_contained() -> None:
+    """Iteration 4: the engine ships ONNX Runtime linked in, and never needs libtorch."""
+    spec = package.profile(package.load_manifest(), "engine")
+    assert "onnx" in spec["features"]
+    assert not {"torchscript", "full", "metal", "vulkan"} & set(spec["features"])
+
+
 def test_plan_resolves_features_and_target() -> None:
     data = package.load_manifest()
     resolved = package.plan(data, "engine", target="x86_64-unknown-linux-gnu")
-    assert resolved["features"] == ["engine"]
+    assert resolved["features"] == ["engine", "onnx"]
     assert resolved["target"] == "x86_64-unknown-linux-gnu"
     assert resolved["profile"] == "engine"
     assert "torviello-docs/docs/INSTALL.md" in resolved["include"]
