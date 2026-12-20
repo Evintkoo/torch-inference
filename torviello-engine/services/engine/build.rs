@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-/// ONNX Runtime's prebuilt static library on macOS carries CoreML objects that call
+/// ONNX Runtime's prebuilt static library on macOS carries `CoreML` objects that call
 /// `___isPlatformVersionAtLeast`, which lives in clang's runtime library. Rust links
 /// with `-nodefaultlibs`, so without this the final link fails with an undefined
 /// symbol. Ask the compiler where its runtime is rather than hard-coding a path.
