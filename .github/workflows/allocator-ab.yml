@@ -1,0 +1,75 @@
+# Copyright (c) 2026 Torviello.
+# Ticket 0061: decide the engine's global allocator from runner evidence. One job on
+# one runner builds the engine twice (system allocator, mimalloc), then runs the same
+# classify benchmark alternately (A, B, A, B, A, B) so both arms share the machine and
+# the minute. benchlib.ab_report calls a metric better or worse only when every run of
+# one arm is beyond every run of the other. Manual only; it changes nothing by itself.
+name: allocator-ab
+
+on:
+  workflow_dispatch:
+    inputs:
+      pairs:
+        description: "Number of A/B pairs to run"
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  allocator-ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: torviello-enforcer/uv.lock
+      - run: uv sync --locked --project torviello-enforcer
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: allocator-ab
+          workspaces: torviello-engine
+      - name: Build arm A (system allocator)
+        working-directory: torviello-engine
+        run: |
+          cargo build --release --locked --no-default-features --features torchscript
+          mkdir -p ../ab && cp target/release/torviello-engine ../ab/engine-a
+      - name: Build arm B (mimalloc)
+        working-directory: torviello-engine
+        run: |
+          cargo build --release --locked --no-default-features --features torchscript,mimalloc
+          cp target/release/torviello-engine ../ab/engine-b
+      - name: Locate the downloaded libtorch runtime
+        working-directory: torviello-engine
+        run: |
+          libdir="$(find target/release/build -type d -path '*/out/libtorch/libtorch/lib' -print -quit)"
+          test -f "$libdir/libtorch_cpu.so"
+          echo "LD_LIBRARY_PATH=$PWD/$libdir" >> "$GITHUB_ENV"
+      - name: Run the arms alternately on this runner
+        env:
+          PAIRS: ${{ inputs.pairs }}
+        run: |
+          mkdir -p ab/results
+          for i in $(seq 1 "$PAIRS"); do
+            for arm in a b; do
+              uv run --project torviello-enforcer python torviello-bench/benchmarks/classify_bench.py \
+                --binary "ab/engine-$arm" --requests 2000 --warmup 50 --idle-seconds 3 \
+                --output "ab/results/$arm-$i.json"
+            done
+          done
+      - name: Compare
+        run: |
+          PYTHONPATH=torviello-bench/benchmarks uv run --project torviello-enforcer \
+            python -m benchlib.ab_report --a ab/results/a-*.json --b ab/results/b-*.json --out ab/report.md
+          cat ab/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: allocator-ab
+          path: |
+            ab/results
+            ab/report.md
