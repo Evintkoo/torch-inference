@@ -8,11 +8,11 @@ import SessionBand from "./SessionBand.svelte";
 
 const session = {
   commands: ["torviello-engine --help", "TORCH_PORT=8000 torviello-engine"],
-  output: '{"event":"startup","version":"1.0.0","correlation_id":"…","message":"engine started"}',
+  output: '{"event":"startup","version":"1.1.0","correlation_id":"…","message":"engine started"}',
 };
 const fields = [
   { key: "event", value: "startup", note: "What happened." },
-  { key: "version", value: "1.0.0", note: "The engine version." },
+  { key: "version", value: "1.1.0", note: "The engine version." },
   { key: "correlation_id", value: "…", note: "Elided in the documentation." },
   { key: "message", value: "engine started", note: "A human-readable summary." },
 ];

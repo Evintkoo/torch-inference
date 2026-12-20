@@ -270,15 +270,15 @@ test("with benchmark data each audience row carries a measurement drawn from the
   expect(rows).toContain("LOCAL-ONLY");
 });
 
-// Claims must be true of what a visitor downloads: the release bundle loads only the reference
-// model format; real models need the TorchScript build with libtorch.
+// Claims must be true of what a visitor downloads: since 1.1.0 the release file links ONNX Runtime
+// and runs ONNX models; TorchScript models need the optional build with libtorch.
 test("the hero and the download band say what the download does and which backend runs which task", () => {
   const hero = html.slice(html.indexOf('class="tv-hero"'), html.indexOf('class="tv-session"'));
-  expect(hero).toContain("The download starts, serves the API and loads the reference model format.");
-  expect(hero).toContain("The TorchScript build with libtorch classifies images, detects objects");
-  expect(hero).toContain("ONNX classifies images and is arriving in the download");
+  expect(hero).toContain("One self-contained file serves the API and runs ONNX models for images, objects and speech");
+  expect(hero).toContain("the TorchScript build with libtorch is optional");
+  expect(hero).not.toContain("arriving");
   expect(hero).not.toContain("today;");
   const band = html.slice(html.indexOf('class="tv-terminal-band"'), html.indexOf('class="tv-cta"'));
-  expect(band).toContain("loads the reference model format");
-  expect(band).toContain("TorchScript build with libtorch");
+  expect(band).toContain("runs the ONNX models you register");
+  expect(band).toContain("TorchScript build with libtorch is optional");
 });

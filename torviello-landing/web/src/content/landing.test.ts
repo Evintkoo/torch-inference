@@ -64,8 +64,8 @@ test("the install band no longer shows the invented pip example", () => {
 
 test("the claims name what the download runs and which backend runs which task", () => {
   const copy = [hero.body, installBand.body].join(" ");
-  expect(copy).toContain("loads the reference model format");
-  expect(copy).toContain("TorchScript build with libtorch");
+  expect(copy).toContain("runs ONNX models");
+  expect(copy).toContain("TorchScript build with libtorch is optional");
   expect(hero.body).not.toContain("today");
   expect(installBand.body).not.toContain("The docs cover models, configuration and deployment");
 });

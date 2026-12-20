@@ -31,7 +31,7 @@ export const navItems = [
 export const hero = {
   lead: "Built to",
   finale: "infer",
-  body: "Torviello is an AI-native inference engine that runs on your hardware. The download starts, serves the API and loads the reference model format. The TorchScript build with libtorch classifies images, detects objects, and transcribes and synthesizes speech; ONNX classifies images and is arriving in the download.",
+  body: "Torviello is an AI-native inference engine that runs on your hardware. One self-contained file serves the API and runs ONNX models for images, objects and speech; the TorchScript build with libtorch is optional.",
   primary: { label: "Get Started", href: "#download", icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
   trust: ["Source-available", "Runs on your hardware"],
@@ -66,12 +66,12 @@ export const pathStages = [
 // the server), so the session is the start command alone.
 export const engineSession = {
   commands: ["TORCH_PORT=8000 torviello-engine"],
-  output: '{"event":"startup","version":"1.0.0","correlation_id":"…","message":"engine started"}',
+  output: '{"event":"startup","version":"1.1.0","correlation_id":"…","message":"engine started"}',
 } as const satisfies EngineSession;
 
 export const sessionFields = [
   { key: "event", value: "startup", note: "says what happened." },
-  { key: "version", value: "1.0.0", note: "is the engine version." },
+  { key: "version", value: "1.1.0", note: "is the engine version." },
   { key: "correlation_id", value: "…", note: "is elided in the documentation." },
   { key: "message", value: "engine started", note: "is the human-readable summary." },
 ] as const satisfies readonly SessionField[];
@@ -147,7 +147,7 @@ export const audiences = [
 // need their backend compiled in, so the copy names what the download runs.
 export const installBand = {
   heading: "Download. Unpack. Serve.",
-  body: "One self-contained engine bundle per platform, built and signed by the release workflow. Unpack it, start it, and call it on 127.0.0.1:8000: it serves the API, health and the model catalog, and loads the reference model format. Real image and speech models run on the TorchScript build with libtorch. The docs cover both.",
+  body: "One self-contained engine file per platform, built and signed by the release workflow. Unpack it, start it, and call it on 127.0.0.1:8000: it serves the API, health and the model catalog, and runs the ONNX models you register. The TorchScript build with libtorch is optional. The docs cover both.",
   docs: docsAction,
   downloads: [
     { label: "macOS arm64", href: links.downloadMacos, icon: "package" },
