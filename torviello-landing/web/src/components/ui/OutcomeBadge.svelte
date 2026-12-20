@@ -23,7 +23,7 @@
     padding: var(--tv-space-1) var(--tv-space-3);
     border: 1px solid currentColor;
     border-radius: var(--tv-radius-control);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     font-weight: var(--tv-weight-semibold);
     line-height: 1.4;
     white-space: nowrap;

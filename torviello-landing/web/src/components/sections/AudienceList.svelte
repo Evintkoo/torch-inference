@@ -106,7 +106,7 @@
   .tv-mark__title {
     margin: 0;
     color: var(--tv-text-primary);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     font-weight: var(--tv-weight-semibold);
   }
 
@@ -139,7 +139,7 @@
     margin: 0;
     color: var(--tv-text-primary);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     white-space: nowrap;
   }
 
@@ -172,7 +172,7 @@
 
   .tv-mark__caption {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     line-height: 1.5;
   }
 
@@ -184,13 +184,13 @@
   .tv-audience__name {
     margin: 0 0 var(--tv-space-3);
     color: var(--tv-action-primary);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-audience__statement {
     margin: 0 0 var(--tv-space-3);
     color: var(--tv-text-primary);
-    font-size: clamp(28px, 3.6vw, 44px);
+    font-size: var(--tv-size-xl);
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.035em;
     line-height: 1.05;

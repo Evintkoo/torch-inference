@@ -20,7 +20,7 @@
     margin: 0 0 var(--tv-space-3);
     color: var(--tv-text-muted);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     font-weight: var(--tv-weight-semibold);
   }
 

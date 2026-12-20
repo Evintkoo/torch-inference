@@ -160,12 +160,11 @@
 
   .tv-slide__title {
     margin: 0;
-    font-size: clamp(34px, 8.5vw, 72px);
+    font-size: var(--tv-size-h1);
     font-weight: var(--tv-weight-semibold);
-    letter-spacing: -0.045em;
-    line-height: 0.98;
+    letter-spacing: var(--tv-tracking-display);
+    line-height: var(--tv-leading-display);
     overflow-wrap: break-word;
-    hyphens: auto;
   }
 
   .tv-slide__title:focus-visible {
@@ -174,15 +173,15 @@
 
   .tv-slide__body {
     margin: var(--tv-space-6) 0 0;
-    max-width: 34ch;
+    max-width: var(--tv-measure-narrow);
     color: var(--tv-text-muted);
-    font-size: clamp(18px, 2.4vw, 26px);
-    line-height: 1.45;
+    font-size: var(--tv-size-md);
+    line-height: var(--tv-leading-ui);
   }
 
   .tv-slide__caption {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   /* The hook sits right under the head instead of floating mid-screen. */
@@ -205,7 +204,7 @@
 
   .tv-slide__queue-label {
     color: var(--tv-text-primary);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-slide__queue svg {
@@ -248,7 +247,7 @@
     border: 1px solid var(--tv-border-panel-strong);
     border-radius: var(--tv-radius-card);
     background: var(--tv-surface-card);
-    font-size: clamp(18px, 2.2vw, 24px);
+    font-size: var(--tv-size-md);
     line-height: 1.35;
   }
 
@@ -277,14 +276,14 @@
 
   .tv-slide__numeral {
     font-family: var(--tv-font-mono);
-    font-size: clamp(64px, 12vw, 128px);
+    font-size: var(--tv-size-hero);
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.05em;
     line-height: 1;
   }
 
   .tv-slide__list-title {
-    font-size: clamp(18px, 2.2vw, 24px);
+    font-size: var(--tv-size-md);
     font-weight: var(--tv-weight-semibold);
   }
 
@@ -296,7 +295,7 @@
 
   .tv-slide__cmp-label {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-slide__cmp-figures {
@@ -309,7 +308,7 @@
   .tv-slide__cmp-engine {
     color: var(--tv-action-primary);
     font-family: var(--tv-font-mono);
-    font-size: clamp(36px, 7vw, 64px);
+    font-size: var(--tv-size-h1);
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.04em;
     line-height: 1.05;
@@ -318,13 +317,13 @@
   .tv-slide__cmp-rival {
     color: var(--tv-text-muted);
     font-family: var(--tv-font-mono);
-    font-size: clamp(18px, 2.5vw, 24px);
+    font-size: var(--tv-size-md);
   }
 
   .tv-slide__facts {
     display: grid;
     gap: var(--tv-space-3);
-    font-size: clamp(16px, 2vw, 20px);
+    font-size: var(--tv-size-base);
     line-height: 1.5;
   }
 

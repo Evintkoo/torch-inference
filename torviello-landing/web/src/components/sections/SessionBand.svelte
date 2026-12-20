@@ -73,21 +73,21 @@
   .tv-session__field dt {
     color: var(--tv-accent-secondary);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     overflow-wrap: anywhere;
   }
 
   .tv-session__field dd {
     margin: 0;
     color: var(--tv-text-muted);
-    font-size: 15px;
+    font-size: var(--tv-size-ui);
     line-height: 1.5;
   }
 
   .tv-session__field code {
     color: var(--tv-text-primary);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-session__window {
@@ -99,13 +99,13 @@
     padding: var(--tv-space-6);
     overflow-x: auto;
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     line-height: 1.9;
     white-space: pre;
   }
 
   .tv-session__transcript :global(.tv-terminal-line) {
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-session__output {

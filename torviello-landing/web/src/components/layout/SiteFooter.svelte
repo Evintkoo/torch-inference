@@ -39,7 +39,7 @@
       {/each}
     </nav>
   </div>
-  <p class="tv-container tv-footer__credits">{content.credits}</p>
+  <div class="tv-container"><p class="tv-footer__credits">{content.credits}</p></div>
   <div class="tv-container tv-footer__bottom">
     <p class="tv-footer__copyright">© {year} Torviello</p>
     <p class="tv-footer__legal">{content.legal}</p>
@@ -51,8 +51,8 @@
     margin-top: var(--tv-space-12);
     margin-bottom: var(--tv-space-4);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
-    line-height: 1.6;
+    font-size: var(--tv-size-sm);
+    line-height: var(--tv-leading-body);
   }
 
   .tv-footer {
@@ -81,19 +81,20 @@
   .tv-footer__wordmark {
     color: var(--tv-text-primary);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-base);
     font-weight: var(--tv-weight-semibold);
     text-decoration: none;
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    min-width: 44px;
   }
 
   .tv-footer__tagline {
     margin: var(--tv-space-1) 0 0;
     color: var(--tv-text-muted);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-footer__columns {
@@ -114,18 +115,19 @@
     margin: 0 0 var(--tv-space-2);
     color: var(--tv-text-muted);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-small);
+    font-size: var(--tv-size-xs);
     font-weight: var(--tv-weight-semibold);
   }
 
   .tv-footer__link {
     color: var(--tv-text-primary);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     text-decoration: none;
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    min-width: 44px;
   }
 
   .tv-footer__link:hover {
@@ -149,14 +151,14 @@
     margin: 0;
     color: var(--tv-text-muted);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-footer__legal {
     margin: 0;
     color: color-mix(in srgb, var(--tv-text-muted) 72%, transparent);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-small);
+    font-size: var(--tv-size-xs);
   }
 
   @media (max-width: 767px) {

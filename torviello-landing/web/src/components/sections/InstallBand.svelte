@@ -65,7 +65,7 @@
   .tv-terminal-band__verify {
     margin: 0 0 var(--tv-space-6);
     color: var(--tv-text-muted);
-    font-size: 0.875rem;
+    font-size: var(--tv-size-sm);
   }
 
   .tv-terminal-band__link {

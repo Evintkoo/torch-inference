@@ -60,7 +60,7 @@
     background: transparent;
     color: var(--tv-text-muted);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-base);
     font-weight: var(--tv-weight-semibold);
     cursor: pointer;
   }

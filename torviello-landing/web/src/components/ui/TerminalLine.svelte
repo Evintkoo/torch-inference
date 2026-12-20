@@ -20,7 +20,7 @@
     display: flex;
     gap: var(--tv-space-3);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-base);
     line-height: 1.6;
   }
 

@@ -54,7 +54,7 @@
     border: 1px solid transparent;
     border-radius: var(--tv-radius-control);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-ui);
     font-weight: var(--tv-weight-semibold);
     text-decoration: none;
     cursor: pointer;

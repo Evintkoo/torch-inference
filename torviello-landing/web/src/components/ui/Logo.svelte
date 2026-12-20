@@ -37,7 +37,7 @@
   .tv-logo__wordmark {
     color: var(--tv-text-primary);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-body);
+    font-size: var(--tv-size-base);
     font-weight: var(--tv-weight-semibold);
   }
 </style>

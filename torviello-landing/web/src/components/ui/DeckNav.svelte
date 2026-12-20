@@ -94,7 +94,7 @@
     align-items: center;
     gap: var(--tv-space-1) var(--tv-space-3);
     margin: 0;
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-deck-nav__label {
@@ -119,18 +119,18 @@
     list-style: none;
   }
 
-  /* 24px hit area around a 12px mark */
+  /* 44px hit area around a 12px mark */
   .tv-deck-nav__dot {
     position: relative;
     display: block;
-    width: var(--tv-space-6);
-    height: var(--tv-space-6);
+    width: 44px;
+    height: 44px;
   }
 
   .tv-deck-nav__dot::before {
     content: "";
     position: absolute;
-    inset: var(--tv-space-1);
+    inset: 14px;
     box-sizing: border-box;
     border: 2px solid var(--tv-text-muted);
     border-radius: 50%;
@@ -151,7 +151,7 @@
     margin: 0;
     min-width: 5ch;
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     text-align: center;
   }
 
@@ -163,7 +163,7 @@
     border: 1px solid var(--tv-border-glass);
     border-radius: var(--tv-radius-control);
     color: var(--tv-text-primary);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     font-weight: var(--tv-weight-semibold);
     text-decoration: none;
   }
@@ -197,7 +197,10 @@
     .tv-deck-nav__host {
       display: inline;
     }
+  }
 
+  /* 15 dots at the 44px target need 660px: they wait for a wide strip */
+  @media (min-width: 1100px) {
     .tv-deck-nav__dots {
       display: flex;
     }

@@ -44,7 +44,7 @@
   .tv-canvas {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: clamp(64px, 7vw, 104px);
+    gap: var(--tv-space-section);
     max-width: 1600px;
     margin: 0 auto;
     padding: 0 var(--tv-space-3) var(--tv-space-16);
@@ -81,7 +81,7 @@
     border: 1px solid var(--tv-border-glass);
     border-radius: var(--tv-radius-control);
     font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     text-decoration: none;
     transform: translateY(-200%);
   }

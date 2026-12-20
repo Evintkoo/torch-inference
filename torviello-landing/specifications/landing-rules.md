@@ -43,7 +43,7 @@ LP-19 only.
   (c) *Restraint.* At most one memorable object per viewport; everything around it is
   quiet. Hairline borders only. No decoration that states nothing (LP-20).
   (d) *Type.* One family for text, one mono for data; the heading, body and label sizes
-  of the token scale; two weights; lines under 72 characters; sentence case; no all-caps
+  of the token scale; two weights; lines under 72 characters (LP-22 numbers); sentence case; no all-caps
   tracking labels except the LOCAL-ONLY status tag.
   (e) *Controls.* One height per context, and one shape family: pills inside the nav
   pill, the control radius elsewhere; a primary control is flat orange with a midnight
@@ -55,6 +55,94 @@ LP-19 only.
   with `just bench-publish <results.json>`: it validates the file, puts it on a
   `bench-sync-*` branch cut from `origin/main`, pushes it and opens a pull request. It
   never merges.
+
+## LP-22 numbers
+
+The numbers behind LP-22. Each is a token or a rule in `web/src/styles/` and is held by
+`web/tests/composition.test.ts`. A number marked *house* is a convention of this site; the
+others come from the sources below.
+
+**Type.** The scale is fluid between a 375px and a 1440px viewport, written as `clamp()` in
+`tokens.css` (the interpolation method is the one Utopia describes, [S9]). The wide end rises
+by 1.2 to 1.45 per step.
+
+| Token | Size, 375 to 1440 | Role |
+|---|---|---|
+| `--tv-size-xs` | 12 | the floor; nothing is set smaller |
+| `--tv-size-sm` | 13 to 14 | labels, captions |
+| `--tv-size-ui` | 15 to 16 | dense rows, buttons |
+| `--tv-size-base` | 16 to 18 | body copy |
+| `--tv-size-md` | 18 to 22 | lede, card statements |
+| `--tv-size-lg` | 22 to 28 | sub-headings |
+| `--tv-size-xl` | 28 to 40 | claims, slide statements |
+| `--tv-size-h2` | 32 to 48 | section title |
+| `--tv-size-h1` | 40 to 64 | page and slide title |
+| `--tv-size-stat` | 48 to 88 | figures, closing call |
+| `--tv-size-hero` | 56 to 128 | the hero display only |
+
+- Body is 16px on a phone and 18px on a desktop. Text under 12px is not used (house; the
+  larger WCAG text-spacing and resize rules, [S1] and [S2], make smaller text brittle).
+- Line height: display and titles 1.0 to 1.1 (`--tv-leading-display`, `-heading`), body 1.6
+  (`--tv-leading-body`, over the 1.5 of [S1]), dense rows 1.45 (`--tv-leading-ui`).
+- Tracking: display -0.045em, headings -0.03em (house; tighter as the size grows). Body
+  text keeps the font's own spacing.
+- Measure: one text block is at most 72 characters per line, 45 to 75 is the range [S3, S4]
+  and WCAG caps it at 80 [S1]. `--tv-measure` is `52ch` (61 to 68 characters of Inter text,
+  since 1ch is the width of a zero); `--tv-measure-narrow` is `44ch` (about 52). Section titles cap
+  at 20ch. `base.css` applies the measure to every `p`, `dd` and `figcaption`.
+- Wrapping: headings use `text-wrap: balance` (browsers apply it to blocks of up to 6 lines
+  in Chromium and 10 in Firefox [S5, S6]); paragraphs and list items use `text-wrap: pretty`.
+  Headings are never hyphenated.
+
+**Spacing.** Every space token is a multiple of 4px (4, 8, 12, 16, 24, 32, 48, 64, 96) and
+layout steps use multiples of 8 (house).
+- Between sections one token: `--tv-space-section`, 64px on a phone to 96px on a desktop.
+  Inside a section the largest gap is 48px, the usual 16 to 32px, so the section gap is at
+  least twice any internal one. This is proximity: related items sit closer than unrelated
+  ones, and a heading sits nearer its own text than the section above [S7].
+- A title is followed by its subline at 16px and by its content at 32px.
+
+**Layout.** One 1200px rail, left-aligned, with a 16px side margin on a phone. Reading order is the DOM order: headline, body,
+primary action, visual. Readers scan the left edge and the first lines [S8], so the headline
+and the action share the first screen and the left edge.
+
+**Hero.** At 1440x900 and at 390x844 the headline, the primary action and the top of the
+visual are in the first viewport. The visual starts below 60% of the viewport height at
+1440 and below 80% at 390, and at least half of it shows at 390. About 100px above the fold
+gets twice the views of 100px below it [S10], so the action sits well above 70% of the height.
+The visual is the one memorable object of the view (LP-22c).
+
+**Visuals.** Aspect ratios come from one list: 16:9 up to 767px, 21:9 from 768px; 3:2, 4:3
+and 1:1 are allowed for small figures. Every image keeps width and height or a CSS
+`aspect-ratio`, so the box is reserved before it loads (layout shift under 0.1 [S11, S12]).
+A visual is at most the rail width, 1200px; its text sits in a column of at most
+`--tv-measure`, so a visual is at least 1.6 times as wide as the text beside it. Crops are
+set by the focus point of the picture, one per image.
+
+**Contrast and targets.** Text 4.5:1, text of 24px or 18.5px bold 3:1 [S13]; graphics and
+focus rings 3:1 [S14]. Muted text is 7:1 over midnight (`test_design_tokens.py`). Controls are
+44 by 44 CSS px [S16], above the 24px floor of [S15]; links inside a sentence are exempt.
+
+**Sources** (read on 2026-12-20):
+- S1 WCAG 2.2, Visual Presentation (1.4.8): https://www.w3.org/WAI/WCAG22/Understanding/visual-presentation.html
+- S2 WCAG 2.2, Text Spacing (1.4.12): https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html
+- S3 Baymard, line length: https://baymard.com/blog/line-length-readability
+- S4 Every Layout, axioms (measure): https://every-layout.dev/rudiments/axioms/
+- S5 MDN, text-wrap-style: https://developer.mozilla.org/en-US/docs/Web/CSS/text-wrap-style
+- S6 Chrome for Developers, text-wrap: balance: https://developer.chrome.com/blog/css-text-wrap-balance
+- S7 NN/g, proximity: https://www.nngroup.com/articles/gestalt-proximity/
+- S8 NN/g, F-shaped reading: https://www.nngroup.com/articles/f-shaped-pattern-reading-web-content/
+- S9 Utopia, fluid type: https://utopia.fyi/
+- S10 NN/g, page fold: https://www.nngroup.com/articles/page-fold-manifesto/
+- S11 web.dev, Cumulative Layout Shift: https://web.dev/articles/cls
+- S12 web.dev, optimize CLS: https://web.dev/articles/optimize-cls
+- S13 WCAG 2.2, Contrast Minimum: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html
+- S14 WCAG 2.2, Non-text Contrast: https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html
+- S15 WCAG 2.2, Target Size Minimum: https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html
+- S16 WCAG 2.2, Target Size Enhanced: https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html
+
+Not sourced: the 4/8px grid, the tracking values and the step ratios are house conventions;
+the pages that state them (Butterick, Material Design, Apple HIG) did not load when checked.
 
 ## Acceptance
 
@@ -73,6 +161,6 @@ LP-19 only.
 |---|---|---|
 | LP-19 | `web/tests/no-bullets.test.ts` | automatic |
 | LP-20 | `HeroPanel.test.ts`, `ProofBand.test.ts`, `CapabilityLedger.test.ts`, `Guarantees.test.ts`, `CtaBand.test.ts`, `LandingPage.test.ts` (image census) | automatic |
-| LP-22 | review against the principles with screenshots at 375, 768 and 1440 px; `no-bullets.test.ts` | manual review + automatic |
+| LP-22 | `web/tests/composition.test.ts` (scale, measure, wrapping, section gap, ratios), `no-bullets.test.ts`; review with screenshots at 390, 768, 1024 and 1440 px | automatic + manual review |
 | LP-23 | `web/tests/benchmark-fresh.test.ts`, `benchlib/tests/test_publish_landing.py` | automatic |
 | LP-21 | the Tech component tests beside `TechResults`, `TechStats`, `TechMethod`; visual check at 375, 768 and 1440 | automatic + manual review |

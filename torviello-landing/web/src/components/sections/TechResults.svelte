@@ -108,9 +108,9 @@
 
   .tv-tech__note {
     margin: var(--tv-space-3) 0 0;
-    max-width: 70ch;
+    max-width: var(--tv-measure);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     line-height: 1.6;
   }
 
@@ -121,7 +121,7 @@
     margin: var(--tv-space-3) 0 0;
     color: var(--tv-text-muted);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__label {
@@ -142,7 +142,7 @@
   .tv-tech__details summary {
     cursor: pointer;
     color: var(--tv-accent-secondary);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__details .tv-tech__scroll {
@@ -164,13 +164,13 @@
     align-items: baseline;
     gap: var(--tv-space-1) var(--tv-space-4);
     margin: 0 0 var(--tv-space-4);
-    font-size: calc(var(--tv-size-body) * 1.25);
+    font-size: var(--tv-size-md);
     font-weight: var(--tv-weight-semibold);
   }
 
   .tv-tech__workload-title .tv-tech__mono {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     font-weight: var(--tv-weight-regular);
   }
 
@@ -183,7 +183,7 @@
   .tv-tech__table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__table caption {
@@ -222,7 +222,7 @@
   .tv-tech__small {
     display: block;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-small);
+    font-size: var(--tv-size-xs);
   }
 
   @media (max-width: 599px) {

@@ -48,7 +48,7 @@
   .tv-path__caption {
     margin: var(--tv-space-8) 0 0;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
   }
 
   .tv-path__track {
@@ -104,7 +104,7 @@
   .tv-path__name {
     margin: 0 0 var(--tv-space-2);
     color: var(--tv-text-primary);
-    font-size: clamp(22px, 2.2vw, 28px);
+    font-size: var(--tv-size-lg);
     font-weight: var(--tv-weight-semibold);
     letter-spacing: -0.025em;
     line-height: 1.1;
@@ -114,7 +114,7 @@
     margin: 0 0 var(--tv-space-3);
     max-width: 34ch;
     color: var(--tv-text-muted);
-    font-size: 15px;
+    font-size: var(--tv-size-ui);
     line-height: 1.55;
   }
 
@@ -123,7 +123,7 @@
     max-width: 100%;
     color: var(--tv-accent-secondary);
     font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-label);
+    font-size: var(--tv-size-sm);
     overflow-wrap: anywhere;
   }
 
