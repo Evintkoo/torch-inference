@@ -70,11 +70,12 @@ test("the proof band shows pending slots and claims no numbers (LP-04)", () => {
   expect(proof).toContain("No performance number is claimed until the first benchmark run publishes");
 });
 
-test("the audiences are three rows, each with its own photo slot (LP-05, LP-15)", () => {
+test("the audiences are three text rows with no photograph (LP-05, LP-20)", () => {
   const rows = html.slice(html.indexOf('id="use-cases"'), html.indexOf('class="tv-terminal-band"'));
   expect(rows).toContain(">Start where you are.</h2>");
   expect(rows.match(/class="tv-audience"/g)).toHaveLength(3);
-  expect(rows.match(/<img /g)).toHaveLength(3);
+  expect(rows).not.toContain("<img ");
+  expect(rows).not.toContain("tv-mark");
 });
 
 test("the download band pairs the platform downloads with the real install session", () => {
@@ -177,7 +178,7 @@ test("the audience actions keep the m4 destinations (carried from BC/0038)", () 
   expect(html).toContain(">See it on GitHub</a>");
   // LP-11: the repository replaces the nonexistent github.com/torviello org.
   const githubLinks = html.match(/href="https:\/\/github\.com\/Evintkoo\/torch-inference"/g) ?? [];
-  expect(githubLinks.length).toBeGreaterThanOrEqual(4);
+  expect(githubLinks.length).toBeGreaterThanOrEqual(1);
 });
 
 test("every rendered action pairs an icon with its label per house rule 10", () => {
@@ -216,7 +217,7 @@ test("every outbound link targets the public repository (LP-11)", () => {
 
 test("every image has intrinsic size and meaningful alt text, and only the hero visual is eager (LP-15)", () => {
   const imgs = html.match(/<img [^>]*>/g) ?? [];
-  expect(imgs).toHaveLength(4);
+  expect(imgs).toHaveLength(1);
   for (const img of imgs) {
     expect(img).toMatch(/ width="\d+"/);
     expect(img).toMatch(/ height="\d+"/);
@@ -238,15 +239,15 @@ test("the hero carries a real visual above the request path and the closing band
   expect(cta).not.toContain("<img ");
 });
 
-test("photography is the hero and the three audiences; the data sections and the close carry none", () => {
+test("photography is the hero only; the audiences, the data sections and the close carry none (LP-20)", () => {
   const between = (a: string, b: string) => html.slice(html.indexOf(a), html.indexOf(b));
   expect(between('class="tv-hero"', 'class="tv-session"').match(/<img /g)).toHaveLength(1);
   expect(between('id="product"', 'id="use-cases"').match(/<img /g)).toBeNull();
-  expect(between('id="use-cases"', 'class="tv-terminal-band"').match(/<img /g)).toHaveLength(3);
+  expect(between('id="use-cases"', 'class="tv-terminal-band"').match(/<img /g)).toBeNull();
   expect(between('class="tv-cta"', 'class="tv-footer"').match(/<img /g)).toBeNull();
   // the licensed photos ship webp sources and no hand-drawn svg stands in for them
   expect(html).not.toMatch(/<img [^>]*src="[^"]*\.svg/);
-  expect(html.match(/<source type="image\/webp"/g)?.length).toBeGreaterThanOrEqual(4);
+  expect(html.match(/<source type="image\/webp"/g)?.length).toBeGreaterThanOrEqual(1);
 });
 
 // LP-17: with benchmark data the page links to the report and shows the derived headline.
@@ -259,4 +260,25 @@ test("with benchmark data the proof band links to the report page (LP-17)", () =
   expect(proof).toContain('href="./benchmark/"');
   expect(proof).toContain("Faster in 2 of 6 comparisons, level in 2, slower in 2.");
   expect(proof).not.toContain("data-pending");
+});
+
+test("with benchmark data each audience row carries a measurement drawn from the report (LP-20)", () => {
+  const withData = render(LandingPage, { props: { benchmark: parseReport(structuredClone(fixture)) } }).html;
+  const rows = withData.slice(withData.indexOf('id="use-cases"'), withData.indexOf('class="tv-terminal-band"'));
+  expect(rows).not.toContain("<img ");
+  expect(rows).toContain("tv-mark");
+  expect(rows).toContain("LOCAL-ONLY");
+});
+
+// Claims must be true of what a visitor downloads: the release bundle loads only the reference
+// model format; real models need the TorchScript build with libtorch.
+test("the hero and the download band say what the download does and which backend runs which task", () => {
+  const hero = html.slice(html.indexOf('class="tv-hero"'), html.indexOf('class="tv-session"'));
+  expect(hero).toContain("The download starts, serves the API and loads the reference model format.");
+  expect(hero).toContain("The TorchScript build with libtorch classifies images, detects objects");
+  expect(hero).toContain("ONNX classifies images and is arriving in the download");
+  expect(hero).not.toContain("today;");
+  const band = html.slice(html.indexOf('class="tv-terminal-band"'), html.indexOf('class="tv-cta"'));
+  expect(band).toContain("loads the reference model format");
+  expect(band).toContain("TorchScript build with libtorch");
 });

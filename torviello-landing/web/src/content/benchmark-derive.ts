@@ -181,6 +181,8 @@ export function footprint(r: BenchmarkReport): FootprintRow[] {
 /** What the landing page's proof band shows when benchmark data exists. */
 /** One test at the busiest load: the engine's answers per second against the fastest rival server's. */
 export interface ProofBar {
+  /** The test id in the report. */
+  workload: string;
   title: string;
   engine: number;
   rival: number;
@@ -204,6 +206,11 @@ export interface ProofSummary {
   outcomes: readonly Outcome[];
 }
 
+/** The bars of the named tests, or of every test; names the report lacks are skipped. */
+export function barsFor(summary: ProofSummary, workloads: readonly string[] | "all"): ProofBar[] {
+  return workloads === "all" ? [...summary.bars] : summary.bars.filter((b) => workloads.includes(b.workload));
+}
+
 const OUTCOME_ORDER: readonly Outcome[] = ["win", "tie", "loss"];
 
 export function proofSummary(r: BenchmarkReport): ProofSummary {
@@ -213,6 +220,7 @@ export function proofSummary(r: BenchmarkReport): ProofSummary {
     const v = verdictsFor(r, w.id).at(-1);
     if (!v) continue;
     bars.push({
+      workload: w.id,
       title: w.title,
       engine: v.engine_rps,
       rival: v.rival_rps,
@@ -345,10 +353,13 @@ export function latencyChart(r: BenchmarkReport): ChartData {
   };
 }
 
+/** What the engine's size row is: the figure in the report is that build, not the release download. */
+export const ENGINE_SIZE_BASIS = "the engine row is the TorchScript build plus libtorch";
+
 const FAMILIES = [
   { key: "rss_peak_mb", title: "Peak memory", unit: "megabytes (peak resident memory at the busiest load)", fmt: fmtMb, floors: false },
   { key: "cold_start_ms", title: "Start-up time", unit: "milliseconds from launch to first answer", fmt: fmtMs, floors: false },
-  { key: "artifact_mb", title: "Size on disk", unit: "megabytes (deployable artifact)", fmt: fmtMb, floors: true },
+  { key: "artifact_mb", title: "Size on disk", unit: `megabytes (deployable artifact; ${ENGINE_SIZE_BASIS})`, fmt: fmtMb, floors: true },
 ] as const;
 
 /** Memory, start-up and size: one chart per family, one group per test, linear axis from zero. */

@@ -61,3 +61,18 @@ test("every download is the version-free asset of the latest release, one per pl
 test("the install band no longer shows the invented pip example", () => {
   expect(JSON.stringify(installBand)).not.toContain("pip install");
 });
+
+test("the claims name what the download runs and which backend runs which task", () => {
+  const copy = [hero.body, installBand.body].join(" ");
+  expect(copy).toContain("loads the reference model format");
+  expect(copy).toContain("TorchScript build with libtorch");
+  expect(hero.body).not.toContain("today");
+  expect(installBand.body).not.toContain("The docs cover models, configuration and deployment");
+});
+
+test("each audience row names the benchmark tests it draws, never a figure or a picture (LP-20)", () => {
+  for (const a of audiences) {
+    expect("picture" in a).toBe(false);
+    expect(JSON.stringify(a.mark)).not.toMatch(/\d\.\d/);
+  }
+});

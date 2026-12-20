@@ -53,7 +53,7 @@
     <CapabilityLedger rows={ledgerRows} contract={contractAction} />
     <Guarantees items={guarantees} />
     <ProofBand metrics={proofMetrics} {summary} />
-    <AudienceList rows={audiences} />
+    <AudienceList rows={audiences} {summary} />
     <InstallBand content={installBand} />
     <CtaBand content={cta} />
   {/snippet}

@@ -73,12 +73,17 @@ export interface Picture {
   focus?: string;
 }
 
+/** Which benchmark tests an audience row draws: their ids, or every test. The figures come from the report. */
+export type AudienceMark =
+  | { form: "pair"; workloads: readonly string[] }
+  | { form: "multiples"; workloads: "all" };
+
 export interface Audience {
   name: string;
   statement: string;
   body: string;
   action: Action;
-  picture: Picture;
+  mark: AudienceMark;
 }
 
 export interface HeroContent {
