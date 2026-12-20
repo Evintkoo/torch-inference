@@ -34,7 +34,7 @@ tar -xzf torviello-engine-macos-arm64.tar.gz && cd share/torviello
 The engine listens on `127.0.0.1:8000`. Check it with `curl http://127.0.0.1:8000/health/live`.
 Checksums, the macOS Gatekeeper note and the health checks are in the [install guide](torviello-docs/docs/INSTALL.md).
 
-> The engine is a single CPU binary with no libtorch. Only the macOS bundle has been started on a clean host so far; the Linux and Windows bundles are built and manifest-verified.
+> The engine is a single CPU binary with no libtorch; it loads the `reference` model format, and TorchScript or ONNX models need that backend compiled in (see the install guide). Only the macOS bundle has been started on a clean host so far; the Linux and Windows bundles are built and manifest-verified.
 
 ## Status
 

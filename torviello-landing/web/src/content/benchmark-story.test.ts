@@ -160,7 +160,7 @@ describe("race, fine print and footprint", () => {
   });
   test("footprint says less or more truthfully", () => {
     const cmp = (byKind(buildStory(mixed), "compare")[0]!.visual as any).items;
-    expect(cmp.map((i: any) => i.label)).toEqual(["Memory used", "Time to get ready", "Size on disk"]);
+    expect(cmp.map((i: any) => i.label)).toEqual(["Memory used", "Time to get ready", "Size on disk (TorchScript build plus libtorch)"]);
     expect(cmp[0].words).toBe("uses 58% less memory than the typical rival");
     expect(cmp[1].engine).toBe("0.9 seconds");
   });
