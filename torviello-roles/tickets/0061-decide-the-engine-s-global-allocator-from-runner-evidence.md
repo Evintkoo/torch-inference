@@ -5,7 +5,7 @@ status = "blocked"
 priority = "P2"
 owner = "engineer"
 created = "2026-11-26"
-updated = "2026-11-26"
+updated = "2026-12-20"
 requirements = ["ENG-022"]
 controls = ["PERF-02"]
 depends_on = ["0060"]
@@ -27,3 +27,4 @@ The engine keeps the system allocator or switches to mimalloc (or jemalloc) on t
 - 2026-11-26 — status -> ready
 - 2026-11-26 — blocked: no performance-cpu runner access from this host; an allocator swap is unprovable without runner timings (owner rule 2026-11-12: no local wall-clock as evidence). Raised by ticket 0060 Task 8.
 - 2026-11-26 — repaired the acceptance list, which the CLI had split at commas
+- 2026-12-20 — 2026-12-20 decided from runner evidence (workflow allocator-ab run 50594114617, one ubuntu-latest runner, ABABAB): mimalloc p50 +0.0%, p99 +2.5%, throughput +0.1% all overlap (no claim), peak memory +19.4% worse, binary +1.3% worse. The system allocator stays; mimalloc remains an off-by-default feature.
