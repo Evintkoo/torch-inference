@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Torviello.
 //! The ONNX adapter on the bundled 3x32x32 five-class demo model, run by the real ONNX Runtime.
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::load;
 use crate::error::AppError;
 use crate::runtime::test_support::record;
-use crate::runtime::{ImageSpec, ModelRecord, ONNX_FORMAT, TensorInput};
+use crate::runtime::{ImageSpec, ModelRecord, ONNX_FORMAT, Runtime, TensorInput};
 
 const LABELS: [&str; 5] = ["red", "green", "blue", "bright", "dark"];
 
@@ -42,7 +43,7 @@ fn a_model_over_the_size_cap_is_refused_and_one_at_the_cap_loads() {
 #[test]
 fn a_record_the_adapter_cannot_serve_is_refused_before_a_session_is_built() {
     let mut other_task = spec(&LABELS);
-    other_task.task = "detection".to_owned();
+    other_task.task = "translation".to_owned();
     let mut no_labels = spec(&[]);
     no_labels.input_channels = 3;
     let mut empty_label = spec(&LABELS);
@@ -115,4 +116,117 @@ fn a_model_whose_output_width_differs_from_the_label_count_answers_internal() {
         runtime.infer(TensorInput::new(&data, &[1, 3, 32, 32])),
         Err(AppError::Internal)
     ));
+}
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../torviello-bench/benchmarks/fixtures/models")
+        .join(format!("{name}.onnx"))
+}
+
+fn load_demo(name: &str, task: &str, labels: &[&str], dims: (u32, u32, u32)) -> Arc<dyn Runtime> {
+    let mut model = record(name, ONNX_FORMAT, task, labels);
+    (model.input_channels, model.input_height, model.input_width) = dims;
+    model.sample_rate = 16_000;
+    model.language = Some("en".to_owned());
+    load(&model, &fixture(name), 1 << 20, 0).expect("load")
+}
+
+#[test]
+fn a_tensor_model_applies_its_graph_to_any_shape() {
+    let runtime = load_demo("engine-demo-affine", "tensor", &[], (3, 1, 1));
+    assert_eq!(runtime.task(), "tensor");
+    assert_eq!(runtime.image_spec(), None);
+    assert_eq!((runtime.sample_rate(), runtime.language()), (None, None));
+    let output = runtime
+        .infer(TensorInput::new(&[0.0, 1.0, 2.0, 3.0, 4.0, 5.0], &[2, 3]))
+        .expect("infer");
+    assert_eq!(output.shape, [2, 3]);
+    assert_eq!(output.data, [1.0, 3.0, 5.0, 7.0, 9.0, 11.0]);
+    assert!(matches!(
+        runtime.infer(TensorInput::new(&[1.0], &[])),
+        Err(AppError::InvalidInput)
+    ));
+}
+
+#[test]
+fn a_detector_returns_its_raw_rows_and_reports_its_image() {
+    let runtime = load_demo(
+        "engine-demo-detector",
+        "detection",
+        &["square", "marker"],
+        (3, 64, 64),
+    );
+    assert_eq!(runtime.task(), "detection");
+    assert_eq!(
+        runtime.image_spec(),
+        Some(ImageSpec {
+            channels: 3,
+            height: 64,
+            width: 64
+        })
+    );
+    let image = vec![0.0_f32; 3 * 64 * 64];
+    let output = runtime
+        .infer(TensorInput::validated(&image, &[1, 3, 64, 64]))
+        .expect("infer");
+    assert_eq!(output.shape, [1, 4, 7]);
+    assert_eq!(output.data.len(), 28);
+}
+
+#[test]
+fn a_speech_model_reports_its_rate_and_language_and_returns_ctc_logits() {
+    let labels = ["<pad>", "<s>", "</s>", "<unk>", "|", "h", "i", "y", "o"];
+    let runtime = load_demo("engine-demo-stt", "stt", &labels, (1, 1, 1));
+    assert_eq!(runtime.task(), "stt");
+    assert_eq!(
+        (runtime.sample_rate(), runtime.language()),
+        (Some(16_000), Some("en"))
+    );
+    assert_eq!(runtime.image_spec(), None);
+    let wave = vec![0.1_f32; 1_600];
+    let output = runtime
+        .infer(TensorInput::new(&wave, &[1, 1_600]))
+        .expect("infer");
+    assert_eq!(output.shape.len(), 3);
+    assert_eq!((output.shape[0], output.shape[2]), (1, 9));
+    assert!(matches!(
+        runtime.infer(TensorInput::new(&wave, &[2, 800])),
+        Err(AppError::InvalidInput)
+    ));
+}
+
+#[test]
+fn a_synthesis_model_turns_token_ids_into_a_waveform() {
+    let labels = [
+        "<pad>", "<s>", "</s>", "<unk>", "_", "h", "e", "l", "o", "w", "r", "d",
+    ];
+    let runtime = load_demo("engine-demo-tts", "tts", &labels, (1, 1, 1));
+    assert_eq!(runtime.task(), "tts");
+    assert_eq!(runtime.sample_rate(), Some(16_000));
+    let output = runtime
+        .infer(TensorInput::new(&[5.0, 6.0, 7.0], &[1, 3]))
+        .expect("infer");
+    assert_eq!(output.shape, [1, 1_200]);
+    assert!(output.data.iter().any(|sample| sample.abs() > 0.0));
+    assert!(matches!(
+        runtime.infer(TensorInput::new(&[1.0, 2.0], &[2, 1])),
+        Err(AppError::InvalidInput)
+    ));
+}
+
+#[test]
+fn a_head_that_needs_labels_is_refused_without_them_but_a_tensor_model_is_not() {
+    let mut detector = record("d", ONNX_FORMAT, "detection", &[]);
+    (
+        detector.input_channels,
+        detector.input_height,
+        detector.input_width,
+    ) = (3, 64, 64);
+    assert!(matches!(
+        load(&detector, &fixture("engine-demo-detector"), 1 << 20, 0),
+        Err(AppError::BackendUnavailable)
+    ));
+    let runtime = load_demo("engine-demo-affine", "tensor", &[], (3, 1, 1));
+    assert_eq!(runtime.labels(), Vec::<String>::new());
 }
