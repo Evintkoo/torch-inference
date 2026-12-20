@@ -87,7 +87,7 @@ by 1.2 to 1.45 per step.
 - Tracking: display -0.045em, headings -0.03em (house; tighter as the size grows). Body
   text keeps the font's own spacing.
 - Measure: one text block is at most 72 characters per line, 45 to 75 is the range [S3, S4]
-  and WCAG caps it at 80 [S1]. `--tv-measure` is `56ch` (about 66 characters of Inter text,
+  and WCAG caps it at 80 [S1]. `--tv-measure` is `52ch` (61 to 68 characters of Inter text,
   since 1ch is the width of a zero); `--tv-measure-narrow` is `44ch` (about 52). Section titles cap
   at 20ch. `base.css` applies the measure to every `p`, `dd` and `figcaption`.
 - Wrapping: headings use `text-wrap: balance` (browsers apply it to blocks of up to 6 lines

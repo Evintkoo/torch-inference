@@ -78,10 +78,10 @@
   --tv-tracking-display: -0.045em;
   --tv-tracking-heading: -0.03em;
 
-  /* measure: 1ch is the width of a 0, about 0.85 of an average Inter letter,
-     so 56ch holds about 66 characters and 44ch about 52 */
-  --tv-measure: 56ch;
-  --tv-measure-narrow: 44ch;
+  /* measure: 1ch is the width of a 0; an average Inter letter is 0.75 to 0.85
+     of it, so 52ch holds 61 to 68 characters at body and caption sizes */
+  --tv-measure: 52ch;
+  --tv-measure-narrow: 44ch; /* about 52 characters */
 
   /* spacing */
   --tv-space-1: 4px;
