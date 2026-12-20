@@ -10,6 +10,21 @@ below always point at the newest release; the files are on the
 [releases page](https://github.com/Evintkoo/torch-inference/releases/latest).
 The bundle is the `engine` profile: one self-contained CPU binary, no libtorch.
 
+### What the download runs
+
+The `engine` bundle starts, serves the API, health, metrics and the model
+catalog, and loads the `reference` model format. A TorchScript or ONNX model
+returns `BackendUnavailable` from it, because that backend is not compiled in.
+
+| Backend | Tasks it runs | Where it is |
+| --- | --- | --- |
+| `reference` | the lifecycle and contract tests | in the download |
+| TorchScript with libtorch | image classification, object detection, speech to text, speech synthesis | the `full` build from source |
+| ONNX | image classification only | arriving in the download |
+
+The benchmark on the landing page measured the TorchScript build with libtorch,
+so its size row is that build, not this download.
+
 | Platform | Download |
 | --- | --- |
 | macOS, Apple silicon | `torviello-engine-macos-arm64.tar.gz` |

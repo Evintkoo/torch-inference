@@ -3,7 +3,7 @@
 // from the engine contract or README; the only transcript presented as
 // verified is the documented engine session, and the pip/serve example keeps
 // its visible ILLUSTRATIVE label (LP-06, BC-06).
-import { builderPhoto, cityPhoto, heroVisual, teamPhoto } from "./images";
+import { heroVisual } from "./images";
 import { links } from "./site";
 import type {
   Audience,
@@ -31,7 +31,7 @@ export const navItems = [
 export const hero = {
   lead: "Built to",
   finale: "infer",
-  body: "Torviello is an AI-native inference engine that runs on your hardware. It classifies images, detects objects, and transcribes and synthesizes speech today; an assistant proxy is specified in the contract.",
+  body: "Torviello is an AI-native inference engine that runs on your hardware. The download starts, serves the API and loads the reference model format. The TorchScript build with libtorch classifies images, detects objects, and transcribes and synthesizes speech; ONNX classifies images and is arriving in the download.",
   primary: { label: "Get Started", href: "#download", icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
   trust: ["Source-available", "Runs on your hardware"],
@@ -121,31 +121,33 @@ export const audiences = [
     statement: "From idea to impact.",
     body: "The inference engine that moves with you, from a laptop to a server.",
     action: { label: "Start building", href: links.install, icon: "arrow-right" },
-    picture: builderPhoto,
+    mark: { form: "pair", workloads: ["classify-demo"] },
   },
   {
     name: "For AI teams",
     statement: "Build, deploy, scale together.",
     body: "A unified inference engine for researchers, engineers, and product teams.",
     action: { label: "Read the docs", href: links.docs, icon: "book-open" },
-    picture: teamPhoto,
+    mark: { form: "multiples", workloads: "all" },
   },
   {
     name: "For real-world AI",
     statement: "Models in motion.",
-    body: "Efficient, adaptable local inference for images, objects and speech.",
+    body: "Local inference for images, objects and speech, on the TorchScript build.",
     action: { label: "See it on GitHub", href: links.repo, icon: "github", external: true },
-    picture: cityPhoto,
+    mark: { form: "pair", workloads: ["stt", "tts"] },
   },
 ] as const satisfies readonly Audience[];
 
 // The download band links the newest release (built by the Release workflow)
 // and shows the real session: the commands and log lines below were run against
 // the macOS bundle that workflow produced. No model ships in the bundle, so the
-// engine starts degraded until one is loaded; the docs cover that step.
+// engine starts degraded until one is loaded; the docs cover that step. The
+// bundle is the `engine` profile (no libtorch): TorchScript and ONNX models
+// need their backend compiled in, so the copy names what the download runs.
 export const installBand = {
   heading: "Download. Unpack. Serve.",
-  body: "One self-contained engine bundle per platform, built and signed by the release workflow. Unpack it, start it, and call it on 127.0.0.1:8000. The docs cover models, configuration and deployment.",
+  body: "One self-contained engine bundle per platform, built and signed by the release workflow. Unpack it, start it, and call it on 127.0.0.1:8000: it serves the API, health and the model catalog, and loads the reference model format. Real image and speech models run on the TorchScript build with libtorch. The docs cover both.",
   docs: docsAction,
   downloads: [
     { label: "macOS arm64", href: links.downloadMacos, icon: "package" },
@@ -175,7 +177,7 @@ export const footer = {
   tagline: "The execution layer for AI.",
   legal: "Source-available. Commercial use needs a license.",
   credits:
-    "Image credits: photographs by Pierre Blaché, Derrick Coetzee, Syced and Werner Ziegelwanger, released under CC0 1.0 via Wikimedia Commons; graded to the brand palette.",
+    "Image credit: the hero photograph is by Pierre Blaché, released under CC0 1.0 via Wikimedia Commons; graded to the brand palette.",
   columns: [
     {
       title: "Product",

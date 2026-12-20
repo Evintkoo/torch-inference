@@ -7,7 +7,7 @@ import fixture from "../../tests/fixtures/benchmark-results.fixture.json";
 import { parseReport } from "./benchmark-report";
 import {
   cellsFor, comparisonWords, floorSummary, footprint, isFloor, isServerRival, proofSummary, contenderName, fmtMs, fmtRps, headlineFor, outcomeOf, tally,
-  CEILING_TAG, footprintCharts, latencyChart, throughputChart, toneOf,
+  CEILING_TAG, ENGINE_SIZE_BASIS, barsFor, footprintCharts, latencyChart, throughputChart, toneOf,
 } from "./benchmark-derive";
 
 const report = parseReport(structuredClone(fixture));
@@ -185,4 +185,18 @@ test("a floor that reports zero memory is skipped even where floors are allowed"
   for (const c of raw.cells) if (c.contender === "torch-raw") c.artifact_mb = 0;
   const [, , size] = footprintCharts(parseReport(raw)) as [any, any, any];
   expect(size.groups.flatMap((g: any) => g.rows).some((r: any) => r.id === "torch-raw")).toBe(false);
+});
+
+test("the size chart says the engine row is the TorchScript build plus libtorch", () => {
+  const [, , size] = footprintCharts(report) as [any, any, any];
+  expect(ENGINE_SIZE_BASIS).toContain("TorchScript build plus libtorch");
+  expect(size.unit).toContain(ENGINE_SIZE_BASIS);
+});
+
+test("bars carry their test id and barsFor picks the named tests or all of them", () => {
+  const s = proofSummary(report);
+  expect(s.bars.map((b) => b.workload)).toEqual(report.workloads.map((w) => w.id));
+  expect(barsFor(s, ["tts", "missing"]).map((b) => b.workload)).toEqual(["tts"]);
+  expect(barsFor(s, "all")).toHaveLength(s.bars.length);
+  expect(barsFor(s, ["missing"])).toEqual([]);
 });

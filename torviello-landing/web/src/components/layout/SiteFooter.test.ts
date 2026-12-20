@@ -61,11 +61,12 @@ test("the footer carries no decorative wordmark; the legal bar closes it (LP-20)
   expect(html).toContain("Source-available");
 });
 
-test("the footer names the image authors and their license (LP-16)", () => {
+test("the footer credits only the hero photograph that is still used, with its license (LP-16, LP-20)", () => {
   const html = render(SiteFooter, { props: { content: footer } }).html;
-  expect(html).toContain("Image credits");
-  for (const author of ["Pierre Blaché", "Derrick Coetzee", "Syced", "Werner Ziegelwanger"]) {
-    expect(html).toContain(author);
+  expect(html).toContain("Image credit:");
+  expect(html).toContain("Pierre Blaché");
+  for (const author of ["Derrick Coetzee", "Syced", "Werner Ziegelwanger"]) {
+    expect(html).not.toContain(author);
   }
   expect(html).toContain("CC0");
 });
