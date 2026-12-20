@@ -201,3 +201,40 @@
   max-width: 100%;
   border-radius: var(--tv-radius-panel);
 }
+
+/* Diagrams: the build ships the source in a figure; the browser draws it. A
+   diagram keeps its natural size and a wide one scrolls inside its figure. */
+.tv-diagram {
+  margin: 0 0 var(--tv-space-6);
+  padding: var(--tv-space-4);
+  background: var(--tv-surface-card);
+  border: 1px solid var(--tv-border-panel-strong);
+  border-radius: var(--tv-radius-panel);
+  overflow-x: auto;
+}
+
+.tv-diagram pre.mermaid {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  white-space: pre;
+}
+
+.tv-diagram__canvas svg {
+  display: block;
+  max-width: none;
+  margin: 0 auto;
+}
+
+.tv-diagram__note,
+.tv-diagram figcaption {
+  margin: var(--tv-space-3) 0 0;
+  color: var(--tv-text-muted);
+  font-size: var(--tv-size-label);
+  line-height: 1.5;
+}
+
+.tv-diagram figcaption {
+  text-align: center;
+}
