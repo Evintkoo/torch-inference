@@ -1,5 +1,5 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- Sheet A4: small all-caps eyebrow above headings ("AI-NATIVE INFERENCE ENGINE"). -->
+<!-- Sheet A4: small eyebrow above headings. LP-22(d): sentence case, no tracking. -->
 <script lang="ts">
   interface Props {
     label: string;
@@ -22,8 +22,6 @@
     font-family: var(--tv-font-sans);
     font-size: var(--tv-size-label);
     font-weight: var(--tv-weight-semibold);
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
   }
 
   .tv-section-label--accent {

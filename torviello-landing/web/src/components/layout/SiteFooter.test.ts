@@ -53,12 +53,10 @@ test("API Reference resolves to the published OpenAPI contract (LP-11)", () => {
   );
 });
 
-test("an oversized decorative wordmark sits above the legal bar", () => {
+test("the footer carries no decorative wordmark; the legal bar closes it (LP-20)", () => {
   const html = render(SiteFooter, { props: { content: footer } }).html;
-  const mega = html.indexOf('class="tv-container tv-footer__mega" aria-hidden="true"');
-  const legal = html.indexOf("tv-footer__bottom");
-  expect(mega).toBeGreaterThan(-1);
-  expect(legal).toBeGreaterThan(mega);
+  expect(html).not.toContain("tv-footer__mega");
+  expect(html).toContain("tv-footer__bottom");
   expect(html).toContain("© 2026 Torviello");
   expect(html).toContain("Source-available");
 });

@@ -1,10 +1,14 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- LP-17: statistical verdicts, fault-injection results, reproduction and
-     limits. A fault that did not trip is shown as a failed proof. -->
+<!-- LP-17, LP-21: latency as a chart (engine p99 against the fastest rival), the
+     statistical verdicts in a collapsible table, fault-injection results, reproduction
+     and limits. A fault that did not trip is shown as a failed proof. -->
 <script lang="ts">
   import { concurrencyWords, contenderName, fmtMs, fmtRps, outcomeOf } from "../../content/benchmark-derive";
   import { technical } from "../../content/benchmark-copy";
   import type { BenchmarkReport } from "../../content/benchmark-report";
+  import { latencyChart } from "../../content/benchmark-derive";
+  import ChartBars from "../charts/ChartBars.svelte";
+  import ChartLegend from "../charts/ChartLegend.svelte";
   import OutcomeBadge from "../ui/OutcomeBadge.svelte";
 
   let { report, sha256 }: { report: BenchmarkReport; sha256: string } = $props();
@@ -17,6 +21,12 @@
   <h2 class="tv-section__title" id="tech-stats">{technical.statsTitle}</h2>
   <p class="tv-tech__note">{technical.statsNote}</p>
   <p class="tv-tech__note" data-run-summary>Run summary: {report.summary.headline_plain}</p>
+  <div class="tv-tech__latency">
+    <ChartLegend hasWhisker={false} hasCeiling={false} />
+    <ChartBars uid="latency" data={latencyChart(report)} />
+  </div>
+  <details class="tv-tech__details">
+    <summary>Show the exact numbers</summary>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard-scrollable region) -->
   <div class="tv-tech__scroll" role="region" aria-label="Verdicts table" tabindex="0">
     <table class="tv-tech__table">
@@ -46,6 +56,7 @@
       </tbody>
     </table>
   </div>
+  </details>
   <p class="tv-tech__note">
     {report.summary.cells_beat} of {report.summary.cells_total} cells carry a beat flag. Concurrency
     levels read as: {report.protocol.concurrencies.map(concurrencyWords).join("; ")}.
@@ -118,11 +129,50 @@
     overflow-wrap: anywhere;
   }
 
+  /* LP-19: no bullet markers; each limit is a ruled row. */
   .tv-tech__list {
     margin: var(--tv-space-3) 0 0;
-    padding-left: var(--tv-space-6);
+    padding: 0;
+    list-style: none;
     color: var(--tv-text-muted);
     line-height: 1.7;
+    border-top: 1px solid var(--tv-border-panel-strong);
+  }
+
+  .tv-tech__list li {
+    padding: var(--tv-space-3) 0;
+    border-bottom: 1px solid var(--tv-border-panel);
+  }
+
+  .tv-tech__latency {
+    display: grid;
+    gap: var(--tv-space-6);
+    margin: var(--tv-space-6) 0;
+    padding: var(--tv-space-6);
+    border: 1px solid var(--tv-border-panel-strong);
+    border-radius: var(--tv-radius-card);
+    background: var(--tv-surface-card);
+  }
+
+  .tv-tech__latency :global(.tv-legend) {
+    margin-top: 0;
+  }
+
+  .tv-tech__details {
+    margin: var(--tv-space-4) 0;
+  }
+
+  .tv-tech__details summary {
+    margin-bottom: var(--tv-space-4);
+    cursor: pointer;
+    color: var(--tv-accent-secondary);
+    font-size: var(--tv-size-label);
+  }
+
+  @media (max-width: 599px) {
+    .tv-tech__latency {
+      padding: var(--tv-space-4);
+    }
   }
 
   .tv-tech__scroll {

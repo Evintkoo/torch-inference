@@ -27,9 +27,9 @@
     }
   }
 
-  // The 3D brand mark (three.js, loaded on demand) sits over the photograph.
-  // Without WebGL, with reduced motion or data saving, the photograph alone
-  // is the hero and nothing is downloaded.
+  // The hero is a 3D scene (three.js, loaded on demand): a road with lanes of light
+  // flowing along it. The still photograph is the poster until the scene is ready,
+  // and the whole hero without WebGL, with reduced motion or data saving.
   onMount(() => {
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     const allowed = shouldRenderMark({
@@ -41,10 +41,14 @@
     const host = stage;
     let mounted: { dispose(): void } | undefined;
     let cancelled = false;
-    import("../../lib/hero-mark")
-      .then(({ mountHeroMark }) => {
-        if (cancelled) return;
-        mounted = mountHeroMark(host);
+    import("../../lib/hero-scene")
+      .then(({ mountHeroScene }) => mountHeroScene(host))
+      .then((scene) => {
+        if (cancelled) {
+          scene.dispose();
+          return;
+        }
+        mounted = scene;
         live = true;
       })
       .catch(() => {
@@ -156,10 +160,10 @@
     position: relative;
   }
 
-  /* Once the mark is live the photograph steps aside completely (it stays in
-     the DOM as the fallback), leaving a clean dark stage lit from behind. */
+  /* The 3D scene replaces the photograph once it is ready; the photograph
+     stays in the DOM as the poster and the fallback. */
   .tv-hero__visual :global(.tv-picture) {
-    transition: opacity 500ms ease;
+    transition: opacity 600ms ease;
   }
 
   .tv-hero__visual--live :global(.tv-picture) {
@@ -169,11 +173,11 @@
   .tv-hero__visual--live {
     background:
       radial-gradient(
-        ellipse 46% 62% at 50% 58%,
-        color-mix(in srgb, var(--tv-action-primary) 26%, transparent),
+        ellipse 38% 34% at 47% 52%,
+        color-mix(in srgb, var(--tv-action-primary) 38%, transparent),
         transparent 72%
       ),
-      var(--tv-surface-canvas);
+      linear-gradient(180deg, var(--tv-surface-canvas), color-mix(in srgb, var(--tv-surface-canvas) 82%, var(--tv-action-primary)));
   }
 
   .tv-hero__stage {

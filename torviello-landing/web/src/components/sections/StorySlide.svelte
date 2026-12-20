@@ -297,8 +297,6 @@
   .tv-slide__cmp-label {
     color: var(--tv-text-muted);
     font-size: var(--tv-size-label);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .tv-slide__cmp-figures {

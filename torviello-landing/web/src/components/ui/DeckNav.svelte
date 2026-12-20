@@ -85,7 +85,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--tv-space-2) var(--tv-space-4);
-    padding: var(--tv-space-2) var(--tv-space-3);
+    padding: var(--tv-space-2) 0;
   }
 
   .tv-deck-nav__meta {
@@ -104,7 +104,6 @@
     color: var(--tv-action-primary);
     font-family: var(--tv-font-mono);
     font-weight: var(--tv-weight-semibold);
-    letter-spacing: 0.06em;
   }
 
   .tv-deck-nav__host {
@@ -192,7 +191,7 @@
 
   @media (min-width: 768px) {
     .tv-deck-nav__row {
-      padding: var(--tv-space-2) var(--tv-space-6);
+      padding: var(--tv-space-2) 0;
     }
 
     .tv-deck-nav__host {

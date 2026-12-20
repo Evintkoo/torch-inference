@@ -52,6 +52,11 @@ test("headings get unique ids and anchors; only h2 and h3 reach the table of con
   expect(out.html).toContain('<h2 id="same-2"><a class="tv-prose__anchor" href="#same-2"');
 });
 
+test("the search text carries no heading anchor glyphs", () => {
+  const out = renderMarkdown("# Title\n\n## Install\n\nRun it.\n", identity);
+  expect(out.text).toBe("Title Install Run it.");
+});
+
 test("the licence header line is not page copy; the first real paragraph is the description", () => {
   const out = renderMarkdown("# T\n\nCopyright (c) 2026 Torviello.\n\nThe engine serves models.\n", identity);
   expect(out.html).not.toContain("Copyright (c) 2026");

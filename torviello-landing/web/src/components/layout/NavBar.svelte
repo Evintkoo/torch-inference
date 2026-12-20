@@ -27,7 +27,24 @@
   // useState initializer; later changes come from the button, not the prop.
   // svelte-ignore state_referenced_locally
   let open = $state(defaultMenuOpen);
+  let menuButton = $state<HTMLButtonElement | undefined>();
+
+  // Escape closes the open menu and hands focus back to its button, so a
+  // keyboard user never loses their place.
+  function onKeydown(event: KeyboardEvent): void {
+    if (event.key !== "Escape" || !open) return;
+    open = false;
+    menuButton?.focus();
+  }
+
+  // Following a link inside the open menu (an in-page anchor keeps the same
+  // document) closes it, so the target is not left behind an open sheet.
+  function onNavClick(event: MouseEvent): void {
+    if ((event.target as Element | null)?.closest("a")) open = false;
+  }
 </script>
+
+<svelte:window onkeydown={onKeydown} />
 
 <header class="tv-navbar">
   <div class="tv-navbar__inner">
@@ -37,15 +54,18 @@
       class="tv-navbar__menu"
       aria-expanded={open}
       aria-controls="tv-navbar-links"
+      bind:this={menuButton}
       onclick={() => (open = !open)}
     >
       Menu
     </button>
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions (click delegation from the links inside) -->
     <nav
       id="tv-navbar-links"
       class="tv-navbar__nav"
       aria-label="Main"
       data-menu={open ? "open" : "closed"}
+      onclick={onNavClick}
     >
       <ul class="tv-navbar__list">
         {#each links as link (link.href)}

@@ -129,13 +129,39 @@ test("the hero renders the request path and the pending proof band", () => {
   target.remove();
 });
 
-test("the footer renders the mega wordmark and the copy chip is present", () => {
+test("Escape closes the open mobile menu and returns focus to its button; a link click closes it too", () => {
   const target = document.createElement("div");
   document.body.appendChild(target);
   const app = mount(App, { target });
 
-  const mega = document.querySelector(".tv-footer__mega");
-  expect(mega?.getAttribute("aria-hidden")).toBe("true");
+  const menu = document.querySelector<HTMLButtonElement>(".tv-navbar__menu")!;
+  const nav = document.getElementById("tv-navbar-links")!;
+  menu.click();
+  flushSync();
+  expect(nav.getAttribute("data-menu")).toBe("open");
+  nav.querySelector<HTMLAnchorElement>("a")!.focus();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  flushSync();
+  expect(nav.getAttribute("data-menu")).toBe("closed");
+  expect(menu.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(menu);
+
+  menu.click();
+  flushSync();
+  nav.querySelector<HTMLAnchorElement>("a")!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  flushSync();
+  expect(nav.getAttribute("data-menu")).toBe("closed");
+
+  unmount(app);
+  target.remove();
+});
+
+test("the footer has no ghost wordmark and the copy chip is present", () => {
+  const target = document.createElement("div");
+  document.body.appendChild(target);
+  const app = mount(App, { target });
+
+  expect(document.querySelector(".tv-footer__mega")).toBeNull();
   expect(document.querySelector('button[aria-label="Copy install command"]')).toBeTruthy();
 
   unmount(app);
