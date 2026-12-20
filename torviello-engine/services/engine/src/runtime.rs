@@ -17,6 +17,8 @@ pub use plan::{log_refusal, plan_device};
 pub mod batch;
 pub mod device;
 mod freeze;
+#[cfg(feature = "onnx")]
+mod head;
 pub mod layout;
 mod loader;
 #[cfg(feature = "onnx")]

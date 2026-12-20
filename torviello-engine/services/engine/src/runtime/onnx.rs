@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Torviello.
-//! ONNX Runtime execution adapter for classification (ticket 0065, L2, FR-2.1).
-//! Opt-in behind the `onnx` feature. The HTTP layer never sees `ort` types;
-//! the logits are softmaxed in the shared output path, as for `TorchScript`.
+//! ONNX Runtime execution adapter (ticket 0065, L2, FR-2.1; every task in iteration 5).
+//! Opt-in behind the `onnx` feature. The HTTP layer never sees `ort` types; the heads
+//! (classifier, detector, tensor, synthesis, speech) follow the `TorchScript` adapter's
+//! rules in `head.rs`, so a model answers with the same shape on either backend, and
+//! the logits of a classifier are softmaxed in the shared output path.
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -9,9 +11,10 @@ use ort::environment::Environment;
 use ort::session::Session;
 use ort::value::Tensor;
 
+use super::head::Head;
 use super::{
-    AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, ONNX_FORMAT, Runtime,
-    TASK_CLASSIFICATION, TensorInput, TensorOutput,
+    AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, ONNX_FORMAT, Runtime, TensorInput,
+    TensorOutput,
 };
 
 const MAX_IMAGE_DIM: u32 = 4_096;
@@ -20,6 +23,7 @@ struct OnnxModel {
     // `Session::run` needs `&mut`, so one model serves one forward at a time.
     session: Mutex<Session>,
     input_name: String,
+    head: Head,
     labels: Vec<String>,
     image_spec: ImageSpec,
 }
@@ -39,7 +43,7 @@ fn environment() -> AppResult<Environment> {
     slot.clone().ok_or(AppError::BackendUnavailable)
 }
 
-/// Load a classifier. `intra_threads` is `inference_intra_threads`; 0 keeps
+/// Load a model. `intra_threads` is `inference_intra_threads`; 0 keeps
 /// ONNX Runtime's own default.
 pub(super) fn load(
     record: &ModelRecord,
@@ -56,11 +60,13 @@ pub(super) fn load(
     if metadata.len() > max_bytes {
         return Err(AppError::ModelTooLarge);
     }
+    let head = Head::for_task(&record.task, record.sample_rate, record.language.clone())
+        .ok_or(AppError::BackendUnavailable)?;
     let labels = &record.labels;
-    if record.task != TASK_CLASSIFICATION
-        || labels.is_empty()
+    let labels_ok =
+        !head.needs_labels() || !(labels.is_empty() || labels.iter().any(String::is_empty));
+    if !labels_ok
         || labels.len() > MAX_CLASSES
-        || labels.iter().any(String::is_empty)
         || image_spec.channels == 0
         || image_spec.height == 0
         || image_spec.width == 0
@@ -87,6 +93,7 @@ pub(super) fn load(
     Ok(Arc::new(OnnxModel {
         session: Mutex::new(session),
         input_name,
+        head,
         labels: record.labels.clone(),
         image_spec,
     }))
@@ -97,12 +104,32 @@ impl Runtime for OnnxModel {
         ONNX_FORMAT
     }
 
+    fn task(&self) -> &'static str {
+        self.head.task()
+    }
+
     fn labels(&self) -> &[String] {
         &self.labels
     }
 
     fn image_spec(&self) -> Option<ImageSpec> {
-        Some(self.image_spec)
+        self.head.reads_image().then_some(self.image_spec)
+    }
+
+    fn sample_rate(&self) -> Option<u32> {
+        match &self.head {
+            Head::Speech { sample_rate, .. } | Head::Synthesis { sample_rate, .. } => {
+                Some(*sample_rate)
+            }
+            _ => None,
+        }
+    }
+
+    fn language(&self) -> Option<&str> {
+        match &self.head {
+            Head::Speech { language, .. } | Head::Synthesis { language, .. } => language.as_deref(),
+            _ => None,
+        }
     }
 
     fn infer(&self, input: TensorInput<'_>) -> AppResult<TensorOutput> {
@@ -110,12 +137,8 @@ impl Runtime for OnnxModel {
             total.checked_mul(*value).ok_or(AppError::InvalidInput)
         })?;
         if expected != i64::try_from(input.data.len()).map_err(|_| AppError::InvalidInput)?
-            || input.shape.len() != 4
-            || input.shape[0] < 1
-            || input.shape[1] != i64::from(self.image_spec.channels)
-            || input.shape[2] != i64::from(self.image_spec.height)
-            || input.shape[3] != i64::from(self.image_spec.width)
-            || !super::output::all_finite(input.data)
+            || !self.head.accepts(self.image_spec, input.shape)
+            || (!input.validated && !super::output::all_finite(input.data))
         {
             return Err(AppError::InvalidInput);
         }
@@ -125,21 +148,20 @@ impl Runtime for OnnxModel {
         let outputs = session
             .run(ort::inputs![self.input_name.as_str() => tensor])
             .map_err(|_| AppError::Internal)?;
-        let (shape, logits) = outputs[0]
+        let (shape, values) = outputs[0]
             .try_extract_tensor::<f32>()
             .map_err(|_| AppError::Internal)?;
         let shape: Vec<i64> = shape.iter().copied().collect();
-        let classes = self.labels.len();
-        let rows = usize::try_from(input.shape[0]).map_err(|_| AppError::Internal)?;
-        if shape.len() != 2
-            || shape[1] != i64::try_from(classes).map_err(|_| AppError::Internal)?
-            || logits.len() != rows.checked_mul(classes).ok_or(AppError::Internal)?
-            || !super::output::all_finite(logits)
+        let (rows, columns) = self.head.output_dims(self.labels.len(), &shape)?;
+        if values.len() != rows.checked_mul(columns).ok_or(AppError::Internal)?
+            || !super::output::all_finite(values)
         {
             return Err(AppError::Internal);
         }
-        let mut data = logits.to_vec();
-        super::output::softmax_rows_in_place(&mut data, classes);
+        let mut data = values.to_vec();
+        if self.head == Head::Classifier {
+            super::output::softmax_rows_in_place(&mut data, columns);
+        }
         Ok(TensorOutput { data, shape })
     }
 }
