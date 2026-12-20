@@ -55,6 +55,10 @@ export async function renderDiagrams(root: Element, load: LoadEngine = loadMerma
       canvas.setAttribute("role", "img");
       canvas.setAttribute("aria-label", pre.getAttribute("data-label") ?? "Diagram");
       canvas.innerHTML = svg;
+      // The natural width, so the stylesheet never scales a small diagram up and never
+      // squeezes a wide one below a readable size.
+      const natural = /<svg[^>]*\swidth="([\d.]+)"/.exec(svg)?.[1];
+      if (natural) canvas.style.setProperty("--natural", `${natural}px`);
       pre.setAttribute("hidden", "");
       pre.before(canvas);
       figure.querySelector(".tv-diagram__note")?.remove();
