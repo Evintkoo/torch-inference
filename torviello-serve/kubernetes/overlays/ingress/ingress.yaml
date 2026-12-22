@@ -1,0 +1,106 @@
+# Copyright (c) 2026 Torviello.
+# Set the host and TLS secret for your domain. Routes are listed one by one so
+# that /metrics is never published.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: torviello-engine
+spec:
+  tls:
+    - hosts: ["torviello.example.com"]
+      secretName: torviello-tls
+  rules:
+    - host: torviello.example.com
+      http:
+        paths:
+          - path: /health
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /models
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /infer
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /classify
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /detect
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /stt
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /tts
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /ws
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /system
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /openapi.yaml
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http
+          - path: /assets
+            pathType: Prefix
+            backend:
+              service:
+                name: torviello-engine
+                port:
+                  name: http

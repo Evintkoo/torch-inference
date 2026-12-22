@@ -24,6 +24,18 @@ Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packagin
 
 Run this unit's test categories from `tests/`, then record evaluation evidence in `evaluations/`. Follow `GOV-06` through `GOV-10` in `torviello-enforcer/governance/`.
 
+## Self-hosted deployment
+
+- `containers/`: engine image and two Compose files (private, public).
+- `kubernetes/`: private base and a TLS ingress overlay.
+- [RUNBOOK.md](RUNBOOK.md): one VM path and one Kubernetes path.
+- `pyproject.toml`, `uv.lock`: the manifest tests
+  (`uv run --directory torviello-serve --locked pytest`).
+
 ## Status
 
-Repository shape only. No implementation, contract, test, or evaluation evidence exists yet.
+Self-hosted deployment support only; no managed service. The image and the
+manifests exist and the manifest tests pass. Nothing has been deployed to a
+cloud VM or a Kubernetes cluster, no image is published, and no release
+evidence is recorded. CI does not run these tests yet. The other layout
+directories are still shape only.

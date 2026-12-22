@@ -1,0 +1,52 @@
+# Copyright (c) 2026 Torviello.
+# Public deployment on one VM: OIDC auth, TLS 1.3 terminated by Caddy, and no
+# engine port published. Use this file or compose.yaml, not both. See RUNBOOK.md.
+name: torviello
+services:
+  engine:
+    build:
+      context: ../..
+      dockerfile: torviello-serve/containers/Dockerfile
+    image: torviello/engine-serve:1.1.0
+    environment:
+      TORCH_HOST: 0.0.0.0
+      TORCH_AUTH_ENABLED: "true"
+      TORCH_AUTH_MODE: oidc
+      TORCH_OIDC_ISSUER: ${TORCH_OIDC_ISSUER:?set TORCH_OIDC_ISSUER}
+      TORCH_OIDC_AUDIENCE: ${TORCH_OIDC_AUDIENCE:?set TORCH_OIDC_AUDIENCE}
+      TORCH_OIDC_JWKS_URL: ${TORCH_OIDC_JWKS_URL:?set TORCH_OIDC_JWKS_URL}
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - torviello-state:/var/lib/torviello
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    cpus: 2
+    mem_limit: 2g
+    # Longer than the engine's 15 s shutdown_timeout_ms.
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--output", "/dev/null", "http://127.0.0.1:8000/health/live"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+    restart: unless-stopped
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    depends_on: [engine]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      TORVIELLO_DOMAIN: ${TORVIELLO_DOMAIN:?set TORVIELLO_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+volumes:
+  torviello-state:
+  caddy-data:

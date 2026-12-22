@@ -1,0 +1,87 @@
+# Copyright (c) 2026 Torviello.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: torviello-engine
+  labels:
+    app.kubernetes.io/name: torviello-engine
+spec:
+  # One replica: the volume is ReadWriteOnce and loaded models are per process.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: torviello-engine
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: torviello-engine
+    spec:
+      automountServiceAccountToken: false
+      # Longer than the engine's 15 s shutdown_timeout_ms plus any preStop pause.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: engine
+          image: torviello/engine-serve:1.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            # Local shared-secret auth is accepted only on loopback.
+            - name: TORCH_HOST
+              value: 127.0.0.1
+            - name: TORCH_AUTH_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: torviello-auth
+                  key: TORCH_AUTH_JWT_SECRET
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          # exec, not httpGet: the kubelet cannot reach a loopback bind.
+          startupProbe:
+            exec:
+              command: ["curl", "--silent", "--output", "/dev/null", "--max-time", "3", "http://127.0.0.1:8000/health/live"]
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            exec:
+              command: ["curl", "--silent", "--output", "/dev/null", "--max-time", "3", "http://127.0.0.1:8000/health/live"]
+            periodSeconds: 20
+            timeoutSeconds: 5
+          # Ready only once a model is loaded.
+          readinessProbe:
+            exec:
+              command: ["curl", "--fail", "--silent", "--output", "/dev/null", "--max-time", "3", "http://127.0.0.1:8000/health/ready"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: state
+              mountPath: /var/lib/torviello
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: torviello-state
+        - name: tmp
+          emptyDir: {}
