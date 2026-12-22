@@ -105,7 +105,7 @@ through `kubectl port-forward` with an operator token.
 Private path only, with the same secret the engine has:
 
 ```sh
-TOKEN="$(cd torviello-engine && python3 -m torviello_engine.mint_token)"
+TOKEN="$(python3 torviello-engine/services/engine-py/torviello_engine/mint_token.py)"
 curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/models
 ```
 
@@ -113,7 +113,16 @@ A model is an entry in the model registry plus its asset. The image carries
 `config/model-registry.toml`, whose demo source URLs do not resolve. Add your
 own entries, mount the registry file and set `TORCH_MODEL_REGISTRY`. Put the
 asset at `/var/lib/torviello/models/<id>/asset.bin` with its `manifest.json`,
-or download it from a host in `TORCH_MODEL_SOURCE_ALLOWLIST`. Then:
+or download it from a host in `TORCH_MODEL_SOURCE_ALLOWLIST`. On the VM, copy a
+directory named `<id>` into the volume:
+
+```sh
+docker run --rm --user 10001:10001 --entrypoint cp \
+  -v torviello_torviello-state:/state -v "$PWD/<id>:/in/<id>:ro" \
+  torviello/engine-serve:1.1.0 -r /in/<id> /state/models/
+```
+
+On Kubernetes, `kubectl cp` the directory to the same path in the pod. Then:
 
 ```sh
 curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/models/<id>/load

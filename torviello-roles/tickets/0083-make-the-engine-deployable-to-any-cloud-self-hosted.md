@@ -20,11 +20,15 @@ proposed.
 
 ## Acceptance
 
-- [ ] Manifest tests pass and were seen to fail
-- [ ] The image builds; /health/ready and an authenticated route answer
-- [ ] The Kubernetes objects pass client-side schema validation
+- [x] Manifest tests pass and were seen to fail
+- [x] The image builds; /health/ready and an authenticated route answer
+- [x] The Kubernetes objects pass client-side schema validation
 
 ## Log
 
 - 2026-12-22 — created
 - 2026-12-22 — started
+- 2026-12-22 — manifest tests: 38 passed; six single-input faults and the runbook token path each failed them first
+- 2026-12-22 — image built on arm64 (214MB). compose.yaml: healthy, /health/ready 503 before load and 200 after, /models 401 without token and 200 with, ONNX /infer returned [3,5,7], exit 0 on stop. compose.public.yaml: TLS 1.3 only, /metrics 404, /models 401
+- 2026-12-22 — kubeconform v0.7.0 -strict, Kubernetes 1.32: base 2/2 and ingress overlay 4/4 valid; no cluster used
+- 2026-12-22 — open, outside this ticket: the torviello-engine/containers image copies config to ./config only, so default.toml's registry path is missing and startup fails (reproduced by layout, not by building it); it also builds without onnx. torviello-docs DEPLOYMENT.md says Kubernetes is not supported
