@@ -27,3 +27,4 @@ The engine serves a built-in web UI at /ui on the feature branch feat/engine-web
 - 2026-12-22 — browser check, headless Chrome against the real engine (torchscript debug build, demo fixture models): WEB-UI-009 to 012 observed. It found and led to fixes for two defects: a task screen preselected an unloaded model, and boxes were drawn on an EXIF-rotated picture.
 - 2026-12-22 — found, not fixed (torviello-design unit): brand/favicon.svg renders as a few pixels in the corner of its view box; the UI uses brand/logo-mark.svg instead.
 - 2026-12-22 — open: the /ui routes are not in openapi.yaml; no run with real (trained) models.
+- 2026-12-22 — fixed a routing test that could not fail (no token, so unknown paths answered 401); two mutants (a bogus path) now fail it, and the restored files pass 8 of 8.

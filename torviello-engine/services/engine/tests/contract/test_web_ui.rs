@@ -80,6 +80,16 @@ async fn start() -> Engine {
     panic!("engine did not start");
 }
 
+fn token(roles: &[&str]) -> String {
+    let claims = json!({"sub": "ui", "roles": roles, "exp": 4_102_444_800_u64});
+    jsonwebtoken::encode(
+        &jsonwebtoken::Header::default(),
+        &claims,
+        &jsonwebtoken::EncodingKey::from_secret(SECRET.as_bytes()),
+    )
+    .expect("token")
+}
+
 impl Engine {
     async fn get(&self, path: &str) -> Response {
         self.client
@@ -105,17 +115,10 @@ async fn shell_is_served_without_a_token() {
 async fn api_still_requires_the_token() {
     let engine = start().await;
     assert_eq!(engine.get("/models").await.status().as_u16(), 401);
-    let claims = json!({"sub": "ui", "roles": ["inference"], "exp": 4_102_444_800_u64});
-    let token = jsonwebtoken::encode(
-        &jsonwebtoken::Header::default(),
-        &claims,
-        &jsonwebtoken::EncodingKey::from_secret(SECRET.as_bytes()),
-    )
-    .expect("token");
     let response = engine
         .client
         .get(format!("{}/models", engine.base))
-        .bearer_auth(token)
+        .bearer_auth(token(&["inference"]))
         .send()
         .await
         .expect("response");
@@ -225,16 +228,25 @@ async fn every_called_path_is_routed() {
         .collect();
     assert!(calls.len() >= 11, "found only {calls:?}");
     for (method, path) in calls {
-        let url = format!("{}{}", engine.base, path.replace("{id}", "demo"));
+        let url = format!(
+            "{}{}",
+            engine.base,
+            path.replace("{id}", "engine-demo-embedder")
+        );
         let method = Method::from_bytes(method.as_bytes()).expect("method");
+        // With a token: without one an unknown path answers 401, like any other.
         let response = engine
             .client
             .request(method, url)
+            .bearer_auth(token(&["operator", "inference"]))
             .send()
             .await
             .expect("response");
         let status = response.status().as_u16();
-        assert!(![404, 405, 501].contains(&status), "{path}: {status}");
+        let body = response.text().await.expect("body");
+        // `not_found` is the router's fallback; a missing model is `model.not_found`.
+        assert!(![405, 501].contains(&status), "{path}: {status}");
+        assert!(!body.contains("\"not_found\""), "{path} has no route");
     }
 }
 
