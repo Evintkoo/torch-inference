@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import tomllib
 from pathlib import Path
@@ -52,8 +53,10 @@ def compose_engine(name: str) -> dict:
 
 
 def render(overlay: str) -> dict[str, dict]:
-    output = subprocess.run(
-        ["kubectl", "kustomize", str(SERVE / "kubernetes" / overlay)],
+    kubectl = shutil.which("kubectl")
+    assert kubectl, "kubectl is needed to render the manifests"
+    output = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        [kubectl, "kustomize", str(SERVE / "kubernetes" / overlay)],
         check=True,
         capture_output=True,
         text=True,
@@ -77,10 +80,7 @@ def deployed_environments() -> dict[str, dict]:
     for name in COMPOSE_FILES:
         result[name] = {**image_env(), **compose_engine(name)["environment"]}
     for overlay in OVERLAYS:
-        env = {
-            e["name"]: e.get("value", e.get("valueFrom"))
-            for e in container(overlay)["env"]
-        }
+        env = {e["name"]: e.get("value", e.get("valueFrom")) for e in container(overlay)["env"]}
         result[overlay] = {**image_env(), **env}
     return result
 
@@ -106,10 +106,7 @@ def test_image_is_multi_stage_and_runs_as_a_fixed_non_root_uid():
 
 def test_image_layout_holds_the_paths_the_config_file_names():
     assert "\nWORKDIR /opt/torviello\n" in RUNTIME_STAGE
-    assert (
-        image_env()["TORCH_CONFIG"]
-        == "/opt/torviello/torviello-engine/config/default.toml"
-    )
+    assert image_env()["TORCH_CONFIG"] == "/opt/torviello/torviello-engine/config/default.toml"
     assert "torviello-engine/config ./torviello-engine/config" in RUNTIME_STAGE
     assert CONFIG["model_registry"].startswith("torviello-engine/config/")
     assert f"./{CONFIG['schema']}" in RUNTIME_STAGE
@@ -186,10 +183,7 @@ def test_compose_is_hardened_and_gives_shutdown_time_to_finish(name):
     assert engine["cap_drop"] == ["ALL"]
     assert "no-new-privileges:true" in engine["security_opt"]
     assert engine["mem_limit"] and engine["cpus"]
-    assert (
-        int(engine["stop_grace_period"].rstrip("s")) * 1000
-        > CONFIG["shutdown_timeout_ms"]
-    )
+    assert int(engine["stop_grace_period"].rstrip("s")) * 1000 > CONFIG["shutdown_timeout_ms"]
 
 
 @pytest.mark.parametrize("overlay", OVERLAYS)
