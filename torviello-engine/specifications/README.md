@@ -40,6 +40,10 @@ Every acceptance check must be **SMART**: specific about the actor, action, and 
 - [features/registry-administration.feature](features/registry-administration.feature) — authorized, audited, atomic registration and removal.
 - [features/platform-and-build-profiles.feature](features/platform-and-build-profiles.feature) — declared providers, optional features, platform limits.
 
+### Web UI
+
+- [web-ui.md](web-ui.md) — numbered requirements (`WEB-UI-001`…) for the UI served at `/ui`.
+
 ### Acceptance
 
 - [acceptance-criteria.md](acceptance-criteria.md) — check mapping for the first slice and the full capability set.

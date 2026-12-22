@@ -117,6 +117,10 @@ The engine fetches only that Hugging Face URL, follows at most four redirects to
 allowlisted https hosts, enforces the size cap, and activates the file only when
 its SHA-256 equals the registry `content_hash`.
 
+## Web UI
+
+The engine serves a built-in web UI at `http://127.0.0.1:<port>/ui` (status and device, models, classify, detect, speak, transcribe). It is embedded in the binary and makes no external request. The page is public like `/docs`; type a bearer token into it to call the API, which stays protected. Requirements: [`specifications/web-ui.md`](specifications/web-ui.md). Sources: `services/engine/assets/ui/`.
+
 ## Validation
 
 Run the repository checks from the root:
