@@ -5,8 +5,13 @@
   import type { InstallBandContent } from "../../content/types";
   import Button from "../ui/Button.svelte";
   import TerminalCard from "../ui/TerminalCard.svelte";
+  import ViewTabs from "../ui/ViewTabs.svelte";
 
   let { content }: { content: InstallBandContent } = $props();
+
+  // macOS first: its session is the one that was actually run.
+  let chosen = $state<string | undefined>();
+  const active = $derived(chosen ?? content.platforms[0]!.id);
 </script>
 
 <section class="tv-terminal-band" id="download" aria-labelledby="tv-install-title">
@@ -29,7 +34,24 @@
     <Button variant="ghost" {...content.docs} />
   </div>
   <div class="tv-terminal-band__terminal">
-    <TerminalCard {...content.example} bare />
+    <ViewTabs
+      views={content.platforms.map((platform) => ({ id: platform.id, label: platform.tab }))}
+      {active}
+      label="Platform"
+      onselect={(id) => (chosen = id)}
+    />
+    {#each content.platforms as platform (platform.id)}
+      <div
+        class="tv-terminal-band__panel"
+        id="view-panel-{platform.id}"
+        role="tabpanel"
+        aria-labelledby="view-tab-{platform.id}"
+        hidden={active !== platform.id}
+      >
+        <TerminalCard note={platform.note} commands={platform.commands} steps={platform.steps} bare />
+        <p class="tv-terminal-band__caveat">{platform.caveat}</p>
+      </div>
+    {/each}
   </div>
 </section>
 
@@ -64,6 +86,20 @@
 
   .tv-terminal-band__verify {
     margin: 0 0 var(--tv-space-6);
+    color: var(--tv-text-muted);
+    font-size: var(--tv-size-sm);
+  }
+
+  .tv-terminal-band__terminal {
+    min-width: 0;
+  }
+
+  .tv-terminal-band__panel {
+    margin-top: var(--tv-space-4);
+  }
+
+  .tv-terminal-band__caveat {
+    margin: var(--tv-space-4) 0 0;
     color: var(--tv-text-muted);
     font-size: var(--tv-size-sm);
   }

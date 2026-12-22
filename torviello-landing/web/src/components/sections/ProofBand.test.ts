@@ -99,3 +99,11 @@ test("the bars are scaled to the longer figure of each pair, so the leading bar 
   expect(lead).toBeGreaterThanOrEqual(0);
   expect(html).toContain("--share: 100");
 });
+
+test("the section is the #performance paper and names the measured build when data is in (LP3-10)", () => {
+  const html = render(ProofBand, {
+    props: { metrics: [{ label: "Throughput" }], build: "Measured: the TorchScript build.", summary: proofSummary(parseReport(structuredClone(fixture))) },
+  }).html;
+  expect(html).toContain('id="performance"');
+  expect(html).toContain("Measured: the TorchScript build.");
+});

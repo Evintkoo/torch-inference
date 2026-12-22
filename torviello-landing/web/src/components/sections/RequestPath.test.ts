@@ -27,3 +27,11 @@ test("an attached path marks itself and captions after the stages (LP-18)", () =
   expect(html).toContain('<figure class="tv-path tv-path--attached">');
   expect(html.indexOf("</ol>")).toBeLessThan(html.indexOf("<figcaption"));
 });
+
+test("each stage is a button and exactly one is selected (LP3-03)", () => {
+  const html = render(RequestPath, { props: { stages: pathStages, selected: 2 } }).html;
+  expect(html.match(/<button type="button" class="tv-path__select"/g)).toHaveLength(4);
+  expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+  expect(html.match(/aria-pressed="false"/g)).toHaveLength(3);
+  expect(html.slice(html.indexOf('aria-pressed="true"'))).toStartWith('aria-pressed="true"><span class="tv-path__name">Model<');
+});

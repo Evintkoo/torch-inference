@@ -61,12 +61,8 @@ test("the footer carries no decorative wordmark; the legal bar closes it (LP-20)
   expect(html).toContain("Source-available");
 });
 
-test("the footer credits only the hero photograph that is still used, with its license (LP-16, LP-20)", () => {
+test("the footer credits no image: the landing page shows none (LP3-07)", () => {
   const html = render(SiteFooter, { props: { content: footer } }).html;
-  expect(html).toContain("Image credit:");
-  expect(html).toContain("Pierre Blaché");
-  for (const author of ["Derrick Coetzee", "Syced", "Werner Ziegelwanger"]) {
-    expect(html).not.toContain(author);
-  }
-  expect(html).toContain("CC0");
+  expect(html).not.toContain("Image credit:");
+  expect(html).not.toContain("tv-footer__credits");
 });

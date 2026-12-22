@@ -3,7 +3,6 @@
 // from the engine contract or README; the only transcript presented as
 // verified is the documented engine session, and the pip/serve example keeps
 // its visible ILLUSTRATIVE label (LP-06, BC-06).
-import { heroVisual } from "./images";
 import { links } from "./site";
 import type {
   Audience,
@@ -14,6 +13,9 @@ import type {
   HeroContent,
   InstallBandContent,
   LedgerRow,
+  LicensingContent,
+  OperatorCheck,
+  PlatformEvidence,
   NavItem,
   PathStage,
   ProofMetric,
@@ -21,11 +23,11 @@ import type {
 } from "./types";
 
 export const navItems = [
-  { label: "Product", href: "#product" },
-  { label: "Use Cases", href: "#use-cases" },
+  { label: "How it works", href: "#how" },
+  { label: "Serves", href: "#product" },
   { label: "Benchmark", href: links.benchmark },
   { label: "Docs", href: links.docs },
-  { label: "Community", href: "#community" },
+  { label: "Licensing", href: "#license" },
 ] as const satisfies readonly NavItem[];
 
 export const hero = {
@@ -35,7 +37,6 @@ export const hero = {
   primary: { label: "Get Started", href: "#download", icon: "arrow-right" },
   secondary: { label: "View on GitHub", href: links.repo, icon: "github", external: true },
   trust: ["Source-available", "Runs on your hardware"],
-  picture: heroVisual,
 } as const satisfies HeroContent;
 
 // The four stages of the contract path (openapi.yaml + engine README).
@@ -155,15 +156,48 @@ export const installBand = {
     { label: "Windows .msi", href: links.downloadWindows, icon: "package" },
   ],
   verify: { label: "Checksums and all releases", href: links.releases, icon: "arrow-right", external: true },
-  example: {
-    note: "macOS, Apple silicon",
-    commands: [
-      `curl -LO ${links.downloadMacos}`,
-      "tar -xzf torviello-engine-macos-arm64.tar.gz && cd share/torviello",
-      "../../bin/torviello-engine",
-    ],
-    steps: ["Device selected: cpu", "Inference pool configured", "Inference stages configured", "Engine started"],
-  },
+  platforms: [
+    {
+      id: "macos",
+      tab: "macOS",
+      note: "macOS, Apple silicon",
+      commands: [
+        `curl -LO ${links.downloadMacos}`,
+        "tar -xzf torviello-engine-macos-arm64.tar.gz && cd share/torviello",
+        "../../bin/torviello-engine",
+      ],
+      steps: ["Device selected: cpu", "Inference pool configured", "Inference stages configured", "Engine started"],
+      caveat:
+        "The binary is not yet signed or notarized. A copy downloaded in a browser is quarantined; the install guide shows how to clear it.",
+    },
+    {
+      id: "linux",
+      tab: "Linux",
+      note: "Linux, x86_64",
+      commands: [
+        `curl -LO ${links.downloadLinux}`,
+        `curl -LO ${links.checksums}`,
+        "sha256sum -c --ignore-missing checksums.txt",
+        "tar -xzf torviello-engine-linux-x86_64.tar.gz && cd share/torviello",
+        "../../bin/torviello-engine",
+      ],
+      steps: [],
+      caveat: "Built and manifest-verified by the release workflow. A clean-host start check is still open.",
+    },
+    {
+      id: "windows",
+      tab: "Windows",
+      note: "Windows, x86_64",
+      commands: [
+        "msiexec /i torviello-engine-windows-x86_64.msi /qn",
+        "torviello-engine",
+        "curl http://127.0.0.1:8000/health/live",
+      ],
+      steps: [],
+      caveat:
+        "Download the .msi and check its SHA-256 against checksums.txt first. Run the last command from a second terminal. A clean-host start check is still open.",
+    },
+  ],
 } as const satisfies InstallBandContent;
 
 export const cta = {
@@ -176,8 +210,6 @@ export const cta = {
 export const footer = {
   tagline: "The execution layer for AI.",
   legal: "Source-available. Commercial use needs a license.",
-  credits:
-    "Image credit: the hero photograph is by Pierre Blaché, released under CC0 1.0 via Wikimedia Commons; graded to the brand palette.",
   columns: [
     {
       title: "Product",
@@ -202,4 +234,53 @@ export const footer = {
       ],
     },
   ],
-} as const satisfies { tagline: string; legal: string; credits: string; columns: readonly FooterColumn[] };
+} as const satisfies { tagline: string; legal: string; columns: readonly FooterColumn[] };
+
+// LP3-12: how an operator checks a running engine (engine README, INSTALL.md).
+export const operatorChecks = [
+  { question: "Is the process up?", signal: "GET /health/live", answer: "200 once it is listening." },
+  { question: "Can it take work?", signal: "GET /health/ready", answer: "503 until a model is loaded, then it reports the device." },
+  { question: "What is it doing?", signal: "GET /metrics", answer: "Metrics, beside structured JSON logs." },
+  { question: "How does it stop?", signal: "SIGTERM", answer: "The process stops. The macOS bundle was checked stopping cleanly." },
+  { question: "Is the download intact?", signal: "checksums.txt", answer: "SHA-256 per file with a cosign signature, from the release workflow." },
+] as const satisfies readonly OperatorCheck[];
+
+// LP3-12: what has been verified per platform, open items included (INSTALL.md).
+export const platformEvidence = [
+  { platform: "macOS arm64", built: "Built and signed by the release workflow", started: "Started from a clean directory, live check 200, clean stop", state: "verified" },
+  { platform: "Linux x86_64", built: "Built and manifest-verified", started: "Still open: clean-host start check", state: "open" },
+  { platform: "Windows x86_64", built: "Built and manifest-verified", started: "Still open: clean-host start check", state: "open" },
+] as const satisfies readonly PlatformEvidence[];
+
+// LP3-10: what the published benchmark measured (INSTALL.md).
+export const benchmarkBuild =
+  "The engine measured here is the TorchScript build with libtorch, not the download; its size row is that build.";
+
+// LP3-13: only what LICENSE and COMMERCIAL_LICENSE.md say.
+export const licensing = {
+  heading: "Shipping it commercially?",
+  body: "Torviello is source-available. Noncommercial use is free; commercial use needs a written license first.",
+  sides: [
+    {
+      title: "Free under the source-available license",
+      statements: [
+        "Read and study the source.",
+        "Install and run the unmodified engine for noncommercial purposes, such as personal study, research, education and charities.",
+        "Modification and redistribution are not permitted.",
+      ],
+    },
+    {
+      title: "Needs a written commercial license",
+      statements: [
+        "Hosted inference, resale, managed distribution, or inclusion in a commercial product.",
+        "Commercial terms cover support, warranty, indemnity, redistribution and service-level commitments.",
+        "Contact goes through the security and support process of the repository.",
+      ],
+    },
+  ],
+  actions: [
+    { label: "Commercial license terms", href: links.commercialLicense, icon: "book-open", external: true },
+    { label: "Source-available license", href: links.license, icon: "book-open", external: true },
+    { label: "How to get in touch", href: links.security, icon: "arrow-right", external: true },
+  ],
+} as const satisfies LicensingContent;

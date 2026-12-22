@@ -93,7 +93,6 @@ export interface HeroContent {
   primary: Action;
   secondary: Action;
   trust: readonly string[];
-  picture: Picture;
 }
 
 export interface InstallExample {
@@ -101,6 +100,13 @@ export interface InstallExample {
   steps: readonly string[];
   /** The chrome label. Defaults to "Illustrative example" for invented sessions. */
   note?: string;
+}
+
+/** One platform's install tab (LP3-11): commands and notes come from INSTALL.md. */
+export interface InstallPlatform extends InstallExample {
+  id: string;
+  tab: string;
+  caveat: string;
 }
 
 export interface InstallBandContent {
@@ -111,7 +117,27 @@ export interface InstallBandContent {
   downloads: readonly Action[];
   /** Where the checksums and every other release file live. */
   verify: Action;
-  example: InstallExample;
+  platforms: readonly InstallPlatform[];
+}
+
+export interface OperatorCheck {
+  question: string;
+  signal: string;
+  answer: string;
+}
+
+export interface PlatformEvidence {
+  platform: string;
+  built: string;
+  started: string;
+  state: "verified" | "open";
+}
+
+export interface LicensingContent {
+  heading: string;
+  body: string;
+  sides: readonly { title: string; statements: readonly string[] }[];
+  actions: readonly Action[];
 }
 
 export interface CtaContent {

@@ -20,15 +20,17 @@
     summary?: ProofSummary | null;
     /** Relative link to the report page. */
     reportHref?: string;
+    /** What build the figures were measured on (LP3-10). */
+    build?: string;
   }
 
-  let { metrics, summary = null, reportHref = "./benchmark/" }: Props = $props();
+  let { metrics, summary = null, reportHref = "./benchmark/", build = "" }: Props = $props();
 
   /** Bar length as a share of the longer figure in the pair. */
   const share = (value: number, other: number): number => (Math.max(value, other) === 0 ? 0 : (value / Math.max(value, other)) * 100);
 </script>
 
-<section class="tv-proof" aria-labelledby="tv-proof-title">
+<section class="tv-proof" id="performance" aria-labelledby="tv-proof-title">
   <h2 class="tv-section__title" id="tv-proof-title">Numbers, not claims.</h2>
   {#if summary}
     <p class="tv-proof__headline">{summary.headline}</p>
@@ -72,6 +74,7 @@
     <p class="tv-proof__footnote">
       <strong class="tv-proof__label-tag">{summary.label}</strong> run on {summary.date}, {summary.host}. One machine,
       not a production or cross-hardware claim. Wins, ties and losses are all in the report.
+      {build}
     </p>
     {#if summary.ceiling}<p class="tv-proof__footnote tv-proof__footnote--ceiling">{summary.ceiling}</p>{/if}
     <div class="tv-proof__action">
@@ -95,6 +98,26 @@
 </section>
 
 <style>
+  /* LP3-10: warm-white editorial paper, full bleed. The semantic tokens are
+     re-pointed here, so everything inside follows without new colour rules. */
+  .tv-proof {
+    --tv-text-primary: var(--tv-editorial-text);
+    --tv-text-muted: var(--tv-editorial-muted);
+    --tv-border-panel: var(--tv-editorial-border);
+    --tv-border-panel-strong: var(--tv-editorial-border);
+    --tv-border-glass: var(--tv-editorial-border);
+    --tv-surface-glass: var(--tv-editorial-border);
+    --tv-accent-secondary: var(--tv-editorial-text);
+    --tv-accent-orange-light: var(--tv-editorial-accent);
+    --tv-action-primary: var(--tv-editorial-accent);
+    --tv-focus-ring: var(--tv-editorial-text);
+    padding-top: var(--tv-space-section);
+    padding-bottom: var(--tv-space-section);
+    background: var(--tv-surface-editorial);
+    box-shadow: 0 0 0 100vmax var(--tv-surface-editorial);
+    clip-path: inset(0 -100vmax);
+    color: var(--tv-editorial-text);
+  }
 
   /* one bar pair per test */
   .tv-proof__bars {
@@ -361,7 +384,7 @@
   }
 
   .tv-proof__label-tag {
-    color: var(--tv-action-primary);
+    color: var(--tv-editorial-text);
     font-family: var(--tv-font-mono);
   }
 

@@ -63,10 +63,7 @@ for (const width of widths) {
     const canvas = document.querySelector(".tv-canvas");
     const hero = document.querySelector(".tv-hero");
     const topnav = document.querySelector(".tv-topnav");
-    const cards = [...document.querySelectorAll(".tv-audiences__list > *")];
-    const cardHeights = cards.map((card) =>
-      Math.round(card.getBoundingClientRect().height),
-    );
+    const tabs = document.querySelectorAll('.tv-terminal-band [role="tab"]').length;
     const terminalBand = document.querySelector(".tv-terminal-band");
     const proof = document.querySelector(".tv-proof");
     const proofSlots = document.querySelectorAll(".tv-proof__value[data-pending]").length;
@@ -84,7 +81,7 @@ for (const width of widths) {
     const nameBottoms = [...document.querySelectorAll(".tv-path__name")].map((name) => name.getBoundingClientRect().bottom);
     const nodeOnEdge = visualBox && nodeBox ? Math.round(nodeBox.top + nodeBox.height / 2 - visualBox.bottom) : 999;
     const namesInView = nameBottoms.length === 4 && nameBottoms.every((bottom) => bottom <= window.innerHeight);
-    const cta = document.querySelector(".tv-cta");
+    const license = document.querySelector(".tv-license");
     const canvasWidth = canvas ? canvas.getBoundingClientRect().width : 0;
     const heroWidth = hero ? hero.getBoundingClientRect().width : 0;
     // LP-12 (ticket 0049): every canvas section except the full-bleed hero
@@ -117,8 +114,7 @@ for (const width of widths) {
       overflow,
       h1Count,
       menuBox,
-      cardCount: cards.length,
-      cardHeights,
+      tabs,
       terminalBand: Boolean(terminalBand),
       proof: Boolean(proof),
       proofSlots,
@@ -127,7 +123,23 @@ for (const width of widths) {
       proofCounted,
       nodeOnEdge,
       namesInView,
-      cta: Boolean(cta),
+      license: Boolean(license),
+      // LP3-04: the 2D drawing has painted something in each quarter of the box
+      // (left to right when wide, top to bottom when tall).
+      painted: (() => {
+        const canvas = document.querySelector<HTMLCanvasElement>(".tv-engine__canvas");
+        const context = canvas?.getContext("2d");
+        if (!canvas || !context || canvas.width === 0) return [0, 0, 0, 0];
+        const tall = canvas.clientHeight > canvas.clientWidth;
+        return [0, 1, 2, 3].map((quarter) => {
+          const w = tall ? canvas.width : Math.floor(canvas.width / 4);
+          const h = tall ? Math.floor(canvas.height / 4) : canvas.height;
+          const data = context.getImageData(tall ? 0 : quarter * w, tall ? quarter * h : 0, w, h).data;
+          let count = 0;
+          for (let i = 3; i < data.length; i += 4) if (data[i]! > 0) count += 1;
+          return count;
+        });
+      })(),
       // LP-01: the nav wrapper must be position sticky at desktop widths.
       navSticky: topnav ? getComputedStyle(topnav).position === "sticky" : false,
       canvasWidth,
@@ -149,26 +161,27 @@ for (const width of widths) {
     `      rail:${railOk ? "ok" : "FAIL " + JSON.stringify(report.railOffsets)}  title-gaps:${report.titleGaps.join("/")}(${gapOk ? "ok" : "FAIL"})`,
   );
 
-  // Ticket 0041: the sticky nav, unboxed hero, proof band with pending slots,
-  // CTA band, three equal-height cards, and the terminal band must all hold.
+  // LP3-04: the engine is drawn at every width.
+  const paintedOk = report.painted.every((count) => count > 500);
+  if (!paintedOk) failures += 1;
+  out(`      engine: painted pixels per quarter ${report.painted.join("/")}(${paintedOk ? "ok" : "FAIL"})`);
+
+  // The sticky nav, the hero on the rail, and every story section present.
   if (width === 1536) {
-    // Ticket 0052: the hero joins the 1200px rail; the audiences are three
-    // rows (not equal-height cards).
     const heroFullWidth = report.heroWidth > 0 && report.heroWidth <= 1200;
-    const cardsOk = report.cardCount === 3;
-    const bandsOk = report.terminalBand && report.proof && report.cta && report.navSticky;
+    const bandsOk = report.terminalBand && report.tabs === 3 && report.proof && report.license && report.navSticky;
     // Pending band: three pending slots. Band with data: three keyed counts
     // whose sum is the number of tally cells.
     const proofOk =
       report.proofSlots === 3 ||
       (report.proofSlots === 0 && report.proofKeys === 3 && report.proofCells > 0 && report.proofCells === report.proofCounted);
-    if (!heroFullWidth || !cardsOk || !bandsOk || !proofOk) failures += 1;
+    if (!heroFullWidth || !bandsOk || !proofOk) failures += 1;
     out(
-      `      nav:sticky(${report.navSticky ? "ok" : "FAIL"})  hero:on-rail ${Math.round(report.heroWidth)}/${Math.round(report.canvasWidth)}(${heroFullWidth ? "ok" : "FAIL"})  audience-rows:${report.cardCount}(${cardsOk ? "ok" : "FAIL"})  proof:${proofOk ? "ok" : "FAIL"}(${report.proofSlots} pending, ${report.proofKeys} keys, ${report.proofCells} cells)  terminal-band:${report.terminalBand ? "ok" : "FAIL"}  cta:${report.cta ? "ok" : "FAIL"}`,
+      `      nav:sticky(${report.navSticky ? "ok" : "FAIL"})  hero:on-rail ${Math.round(report.heroWidth)}/${Math.round(report.canvasWidth)}(${heroFullWidth ? "ok" : "FAIL"})  sections:${bandsOk ? "ok" : "FAIL"}  proof:${proofOk ? "ok" : "FAIL"}(${report.proofSlots} pending, ${report.proofKeys} keys, ${report.proofCells} cells)  terminal-band:${report.terminalBand ? "ok" : "FAIL"}  license:${report.license ? "ok" : "FAIL"}`,
     );
   }
 
-  // LP-18(a), AC-LP-18a: at the 1440x900 reference the path is attached and
+  // LP-18(a), LP3-08: at the 1440x900 reference the path is attached and
   // its four stage names are in the first viewport.
   if (width === 1440) {
     const attachedOk = Math.abs(report.nodeOnEdge) <= 2 && report.namesInView;
@@ -205,6 +218,17 @@ for (const reduced of [false, true]) {
     ? signal.display === "none" && signal.animation === "none"
     : signal.display !== "none" && signal.animation !== "none";
   if (!ok) failures += 1;
+  // LP3-06: under reduced motion the engine is already separated and still;
+  // otherwise it is seen separating.
+  const frame = (): Promise<string> =>
+    page.evaluate(() => document.querySelector<HTMLCanvasElement>(".tv-engine__canvas")?.toDataURL() ?? "");
+  await page.waitForSelector(".tv-engine__canvas");
+  await page.waitForTimeout(150);
+  const early = await frame();
+  await page.waitForTimeout(1600);
+  const still = early === (await frame());
+  if (still !== reduced) failures += 1;
+  out(`motion:${reduced ? "reduce" : "no-preference"} engine:${still ? "still" : "separating"}(${still === reduced ? "ok" : "FAIL"})`);
   out(`motion:${reduced ? "reduce" : "no-preference"} signal:${signal.display}/${signal.animation}(${ok ? "ok" : "FAIL"})`);
   await page.close();
 }

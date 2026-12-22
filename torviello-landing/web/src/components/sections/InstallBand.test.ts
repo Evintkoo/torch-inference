@@ -40,3 +40,29 @@ test("the session is the real one: labelled by platform, not as invented", () =>
   expect(html).not.toContain("pip install");
   expect(html).toContain("tv-showcase-card--bare");
 });
+
+const panel = (id: string): string => {
+  const start = html.indexOf(`id="view-panel-${id}"`);
+  const next = html.indexOf('id="view-panel-', start + 1);
+  return html.slice(start, next === -1 ? undefined : next);
+};
+
+test("three platform tabs, macOS first and alone visible (LP3-11)", () => {
+  expect(html.match(/role="tab"/g)).toHaveLength(3);
+  expect(html.match(/role="tabpanel"/g)).toHaveLength(3);
+  expect(panel("macos")).not.toContain(" hidden");
+  expect(panel("linux")).toContain(" hidden");
+  expect(panel("windows")).toContain(" hidden");
+});
+
+test("each platform shows its own commands, and only macOS shows engine log lines", () => {
+  expect(panel("macos")).toContain("torviello-engine-macos-arm64.tar.gz");
+  expect(panel("macos")).toContain("Engine started");
+  expect(panel("linux")).toContain("torviello-engine-linux-x86_64.tar.gz");
+  expect(panel("linux")).toContain("sha256sum");
+  expect(panel("linux")).not.toContain("macos");
+  expect(panel("linux")).not.toContain("Engine started");
+  expect(panel("windows")).toContain("msiexec /i torviello-engine-windows-x86_64.msi /qn");
+  expect(panel("windows")).not.toContain("tar -xzf");
+  expect(panel("windows")).not.toContain("Engine started");
+});

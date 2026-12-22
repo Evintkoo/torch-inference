@@ -17,7 +17,7 @@
   let { session, fields, docs }: Props = $props();
 </script>
 
-<section class="tv-session" aria-labelledby="tv-session-title">
+<section class="tv-session" id="how" aria-labelledby="tv-session-title">
   <div class="tv-session__copy">
     <h2 class="tv-section__title" id="tv-session-title">A real session.</h2>
     <p class="tv-section__sub">

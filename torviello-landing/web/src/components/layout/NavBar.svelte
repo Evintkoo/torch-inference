@@ -175,6 +175,26 @@
      repeats it directly below, and keeping both wrapped the Get Started label
      (LP-01 defect, 2026-11-03). */
   @media (min-width: 768px) and (max-width: 1023px) {
+    /* five links and the action share the narrow pill */
+    .tv-navbar__inner {
+      gap: var(--tv-space-2);
+      padding-left: var(--tv-space-4);
+      padding-right: var(--tv-space-2);
+    }
+
+    .tv-navbar__nav {
+      gap: var(--tv-space-2);
+    }
+
+    .tv-navbar__list {
+      gap: 0;
+    }
+
+    .tv-navbar__list :global(.tv-navlink) {
+      padding-left: var(--tv-space-2);
+      padding-right: var(--tv-space-2);
+    }
+
     .tv-navbar__actions :global(.tv-button--ghost) {
       display: none;
     }
