@@ -61,7 +61,7 @@ class Engine:
             self.id, self.name, self.role = (
                 f"engine-{variant}",
                 f"Torviello engine ({variant})",
-                "lever",
+                "accelerator" if variant == "coreml" else "lever",
             )
 
     def version(self) -> str:
@@ -74,7 +74,7 @@ class Engine:
     def start(self, workdir: Path, config: Config, models: list[str]) -> Handle:
         check_budget(config)
         port = free_port()
-        model_root, registry_path = engine_assets.build(workdir, onnx=self.variant == "onnx")
+        model_root, registry_path = engine_assets.build(workdir, onnx=self.variant in ("onnx", "coreml"))
         env = {
             "TORCH_CONFIG": str(REPO_ROOT / DEFAULT_CONFIG),
             "TORCH_PORT": str(port),
@@ -104,6 +104,17 @@ class Engine:
                 raise RuntimeError("default.toml no longer has `default_public = false`")
             (workdir / "open.toml").write_text(opened, encoding="utf-8")
             env["TORCH_CONFIG"] = str(workdir / "open.toml")
+        if self.variant == "coreml":
+            # Refuse to start or load rather than measure a silent CPU run.
+            text = Path(env["TORCH_CONFIG"]).read_text(encoding="utf-8")
+            wanted = text.replace("coreml = false", "coreml = true")
+            if wanted == text:
+                raise RuntimeError("default.toml no longer has `coreml = false`")
+            (workdir / "coreml.toml").write_text(wanted, encoding="utf-8")
+            env |= {
+                "TORCH_CONFIG": str(workdir / "coreml.toml"),
+                "TORCH_ACCELERATOR_FALLBACK": "fail",
+            }
         process = spawn([str(self.binary)], env, workdir / "engine.log")
         ready = wait_live(port, "/health/live", 30)
         handle = Handle(self.id, port, process, workdir / "engine.log", ready, [])

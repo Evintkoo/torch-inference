@@ -20,7 +20,8 @@ WARM_MODELS = (
 )
 
 THREADS = int(os.environ.get("BENCH_THREADS", "1"))
-RUNTIME = OrtRuntime(THREADS) if os.environ.get("BENCH_RUNTIME") == "ort" else TorchRuntime(THREADS)
+KIND = os.environ.get("BENCH_RUNTIME", "torch")
+RUNTIME = OrtRuntime(THREADS, KIND == "ort-coreml") if KIND.startswith("ort") else TorchRuntime(THREADS)
 LOCK = threading.Lock()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
