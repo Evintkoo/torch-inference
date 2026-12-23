@@ -14,7 +14,8 @@ DESIGN_HOMES = ("/components/ui/", "/components/layout/", "/styles/")
 def test_no_consumer_unit_holds_reusable_design() -> None:
     git = shutil.which("git")
     assert git, "git is required to list the tracked files"
-    listing = subprocess.run([git, "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True)  # noqa: S603
+    command = [git, "ls-files"]
+    listing = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True)  # noqa: S603
     tracked = listing.stdout.split()
     strays = [
         path
