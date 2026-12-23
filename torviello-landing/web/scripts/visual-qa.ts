@@ -84,8 +84,8 @@ for (const width of widths) {
   await page.close();
 }
 
-// TD-02: nothing animates at idle, with or without reduced motion, and under
-// reduced motion a toggle lands on its end state at once.
+// TD-02: the engine moves by itself, except under reduced motion, where a toggle
+// lands on its end state at once.
 for (const reduced of [false, true]) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: reduced ? "reduce" : "no-preference" });
   await page.goto(`http://localhost:${process.env.QA_PORT ?? 5173}/`, { waitUntil: "networkidle" });
@@ -101,7 +101,7 @@ for (const reduced of [false, true]) {
   const early = await frame();
   await page.waitForTimeout(800);
   const late = await frame();
-  const ok = idle && late !== first && (reduced ? early === late : early !== late);
+  const ok = idle === reduced && late !== first && (reduced ? early === late : early !== late);
   if (!ok) failures += 1;
   out(`motion:${reduced ? "reduce" : "no-preference"} idle:${idle ? "still" : "moving"} toggle:${early === late ? "immediate" : "animated"}(${ok ? "ok" : "FAIL"})`);
   await page.close();

@@ -3,11 +3,13 @@
 // plates (API cover, model runtime, host base) in an orthographic projection on
 // a 2D canvas. `yaw` turns the stack; `gap` is 1 separated, 0 assembled. The
 // colours are the drawing's materials, painted, not page styling.
+import { drawBeams, drawBoard, lightPower } from "./engine-light";
+
 const TAU = Math.PI * 2;
 export const SCENE_WIDTH = 1200;
 export const SCENE_HEIGHT = 1050;
 
-export function drawEngine(c: CanvasRenderingContext2D, yaw: number, gap: number, mark: CanvasImageSource | null): void {
+export function drawEngine(c: CanvasRenderingContext2D, yaw: number, gap: number, mark: CanvasImageSource | null, time = 0, flash = 0): void {
   const gradient = (x: number, y: number, X: number, Y: number, colours: readonly string[]): CanvasGradient => {
     const g = c.createLinearGradient(x, y, X, Y);
     colours.forEach((colour, i) => g.addColorStop(i / (colours.length - 1), colour));
@@ -31,12 +33,12 @@ export function drawEngine(c: CanvasRenderingContext2D, yaw: number, gap: number
       c.stroke();
     }
   };
-  const glow = (z: number, w: number, h: number, colour: string): void => {
+  const glow = (z: number, w: number, h: number, colour: string, edge = "#ff510000"): void => {
     c.save();
     c.setTransform(w, 0, 0, h, 600, 540 - z);
     const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
     g.addColorStop(0, colour);
-    g.addColorStop(1, "#ff510000");
+    g.addColorStop(1, edge);
     c.fillStyle = g;
     c.fillRect(-1, -1, 2, 2);
     c.restore();
@@ -58,6 +60,19 @@ export function drawEngine(c: CanvasRenderingContext2D, yaw: number, gap: number
   c.clearRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
   const base = -72 - 120 * gap;
   const top = 100 + 126 * gap;
+
+  const power = lightPower(gap);
+
+  // Board light, under everything.
+  const halo = (z: number, w: number, h: number, rgb: string, alpha: string): void => {
+    c.globalAlpha = power;
+    glow(z, w, h, `#${rgb}${alpha}`, `#${rgb}00`);
+    c.globalAlpha = 1;
+  };
+  halo(base + 40, 600, 420, "c2410c", "55");
+  halo(base - 60, 560, 330, "ff713f", "66");
+  plane(base - 60);
+  drawBoard(c, power, time, flash);
 
   // Host base.
   glow(-20, 590, 490, "#d8e4ff19");
@@ -118,4 +133,6 @@ export function drawEngine(c: CanvasRenderingContext2D, yaw: number, gap: number
   c.font = "bold 19px monospace";
   c.fillStyle = "#cbcaca";
   c.fillText("T O R V I E L L O    /    E N G I N E", -233, 282);
+
+  drawBeams(c, 540 - top, yaw, power, time);
 }

@@ -14,8 +14,11 @@ where the design differs.
   `#download` MUST keep resolving.
 - **TD-02** The hero MUST show one `h1` "Run inference on your own hardware." and
   a lazy 2D-canvas exploded engine of three layers (API, model runtime, host)
-  with rotate and assemble controls, arrow-key rotation, and no animation under
-  reduced motion or at idle. It carries the official logo mark.
+  that spins by itself, turns with a drag or the arrow keys, and pauses on
+  space; it has one assemble control. Assembling MUST light it (circuit traces,
+  beams, one shockwave) and separating MUST dim that light. It MUST stop
+  animating off screen and MUST NOT animate under reduced motion. It carries the
+  official logo mark. (Revised 2026-12-23, owner direction.)
 - **TD-03** Performance figures MUST come from the validated benchmark report,
   keep its LOCAL-ONLY label and name the measured build. Without data the section
   MUST show no number.
