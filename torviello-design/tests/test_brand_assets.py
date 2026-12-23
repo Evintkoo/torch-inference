@@ -95,6 +95,8 @@ ALLOWED_FILLS = {
     "#FF683B",
     "#0B1020",
     "#F7F8FA",
+    "#FF713F",
+    "#08090B",
 }
 SIZE_BUDGETS = {"logo-mark.svg": 12_000, "favicon.svg": 3_000}
 

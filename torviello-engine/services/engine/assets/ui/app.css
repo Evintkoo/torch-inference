@@ -1,17 +1,17 @@
 /* Copyright (c) 2026 Torviello. */
 /* Semantic tokens from torviello-design/contracts/design-tokens.json. */
 :root {
-  --surface-base: #0b1020;
-  --surface-card: #09111b;
-  --surface-elevated: #101827;
-  --surface-glass: rgba(247, 248, 250, 0.06);
-  --surface-raised: rgba(247, 248, 250, 0.10);
-  --border-glass: rgba(247, 248, 250, 0.14);
-  --text-primary: #f7f8fa;
-  --text-muted: rgba(247, 248, 250, 0.72);
-  --action-primary: #ff683b;
-  --action-primary-hover: #ff855f;
-  --action-label: #0b1020;
+  --surface-base: #08090b;
+  --surface-card: #131519;
+  --surface-elevated: #1a1c20;
+  --surface-glass: rgba(246, 245, 241, 0.06);
+  --surface-raised: rgba(246, 245, 241, 0.10);
+  --border-glass: rgba(246, 245, 241, 0.14);
+  --text-primary: #f6f5f1;
+  --text-muted: rgba(246, 245, 241, 0.68);
+  --action-primary: #ff713f;
+  --action-primary-hover: #ff9168;
+  --action-label: #120f0b;
   --accent-secondary: #22d3c5;
   --focus-ring: #22d3c5;
   color-scheme: dark;

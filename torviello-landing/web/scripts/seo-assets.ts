@@ -16,7 +16,7 @@
  * through Vite's %VITE_SITE_URL% replacement.
  *
  * Ownership: favicon.svg — torviello-design/brand; og image —
- * torviello-media/assets/landing/builders.jpg (the widest approved photo).
+ * torviello-media/assets/landing/og-home.jpg (the home page hero).
  * Generated outputs stay out of version control (GOV-12.05): public/
  * favicon.svg, og-image.jpg, robots.txt, and sitemap.xml are gitignored.
  */
@@ -47,7 +47,7 @@ function siteUrl(): string {
 
 const SOURCES: Array<[string, string]> = [
   [join(REPO_ROOT, "torviello-design", "brand", "favicon.svg"), join(PUBLIC, "favicon.svg")],
-  [join(REPO_ROOT, "torviello-media", "assets", "landing", "builders.jpg"), join(PUBLIC, "og-image.jpg")],
+  [join(REPO_ROOT, "torviello-media", "assets", "landing", "og-home.jpg"), join(PUBLIC, "og-image.jpg")],
 ];
 
 mkdirSync(PUBLIC, { recursive: true });
