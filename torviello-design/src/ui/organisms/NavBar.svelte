@@ -88,10 +88,10 @@
     min-height: 44px;
     padding: 0 var(--tv-space-4);
     border: 1px solid var(--tv-border-glass);
-    border-radius: 999px;
+    border-radius: calc(var(--tv-radius-control) / 2);
     color: var(--tv-text-primary);
     font-size: var(--tv-size-sm);
-    font-weight: var(--tv-weight-semibold);
+    font-weight: var(--tv-weight-medium);
     text-decoration: none;
     white-space: nowrap;
   }

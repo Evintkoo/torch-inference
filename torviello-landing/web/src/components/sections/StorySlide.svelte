@@ -116,7 +116,7 @@
       </ul>
     {:else if v.type === "proof"}
       <div class="tv-slide__actions">
-        <Button label="See the proof" icon="arrow-right" onclick={onproof} />
+        <Button label="See the proof" onclick={onproof} />
       </div>
     {:else if v.type === "close"}
       <div class="tv-slide__actions">

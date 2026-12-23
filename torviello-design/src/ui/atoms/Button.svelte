@@ -50,13 +50,13 @@
     justify-content: center;
     align-items: center;
     gap: var(--tv-space-2);
-    min-height: 44px;
-    padding: var(--tv-space-3) var(--tv-space-6);
+    min-height: 48px;
+    padding: 0 var(--tv-space-6);
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: calc(var(--tv-radius-control) / 2);
     font-family: var(--tv-font-sans);
     font-size: var(--tv-size-ui);
-    font-weight: var(--tv-weight-semibold);
+    font-weight: var(--tv-weight-medium);
     text-decoration: none;
     cursor: pointer;
     /* Button labels never wrap; the tablet rail drops a redundant action
@@ -66,6 +66,26 @@
       background-color 120ms ease,
       border-color 120ms ease,
       transform 120ms ease;
+  }
+
+  /* a label with no icon of its own ends in an arrow, ruled off from it */
+  .tv-button:not(:has(:global(.tv-icon))) {
+    padding-right: var(--tv-space-4);
+  }
+
+  .tv-button:not(:has(:global(.tv-icon)))::after {
+    content: "\2192" / "";
+    margin-left: var(--tv-space-3);
+    padding-left: var(--tv-space-4);
+    min-width: 1.5em;
+    border-left: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    line-height: 24px;
+    transition: text-indent 160ms ease;
+  }
+
+  .tv-button:hover::after,
+  .tv-button:focus-visible::after {
+    text-indent: 4px;
   }
 
   .tv-button:active:not([aria-disabled="true"]) {
@@ -84,6 +104,15 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .tv-button::after {
+      transition: none;
+    }
+
+    .tv-button:hover::after,
+    .tv-button:focus-visible::after {
+      text-indent: 0;
+    }
+
     .tv-button :global(.tv-icon) {
       transition: none;
     }
