@@ -156,9 +156,7 @@
   .tv-engine__layers {
     margin: 0 auto;
     color: var(--tv-text-muted);
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-xs);
-    text-transform: uppercase;
+    font-size: var(--tv-size-sm);
   }
 
   .tv-engine__controls {

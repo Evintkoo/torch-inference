@@ -10,7 +10,6 @@
   import DuelBars from "../charts/DuelBars.svelte";
   import OutcomeBadge from "@torviello/design/src/ui/OutcomeBadge.svelte";
   import RaceTrack from "../charts/RaceTrack.svelte";
-  import SectionLabel from "@torviello/design/src/ui/SectionLabel.svelte";
   import StoryIcon from "@torviello/design/src/ui/StoryIcon.svelte";
 
   interface Props {
@@ -34,7 +33,6 @@
   aria-labelledby="slide-{slide.id}-title"
 >
   <div class="tv-slide__copy">
-    <SectionLabel label="{slide.eyebrow} · {index + 1} of {total}" accent />
     <h2 class="tv-slide__title" id="slide-{slide.id}-title" tabindex="-1">{slide.heading}</h2>
     <p class="tv-slide__body">{slide.body}</p>
   </div>

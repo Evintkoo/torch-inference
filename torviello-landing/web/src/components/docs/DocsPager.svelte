@@ -60,9 +60,7 @@
 
   .tv-docs-pager__hint {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-small);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--tv-size-sm);
   }
 
   .tv-docs-pager__label {

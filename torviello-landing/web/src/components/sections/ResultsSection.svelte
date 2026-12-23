@@ -26,7 +26,7 @@
 
 <section class="tv-band tv-proof" id="performance">
   <div class="tv-wrap">
-    <SectionHead eyebrow="Performance" lines={["Same server. Different models"]} />
+    <SectionHead lines={["Same server. Different models"]} />
     {#if summary && bars.length > 0}
       <p class="tv-proof__lede">{bars.map(sentence).join(" ")}</p>
       <p class="tv-proof__meta">
@@ -67,7 +67,6 @@
     max-width: none;
   }
 
-  .tv-proof :global(.tv-eyebrow),
   .tv-proof__lede,
   .tv-proof__meta,
   .tv-proof__note {
@@ -76,9 +75,7 @@
 
   .tv-proof__meta {
     margin: var(--tv-space-8) 0 var(--tv-space-3);
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-xs);
-    text-transform: uppercase;
+    font-size: var(--tv-size-sm);
   }
 
   .tv-proof__row {

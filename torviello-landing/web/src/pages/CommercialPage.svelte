@@ -32,8 +32,7 @@
     <div class="tv-band tv-deal">
       <div class="tv-wrap tv-split">
         <div>
-          <p class="tv-eyebrow">Commercial use</p>
-          <h1 class="tv-deal__title">Shipping Torviello<br />in a product?</h1>
+                    <h1 class="tv-deal__title">Shipping Torviello<br />in a product?</h1>
           <p class="tv-deal__lede">
             Describe where the engine will run and how you plan to distribute it. Use that summary to discuss licensing,
             support and deployment with the product owner.
@@ -49,7 +48,7 @@
     </div>
     <div class="tv-band">
       <div class="tv-wrap tv-split">
-        <div><SectionHead eyebrow="Deployment review" lines={["What to bring", "to the discussion"]} /></div>
+        <div><SectionHead lines={["What to bring", "to the discussion"]} /></div>
         <div>
           {#each discussion as item, i (item.question)}
             <details class="tv-details" open={i === 0}>

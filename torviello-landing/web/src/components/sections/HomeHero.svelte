@@ -20,7 +20,6 @@
   <div class="tv-wrap">
   <header class="tv-hero">
     <div>
-      <p class="tv-eyebrow">{heroCopy.eyebrow}</p>
       <h1 class="tv-hero__title">
         {#each heroCopy.lines as line, i (line)}{#if i > 0}<br />{/if}{line}{/each}<span class="tv-hero__stop">.</span>
       </h1>
@@ -54,7 +53,7 @@
   }
 
   .tv-hero__title {
-    margin: var(--tv-space-6) 0;
+    margin: 0 0 var(--tv-space-6);
     font-size: var(--tv-size-headline);
     font-weight: var(--tv-weight-medium);
     letter-spacing: var(--tv-tracking-headline);
@@ -109,9 +108,7 @@
 
   .tv-facts dt {
     color: var(--tv-text-muted);
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-xs);
-    text-transform: uppercase;
+    font-size: var(--tv-size-sm);
   }
 
   .tv-facts dd {

@@ -39,9 +39,7 @@
   .tv-docs-nav__title {
     margin: var(--tv-space-6) 0 var(--tv-space-2);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-small);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--tv-size-sm);
   }
 
   .tv-docs-nav__title:first-child {

@@ -42,9 +42,7 @@
   .tv-docs-toc__title {
     margin: 0 0 var(--tv-space-3);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-small);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: var(--tv-size-sm);
   }
 
   .tv-docs-toc__list {

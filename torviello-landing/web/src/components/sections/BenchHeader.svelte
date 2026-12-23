@@ -4,14 +4,12 @@
 <script lang="ts">
   import { page } from "../../content/benchmark-copy";
   import type { BenchmarkReport } from "../../content/benchmark-report";
-  import SectionLabel from "@torviello/design/src/ui/SectionLabel.svelte";
 
   /** Compact head for the story view: title and facts only. */
   let { report, compact = false }: { report: BenchmarkReport; compact?: boolean } = $props();
 </script>
 
 <header class="tv-benchhead" data-compact={compact}>
-  <SectionLabel label={page.eyebrow} accent />
   <h1 class="tv-benchhead__title">{page.title}</h1>
   {#if !compact}<p class="tv-benchhead__intro">{page.intro}</p>{/if}
   <ul class="tv-benchhead__facts">

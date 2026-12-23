@@ -18,7 +18,7 @@
 <section class="tv-band tv-product" id="product" aria-labelledby="tv-product-title">
   <div class="tv-wrap tv-split">
     <div>
-      <div id="tv-product-title"><SectionHead eyebrow="The engine" lines={["From a local call", "to a prediction"]} /></div>
+      <div id="tv-product-title"><SectionHead lines={["From a local call", "to a prediction"]} /></div>
       <p class="tv-product__lede">
         Your application sends a request to Torviello. The engine checks access, runs the loaded model and returns a result
         through the same local interface.

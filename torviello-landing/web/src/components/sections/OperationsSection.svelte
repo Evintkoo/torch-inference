@@ -7,7 +7,7 @@
 
 <section class="tv-band tv-operations" id="operations">
   <div class="tv-wrap tv-split">
-    <div><SectionHead eyebrow="Operations" lines={["Know what runs", "on your machine"]} /></div>
+    <div><SectionHead lines={["Know what runs", "on your machine"]} /></div>
     <div>
       {#each questions as item, i (item.question)}
         <details class="tv-details" open={i === 0}>

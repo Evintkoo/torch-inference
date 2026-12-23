@@ -24,7 +24,6 @@ export const resultTests = [
 ] as const;
 
 export const heroCopy = {
-  eyebrow: "Torviello Engine",
   lines: ["Run inference", "on your own", "hardware"],
   body: "Serve image and speech models through a local HTTP API. Keep the model and the data on a machine you control.",
   primary: { label: "Get started", href: "#install" },
@@ -62,7 +61,6 @@ export const questions = [
 ] as const;
 
 export const commercialTeaser = {
-  eyebrow: "Commercial licensing",
   lines: ["Building a product", "with Torviello"],
   body: "Review deployment options for internal tools, hosted services and software you distribute to customers.",
   action: { label: "Explore commercial use", href: links.commercial },

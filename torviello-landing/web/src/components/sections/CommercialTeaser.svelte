@@ -8,7 +8,7 @@
 
 <section class="tv-band tv-license" id="commercial">
   <div class="tv-wrap tv-split">
-    <div><SectionHead eyebrow={copy.eyebrow} lines={copy.lines} stop="?" /></div>
+    <div><SectionHead lines={copy.lines} stop="?" /></div>
     <div class="tv-license__side">
       <p>{copy.body}</p>
       <Button label={copy.action.label} href={copy.action.href} />

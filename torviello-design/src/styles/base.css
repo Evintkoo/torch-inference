@@ -73,25 +73,6 @@ body {
   margin-inline: auto;
 }
 
-/* The ruled mono label above a heading (ticket 0084). */
-.tv-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: var(--tv-space-3);
-  margin: 0;
-  color: var(--tv-text-muted);
-  font-family: var(--tv-font-mono);
-  font-size: var(--tv-size-xs);
-  text-transform: uppercase;
-}
-
-.tv-eyebrow::before {
-  content: "";
-  width: 28px;
-  height: 2px;
-  background: var(--tv-action-primary);
-}
-
 /* A full-width band with the design's rhythm and hairline. */
 .tv-band {
   padding: clamp(4rem, 8vw, 7rem) 0;

@@ -25,7 +25,7 @@
 <section class="tv-band tv-install" id="install">
   <div class="tv-wrap tv-split">
     <div class="tv-underline">
-      <SectionHead eyebrow="First run" lines={["Choose your build"]} />
+      <SectionHead lines={["Choose your build"]} />
       <ViewTabs views={builds} active={build} label="Build" onselect={(id) => (build = id)} />
       {#each builds as item (item.id)}
         <div id="view-panel-{item.id}" role="tabpanel" aria-labelledby="view-tab-{item.id}" hidden={item.id !== build}>
@@ -76,9 +76,7 @@
   .tv-install__label {
     margin: 0 0 var(--tv-space-4);
     color: var(--tv-text-muted);
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-xs);
-    text-transform: uppercase;
+    font-size: var(--tv-size-sm);
   }
 
   .tv-install__check {
