@@ -47,12 +47,20 @@ fn scripts() -> String {
 }
 
 async fn start() -> Engine {
+    start_with(None).await
+}
+
+async fn start_with(config: Option<PathBuf>) -> Engine {
     let port = std::net::TcpListener::bind("127.0.0.1:0")
         .expect("port")
         .local_addr()
         .expect("addr")
         .port();
-    let child = Command::new(env!("CARGO_BIN_EXE_torviello-engine"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_torviello-engine"));
+    if let Some(config) = config {
+        command.env("TORCH_CONFIG", config);
+    }
+    let child = command
         .env("TORCH_PORT", port.to_string())
         .env("TORCH_AUTH_JWT_SECRET", SECRET)
         .env("TORCH_MODEL_ROOT", manifest("../../models"))
@@ -97,6 +105,15 @@ impl Engine {
             .send()
             .await
             .expect("response")
+    }
+}
+
+/// The shipped file replaces the built-in public route list.
+#[tokio::test]
+async fn shell_is_public_under_the_shipped_config() {
+    let engine = start_with(Some(manifest("../../config/default.toml"))).await;
+    for (path, ..) in SHELL {
+        assert_eq!(engine.get(path).await.status().as_u16(), 200, "{path}");
     }
 }
 
