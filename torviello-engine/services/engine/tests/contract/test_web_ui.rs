@@ -281,3 +281,19 @@ fn styles_and_icon_follow_the_brand() {
     let brand = std::fs::read_to_string(brand).expect("brand mark");
     assert_eq!(asset("logo.svg"), brand);
 }
+
+/// WEB-UI-013 (ENG-021): the published contract covers every UI route, public
+/// and with the content type the engine sends.
+#[test]
+fn contract_lists_every_ui_route() {
+    let text = std::fs::read_to_string(manifest("../../contracts/openapi.yaml")).expect("openapi");
+    let document: serde_yaml::Value = serde_yaml::from_str(&text).expect("yaml");
+    for (path, content_type, _) in SHELL {
+        let get = &document["paths"][path]["get"];
+        let security = get["security"].as_sequence();
+        assert!(security.is_some_and(Vec::is_empty), "{path}: not public");
+        let media = content_type.split(';').next().expect("media type");
+        let content = &get["responses"]["200"]["content"][media];
+        assert!(content.is_mapping(), "{path}: no {media}");
+    }
+}

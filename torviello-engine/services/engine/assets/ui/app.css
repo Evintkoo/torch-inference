@@ -63,3 +63,13 @@ progress { width: 100%; accent-color: var(--accent-secondary); }
 canvas { display: block; max-width: 100%; margin-top: 16px; border: 1px solid var(--border-glass); border-radius: 8px; }
 audio { width: 100%; }
 output { display: block; margin-top: 8px; padding: 16px; background: var(--surface-card); border: 1px solid var(--border-glass); border-radius: 12px; white-space: pre-wrap; }
+/* Narrow screens: each model is a block, so its buttons need no sideways scroll. */
+@media (max-width: 640px) {
+  header, nav, main, footer { padding-left: 16px; padding-right: 16px; }
+  #screen-models thead { display: none; }
+  #screen-models table, #screen-models tbody, #screen-models tr, #screen-models td { display: block; }
+  #screen-models tr { padding: 12px 0; border-bottom: 1px solid var(--border-glass); }
+  #screen-models td { padding: 2px 0; border: 0; }
+  #screen-models td[data-label]::before { content: attr(data-label) ": "; color: var(--text-muted); font-size: 13px; }
+  #screen-models td .actions { padding-top: 6px; }
+}

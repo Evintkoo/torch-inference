@@ -23,6 +23,9 @@ headless browser against the real engine.
 | WEB-UI-010 | A failed API call MUST show the problem `code` and `detail` on the screen that made it. | Browser check |
 | WEB-UI-011 | A task screen MUST preselect a loaded model of its task when one exists. | Browser check |
 | WEB-UI-012 | Detection boxes MUST be drawn on the pixels as stored in the file, the ones the engine reads; EXIF rotation is not applied. | Browser check |
+| WEB-UI-013 | `openapi.yaml` MUST list every UI route as public with the content type the engine sends (ENG-021). | `contract_lists_every_ui_route` |
+| WEB-UI-014 | When an upload is refused with 413, the screen MUST say it is too large and name `INFERENCE_MAX_BODY_BYTES`, and the other limits that answer the same way. The default limit is unchanged. | Browser check |
+| WEB-UI-015 | At viewport widths of 320 and 390 CSS pixels, every model action button MUST be reachable without sideways scrolling. | Browser check |
 
 ## Assurance
 

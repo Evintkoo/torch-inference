@@ -27,6 +27,16 @@ function keepToken(value) {
   $("token-state").textContent = value ? "Token set for this tab" : "No token";
 }
 
+// The engine's 413 does not say which limit was hit, so name the ones an
+// upload can hit. It cannot tell this page its configured values either.
+function tooLarge(form) {
+  let bytes = 0;
+  for (const value of form.values()) if (value instanceof Blob) bytes += value.size;
+  return `payload_too_large: the engine refused this upload (${(bytes / 1048576).toFixed(1)} MiB) as too large. ` +
+    "Its request size limit is INFERENCE_MAX_BODY_BYTES (1 MiB by default): raise it and restart the engine. " +
+    "Too many images (INFERENCE_MAX_BATCH_SIZE) or audio over 120 seconds are refused the same way.";
+}
+
 // Every call to the engine goes through here, on this origin only.
 async function api(method, path, options = {}) {
   const headers = {};
@@ -45,7 +55,8 @@ async function api(method, path, options = {}) {
     } catch {
       // Not a problem document; the status alone is reported.
     }
-    const error = new Error(`${problem.code || response.status}: ${problem.detail || response.statusText}`);
+    const upload = response.status === 413 && body instanceof FormData;
+    const error = new Error(upload ? tooLarge(body) : `${problem.code || response.status}: ${problem.detail || response.statusText}`);
     error.status = response.status;
     throw error;
   }
@@ -163,7 +174,12 @@ function renderModels() {
     );
     const last = element("td");
     last.append(actions);
-    row.append(name, element("td", model.task), files, runtime, last);
+    const task = element("td", model.task);
+    // Shown as the cell's caption when the table stacks on a narrow screen.
+    task.dataset.label = "Task";
+    files.dataset.label = "Files";
+    runtime.dataset.label = "Runtime";
+    row.append(name, task, files, runtime, last);
     return row;
   }));
 }

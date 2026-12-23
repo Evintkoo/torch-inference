@@ -17,7 +17,7 @@ The engine serves a built-in web UI at /ui on the feature branch feat/engine-web
 
 ## Acceptance
 
-- [x] WEB-UI-001 to WEB-UI-012 in torviello-engine/specifications/web-ui.md hold.
+- [x] WEB-UI-001 to WEB-UI-015 in torviello-engine/specifications/web-ui.md hold.
 
 ## Log
 
@@ -28,3 +28,4 @@ The engine serves a built-in web UI at /ui on the feature branch feat/engine-web
 - 2026-12-22 — found, not fixed (torviello-design unit): brand/favicon.svg renders as a few pixels in the corner of its view box; the UI uses brand/logo-mark.svg instead.
 - 2026-12-22 — open: the /ui routes are not in openapi.yaml; no run with real (trained) models.
 - 2026-12-22 — fixed a routing test that could not fail (no token, so unknown paths answered 401); two mutants (a bogus path) now fail it, and the restored files pass 8 of 8.
+- 2026-12-23 — owner follow-up: /ui routes added to openapi.yaml (test red first), 413 upload message names INFERENCE_MAX_BODY_BYTES, model list stacks on narrow screens. Browser check at 1.2, 5 and 40 MiB and at 320 and 390 px observed WEB-UI-014 and 015.
