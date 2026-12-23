@@ -7,6 +7,7 @@
  */
 
 body {
+  margin: 0;
   background: var(--tv-surface-base);
   color: var(--tv-text-primary);
   font-family: var(--tv-font-sans);
@@ -64,4 +65,107 @@ body {
   color: var(--tv-text-muted);
   font-size: var(--tv-size-base);
   line-height: var(--tv-leading-body);
+}
+
+/* The design's content rail (ticket 0084). */
+.tv-wrap {
+  width: var(--tv-rail);
+  margin-inline: auto;
+}
+
+/* The ruled mono label above a heading (ticket 0084). */
+.tv-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--tv-space-3);
+  margin: 0;
+  color: var(--tv-text-muted);
+  font-family: var(--tv-font-mono);
+  font-size: var(--tv-size-xs);
+  text-transform: uppercase;
+}
+
+.tv-eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  background: var(--tv-action-primary);
+}
+
+/* A full-width band with the design's rhythm and hairline. */
+.tv-band {
+  padding: clamp(4rem, 8vw, 7rem) 0;
+  border-bottom: 1px solid var(--tv-border-glass);
+}
+
+.tv-split {
+  display: grid;
+  grid-template-columns: 44% 51%;
+  justify-content: space-between;
+  row-gap: var(--tv-space-8);
+}
+
+.tv-panel {
+  align-self: center;
+  padding: var(--tv-space-8);
+  border: 1px solid var(--tv-border-glass);
+  border-radius: var(--tv-radius-card);
+  background: linear-gradient(120deg, var(--tv-surface-elevated), var(--tv-surface-card));
+}
+
+.tv-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--tv-action-primary);
+}
+
+/* The design's underlined tabs, on the shared tablist. */
+.tv-underline div.tv-tabs {
+  flex-wrap: wrap;
+  gap: var(--tv-space-4);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.tv-underline div.tv-tabs button.tv-tabs__tab {
+  padding: var(--tv-space-2) 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-weight: var(--tv-weight-regular);
+}
+
+.tv-underline div.tv-tabs button.tv-tabs__tab[aria-selected="true"] {
+  background: none;
+  border-bottom-color: var(--tv-action-primary);
+  color: var(--tv-text-primary);
+}
+
+.tv-details {
+  border-top: 1px solid var(--tv-border-glass);
+  padding: var(--tv-space-4) 0;
+}
+
+.tv-details summary {
+  min-height: 44px;
+  cursor: pointer;
+  font-size: var(--tv-size-md);
+}
+
+.tv-details p {
+  margin: var(--tv-space-2) 0 0;
+  color: var(--tv-text-muted);
+}
+
+@media (max-width: 780px) {
+  .tv-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tv-panel {
+    padding: var(--tv-space-6);
+  }
 }

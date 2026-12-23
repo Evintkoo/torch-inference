@@ -33,7 +33,7 @@ afterAll(() => {
 });
 
 test("the engine drawing is its own chunk of at most 8 kB gzip", () => {
-  const chunks = assets.filter((name) => /^EngineView-.*\.(js|css)$/.test(name));
+  const chunks = assets.filter((name) => /^EngineStack-.*\.(js|css)$/.test(name));
   expect(chunks.some((name) => name.endsWith(".js"))).toBe(true);
   const bytes = chunks.reduce((sum, name) => sum + gzipSync(readFileSync(join(OUT, "assets", name))).length, 0);
   expect(bytes).toBeLessThanOrEqual(8 * 1024);

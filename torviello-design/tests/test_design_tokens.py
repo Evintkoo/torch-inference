@@ -86,11 +86,11 @@ def test_muted_text_blended_over_base_stays_above_aa(tokens: dict) -> None:
     assert match, "text-muted must be an rgba over the base surface"
     fg = tuple(int(match.group(i)) for i in (1, 2, 3))
     alpha = float(match.group(4))
-    base = (0x0B, 0x10, 0x20)
+    base = (0x08, 0x09, 0x0B)
     blended = "#{:02x}{:02x}{:02x}".format(
         *(round(f * alpha + b * (1 - alpha)) for f, b in zip(fg, base, strict=True))
     )
-    assert contrast(blended, "#0b1020") >= 7
+    assert contrast(blended, "#08090b") >= 7
 
 
 def test_stylesheet_mirrors_every_semantic_token(tokens: dict, stylesheet: str) -> None:
@@ -126,3 +126,11 @@ def test_editorial_paper_pairings_meet_wcag_aa(tokens: dict) -> None:
 def test_engine_materials_are_tokens(tokens: dict) -> None:
     for name in ("metal-graphite", "metal-steel", "metal-copper"):
         assert tokens["semantic"][name]["$value"].startswith("#")
+
+
+def test_website_design_pairings_meet_wcag_aa(tokens: dict) -> None:
+    semantic = {name: token["$value"].lower() for name, token in tokens["semantic"].items()}
+    assert contrast(semantic["text-primary"], semantic["surface-base"]) >= 12
+    assert contrast(semantic["action-primary"], semantic["surface-base"]) >= 4.5
+    assert contrast(semantic["action-label"], semantic["action-primary"]) >= 4.5
+    assert contrast(semantic["editorial-accent"], semantic["surface-editorial"]) >= 4.5

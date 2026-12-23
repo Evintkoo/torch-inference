@@ -47,12 +47,13 @@
   /* A1 Button — primary: the single primary action of a view */
   .tv-button {
     display: inline-flex;
+    justify-content: center;
     align-items: center;
     gap: var(--tv-space-2);
     min-height: 44px;
-    padding: var(--tv-space-2) var(--tv-space-4);
+    padding: var(--tv-space-3) var(--tv-space-6);
     border: 1px solid transparent;
-    border-radius: var(--tv-radius-control);
+    border-radius: 999px;
     font-family: var(--tv-font-sans);
     font-size: var(--tv-size-ui);
     font-weight: var(--tv-weight-semibold);

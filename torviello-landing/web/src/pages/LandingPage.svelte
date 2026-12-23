@@ -1,60 +1,39 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- Ticket 0081 (LP3-01): the story in order. What it is (hero engine), how
-     it works (#how), what it serves (#product), performance, install,
-     operations, commercial licensing (#license), footer (#community). The
-     page only composes: copy and data live in content/landing.ts,
-     destinations in content/site.ts. -->
+<!-- TD-01: the story of the website design. The page only composes; copy and
+     data live in content/home.ts and destinations in content/site.ts. -->
 <script lang="ts">
-  import CapabilityLedger from "../components/sections/CapabilityLedger.svelte";
-  import Guarantees from "../components/sections/Guarantees.svelte";
-  import HeroPanel from "../components/sections/HeroPanel.svelte";
-  import InstallBand from "../components/sections/InstallBand.svelte";
-  import LicenseBand from "../components/sections/LicenseBand.svelte";
-  import ProofBand from "../components/sections/ProofBand.svelte";
-  import SessionBand from "../components/sections/SessionBand.svelte";
+  import CommercialTeaser from "../components/sections/CommercialTeaser.svelte";
+  import FirstRunSection from "../components/sections/FirstRunSection.svelte";
+  import HomeHero from "../components/sections/HomeHero.svelte";
+  import OperationsSection from "../components/sections/OperationsSection.svelte";
+  import ResultsSection from "../components/sections/ResultsSection.svelte";
+  import WorkloadSection from "../components/sections/WorkloadSection.svelte";
   import LandingTemplate from "../components/layout/LandingTemplate.svelte";
   import NavBar from "../components/layout/NavBar.svelte";
   import SiteFooter from "../components/layout/SiteFooter.svelte";
-  import {
-    benchmarkBuild,
-    contractAction,
-    docsAction,
-    engineSession,
-    footer as footerContent,
-    guarantees,
-    hero,
-    installBand,
-    ledgerRows,
-    licensing,
-    navItems,
-    operatorChecks,
-    pathStages,
-    platformEvidence,
-    proofMetrics,
-    sessionFields,
-  } from "../content/landing";
-  import { links } from "../content/site";
   import { proofSummary } from "../content/benchmark-derive";
   import type { BenchmarkReport } from "../content/benchmark-report";
+  import { siteNav } from "../content/home";
+  import { footer as footerContent } from "../content/landing";
+  import { links } from "../content/site";
 
   /** The validated benchmark report; absent only where no data is built in (tests). */
   let { benchmark = null }: { benchmark?: BenchmarkReport | null } = $props();
   const summary = $derived(benchmark ? proofSummary(benchmark) : null);
 </script>
 
-<LandingTemplate>
+<LandingTemplate flush>
   {#snippet nav()}
-    <NavBar links={navItems} getStartedHref="#download" githubHref={links.repo} />
+    <NavBar links={siteNav(0)} currentHref="./" installHref={links.install} />
   {/snippet}
 
   {#snippet children()}
-    <HeroPanel content={hero} stages={pathStages} />
-    <SessionBand session={engineSession} fields={sessionFields} docs={docsAction} />
-    <CapabilityLedger rows={ledgerRows} contract={contractAction} />
-    <ProofBand metrics={proofMetrics} {summary} build={benchmarkBuild} />
-    <InstallBand content={installBand} />
-    <Guarantees items={guarantees} checks={operatorChecks} platforms={platformEvidence} />
-    <LicenseBand content={licensing} />
+    <HomeHero />
+    <WorkloadSection />
+    <ResultsSection {summary} />
+    <FirstRunSection />
+    <OperationsSection />
+    <CommercialTeaser />
   {/snippet}
 
   {#snippet footer()}

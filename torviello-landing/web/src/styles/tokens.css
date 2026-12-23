@@ -21,14 +21,26 @@
   --tv-color-graphite: #39445a;
   --tv-color-steel: #b7c1d3;
 
+  /* website design package (ticket 0084) */
+  --tv-color-ink: #08090b;
+  --tv-color-chalk: #f6f5f1;
+  --tv-color-ember: #ff713f;
+  --tv-color-ember-hover: #ff9168;
+  --tv-color-ember-ink: #120f0b;
+  --tv-color-paper: #eeede9;
+  --tv-color-paper-ink: #151515;
+  --tv-color-slate: #131519;
+  --tv-color-slate-raised: #1a1c20;
+  --tv-color-rust: #b8431c;
+
   /* semantic surfaces */
-  --tv-surface-base: var(--tv-color-midnight);
-  --tv-surface-glass: rgba(247, 248, 250, 0.06);
-  --tv-surface-raised: rgba(247, 248, 250, 0.1);
-  --tv-border-glass: rgba(247, 248, 250, 0.14);
-  --tv-surface-canvas: var(--tv-color-canvas);
-  --tv-surface-elevated: var(--tv-color-elevated);
-  --tv-surface-card: var(--tv-color-deep);
+  --tv-surface-base: var(--tv-color-ink);
+  --tv-surface-glass: rgba(246, 245, 241, 0.06);
+  --tv-surface-raised: rgba(246, 245, 241, 0.10);
+  --tv-border-glass: rgba(246, 245, 241, 0.14);
+  --tv-surface-canvas: var(--tv-color-ink);
+  --tv-surface-elevated: var(--tv-color-slate-raised);
+  --tv-surface-card: var(--tv-color-slate);
   --tv-border-panel: rgba(169, 185, 209, 0.12);
   --tv-border-panel-strong: rgba(169, 185, 209, 0.23);
   --tv-glow-orange: rgba(255, 104, 59, 0.32);
@@ -39,20 +51,20 @@
   --tv-metal-copper: var(--tv-color-orange-light);
 
   /* warm-white editorial paper (performance section) */
-  --tv-surface-editorial: var(--tv-color-warm-white);
-  --tv-editorial-text: var(--tv-color-midnight);
-  --tv-editorial-muted: rgba(11, 16, 32, 0.74);
-  --tv-editorial-border: rgba(11, 16, 32, 0.18);
-  --tv-editorial-accent: var(--tv-color-orange-dark);
+  --tv-surface-editorial: var(--tv-color-paper);
+  --tv-editorial-text: var(--tv-color-paper-ink);
+  --tv-editorial-muted: rgba(21, 21, 21, 0.74);
+  --tv-editorial-border: rgba(21, 21, 21, 0.19);
+  --tv-editorial-accent: var(--tv-color-rust);
 
   /* semantic text */
-  --tv-text-primary: var(--tv-color-warm-white);
-  --tv-text-muted: rgba(247, 248, 250, 0.72);
+  --tv-text-primary: var(--tv-color-chalk);
+  --tv-text-muted: rgba(246, 245, 241, 0.68);
 
   /* semantic actions and accents */
-  --tv-action-primary: var(--tv-color-orange);
-  --tv-action-primary-hover: var(--tv-color-orange-hover);
-  --tv-action-label: var(--tv-color-midnight);
+  --tv-action-primary: var(--tv-color-ember);
+  --tv-action-primary-hover: var(--tv-color-ember-hover);
+  --tv-action-label: var(--tv-color-ember-ink);
   --tv-accent-secondary: var(--tv-color-signal-teal);
   --tv-accent-orange-light: var(--tv-color-orange-light);
   --tv-accent-orange-dark: var(--tv-color-orange-dark);
@@ -83,6 +95,14 @@
   --tv-size-h1: clamp(2.5rem, 1.9718rem + 2.254vw, 4rem); /* 40 to 64 */
   --tv-size-stat: clamp(3rem, 2.1197rem + 3.756vw, 5.5rem); /* 48 to 88, figures */
   --tv-size-hero: clamp(3.5rem, 1.9155rem + 6.761vw, 8rem); /* 56 to 128, hero display */
+
+  /* website design package: headline and section title */
+  --tv-size-headline: clamp(2.75rem, 6.35vw, 6.125rem);
+  --tv-size-headline-narrow: clamp(2.75rem, 11vw, 4.625rem);
+  --tv-size-title: clamp(2.625rem, 4.5vw, 4.5rem);
+  --tv-weight-medium: 500;
+  --tv-tracking-headline: -0.055em;
+  --tv-rail: min(88%, 1280px);
 
   /* line height and tracking by role */
   --tv-leading-display: 1;

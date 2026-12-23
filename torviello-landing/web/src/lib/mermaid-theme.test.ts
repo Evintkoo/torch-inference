@@ -30,8 +30,8 @@ test("colours parse from hex and rgba and blend over the base", () => {
 test("nodes use the raised surface, text the primary colour, lines a muted tone", () => {
   const v = mermaidThemeVariables(tokens);
   expect(v.primaryColor).toBe(blend(resolve("--tv-surface-raised"), resolve("--tv-surface-base")));
-  expect(v.primaryTextColor).toBe("#f7f8fa");
-  expect(v.textColor).toBe("#f7f8fa");
+  expect(v.primaryTextColor).toBe("#f6f5f1");
+  expect(v.textColor).toBe("#f6f5f1");
   expect(v.lineColor).not.toBe(v.primaryTextColor);
   expect(v.background).toBe("transparent");
   expect(v.fontFamily).toContain("Inter");
@@ -39,9 +39,9 @@ test("nodes use the raised surface, text the primary colour, lines a muted tone"
 
 test("orange is the accent and teal the secondary, nothing else is coloured", () => {
   const v = mermaidThemeVariables(tokens);
-  expect(v.specialStateColor).toBe("#ff683b");
-  expect(v.activationBorderColor).toBe("#ff683b");
-  expect(v.sequenceNumberColor).toBe("#ff683b");
+  expect(v.specialStateColor).toBe("#ff713f");
+  expect(v.activationBorderColor).toBe("#ff713f");
+  expect(v.sequenceNumberColor).toBe("#ff713f");
   expect(v.noteBorderColor).toBe("#22d3c5");
 });
 

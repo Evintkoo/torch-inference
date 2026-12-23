@@ -16,7 +16,7 @@
  * through Vite's %VITE_SITE_URL% replacement.
  *
  * Ownership: favicon.svg — torviello-design/brand; og image —
- * torviello-media/assets/landing/builders.jpg (the widest approved photo).
+ * torviello-media/assets/landing/og-home.jpg (the home page hero).
  * Generated outputs stay out of version control (GOV-12.05): public/
  * favicon.svg, og-image.jpg, robots.txt, and sitemap.xml are gitignored.
  */
@@ -47,7 +47,7 @@ function siteUrl(): string {
 
 const SOURCES: Array<[string, string]> = [
   [join(REPO_ROOT, "torviello-design", "brand", "favicon.svg"), join(PUBLIC, "favicon.svg")],
-  [join(REPO_ROOT, "torviello-media", "assets", "landing", "builders.jpg"), join(PUBLIC, "og-image.jpg")],
+  [join(REPO_ROOT, "torviello-media", "assets", "landing", "og-home.jpg"), join(PUBLIC, "og-image.jpg")],
 ];
 
 mkdirSync(PUBLIC, { recursive: true });
@@ -63,6 +63,6 @@ writeFileSync(
 );
 writeFileSync(
   join(PUBLIC, "sitemap.xml"),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${base}/</loc>\n    <lastmod>${new Date().toISOString().slice(0, 10)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n  <url>\n    <loc>${base}/benchmark/</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n  </url>\n  <url>\n    <loc>${base}/docs/</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${base}/</loc>\n    <lastmod>${new Date().toISOString().slice(0, 10)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n  <url>\n    <loc>${base}/benchmark/</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n  </url>\n  <url>\n    <loc>${base}/commercial/</loc>\n    <changefreq>monthly</changefreq>\n    <priority>0.6</priority>\n  </url>\n  <url>\n    <loc>${base}/docs/</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n</urlset>\n`,
 );
 out(`seo-assets: generated robots.txt + sitemap.xml for ${base}`);

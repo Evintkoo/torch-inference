@@ -1,0 +1,29 @@
+# Landing: the Torviello website design
+
+Copyright (c) 2026 Torviello.
+
+Source: owner-supplied design package (Torviello.zip, "3D website and commercial
+launch plan", revision 2, 22 December 2026), owner direction 2026-12-23.
+Supersedes [landing-3d-redesign](landing-3d-redesign.md) for the home page, and
+supersedes LP-01 (sticky pill nav) and house rule 10 (icon on every action)
+where the design differs.
+
+- **TD-01** The home page MUST read: hero, fact strip, engine workloads
+  (`#product`), performance on paper (`#performance`), first run (`#install`),
+  operations (`#operations`), commercial (`#commercial`), footer (`#community`).
+  `#download` MUST keep resolving.
+- **TD-02** The hero MUST show one `h1` "Run inference on your own hardware." and
+  a lazy 2D-canvas exploded engine of three layers (API, model runtime, host)
+  with rotate and assemble controls, arrow-key rotation, and no animation under
+  reduced motion or at idle. It carries the official logo mark.
+- **TD-03** Performance figures MUST come from the validated benchmark report,
+  keep its LOCAL-ONLY label and name the measured build. Without data the section
+  MUST show no number.
+- **TD-04** The design's tabs (workload, build, check) MUST follow the ARIA
+  tablist pattern. The ONNX tab MUST keep a direct download per platform.
+- **TD-05** `/commercial/` MUST prepare an inquiry text locally, copy it on
+  request and send nothing.
+- **TD-06** Colours MUST be design tokens; shared nav and footer MUST carry the
+  design to the benchmark and docs pages.
+- **TD-07** The API reference link points at the OpenAPI contract until a
+  rendered reference page exists.

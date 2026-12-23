@@ -16,6 +16,7 @@
   import { views } from "../content/benchmark-copy";
   import type { BenchmarkReport } from "../content/benchmark-report";
   import { buildStory } from "../content/benchmark-story";
+  import { siteNav } from "../content/home";
   import { cta, footer as footerContent } from "../content/landing";
   import { links } from "../content/site";
   import { footerFromRoot, fromRoot } from "../lib/site-links";
@@ -52,19 +53,13 @@
   // for the landing page ("./docs/", "#download") must climb to the site root.
   const DEPTH = 1;
 
-  const navLinks = [
-    { label: "Home", href: "../" },
-    { label: "Benchmark", href: "#top" },
-    { label: "Docs", href: fromRoot(links.docs, DEPTH) },
-    { label: "Community", href: "../#community" },
-  ] as const;
   const ctaPrimary = { ...cta.primary, href: fromRoot(cta.primary.href, DEPTH) };
   const siteFooter = footerFromRoot(footerContent, DEPTH);
 </script>
 
 <LandingTemplate>
   {#snippet nav()}
-    <NavBar links={navLinks} currentHref="#top" getStartedHref={fromRoot("#download", DEPTH)} githubHref={links.repo} />
+    <NavBar links={siteNav(DEPTH)} currentHref={fromRoot(links.benchmark, DEPTH)} installHref={fromRoot(links.install, DEPTH)} />
   {/snippet}
 
   {#snippet children()}

@@ -61,52 +61,102 @@
       "$type": "color",
       "$value": "#b7c1d3",
       "$description": "Derived: bright machined material of the hero engine (ticket 0081)."
+    },
+    "ink": {
+      "$type": "color",
+      "$value": "#08090b",
+      "$description": "Website design package 2026-12-22 (owner direction 2026-12-23)."
+    },
+    "chalk": {
+      "$type": "color",
+      "$value": "#f6f5f1",
+      "$description": "Website design package 2026-12-22 (owner direction 2026-12-23)."
+    },
+    "ember": {
+      "$type": "color",
+      "$value": "#ff713f",
+      "$description": "Website design package 2026-12-22 (owner direction 2026-12-23)."
+    },
+    "ember-hover": {
+      "$type": "color",
+      "$value": "#ff9168",
+      "$description": "Website design package 2026-12-22 (owner direction 2026-12-23)."
+    },
+    "ember-ink": {
+      "$type": "color",
+      "$value": "#120f0b",
+      "$description": "Website design package 2026-12-22 (owner direction 2026-12-23)."
+    },
+    "paper": {
+      "$type": "color",
+      "$value": "#eeede9",
+      "$description": "Website design package 2026-12-22 (owner direction 2026-12-23)."
+    },
+    "paper-ink": {
+      "$type": "color",
+      "$value": "#151515",
+      "$description": "Website design package 2026-12-22 (owner direction 2026-12-23)."
+    },
+    "slate": {
+      "$type": "color",
+      "$value": "#131519",
+      "$description": "Website design package 2026-12-22 (owner direction 2026-12-23)."
+    },
+    "slate-raised": {
+      "$type": "color",
+      "$value": "#1a1c20",
+      "$description": "Website design package 2026-12-22 (owner direction 2026-12-23)."
+    },
+    "rust": {
+      "$type": "color",
+      "$value": "#b8431c",
+      "$description": "Website design package 2026-12-22 (owner direction 2026-12-23)."
     }
   },
   "semantic": {
     "surface-base": {
       "$type": "color",
-      "$value": "#0b1020",
+      "$value": "#08090b",
       "$description": "Page background."
     },
     "surface-glass": {
       "$type": "color",
-      "$value": "rgba(247, 248, 250, 0.06)",
+      "$value": "rgba(246, 245, 241, 0.06)",
       "$description": "Translucent glass card fill over midnight, as in the board hero cards."
     },
     "surface-raised": {
       "$type": "color",
-      "$value": "rgba(247, 248, 250, 0.10)",
+      "$value": "rgba(246, 245, 241, 0.10)",
       "$description": "Raised glass surface (cards on hover, terminal block)."
     },
     "border-glass": {
       "$type": "color",
-      "$value": "rgba(247, 248, 250, 0.14)",
+      "$value": "rgba(246, 245, 241, 0.14)",
       "$description": "Glass card hairline border."
     },
     "text-primary": {
       "$type": "color",
-      "$value": "#f7f8fa",
+      "$value": "#f6f5f1",
       "$description": "Primary text on dark surfaces."
     },
     "text-muted": {
       "$type": "color",
-      "$value": "rgba(247, 248, 250, 0.72)",
+      "$value": "rgba(246, 245, 241, 0.68)",
       "$description": "Secondary text. Blended over midnight: #b5b7bd at 9.44:1 (AAA)."
     },
     "action-primary": {
       "$type": "color",
-      "$value": "#ff683b",
+      "$value": "#ff713f",
       "$description": "Primary button and link accent."
     },
     "action-primary-hover": {
       "$type": "color",
-      "$value": "#ff855f",
+      "$value": "#ff9168",
       "$description": "Primary action hover."
     },
     "action-label": {
       "$type": "color",
-      "$value": "#0b1020",
+      "$value": "#120f0b",
       "$description": "Label on primary actions. 6.58:1 on orange (AA)."
     },
     "accent-secondary": {
@@ -116,17 +166,17 @@
     },
     "surface-canvas": {
       "$type": "color",
-      "$value": "#080d14",
+      "$value": "#08090b",
       "$description": "Board panel canvas: hero and brand panel fill (slice 3, ticket 0038)."
     },
     "surface-elevated": {
       "$type": "color",
-      "$value": "#101827",
+      "$value": "#1a1c20",
       "$description": "Elevated band: the hero feature strip (slice 3, ticket 0038)."
     },
     "surface-card": {
       "$type": "color",
-      "$value": "#09111b",
+      "$value": "#131519",
       "$description": "Terminal showcase card fill (slice 3, ticket 0038)."
     },
     "accent-orange-light": {
@@ -176,27 +226,27 @@
     },
     "surface-editorial": {
       "$type": "color",
-      "$value": "#f7f8fa",
+      "$value": "#eeede9",
       "$description": "Warm-white editorial paper of the performance section."
     },
     "editorial-text": {
       "$type": "color",
-      "$value": "#0b1020",
+      "$value": "#151515",
       "$description": "Text on warm-white paper. 17.82:1."
     },
     "editorial-muted": {
       "$type": "color",
-      "$value": "rgba(11, 16, 32, 0.74)",
+      "$value": "rgba(21, 21, 21, 0.74)",
       "$description": "Secondary text on warm-white paper, above 7:1."
     },
     "editorial-border": {
       "$type": "color",
-      "$value": "rgba(11, 16, 32, 0.18)",
+      "$value": "rgba(21, 21, 21, 0.19)",
       "$description": "Hairline on warm-white paper."
     },
     "editorial-accent": {
       "$type": "color",
-      "$value": "#d94824",
+      "$value": "#b8431c",
       "$description": "Orange graphics on warm-white paper (3:1 or more). Not for small text."
     }
   },

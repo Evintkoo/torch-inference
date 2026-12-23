@@ -19,6 +19,7 @@ export const links = {
   // Same-site pages built into the Pages artifact next to the landing page.
   docs: "./docs/",
   benchmark: "./benchmark/",
+  commercial: "./commercial/",
   license: `${repo}/blob/main/LICENSE`,
   commercialLicense: `${repo}/blob/main/COMMERCIAL_LICENSE.md`,
   security: `${repo}/blob/main/SECURITY.md`,

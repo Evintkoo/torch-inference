@@ -36,7 +36,7 @@ const BASE = readFileSync(join(WEB, ".env"), "utf8")
   .trim()
   .replace(/\/+$/, "") as string;
 const DESIGN_FAVICON = join(UNIT_ROOT, "..", "torviello-design", "brand", "favicon.svg");
-const MEDIA_OG = join(UNIT_ROOT, "..", "torviello-media", "assets", "landing", "builders.jpg");
+const MEDIA_OG = join(UNIT_ROOT, "..", "torviello-media", "assets", "landing", "og-home.jpg");
 
 // LP-17: the build refuses to run without benchmark data. This hermetic build
 // reads the synthetic test fixture from a temporary directory (never from
@@ -66,7 +66,7 @@ afterAll(() => {
 
 describe("SEO-01 — primary meta", () => {
   test("title and meta description ship in the built HTML", () => {
-    expect(html).toContain("<title>Torviello — The execution layer for AI</title>");
+    expect(html).toContain("<title>Run inference on your own hardware • Torviello</title>");
     expect(html).toMatch(/<meta name="description" content="[^"]{50,}"\s*\/?>/);
   });
 

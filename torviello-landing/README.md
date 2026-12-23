@@ -47,21 +47,13 @@ Public landing page and marketing site. Brand message: The execution layer for A
   `web/src/components/` has three layers: `ui/` (primitives: Button, Icon,
   Logo, NavLink, SectionLabel, TerminalLine, TerminalWindow, TerminalCard,
   Picture),
-  `layout/` (LandingTemplate, NavBar, SiteFooter) and `sections/` (HeroPanel,
-  RequestPath, SessionBand, CapabilityLedger, Guarantees, ProofBand,
-  InstallBand, EngineView, LicenseBand). Every component has one test beside it
-  and its styles in a scoped `<style>` block; `web/src/styles/` keeps only
-  `tokens.css` and `base.css`. `web/src/pages/LandingPage.svelte` only
-  composes the sections from the content module (tickets 0041, 0052, 0053,
-  [`specifications/landing-redesign.md`](specifications/landing-redesign.md)):
-  a sticky template-level nav, then the story of
-  [`specifications/landing-3d-redesign.md`](specifications/landing-3d-redesign.md)
-  (ticket 0081): the exploded-engine hero over the request path (a 2D canvas
-  drawn by `lib/engine-model`, `engine-draw` and `engine-motion`, loaded as a
-  lazy chunk), the documented engine session, the capability ledger,
-  performance on warm-white paper, install by platform, operations and
-  commercial licensing, then the footer. The only transcript presented as real
-  behavior is the documented engine session. No image is shown.
+  `layout/` (LandingTemplate, NavBar, SiteFooter) and `sections/`. The home page
+  (`web/src/pages/LandingPage.svelte`) composes HomeHero (with the lazy
+  EngineStack canvas), WorkloadSection, ResultsSection, FirstRunSection,
+  OperationsSection and CommercialTeaser; `/commercial/` composes InquiryBuilder.
+  Copy lives in `content/home.ts`, requirements in
+  [`specifications/landing-torviello-design.md`](specifications/landing-torviello-design.md)
+  (ticket 0084).
   Webfonts (Inter, JetBrains Mono) load locally via fontsource.
 - `web/console/` — React inference-demo scaffold inherited from the engine, with its own npm tooling
   scaffold. It is not landing scope and not part of the Svelte app: it is

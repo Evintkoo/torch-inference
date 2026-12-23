@@ -29,7 +29,7 @@ const pageFiles = files(SRC).filter((f) => !DOCS.some((d) => relative(SRC, f).st
 
 test("the scan covers the components, pages and content the landing is built from", () => {
   const names = pageFiles.map((f) => relative(SRC, f));
-  expect(names).toContain(join("components", "sections", "LicenseBand.svelte"));
+  expect(names).toContain(join("components", "sections", "OperationsSection.svelte"));
   expect(names).toContain(join("pages", "BenchmarkPage.svelte"));
   expect(names).toContain(join("content", "landing.ts"));
   expect(names.some((n) => n.startsWith(join("components", "docs")))).toBe(false);

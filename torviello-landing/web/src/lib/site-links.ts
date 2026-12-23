@@ -2,7 +2,7 @@
 // Same-site links are written once, for the landing page at the site root.
 // A page served `depth` levels below the root (/benchmark/ is 1, /docs/adr/x
 // is 3) must climb back up; these helpers are the single place that does it.
-import type { FooterColumn } from "../content/types";
+import type { FooterContent } from "../content/types";
 
 export function fromRoot(href: string, depth: number): string {
   const up = "../".repeat(depth);
@@ -12,17 +12,8 @@ export function fromRoot(href: string, depth: number): string {
 }
 
 /** The footer with every same-site link climbed to the root. */
-export function footerFromRoot<T extends { columns: readonly FooterColumn[] }>(
-  footer: T,
-  depth: number,
-): T & { columns: FooterColumn[] } {
-  return {
-    ...footer,
-    columns: footer.columns.map((column) => ({
-      ...column,
-      links: column.links.map((link) => ({ ...link, href: fromRoot(link.href, depth) })),
-    })),
-  };
+export function footerFromRoot(footer: FooterContent, depth: number): FooterContent {
+  return { ...footer, links: footer.links.map((link) => ({ ...link, href: fromRoot(link.href, depth) })) };
 }
 
 /** Relative URL from one docs page to another, both given as output paths. */
