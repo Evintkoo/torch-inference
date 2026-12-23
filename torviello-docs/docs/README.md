@@ -12,14 +12,15 @@ rollback.
 
 ## Build this book
 
-mdBook renders the site:
+The landing build renders the published site. CI also builds these pages with
+mdBook as a check. To build the book locally, run from the repository root:
 
 ```sh
-mdbook build docs
-mdbook serve docs
+mdbook build torviello-docs/docs
+mdbook serve torviello-docs/docs
 ```
 
-`just docs` and `just docs-serve` wrap the same commands. The generated site is
-written to `docs/book/` and is not committed.
+The generated book is written to `torviello-docs/target/docs-book/` and is not
+committed.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

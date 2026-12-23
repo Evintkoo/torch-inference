@@ -3,9 +3,11 @@
 Copyright (c) 2026 Torviello.
 
 Torviello Engine is a local-first inference service with a Rust core, a
-TypeScript operator console, and a Python verification harness. The product
-is split into independently releasable areas: `services`, `web`, `docs`,
-`packaging`, and `media`.
+TypeScript operator console, and a Python verification harness. The repository
+is split into `torviello-*` units, among them `torviello-engine` (the service,
+its contracts and packaging), `torviello-landing` (the web pages and console),
+`torviello-docs`, `torviello-bench`, and `torviello-media`. Some units are only
+a directory layout so far.
 
 ## Scaffold status
 
@@ -20,9 +22,12 @@ executes a TorchScript image classifier on CPU when the `torchscript` feature
 is enabled; the default profile keeps libtorch optional. Hugging Face
 acquisition, `/detect`, `/stt`, `/tts`, `/infer`, the `torviello.v1` WebSocket
 sessions, the optional SQLite store, and OTLP export are implemented.
-Managed-asset deletion and the assistant proxy are not implemented yet. The
-canonical contract has 34 paths and 36 operations: 30 are implemented and 6 are
-reserved. The React console is a shell. Boxes that are not implemented are
+ONNX models run when the `onnx`
+feature is built, as it is in the release bundle. The engine also serves a
+built-in web UI at `/ui`. Managed-asset deletion, the diagnostic log API, and
+the assistant proxy are not implemented yet. The canonical contract has 39
+paths and 41 operations: 36 are implemented and 5 are reserved. The React
+console is a shell. Boxes that are not implemented are
 plans, so don't treat them as evidence of conformance.
 
 The maintained machine-readable blueprint is
@@ -67,7 +72,7 @@ flowchart TB
 
 The API layer handles transport. The domain layer holds inference policy and
 does not depend on API modules. Infrastructure adapters implement ports
-declared by the domain. Shared contracts live under `contracts/` and `schemas/`
+declared by the domain. Shared contracts live under `torviello-engine/contracts/`
 so handlers do not own interface types.
 
 ## Runtime boundaries

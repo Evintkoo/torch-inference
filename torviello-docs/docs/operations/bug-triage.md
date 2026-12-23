@@ -31,7 +31,8 @@ retrieval context, tool calls, source-data version, generated artifacts,
 ground-truth reference, and evaluation result where applicable. Severity and
 priority are separate fields.
 
-A bug closes only when the fix is merged, a regression test exists, and the
-reporter or owner confirms the result. For duplicate, invalid, and deferred
+A bug closes only when it meets the
+[closure rule](bug-report-standard.md#closure-rule) in the standard, the fix is
+merged, and the reporter or owner confirms the result. For duplicate, invalid, and deferred
 reports, record the disposition and reason. Security defects also require an
 advisory and a CVE decision.

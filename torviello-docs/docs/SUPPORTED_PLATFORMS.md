@@ -8,6 +8,11 @@ Copyright (c) 2026 Torviello.
 | Linux | aarch64 | current and previous minor | 18 months after minor |
 | macOS | aarch64 | current and previous minor | 18 months after minor |
 
+Releases also ship a Windows x86_64 MSI and zip. The release workflow builds
+them and verifies the manifest, but no start check on a clean Windows host is
+recorded yet, so Windows is not in the table above. The workflow builds no Linux
+aarch64 bundle.
+
 Accelerator support depends on what the host can do. The [accelerator backend
 matrix](BACKEND_MATRIX.md) records it per backend. CPU is the release baseline.
 Metal executes on Apple silicon (tested on an Apple M4) and Vulkan compiles but

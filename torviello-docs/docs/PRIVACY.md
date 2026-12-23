@@ -3,19 +3,21 @@
 Copyright (c) 2026 Torviello.
 
 Torviello Engine processes inference payloads locally. Request content is not
-used to train models and is not sent to a remote service unless the operator
-explicitly configures an upstream assistant proxy.
+used to train models and is not sent to a remote service. The assistant proxy
+route is not implemented.
 
 ## Data classes
 
 | Class | Retention | Access |
 |---|---|---|
-| Request payload | memory only unless diagnostics enabled | request owner |
-| Diagnostic log | 7 days, rotated at 100 MB | operator |
+| Request payload | memory only | request owner |
+| Diagnostic log | set by the log collector | operator |
 | Model metadata | until model removal | registry owner |
-| Audit event | 90 days | security owner |
+| Audit event (builds with persistence) | `retention_max_age_days`, 7 by default; oldest removed sooner above `max_size_bytes` | security owner |
 
 Logs redact authorization headers, cookies, API keys, and model paths.
-Operators can delete diagnostic logs through the audited administrative API.
+The engine writes diagnostic logs to stdout. The container runtime or systemd
+journal collects, rotates, and deletes them. The API to read or clear them
+(`/system/logs`) is not implemented.
 The privacy owner handles data-subject requests and records them in the
 assurance register.

@@ -121,7 +121,8 @@ Readiness (`GET /health/ready`) reports which device is in use under
 
 1. Back up the SQLite database and model registry.
 2. Stop the service gracefully.
-3. Replace the artifact and run `just migrate`.
+3. Replace the artifact. There is no separate migration command: a build with
+   persistence applies its database migrations when it starts.
 4. Start the service and verify readiness.
 5. If verification fails, follow the rollback path in
    [DEPLOYMENT.md](DEPLOYMENT.md).
