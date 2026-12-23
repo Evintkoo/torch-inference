@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import NavLink from "@torviello/design/src/ui/NavLink.svelte";
+import NavLink from "@torviello/design/src/ui/atoms/NavLink.svelte";
 
 test("navlink renders href and the token-driven class", () => {
   const html = render(NavLink, { props: { label: "Product", href: "#product" } }).html;

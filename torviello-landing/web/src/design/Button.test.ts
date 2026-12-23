@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import Button from "@torviello/design/src/ui/Button.svelte";
+import Button from "@torviello/design/src/ui/atoms/Button.svelte";
 
 test("button exposes idle loading and disabled semantics", () => {
   const idle = render(Button, { props: { label: "Run" } }).html;

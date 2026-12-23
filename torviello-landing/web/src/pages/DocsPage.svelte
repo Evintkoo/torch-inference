@@ -10,8 +10,8 @@
   import DocsSidebar from "../components/docs/DocsSidebar.svelte";
   import DocsToc from "../components/docs/DocsToc.svelte";
   import LandingTemplate from "@torviello/design/src/layout/LandingTemplate.svelte";
-  import NavBar from "@torviello/design/src/layout/NavBar.svelte";
-  import SiteFooter from "@torviello/design/src/layout/SiteFooter.svelte";
+  import NavBar from "@torviello/design/src/ui/organisms/NavBar.svelte";
+  import SiteFooter from "@torviello/design/src/ui/organisms/SiteFooter.svelte";
   import type { DocsSearchEntry, DocsSiteData } from "../content/docs-types";
   import { siteNav } from "../content/home";
   import { footer as footerContent } from "../content/landing";

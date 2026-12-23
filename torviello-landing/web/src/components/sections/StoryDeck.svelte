@@ -9,7 +9,7 @@
 <script lang="ts">
   import type { Slide } from "../../content/benchmark-story";
   import type { Action } from "../../content/types";
-  import DeckNav from "@torviello/design/src/ui/DeckNav.svelte";
+  import DeckNav from "@torviello/design/src/ui/molecules/DeckNav.svelte";
   import StorySlide from "./StorySlide.svelte";
 
   interface Props {

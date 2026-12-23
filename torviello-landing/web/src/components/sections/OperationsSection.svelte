@@ -1,20 +1,16 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- TD-01 #operations: the deployment constraints as a quiet accordion. -->
 <script lang="ts">
+  import Disclosures from "@torviello/design/src/ui/molecules/Disclosures.svelte";
   import { questions } from "../../content/home";
-  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
+  import Heading from "@torviello/design/src/typography/Heading.svelte";
 </script>
 
 <section class="tv-band tv-operations" id="operations">
   <div class="tv-wrap tv-split">
-    <div><SectionHead lines={["Know what runs", "on your machine"]} /></div>
+    <div><Heading lines={["Know what runs", "on your machine"]} /></div>
     <div>
-      {#each questions as item, i (item.question)}
-        <details class="tv-details" open={i === 0}>
-          <summary>{item.question}</summary>
-          <p>{item.answer}</p>
-        </details>
-      {/each}
+      <Disclosures items={questions} />
     </div>
   </div>
 </section>

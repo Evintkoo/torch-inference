@@ -2,10 +2,11 @@
 <!-- TD-02: headline and two actions beside the exploded engine (a lazy chunk),
      then the four-column summary. -->
 <script lang="ts">
+  import Heading from "@torviello/design/src/typography/Heading.svelte";
   import type { Component } from "svelte";
 
   import { facts, heroCopy } from "../../content/home";
-  import Button from "@torviello/design/src/ui/Button.svelte";
+  import Button from "@torviello/design/src/ui/atoms/Button.svelte";
 
   let Engine = $state<Component | null>(null);
 
@@ -20,10 +21,8 @@
   <div class="tv-wrap">
   <header class="tv-hero">
     <div>
-      <h1 class="tv-hero__title">
-        {#each heroCopy.lines as line, i (line)}{#if i > 0}<br />{/if}{line}{/each}<span class="tv-hero__stop">.</span>
-      </h1>
-      <p class="tv-hero__body">{heroCopy.body}</p>
+      <Heading variant="display" lines={heroCopy.lines} />
+      <p class="tv-hero__body tv-type-muted">{heroCopy.body}</p>
       <div class="tv-hero__actions">
         <Button label={heroCopy.primary.label} href={heroCopy.primary.href} />
         <a class="tv-hero__secondary" href={heroCopy.secondary.href}>{heroCopy.secondary.label}</a>
@@ -36,7 +35,7 @@
   <dl class="tv-facts">
     {#each facts as fact (fact.label)}
       <div>
-        <dt>{fact.label}</dt>
+        <dt class="tv-type-meta">{fact.label}</dt>
         <dd>{fact.value}</dd>
       </div>
     {/each}
@@ -52,22 +51,9 @@
     padding: var(--tv-space-8) 0 var(--tv-space-12);
   }
 
-  .tv-hero__title {
-    margin: 0 0 var(--tv-space-6);
-    font-size: var(--tv-size-headline);
-    font-weight: var(--tv-weight-medium);
-    letter-spacing: var(--tv-tracking-headline);
-    line-height: var(--tv-leading-display);
-  }
-
-  .tv-hero__stop {
-    color: var(--tv-action-primary);
-  }
-
   .tv-hero__body {
     max-width: 40ch;
     margin: 0;
-    color: var(--tv-text-muted);
   }
 
   .tv-hero__actions {
@@ -106,11 +92,6 @@
     border-block: 1px solid var(--tv-border-glass);
   }
 
-  .tv-facts dt {
-    color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
-  }
-
   .tv-facts dd {
     margin: var(--tv-space-1) 0 0;
     font-size: var(--tv-size-md);
@@ -121,10 +102,6 @@
     .tv-hero {
       grid-template-columns: minmax(0, 1fr);
       padding-top: var(--tv-space-12);
-    }
-
-    .tv-hero__title {
-      font-size: var(--tv-size-headline-narrow);
     }
 
     .tv-hero__visual {

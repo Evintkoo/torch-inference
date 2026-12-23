@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import Icon from "@torviello/design/src/ui/Icon.svelte";
+import Icon from "@torviello/design/src/ui/atoms/Icon.svelte";
 import { iconNames } from "@torviello/design/brand/icons";
 
 test("icon atom renders the sliced asset svg inside an aria-hidden span", () => {

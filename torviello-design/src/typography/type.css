@@ -1,0 +1,46 @@
+/*
+ * Copyright (c) 2026 Torviello.
+ * Text roles. A component picks a role class and keeps only layout in its own
+ * <style>. Headings are Heading.svelte. Semantic tokens only.
+ */
+
+.tv-section__title {
+  margin: 0;
+  color: var(--tv-text-primary);
+  font-family: var(--tv-font-sans);
+  max-width: 20ch;
+  font-size: var(--tv-size-h2);
+  font-weight: var(--tv-weight-semibold);
+  letter-spacing: var(--tv-tracking-heading);
+  line-height: var(--tv-leading-heading);
+}
+
+/* secondary running text */
+.tv-type-muted {
+  color: var(--tv-text-muted);
+}
+
+/* small facts, hints and captions */
+.tv-type-meta {
+  color: var(--tv-text-muted);
+  font-size: var(--tv-size-sm);
+}
+
+/* the title of a panel or a row */
+.tv-type-title-sm {
+  font-size: var(--tv-size-lg);
+  font-weight: var(--tv-weight-medium);
+}
+
+/* commands and routes */
+.tv-type-code {
+  color: var(--tv-action-primary);
+  font-family: var(--tv-font-mono);
+}
+
+.tv-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--tv-action-primary);
+}

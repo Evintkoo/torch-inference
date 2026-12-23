@@ -2,13 +2,14 @@
 <!-- TD-01/04 #install: choose a build, then tell a running process from a loaded
      model. #download keeps resolving, and ONNX keeps a download per platform. -->
 <script lang="ts">
+  import TextButton from "@torviello/design/src/ui/atoms/TextButton.svelte";
   import { builds, checks } from "../../content/home";
   import { downloads } from "../../content/landing";
   import { links } from "../../content/site";
   import { linkAttrs } from "@torviello/design/src/lib/link";
   import { copyText } from "../../features/copy-command/copy-command";
-  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
-  import ViewTabs from "@torviello/design/src/ui/ViewTabs.svelte";
+  import Heading from "@torviello/design/src/typography/Heading.svelte";
+  import ViewTabs from "@torviello/design/src/ui/molecules/ViewTabs.svelte";
 
   let build = $state<string>(builds[0].id);
   let check = $state<string>(checks[0].id);
@@ -25,11 +26,11 @@
 <section class="tv-band tv-install" id="install">
   <div class="tv-wrap tv-split">
     <div class="tv-underline">
-      <SectionHead lines={["Choose your build"]} />
+      <Heading lines={["Choose your build"]} />
       <ViewTabs views={builds} active={build} label="Build" onselect={(id) => (build = id)} />
       {#each builds as item (item.id)}
         <div id="view-panel-{item.id}" role="tabpanel" aria-labelledby="view-tab-{item.id}" hidden={item.id !== build}>
-          <p class="tv-install__body">{item.body}</p>
+          <p class="tv-install__body tv-type-muted">{item.body}</p>
           {#if item.id === "onnx"}
             <p class="tv-install__downloads">
               {#each downloads as download (download.href)}
@@ -45,27 +46,23 @@
       {/each}
     </div>
     <div class="tv-panel tv-underline">
-      <p class="tv-install__label">After startup / example checks</p>
+      <p class="tv-install__label tv-type-meta">After startup / example checks</p>
       <ViewTabs views={checks} active={check} label="Check" onselect={(id) => (check = id)} />
       {#each checks as item (item.id)}
         <div class="tv-install__check" id="view-panel-{item.id}" role="tabpanel" aria-labelledby="view-tab-{item.id}" hidden={item.id !== check}>
-          <code>{item.command}</code>
+          <code class="tv-type-code">{item.command}</code>
           <p class="tv-install__status">{item.status}</p>
-          <p class="tv-install__body">{item.body}</p>
+          <p class="tv-install__body tv-type-muted">{item.body}</p>
         </div>
       {/each}
-      <button type="button" class="tv-install__copy" aria-label="Copy check command" onclick={copy}>
+      <TextButton aria-label="Copy check command" onclick={copy}>
         {copied ? "Copied" : "Copy command"}
-      </button>
+      </TextButton>
     </div>
   </div>
 </section>
 
 <style>
-  .tv-install__body {
-    color: var(--tv-text-muted);
-  }
-
   .tv-install__downloads {
     display: flex;
     flex-wrap: wrap;
@@ -75,8 +72,6 @@
 
   .tv-install__label {
     margin: 0 0 var(--tv-space-4);
-    color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
   }
 
   .tv-install__check {
@@ -85,8 +80,6 @@
   }
 
   .tv-install__check code {
-    color: var(--tv-action-primary);
-    font-family: var(--tv-font-mono);
     font-size: var(--tv-size-sm);
     overflow-wrap: anywhere;
   }
@@ -95,16 +88,5 @@
     margin: var(--tv-space-4) 0 0;
     font-size: var(--tv-size-xl);
     font-weight: var(--tv-weight-medium);
-  }
-
-  .tv-install__copy {
-    min-height: 44px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--tv-action-primary);
-    font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-ui);
-    cursor: pointer;
   }
 </style>

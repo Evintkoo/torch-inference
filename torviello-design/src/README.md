@@ -2,20 +2,19 @@
 
 Part of **torviello-design** — Brand identity, design tokens, UI components, and visual assets. Brand message: A precise, infrastructure-grade visual system.
 
-## Purpose
+## Layout
 
-Production implementation for this unit only.
+| Level | Folder | Parts |
+| --- | --- | --- |
+| Tokens | `styles/tokens.css` | colour, spacing, radius, type scale (`base.css` holds page layout) |
+| Typography | `typography/` | `fonts.ts`, `type.css` (text roles), `Heading`, `prose.css` |
+| Atoms | `ui/atoms/` | `Button`, `TextButton`, `Icon`, `Logo`, `NavLink`, `OutcomeBadge`, `StoryIcon` |
+| Molecules | `ui/molecules/` | `ViewTabs`, `DeckNav`, `SelectField`, `Disclosures` |
+| Organisms | `ui/organisms/` | `NavBar`, `SiteFooter` |
+| Templates | `layout/` | `LandingTemplate` |
 
-## Expected contents
-
-Source code and the unit's build manifest; no fixtures, benchmarks, or secrets.
-
-## Validation
-
-Builds and passes the unit's required checks.
-
-## Status
-
-Repository shape only. No artifact, implementation, or evaluation evidence is recorded here yet.
+A level imports only from the levels above it in this table. Consumers build
+pages from these parts and keep only layout in their own styles. The charts, the
+benchmark story and the docs sidebar still set their own type.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

@@ -5,7 +5,7 @@
 import { mount } from "svelte";
 
 import "./bootstrap";
-import "@torviello/design/src/styles/prose.css";
+import "@torviello/design/src/typography/prose.css";
 import site from "virtual:docs-site";
 import DocsPage from "./pages/DocsPage.svelte";
 

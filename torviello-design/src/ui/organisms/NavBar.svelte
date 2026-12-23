@@ -2,9 +2,9 @@
 <!-- The website design's bar: brand left, the site's pages in the centre, the
      outlined install action right. The menu button takes over below 981px. -->
 <script lang="ts">
-  import type { NavItem } from "../types";
-  import Logo from "../ui/Logo.svelte";
-  import NavLink from "../ui/NavLink.svelte";
+  import type { NavItem } from "../../types";
+  import Logo from "../atoms/Logo.svelte";
+  import NavLink from "../atoms/NavLink.svelte";
 
   interface Props {
     links: readonly NavItem[];

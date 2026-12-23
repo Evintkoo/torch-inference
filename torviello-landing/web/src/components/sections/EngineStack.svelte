@@ -3,6 +3,7 @@
      assembling powers up its light. Off screen it stops; under reduced motion it
      only redraws on input. -->
 <script lang="ts">
+  import TextButton from "@torviello/design/src/ui/atoms/TextButton.svelte";
   import { logoMark } from "@torviello/design/brand/logo-mark";
   import { drawEngine, SCENE_HEIGHT, SCENE_WIDTH } from "../../lib/engine-scene";
 
@@ -127,11 +128,11 @@
     }}
     {onkeydown}
   ></canvas>
-  <p class="tv-engine__layers">API / Model runtime / Host</p>
+  <p class="tv-engine__layers tv-type-meta">API / Model runtime / Host</p>
   <div class="tv-engine__controls">
-    <button type="button" class="tv-engine__toggle" aria-pressed={assembled} onclick={toggle}>
+    <TextButton tone="plain" class="tv-engine__toggle" aria-pressed={assembled} onclick={toggle}>
       {assembled ? "Separate layers" : "Assemble"}
-    </button>
+    </TextButton>
   </div>
 </div>
 
@@ -155,28 +156,11 @@
 
   .tv-engine__layers {
     margin: 0 auto;
-    color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
   }
 
   .tv-engine__controls {
     display: flex;
     justify-content: center;
     gap: var(--tv-space-6);
-  }
-
-  .tv-engine__controls button {
-    min-height: 44px;
-    padding: 0 var(--tv-space-3);
-    border: 0;
-    background: none;
-    color: var(--tv-text-primary);
-    font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-sm);
-    cursor: pointer;
-  }
-
-  .tv-engine__controls button:hover {
-    color: var(--tv-action-primary);
   }
 </style>

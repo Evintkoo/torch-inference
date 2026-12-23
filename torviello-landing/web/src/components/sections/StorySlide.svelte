@@ -6,11 +6,11 @@
 <script lang="ts">
   import type { Slide } from "../../content/benchmark-story";
   import type { Action } from "../../content/types";
-  import Button from "@torviello/design/src/ui/Button.svelte";
+  import Button from "@torviello/design/src/ui/atoms/Button.svelte";
   import DuelBars from "../charts/DuelBars.svelte";
-  import OutcomeBadge from "@torviello/design/src/ui/OutcomeBadge.svelte";
+  import OutcomeBadge from "@torviello/design/src/ui/atoms/OutcomeBadge.svelte";
   import RaceTrack from "../charts/RaceTrack.svelte";
-  import StoryIcon from "@torviello/design/src/ui/StoryIcon.svelte";
+  import StoryIcon from "@torviello/design/src/ui/atoms/StoryIcon.svelte";
 
   interface Props {
     slide: Slide;

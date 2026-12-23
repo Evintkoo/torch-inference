@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import Logo from "@torviello/design/src/ui/Logo.svelte";
+import Logo from "@torviello/design/src/ui/atoms/Logo.svelte";
 import { logoMark } from "@torviello/design/brand/logo-mark";
 
 test("logo renders the canonical traced mark from the design unit", () => {

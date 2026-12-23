@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { Outcome } from "../../content/benchmark-derive";
   import type { Side } from "../../content/benchmark-story";
-  import OutcomeBadge from "@torviello/design/src/ui/OutcomeBadge.svelte";
+  import OutcomeBadge from "@torviello/design/src/ui/atoms/OutcomeBadge.svelte";
 
   interface Props {
     engine: Side;

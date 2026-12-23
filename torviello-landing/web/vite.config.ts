@@ -26,8 +26,8 @@ export default defineConfig(async () => {
     // 0047), a VM serves it from / — without rebuilding per target.
     base: "./",
     resolve: {
-      // The design unit ships source only: its components use this unit's Svelte.
-      dedupe: ["svelte"],
+      // The design unit ships source only: its imports resolve from this unit.
+      dedupe: ["svelte", "@fontsource/inter", "@fontsource/jetbrains-mono"],
       alias: {
         // GOV-12.07: design and media assets are imported from the owning unit.
         "@torviello/design": fileURLToPath(
