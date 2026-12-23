@@ -2,11 +2,12 @@
 <!-- TD-05: commercial use. What to decide, a local inquiry draft, and the
      license files. Nothing is collected or sent. -->
 <script lang="ts">
+  import Disclosures from "@torviello/design/src/ui/molecules/Disclosures.svelte";
   import InquiryBuilder from "../components/sections/InquiryBuilder.svelte";
   import LandingTemplate from "@torviello/design/src/layout/LandingTemplate.svelte";
-  import NavBar from "@torviello/design/src/layout/NavBar.svelte";
-  import SiteFooter from "@torviello/design/src/layout/SiteFooter.svelte";
-  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
+  import NavBar from "@torviello/design/src/ui/organisms/NavBar.svelte";
+  import SiteFooter from "@torviello/design/src/ui/organisms/SiteFooter.svelte";
+  import Heading from "@torviello/design/src/typography/Heading.svelte";
   import { discussion, siteNav } from "../content/home";
   import { footer as footerContent } from "../content/landing";
   import { links } from "../content/site";
@@ -32,9 +33,8 @@
     <div class="tv-band tv-deal">
       <div class="tv-wrap tv-split">
         <div>
-          <p class="tv-eyebrow">Commercial use</p>
-          <h1 class="tv-deal__title">Shipping Torviello<br />in a product?</h1>
-          <p class="tv-deal__lede">
+          <Heading variant="page" lines={["Shipping Torviello", "in a product"]} stop="?" />
+          <p class="tv-deal__lede tv-type-muted">
             Describe where the engine will run and how you plan to distribute it. Use that summary to discuss licensing,
             support and deployment with the product owner.
           </p>
@@ -49,14 +49,9 @@
     </div>
     <div class="tv-band">
       <div class="tv-wrap tv-split">
-        <div><SectionHead eyebrow="Deployment review" lines={["What to bring", "to the discussion"]} /></div>
+        <div><Heading lines={["What to bring", "to the discussion"]} /></div>
         <div>
-          {#each discussion as item, i (item.question)}
-            <details class="tv-details" open={i === 0}>
-              <summary>{item.question}</summary>
-              <p>{item.answer}</p>
-            </details>
-          {/each}
+          <Disclosures items={discussion} />
         </div>
       </div>
     </div>
@@ -70,18 +65,6 @@
 <style>
   .tv-deal {
     background: radial-gradient(ellipse at 5% 95%, color-mix(in srgb, var(--tv-action-primary) 26%, transparent), transparent 55%);
-  }
-
-  .tv-deal__title {
-    margin: var(--tv-space-6) 0;
-    font-size: var(--tv-size-title);
-    font-weight: var(--tv-weight-medium);
-    letter-spacing: var(--tv-tracking-headline);
-    line-height: var(--tv-leading-display);
-  }
-
-  .tv-deal__lede {
-    color: var(--tv-text-muted);
   }
 
   .tv-deal__files {

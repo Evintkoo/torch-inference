@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Torviello.
- * Document-level base and the one shared type atom (section title + subline).
- * Everything else is styled in a <style> block beside its component. Consumes
+ * Document-level base and shared layout classes. Text styles live in
+ * ../typography/type.css; everything else is styled in a <style> block beside its component. Consumes
  * ONLY the semantic tokens from tokens.css; a raw value here is a review
  * finding.
  */
@@ -47,49 +47,10 @@ body {
   }
 }
 
-/* Shared section heading */
-.tv-section__title {
-  margin: 0;
-  color: var(--tv-text-primary);
-  font-family: var(--tv-font-sans);
-  max-width: 20ch;
-  font-size: var(--tv-size-h2);
-  font-weight: var(--tv-weight-semibold);
-  letter-spacing: var(--tv-tracking-heading);
-  line-height: var(--tv-leading-heading);
-}
-
-.tv-section__sub {
-  margin: var(--tv-space-4) 0 var(--tv-space-8);
-  max-width: var(--tv-measure-narrow);
-  color: var(--tv-text-muted);
-  font-size: var(--tv-size-base);
-  line-height: var(--tv-leading-body);
-}
-
 /* The design's content rail (ticket 0084). */
 .tv-wrap {
   width: var(--tv-rail);
   margin-inline: auto;
-}
-
-/* The ruled mono label above a heading (ticket 0084). */
-.tv-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: var(--tv-space-3);
-  margin: 0;
-  color: var(--tv-text-muted);
-  font-family: var(--tv-font-mono);
-  font-size: var(--tv-size-xs);
-  text-transform: uppercase;
-}
-
-.tv-eyebrow::before {
-  content: "";
-  width: 28px;
-  height: 2px;
-  background: var(--tv-action-primary);
 }
 
 /* A full-width band with the design's rhythm and hairline. */
@@ -111,13 +72,6 @@ body {
   border: 1px solid var(--tv-border-glass);
   border-radius: var(--tv-radius-card);
   background: linear-gradient(120deg, var(--tv-surface-elevated), var(--tv-surface-card));
-}
-
-.tv-text-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--tv-action-primary);
 }
 
 /* The design's underlined tabs, on the shared tablist. */
@@ -142,22 +96,6 @@ body {
   background: none;
   border-bottom-color: var(--tv-action-primary);
   color: var(--tv-text-primary);
-}
-
-.tv-details {
-  border-top: 1px solid var(--tv-border-glass);
-  padding: var(--tv-space-4) 0;
-}
-
-.tv-details summary {
-  min-height: 44px;
-  cursor: pointer;
-  font-size: var(--tv-size-md);
-}
-
-.tv-details p {
-  margin: var(--tv-space-2) 0 0;
-  color: var(--tv-text-muted);
 }
 
 @media (max-width: 780px) {

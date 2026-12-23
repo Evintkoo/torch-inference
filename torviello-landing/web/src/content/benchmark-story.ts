@@ -32,7 +32,6 @@ export type Visual =
 
 export interface Slide {
   id: string;
-  eyebrow: string;
   heading: string;
   body: string;
   visual: Visual;
@@ -103,7 +102,6 @@ export function buildStory(r: BenchmarkReport): Slide[] {
 
   slides.push({
     id: "hook",
-    eyebrow: "The story",
     heading: "How fast can AI answer?",
     body: "Think of a checkout queue. Every extra second someone waits is a person thinking about leaving. We timed it.",
     visual: { type: "question", ...hookFigures(r) },
@@ -111,7 +109,6 @@ export function buildStory(r: BenchmarkReport): Slide[] {
 
   slides.push({
     id: "race",
-    eyebrow: "The race",
     heading: `${ranked.length} ${ranked.length === 1 ? "runner" : "runners"}. One track.`,
     body:
       servers > 0
@@ -128,7 +125,6 @@ export function buildStory(r: BenchmarkReport): Slide[] {
 
   slides.push({
     id: "rules",
-    eyebrow: "The rules",
     heading: "Fair rules.",
     body: "Like a race, everyone gets the same start. A wrong answer is a disqualification, not a fast time.",
     visual: {
@@ -143,7 +139,6 @@ export function buildStory(r: BenchmarkReport): Slide[] {
 
   slides.push({
     id: "verdict",
-    eyebrow: "The result",
     heading: verdictHeading(t),
     body:
       t.total === 0
@@ -163,10 +158,9 @@ export function buildStory(r: BenchmarkReport): Slide[] {
   r.workloads.forEach((w, i) => {
     const vs = verdictsFor(r, w.id);
     const hero = vs[vs.length - 1];
-    const eyebrow = `Test ${i + 1} of ${r.workloads.length}`;
     if (!hero) {
       slides.push({
-        id: `test-${w.id}`, eyebrow, heading: w.title, body: w.plain,
+        id: `test-${w.id}`, heading: w.title, body: w.plain,
         visual: { type: "facts", items: ["No head-to-head result for this test."] },
       });
       return;
@@ -174,7 +168,6 @@ export function buildStory(r: BenchmarkReport): Slide[] {
     const rival = contenderName(r, hero.fastest_rival);
     slides.push({
       id: `test-${w.id}`,
-      eyebrow,
       heading: w.title,
       body: w.plain,
       visual: {
@@ -195,7 +188,6 @@ export function buildStory(r: BenchmarkReport): Slide[] {
     const title = (id: string): string => r.workloads.find((w) => w.id === id)?.title ?? id;
     slides.push({
       id: "where-it-loses",
-      eyebrow: "Said plainly",
       heading: "Where it doesn't win.",
       body: "Here the others were as quick, or quicker. We show it so you can judge.",
       visual: {
@@ -228,7 +220,6 @@ export function buildStory(r: BenchmarkReport): Slide[] {
     const labels = { rss_peak_mb: "Memory used", cold_start_ms: "Time to get ready", artifact_mb: "Size on disk (TorchScript build plus libtorch)" } as const;
     slides.push({
       id: "footprint",
-      eyebrow: "Beyond speed",
       heading: "Memory, start-up and size.",
       body: "Compared with the typical rival server across every test. Smaller is better for all three.",
       visual: {
@@ -252,7 +243,6 @@ export function buildStory(r: BenchmarkReport): Slide[] {
   if (r.summary.limits.length > 0) facts.push(`${r.summary.limits.length} more notes from the run are in the Technical view.`);
   slides.push({
     id: "meaning",
-    eyebrow: "The fine print",
     heading: "What this does, and doesn't, mean.",
     body: "A fair test on one machine. Not a promise about yours.",
     visual: { type: "facts", items: facts },
@@ -260,7 +250,6 @@ export function buildStory(r: BenchmarkReport): Slide[] {
 
   slides.push({
     id: "proof",
-    eyebrow: "The proof",
     heading: "Want the proof?",
     body: "Every run, every number and every check is in the Technical view.",
     visual: { type: "proof" },
@@ -268,7 +257,6 @@ export function buildStory(r: BenchmarkReport): Slide[] {
 
   slides.push({
     id: "close",
-    eyebrow: "Next",
     heading: "Try it yourself.",
     body: "Install the engine and run it on your own machine.",
     visual: { type: "close" },

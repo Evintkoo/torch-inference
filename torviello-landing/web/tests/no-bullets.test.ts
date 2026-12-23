@@ -11,7 +11,7 @@ const DESIGN = join(import.meta.dir, "..", "..", "..", "torviello-design", "src"
 const DOCS = [
   join("components", "docs"),
   join("pages", "DocsPage.svelte"),
-  join("styles", "prose.css"),
+  join("typography", "prose.css"),
   join("lib", "docs-search.ts"),
   join("content", "docs-types.ts"),
   "docs-main.ts",
@@ -35,7 +35,7 @@ test("the scan covers the components, pages and content the landing is built fro
   expect(names).toContain(join("components", "sections", "OperationsSection.svelte"));
   expect(names).toContain(join("pages", "BenchmarkPage.svelte"));
   expect(names).toContain(join("content", "landing.ts"));
-  expect(pageFiles).toContain(join(DESIGN, "layout", "NavBar.svelte"));
+  expect(pageFiles).toContain(join(DESIGN, "ui", "organisms", "NavBar.svelte"));
   expect(names.some((n) => n.startsWith(join("components", "docs")))).toBe(false);
 });
 

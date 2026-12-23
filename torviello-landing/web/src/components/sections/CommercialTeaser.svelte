@@ -2,15 +2,15 @@
 <!-- TD-01 #commercial: the closing question, with the orange light behind it. -->
 <script lang="ts">
   import { commercialTeaser as copy } from "../../content/home";
-  import Button from "@torviello/design/src/ui/Button.svelte";
-  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
+  import Button from "@torviello/design/src/ui/atoms/Button.svelte";
+  import Heading from "@torviello/design/src/typography/Heading.svelte";
 </script>
 
 <section class="tv-band tv-license" id="commercial">
   <div class="tv-wrap tv-split">
-    <div><SectionHead eyebrow={copy.eyebrow} lines={copy.lines} stop="?" /></div>
+    <div><Heading lines={copy.lines} stop="?" /></div>
     <div class="tv-license__side">
-      <p>{copy.body}</p>
+      <p class="tv-type-muted">{copy.body}</p>
       <Button label={copy.action.label} href={copy.action.href} />
     </div>
   </div>
@@ -27,6 +27,5 @@
 
   .tv-license__side p {
     margin: 0 0 var(--tv-space-6);
-    color: var(--tv-text-muted);
   }
 </style>

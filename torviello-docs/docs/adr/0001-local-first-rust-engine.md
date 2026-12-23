@@ -17,6 +17,6 @@ TypeScript application. Model files are verified before activation.
 
 ## Consequences
 
-The binary has a small footprint and predictable resource limits. Operators
-must opt into remote exposure and TLS. Cross-language tests protect the
-contract between the Rust engine and the web console.
+The binary is small and its resource limits are predictable. Operators must opt
+into remote exposure and TLS. Cross-language tests protect the contract between
+the Rust engine and the web console.

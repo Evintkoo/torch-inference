@@ -24,29 +24,29 @@
   <h2 class="tv-section__title" id="tech-method">{technical.methodTitle}</h2>
   <div class="tv-tech__pair">
     <div>
-      <h3 class="tv-tech__sub">Host manifest</h3>
+      <h3 class="tv-tech__sub tv-size-base tv-semibold">Host manifest</h3>
       <dl class="tv-tech__dl">
         {#each hostRows as [k, v] (k)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}
       </dl>
     </div>
     <div>
-      <h3 class="tv-tech__sub">Protocol</h3>
+      <h3 class="tv-tech__sub tv-size-base tv-semibold">Protocol</h3>
       <dl class="tv-tech__dl">
         {#each protocolRows as [k, v] (k)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}
       </dl>
     </div>
   </div>
 
-  <h3 class="tv-tech__sub">Contenders</h3>
+  <h3 class="tv-tech__sub tv-size-base tv-semibold">Contenders</h3>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard-scrollable region) -->
   <div class="tv-tech__scroll" role="region" aria-label="Contenders table" tabindex="0">
-    <table class="tv-tech__table">
+    <table class="tv-tech__table tv-size-sm">
       <caption>Contenders, versions and roles</caption>
       <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Version</th><th scope="col">Role</th><th scope="col">Status</th></tr></thead>
       <tbody>
         {#each report.contenders as c (c.id)}
           <tr class="tv-tech__contender">
-            <th scope="row">{c.name}</th><td>{c.kind}</td><td class="tv-tech__mono">{c.version}</td><td>{c.role}</td>
+            <th scope="row">{c.name}</th><td>{c.kind}</td><td class="tv-tech__mono tv-mono">{c.version}</td><td>{c.role}</td>
             <td>{c.excluded === null ? "Ranked" : `Excluded: ${c.excluded.reason}`}</td>
           </tr>
         {/each}
@@ -54,15 +54,15 @@
     </table>
   </div>
 
-  <h3 class="tv-tech__sub">Workloads and models</h3>
+  <h3 class="tv-tech__sub tv-size-base tv-semibold">Workloads and models</h3>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard-scrollable region) -->
   <div class="tv-tech__scroll" role="region" aria-label="Workloads table" tabindex="0">
-    <table class="tv-tech__table">
+    <table class="tv-tech__table tv-size-sm">
       <caption>Workloads, routes and model identifiers</caption>
       <thead><tr><th scope="col">Workload</th><th scope="col">Route</th><th scope="col">Model id</th><th scope="col">Title</th></tr></thead>
       <tbody>
         {#each report.workloads as w (w.id)}
-          <tr><th scope="row" class="tv-tech__mono">{w.id}</th><td class="tv-tech__mono">{w.route}</td><td class="tv-tech__mono">{w.model_id}</td><td>{w.title}</td></tr>
+          <tr><th scope="row" class="tv-tech__mono tv-mono">{w.id}</th><td class="tv-tech__mono tv-mono">{w.route}</td><td class="tv-tech__mono tv-mono">{w.model_id}</td><td>{w.title}</td></tr>
         {/each}
       </tbody>
     </table>
@@ -83,8 +83,6 @@
 
   .tv-tech__sub {
     margin: var(--tv-space-8) 0 var(--tv-space-3);
-    font-size: var(--tv-size-base);
-    font-weight: var(--tv-weight-semibold);
   }
 
   .tv-tech__pair .tv-tech__sub {
@@ -125,7 +123,6 @@
   .tv-tech__table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__table caption {
@@ -146,10 +143,6 @@
     color: var(--tv-text-muted);
     font-weight: var(--tv-weight-semibold);
     white-space: nowrap;
-  }
-
-  .tv-tech__mono {
-    font-family: var(--tv-font-mono);
   }
 
   @media (min-width: 768px) {

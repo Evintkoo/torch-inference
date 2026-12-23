@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { Outcome } from "../../content/benchmark-derive";
   import type { Side } from "../../content/benchmark-story";
-  import OutcomeBadge from "@torviello/design/src/ui/OutcomeBadge.svelte";
+  import OutcomeBadge from "@torviello/design/src/ui/atoms/OutcomeBadge.svelte";
 
   interface Props {
     engine: Side;
@@ -25,10 +25,10 @@
 </script>
 
 <figure class="tv-duel" aria-labelledby="{uid}-cap">
-  <figcaption class="tv-duel__cap" id="{uid}-cap">When {context}</figcaption>
+  <figcaption class="tv-duel__cap tv-size-base" id="{uid}-cap">When {context}</figcaption>
   {#each [{ side: engine, key: "engine" }, { side: rival, key: "rival" }] as row (row.key)}
     <div class="tv-duel__side" data-side={row.key}>
-      <p class="tv-duel__name">{row.side.name}</p>
+      <p class="tv-duel__name tv-size-base">{row.side.name}</p>
       <p class="tv-duel__figure"><span>{row.side.figure}</span> <small>{row.side.unit}</small></p>
       <svg class="tv-duel__svg" width="100%" height="22" aria-hidden="true" focusable="false">
         <title>{row.side.name}: {row.side.figure} {row.side.unit}</title>
@@ -39,10 +39,10 @@
     </div>
   {/each}
   <div class="tv-duel__result">
-    <p class="tv-duel__multiple">{multiple}</p>
+    <p class="tv-duel__multiple tv-size-h2 tv-semibold tv-tracking-0_03 tv-leading-1_05">{multiple}</p>
     <OutcomeBadge {outcome} />
   </div>
-  <p class="tv-duel__takeaway">{takeaway}</p>
+  <p class="tv-duel__takeaway tv-size-md tv-leading-1_5">{takeaway}</p>
 </figure>
 
 <style>
@@ -54,7 +54,6 @@
 
   .tv-duel__cap {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-base);
   }
 
   .tv-duel__side {
@@ -65,7 +64,6 @@
   .tv-duel__name {
     margin: 0;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-base);
   }
 
   .tv-duel__side[data-side="engine"] .tv-duel__name {
@@ -124,16 +122,10 @@
 
   .tv-duel__multiple {
     margin: 0;
-    font-size: var(--tv-size-h2);
-    font-weight: var(--tv-weight-semibold);
-    letter-spacing: -0.03em;
-    line-height: 1.05;
   }
 
   .tv-duel__takeaway {
     margin: 0;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-md);
-    line-height: 1.5;
   }
 </style>

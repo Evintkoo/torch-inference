@@ -10,8 +10,8 @@
   import DocsSidebar from "../components/docs/DocsSidebar.svelte";
   import DocsToc from "../components/docs/DocsToc.svelte";
   import LandingTemplate from "@torviello/design/src/layout/LandingTemplate.svelte";
-  import NavBar from "@torviello/design/src/layout/NavBar.svelte";
-  import SiteFooter from "@torviello/design/src/layout/SiteFooter.svelte";
+  import NavBar from "@torviello/design/src/ui/organisms/NavBar.svelte";
+  import SiteFooter from "@torviello/design/src/ui/organisms/SiteFooter.svelte";
   import type { DocsSearchEntry, DocsSiteData } from "../content/docs-types";
   import { siteNav } from "../content/home";
   import { footer as footerContent } from "../content/landing";
@@ -71,7 +71,7 @@
   <div class="tv-docs">
     <button
       type="button"
-      class="tv-docs__toggle"
+      class="tv-docs__toggle tv-sans tv-size-label"
       aria-expanded={menuOpen}
       aria-controls="tv-docs-side"
       onclick={() => (menuOpen = !menuOpen)}
@@ -124,8 +124,6 @@
     border: 1px solid var(--tv-border-glass);
     border-radius: var(--tv-radius-control);
     color: var(--tv-text-primary);
-    font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-label);
     cursor: pointer;
   }
 

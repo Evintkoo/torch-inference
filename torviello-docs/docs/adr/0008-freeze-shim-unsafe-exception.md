@@ -47,8 +47,8 @@ requirement FR-C4.
 
 ## Consequences
 
-- The exception is one file of about 80 lines; widening it needs a new ADR and
-  an edit of the allow-list in the enforcer.
+- The exception is one file of about 80 lines. Widening it needs a new ADR and
+  an edit to the allow-list in the enforcer.
 - A machine with no libtorch still builds the workspace: without `LIBTORCH`
   the crate compiles without its native part and answers `Unavailable`.
 - No speedup is claimed: the paired spike (ticket 0065) found freeze adds

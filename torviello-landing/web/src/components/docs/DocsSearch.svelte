@@ -40,7 +40,7 @@
   <input
     bind:this={input}
     bind:value={query}
-    class="tv-docs-search__input"
+    class="tv-docs-search__input tv-sans tv-size-label"
     type="search"
     placeholder="Search the docs  ( / )"
     aria-label="Search the docs"
@@ -48,17 +48,17 @@
     onfocus={ensureIndex}
   />
   {#if failed}
-    <p class="tv-docs-search__note">Search is unavailable right now.</p>
+    <p class="tv-docs-search__note tv-size-label">Search is unavailable right now.</p>
   {:else if query.trim().length > 1 && entries}
     {#if hits.length === 0}
-      <p class="tv-docs-search__note">No page matches “{query.trim()}”.</p>
+      <p class="tv-docs-search__note tv-size-label">No page matches “{query.trim()}”.</p>
     {:else}
       <ul class="tv-docs-search__results" aria-label="Search results">
         {#each hits as hit (hit.entry.out)}
           <li>
             <a class="tv-docs-search__hit" href={relativeUrl(current, hit.entry.out)}>
-              <span class="tv-docs-search__hit-title">{hit.entry.title}</span>
-              <span class="tv-docs-search__hit-snippet">{hit.snippet}</span>
+              <span class="tv-docs-search__hit-title tv-size-label tv-semibold">{hit.entry.title}</span>
+              <span class="tv-docs-search__hit-snippet tv-size-small tv-leading-1_5">{hit.snippet}</span>
             </a>
           </li>
         {/each}
@@ -80,8 +80,6 @@
     border: 1px solid var(--tv-border-glass);
     border-radius: var(--tv-radius-control);
     color: var(--tv-text-primary);
-    font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-label);
   }
 
   .tv-docs-search__input::placeholder {
@@ -91,7 +89,6 @@
   .tv-docs-search__note {
     margin: var(--tv-space-3) 0 0;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
   }
 
   .tv-docs-search__results {
@@ -121,15 +118,11 @@
   .tv-docs-search__hit-title {
     display: block;
     color: var(--tv-text-primary);
-    font-size: var(--tv-size-label);
-    font-weight: var(--tv-weight-semibold);
   }
 
   .tv-docs-search__hit-snippet {
     display: block;
     margin-top: var(--tv-space-1);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-small);
-    line-height: 1.5;
   }
 </style>

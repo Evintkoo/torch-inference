@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import DeckNav from "@torviello/design/src/ui/DeckNav.svelte";
+import DeckNav from "@torviello/design/src/ui/molecules/DeckNav.svelte";
 
 const slides = [
   { id: "hook", heading: "How fast can AI answer?" },

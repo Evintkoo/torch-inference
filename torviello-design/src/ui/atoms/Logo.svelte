@@ -3,7 +3,7 @@
      canonical ribbon-T imported from torviello-design (GOV-12.07, ticket
      0036), decorative and aria-hidden; the wordmark carries the name. -->
 <script lang="ts">
-  import { logoMark } from "../../brand/logo-mark";
+  import { logoMark } from "../../../brand/logo-mark";
 
   let { href = "#top" }: { href?: string } = $props();
 </script>

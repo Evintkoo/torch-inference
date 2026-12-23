@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 # The React console predates the rule; its move needs its own ticket.
 LEGACY = ("torviello-landing/web/console/",)
-DESIGN_HOMES = ("/components/ui/", "/components/layout/", "/styles/")
+DESIGN_HOMES = ("/components/ui/", "/components/layout/", "/styles/", "/typography/")
 
 
 def test_no_consumer_unit_holds_reusable_design() -> None:

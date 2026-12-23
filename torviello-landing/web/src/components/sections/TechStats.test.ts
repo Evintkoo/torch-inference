@@ -50,7 +50,7 @@ test("the run's own summary sentence is shown", () => {
 
 test("the latency chart pairs the engine with the fastest rival for every comparison", () => {
   expect(html).toContain("tv-chart__finding");
-  expect(html.match(/class="tv-chart__group"/g)).toHaveLength(12);
+  expect(html.match(/class="tv-chart__group[ "]/g)).toHaveLength(12);
   expect(html).toContain("milliseconds");
   expect(html).toContain("log scale");
   expect(html).not.toContain("no server: ceiling (the model alone");

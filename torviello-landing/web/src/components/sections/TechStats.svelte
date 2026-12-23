@@ -9,7 +9,7 @@
   import { latencyChart } from "../../content/benchmark-derive";
   import ChartBars from "../charts/ChartBars.svelte";
   import ChartLegend from "../charts/ChartLegend.svelte";
-  import OutcomeBadge from "@torviello/design/src/ui/OutcomeBadge.svelte";
+  import OutcomeBadge from "@torviello/design/src/ui/atoms/OutcomeBadge.svelte";
 
   let { report, sha256 }: { report: BenchmarkReport; sha256: string } = $props();
 
@@ -19,8 +19,8 @@
 
 <section class="tv-tech__block" aria-labelledby="tech-stats">
   <h2 class="tv-section__title" id="tech-stats">{technical.statsTitle}</h2>
-  <p class="tv-tech__note">{technical.statsNote}</p>
-  <p class="tv-tech__note" data-run-summary>Run summary: {report.summary.headline_plain}</p>
+  <p class="tv-tech__note tv-size-sm tv-leading-1_6">{technical.statsNote}</p>
+  <p class="tv-tech__note tv-size-sm tv-leading-1_6" data-run-summary>Run summary: {report.summary.headline_plain}</p>
   <div class="tv-tech__latency">
     <ChartLegend hasWhisker={false} hasCeiling={false} />
     <ChartBars uid="latency" data={latencyChart(report)} />
@@ -29,7 +29,7 @@
     <summary>Show the exact numbers</summary>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard-scrollable region) -->
   <div class="tv-tech__scroll" role="region" aria-label="Verdicts table" tabindex="0">
-    <table class="tv-tech__table">
+    <table class="tv-tech__table tv-size-sm">
       <caption>Engine against the fastest comparable rival, per workload and concurrency</caption>
       <thead>
         <tr>
@@ -44,12 +44,12 @@
             <th scope="row">{title(v.workload)}</th>
             <td>{v.concurrency}</td>
             <td>{contenderName(report, v.fastest_rival)}</td>
-            <td class="tv-tech__mono">{fmtRps(v.engine_rps)}</td>
-            <td class="tv-tech__mono">{fmtRps(v.rival_rps)}</td>
-            <td class="tv-tech__mono">{v.ratio.toFixed(2)}</td>
-            <td class="tv-tech__mono">{v.p_value < 0.001 ? "<0.001" : v.p_value.toFixed(3)}</td>
-            <td class="tv-tech__mono">{fmtMs(v.engine_p99_ms)}</td>
-            <td class="tv-tech__mono">{fmtMs(v.rival_p99_ms)}</td>
+            <td class="tv-tech__mono tv-mono">{fmtRps(v.engine_rps)}</td>
+            <td class="tv-tech__mono tv-mono">{fmtRps(v.rival_rps)}</td>
+            <td class="tv-tech__mono tv-mono">{v.ratio.toFixed(2)}</td>
+            <td class="tv-tech__mono tv-mono">{v.p_value < 0.001 ? "<0.001" : v.p_value.toFixed(3)}</td>
+            <td class="tv-tech__mono tv-mono">{fmtMs(v.engine_p99_ms)}</td>
+            <td class="tv-tech__mono tv-mono">{fmtMs(v.rival_p99_ms)}</td>
             <td><OutcomeBadge outcome={outcomeOf(v)} /></td>
           </tr>
         {/each}
@@ -57,47 +57,47 @@
     </table>
   </div>
   </details>
-  <p class="tv-tech__note">
+  <p class="tv-tech__note tv-size-sm tv-leading-1_6">
     {report.summary.cells_beat} of {report.summary.cells_total} cells carry a beat flag. Concurrency
     levels read as: {report.protocol.concurrencies.map(concurrencyWords).join("; ")}.
   </p>
 
-  <h2 class="tv-tech__h2" id="tech-faults">{technical.faultsTitle}</h2>
-  <p class="tv-tech__note">{technical.faultsNote}</p>
+  <h2 class="tv-tech__h2 tv-size-h2 tv-semibold tv-tracking-0_02" id="tech-faults">{technical.faultsTitle}</h2>
+  <p class="tv-tech__note tv-size-sm tv-leading-1_6">{technical.faultsNote}</p>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard-scrollable region) -->
   <div class="tv-tech__scroll" role="region" aria-labelledby="tech-faults" tabindex="0">
-    <table class="tv-tech__table">
+    <table class="tv-tech__table tv-size-sm">
       <thead>
         <tr><th scope="col">Id</th><th scope="col">Edit (one input)</th><th scope="col">Expected</th><th scope="col">Observed</th><th scope="col">Result</th></tr>
       </thead>
       <tbody>
         {#each report.faults as f (f.id)}
           <tr class="tv-tech__fault" data-tripped={f.tripped}>
-            <th scope="row" class="tv-tech__mono">{f.id}</th>
+            <th scope="row" class="tv-tech__mono tv-mono">{f.id}</th>
             <td>{f.edit}</td><td>{f.expected}</td><td>{f.observed}</td>
-            <td class="tv-tech__result">{f.tripped ? "tripped" : "NOT TRIPPED"}</td>
+            <td class="tv-tech__result tv-semibold">{f.tripped ? "tripped" : "NOT TRIPPED"}</td>
           </tr>
         {/each}
       </tbody>
     </table>
   </div>
 
-  <h2 class="tv-tech__h2" id="tech-repro">{technical.reproduceTitle}</h2>
+  <h2 class="tv-tech__h2 tv-size-h2 tv-semibold tv-tracking-0_02" id="tech-repro">{technical.reproduceTitle}</h2>
   <dl class="tv-tech__dl">
     <div><dt>Source of truth</dt><dd>{source}</dd></div>
     <div><dt>Schema</dt><dd>{report.schema}</dd></div>
     <div><dt>sha256 of the file shown</dt><dd>{sha256}</dd></div>
     <div><dt>Label</dt><dd>{report.label}</dd></div>
   </dl>
-  <p class="tv-tech__note">
+  <p class="tv-tech__note tv-size-sm tv-leading-1_6">
     The page is built from that file only. To rebuild it from a results file, run
     <code>bun run scripts/sync-benchmark.ts &lt;results.json&gt;</code> in <code>torviello-landing/web</code>
     (it validates the file and records the hash above), then <code>bun run build</code>. The build refuses missing
     or invalid data.
   </p>
 
-  <h2 class="tv-tech__h2" id="tech-limits">{technical.limitsTitle}</h2>
-  <ul class="tv-tech__list">
+  <h2 class="tv-tech__h2 tv-size-h2 tv-semibold tv-tracking-0_02" id="tech-limits">{technical.limitsTitle}</h2>
+  <ul class="tv-tech__list tv-leading-1_7">
     {#each report.summary.limits as line (line)}<li>{line}</li>{/each}
     <li>Label {report.label}: one host, one date ({report.date}). No cross-hardware or production claim.</li>
   </ul>
@@ -110,17 +110,12 @@
 
   .tv-tech__h2 {
     margin: var(--tv-space-12) 0 0;
-    font-size: var(--tv-size-h2);
-    font-weight: var(--tv-weight-semibold);
-    letter-spacing: -0.02em;
   }
 
   .tv-tech__note {
     margin: var(--tv-space-3) 0 var(--tv-space-4);
     max-width: var(--tv-measure);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
-    line-height: 1.6;
   }
 
   .tv-tech__note code {
@@ -135,7 +130,6 @@
     padding: 0;
     list-style: none;
     color: var(--tv-text-muted);
-    line-height: 1.7;
     border-top: 1px solid var(--tv-border-panel-strong);
   }
 
@@ -184,7 +178,6 @@
   .tv-tech__table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__table caption {
@@ -210,14 +203,6 @@
   .tv-tech__verdict td,
   .tv-tech__verdict th {
     white-space: nowrap;
-  }
-
-  .tv-tech__mono {
-    font-family: var(--tv-font-mono);
-  }
-
-  .tv-tech__result {
-    font-weight: var(--tv-weight-semibold);
   }
 
   .tv-tech__fault[data-tripped="false"] .tv-tech__result {

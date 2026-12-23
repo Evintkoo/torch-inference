@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Torviello.
 // The assembled engine's light (TD-02): circuit traces with travelling pulses,
-// rising beams and one shockwave. Painted on the drawing's canvas, additively.
+// rising beams, and the blast when the layers slam together. Painted on the drawing's canvas, additively.
 const TAU = Math.PI * 2;
 const EDGE = 345;
 
@@ -16,6 +16,67 @@ export const TRACES: readonly (readonly Point[])[] = [-270, -200, -135, -70, -20
 /** How bright the light is: dim while the layers are apart, full once assembled. */
 export function lightPower(gap: number): number {
   return 0.16 + 0.84 * (1 - Math.min(1, Math.max(0, gap))) ** 2;
+}
+
+/** The assemble blow: the layers pull apart to charge, then slam shut. */
+export const WIND_UP = 340; // ms
+export const IMPACT = 500; // ms: the layers meet
+export const SETTLED = 900; // ms: the recoil has died out
+
+/** The layers' gap `ms` after assembling starts from `from`. */
+export function assembleGap(ms: number, from: number): number {
+  if (ms < WIND_UP) return from + 0.24 * from * (1 - (1 - ms / WIND_UP) ** 3);
+  if (ms < IMPACT) return 1.24 * from * (1 - ((ms - WIND_UP) / (IMPACT - WIND_UP)) ** 3);
+  if (ms >= SETTLED) return 0;
+  const u = (ms - IMPACT) / (SETTLED - IMPACT);
+  return 0.14 * from * Math.abs(Math.sin(u * TAU)) * (1 - u) ** 2;
+}
+
+/** The blast around screen (600, y): a charge gathering (0..1), then `flash` (0..1) after impact. */
+export function drawBlast(c: CanvasRenderingContext2D, y: number, charge: number, flash: number): void {
+  c.save();
+  c.resetTransform();
+  c.globalCompositeOperation = "lighter";
+  const orb = (radius: number, alpha: number): void => {
+    const g = c.createRadialGradient(600, y, 0, 600, y, radius);
+    g.addColorStop(0, "#fff4ec");
+    g.addColorStop(0.35, "#ff713f");
+    g.addColorStop(1, "#ff713f00");
+    c.globalAlpha = alpha;
+    c.fillStyle = g;
+    c.fillRect(600 - radius, y - radius, 2 * radius, 2 * radius);
+  };
+  if (charge > 0 && charge < 1) orb(120 + 200 * charge, 0.75 * charge);
+  if (flash > 0 && flash < 1) {
+    const out = 1 - (1 - flash) ** 3; // fast, then coasting
+    const fade = (1 - flash) ** 2;
+    orb(360 + 240 * out, 0.9 * (1 - flash) ** 4);
+    c.strokeStyle = "#ffc2a3";
+    for (const lag of [0, 0.12, 0.26]) {
+      const r = 180 + 480 * Math.max(0, out - lag);
+      c.globalAlpha = fade * (1 - 2 * lag);
+      c.lineWidth = 2 + 16 * (1 - flash);
+      c.beginPath();
+      c.ellipse(600, y, r, r * 0.49, 0, 0, TAU);
+      c.stroke();
+    }
+    c.lineCap = "round";
+    for (let i = 0; i < 90; i += 1) {
+      const angle = i * 2.399; // golden angle: even, never a visible pattern
+      const far = 260 + ((i * 89) % 340);
+      const head = 90 + far * out;
+      const tail = head - 90 * (1 - flash);
+      const at = (d: number): Point => [600 + d * Math.cos(angle), y + d * 0.7 * Math.sin(angle) + 260 * flash * flash];
+      c.globalAlpha = fade;
+      c.strokeStyle = i % 3 ? "#ff9168" : "#fff4ec";
+      c.lineWidth = 2 + (i % 4);
+      c.beginPath();
+      c.moveTo(...at(tail));
+      c.lineTo(...at(head));
+      c.stroke();
+    }
+  }
+  c.restore();
 }
 
 /** The point a fraction `u` (0..1) of the way along a polyline. */

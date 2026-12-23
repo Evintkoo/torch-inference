@@ -24,7 +24,6 @@ export const resultTests = [
 ] as const;
 
 export const heroCopy = {
-  eyebrow: "Torviello Engine",
   lines: ["Run inference", "on your own", "hardware"],
   body: "Serve image and speech models through a local HTTP API. Keep the model and the data on a machine you control.",
   primary: { label: "Get started", href: "#install" },
@@ -62,7 +61,6 @@ export const questions = [
 ] as const;
 
 export const commercialTeaser = {
-  eyebrow: "Commercial licensing",
   lines: ["Building a product", "with Torviello"],
   body: "Review deployment options for internal tools, hosted services and software you distribute to customers.",
   action: { label: "Explore commercial use", href: links.commercial },
@@ -73,7 +71,7 @@ export const targets = ["macOS · Apple silicon", "Linux · x86-64", "Windows ·
 
 /** The local draft of an inquiry. Nothing is sent anywhere (TD-05). */
 export function inquiry(use: string, platform: string): string {
-  return `I’d like to discuss Torviello for this deployment — ${use} on ${platform}. Could you share applicable terms, pricing and support options?`;
+  return `I’d like to discuss Torviello for this deployment: ${use} on ${platform}. Could you share applicable terms, pricing and support options?`;
 }
 
 export const discussion = [

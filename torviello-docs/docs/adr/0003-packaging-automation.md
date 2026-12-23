@@ -6,11 +6,12 @@ Accepted. Date: 2026-10-22. Owner: release owner.
 
 ## Context
 
-Release packaging must build on Windows, macOS, and Linux without making a
-platform shell script the only path (ED-021, ED-022, REL-01.02). It must also
-distinguish online dependency preparation from an offline build, record the
-inputs used for each artifact, and keep release definitions under `packaging/`
-while container definitions live under `containers/` (ED-024, REL-01.01).
+Release packaging must build on Windows, macOS, and Linux without relying on a
+platform shell script as the only path (ED-021, ED-022, REL-01.02). It must
+also distinguish online dependency preparation from an offline build, record
+the inputs used for each artifact, and keep release definitions under
+`packaging/` while container definitions live under `containers/` (ED-024,
+REL-01.01).
 
 The manual review proposed Ansible. Ansible is a strong configuration-management
 tool, but its controller has no native Windows support and its inventories,
@@ -28,9 +29,9 @@ and on `just` as a command wrapper.
    gives strong reproducibility but raises the contributor setup cost and is
    weak on native Windows.
 3. **Stdlib Python driver driven by a TOML manifest.** Runs wherever the
-   repository's Python toolchain runs, needs no extra binary beyond Python,
-   works the same on Windows, macOS, and Linux, and keeps the packaging
-   definition declarative and reviewable.
+   repository's Python toolchain runs and needs no binary beyond Python. It
+   works the same on Windows, macOS, and Linux, and the packaging definition
+   stays declarative and reviewable.
 
 ## Decision
 
@@ -60,8 +61,8 @@ only the Python 3.11+ standard library.
 - The manifest is the single place that defines engine-only and full-package
   contents; the driver rejects unknown profiles and missing inputs.
 - The `full` profile still needs the libtorch cache prepared online once; the
-  offline build works only while that prepared cache is present. This is
-  recorded as a limitation rather than claimed as solved.
+  offline build works only while that prepared cache is present. We record this
+  as a limitation; it is not solved.
 - Signing and notarization remain platform-specific, non-deterministic steps
   performed after the driver produces the unsigned bundle.
 

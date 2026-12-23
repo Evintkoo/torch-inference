@@ -3,7 +3,7 @@
      roving tabindex, arrow/Home/End keys). The panels live in the page and
      point back with aria-labelledby="view-tab-<id>". -->
 <script lang="ts">
-  import { nextView } from "../lib/tab-keys";
+  import { nextView } from "../../lib/tab-keys";
 
   interface Props {
     views: readonly { id: string; label: string }[];

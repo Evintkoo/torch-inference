@@ -3,12 +3,14 @@
      assembling powers up its light. Off screen it stops; under reduced motion it
      only redraws on input. -->
 <script lang="ts">
+  import TextButton from "@torviello/design/src/ui/atoms/TextButton.svelte";
   import { logoMark } from "@torviello/design/brand/logo-mark";
+  import { assembleGap, IMPACT, WIND_UP } from "../../lib/engine-light";
   import { drawEngine, SCENE_HEIGHT, SCENE_WIDTH } from "../../lib/engine-scene";
 
   const SPIN = 0.22; // radians per second
-  const TRANSITION = 900; // ms to assemble or separate
-  const FLASH = 1100; // ms of shockwave once assembled
+  const SEPARATE = 900; // ms to come apart
+  const FLASH = 1300; // ms of blast after the layers meet
 
   let canvas: HTMLCanvasElement | undefined;
   let assembled = $state(false);
@@ -29,15 +31,25 @@
   function draw(now = performance.now()): void {
     const context = canvas?.getContext("2d");
     if (!context) return;
-    const flash = assembled && !still() ? (now - change.start - TRANSITION) / FLASH : 0;
-    drawEngine(context, yaw, gap, mark, clock, flash);
+    const since = now - change.start;
+    const blow = assembled && !still();
+    const flash = blow ? (since - IMPACT) / FLASH : 0;
+    drawEngine(context, yaw, gap, mark, clock, flash, blow && since < IMPACT ? since / WIND_UP : 0);
+    // the drawing takes the hit: a punch and a shake that die out
+    const hit = flash > 0 && flash < 0.45 ? (1 - flash / 0.45) ** 2 : 0;
+    canvas!.style.transform = hit
+      ? `translate(${(9 * hit * Math.sin(since / 11)).toFixed(1)}px, ${(13 * hit * Math.cos(since / 17)).toFixed(1)}px) scale(${(1 + 0.07 * hit).toFixed(3)})`
+      : "";
   }
 
   function tick(now: number): void {
     const seconds = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
-    const u = Math.min(1, (now - change.start) / TRANSITION);
-    gap = change.from + ((assembled ? 0 : 1) - change.from) * u * u * (3 - 2 * u);
+    if (assembled) gap = assembleGap(now - change.start, change.from);
+    else {
+      const u = Math.min(1, (now - change.start) / SEPARATE);
+      gap = change.from + (1 - change.from) * u * u * (3 - 2 * u);
+    }
     if (!paused) clock += seconds;
     if (!drag && !paused) {
       yaw += speed * seconds;
@@ -127,11 +139,11 @@
     }}
     {onkeydown}
   ></canvas>
-  <p class="tv-engine__layers">API / Model runtime / Host</p>
+  <p class="tv-engine__layers tv-type-meta">API / Model runtime / Host</p>
   <div class="tv-engine__controls">
-    <button type="button" class="tv-engine__toggle" aria-pressed={assembled} onclick={toggle}>
+    <TextButton tone="plain" class="tv-engine__toggle" aria-pressed={assembled} onclick={toggle}>
       {assembled ? "Separate layers" : "Assemble"}
-    </button>
+    </TextButton>
   </div>
 </div>
 
@@ -155,30 +167,11 @@
 
   .tv-engine__layers {
     margin: 0 auto;
-    color: var(--tv-text-muted);
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-xs);
-    text-transform: uppercase;
   }
 
   .tv-engine__controls {
     display: flex;
     justify-content: center;
     gap: var(--tv-space-6);
-  }
-
-  .tv-engine__controls button {
-    min-height: 44px;
-    padding: 0 var(--tv-space-3);
-    border: 0;
-    background: none;
-    color: var(--tv-text-primary);
-    font-family: var(--tv-font-sans);
-    font-size: var(--tv-size-sm);
-    cursor: pointer;
-  }
-
-  .tv-engine__controls button:hover {
-    color: var(--tv-action-primary);
   }
 </style>

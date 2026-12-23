@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import ViewTabs from "@torviello/design/src/ui/ViewTabs.svelte";
+import ViewTabs from "@torviello/design/src/ui/molecules/ViewTabs.svelte";
 
 const views = [
   { id: "plain", label: "Plain language" },

@@ -2,7 +2,7 @@
 <!-- Sheet A7: one glyph from the sliced brand asset set, decorative by
      definition; the labeled element carries the accessible name. -->
 <script lang="ts">
-  import { icons, type IconName } from "../../brand/icons";
+  import { icons, type IconName } from "../../../brand/icons";
 
   let { name }: { name: IconName } = $props();
 </script>

@@ -7,7 +7,6 @@ export const views = [
 ] as const;
 
 export const page = {
-  eyebrow: "Benchmark report",
   title: "Torviello benchmark",
   intro:
     "We ran the Torviello engine and well-known alternatives on the same computer, under the same rules, and counted how many requests each one answers per second and how quickly it replies. This page shows every result, including the tests where the engine does not win.",

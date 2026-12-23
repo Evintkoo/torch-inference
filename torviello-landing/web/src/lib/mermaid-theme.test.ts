@@ -48,7 +48,7 @@ test("orange is the accent and teal the secondary, nothing else is coloured", ()
 test("the font is at least 14px and corners are rounded", () => {
   const v = mermaidThemeVariables(tokens);
   expect(parseInt(v.fontSize, 10)).toBeGreaterThanOrEqual(14);
-  const prose = readFileSync(join(import.meta.dir, "..", "..", "..", "..", "torviello-design", "src", "styles", "prose.css"), "utf8");
+  const prose = readFileSync(join(import.meta.dir, "..", "..", "..", "..", "torviello-design", "src", "typography", "prose.css"), "utf8");
   expect(prose).toMatch(/\.tv-diagram__canvas \.node rect[^{]*\{[^}]*rx:\s*8px/);
 });
 

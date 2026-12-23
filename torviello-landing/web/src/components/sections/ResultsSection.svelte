@@ -5,7 +5,7 @@
   import { barsFor, fmtRps, type ProofBar, type ProofSummary } from "../../content/benchmark-derive";
   import { resultTests } from "../../content/home";
   import { links } from "../../content/site";
-  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
+  import Heading from "@torviello/design/src/typography/Heading.svelte";
 
   let { summary = null }: { summary?: ProofSummary | null } = $props();
 
@@ -26,15 +26,15 @@
 
 <section class="tv-band tv-proof" id="performance">
   <div class="tv-wrap">
-    <SectionHead eyebrow="Performance" lines={["Same server. Different models"]} />
+    <Heading lines={["Same server. Different models"]} />
     {#if summary && bars.length > 0}
       <p class="tv-proof__lede">{bars.map(sentence).join(" ")}</p>
-      <p class="tv-proof__meta">
+      <p class="tv-proof__meta tv-type-meta">
         {summary.label} · TorchScript + libtorch · {summary.host} · {summary.barsConcurrency} concurrent requests · {summary.date}
       </p>
       {#each bars as bar (bar.workload)}
         <div class="tv-proof__row">
-          <p class="tv-proof__test">{named(bar).name}</p>
+          <p class="tv-proof__test tv-type-title-sm">{named(bar).name}</p>
           <div class="tv-proof__pair">
             <p>Torviello {fmtRps(bar.engine)}</p>
             <span class="tv-proof__bar" style:width={width(bar, bar.engine)}></span>
@@ -44,7 +44,7 @@
           <p class="tv-proof__verdict">{verdict(bar)}</p>
         </div>
       {/each}
-      <p class="tv-proof__meta">Responses per second · each pair has its own scale</p>
+      <p class="tv-proof__meta tv-type-meta">Responses per second · each pair has its own scale</p>
       <p class="tv-proof__note">
         These local tests used the TorchScript source build. The ONNX download needs separate testing.
         {#if summary.ceiling}{summary.ceiling}{/if}
@@ -67,7 +67,6 @@
     max-width: none;
   }
 
-  .tv-proof :global(.tv-eyebrow),
   .tv-proof__lede,
   .tv-proof__meta,
   .tv-proof__note {
@@ -76,9 +75,6 @@
 
   .tv-proof__meta {
     margin: var(--tv-space-8) 0 var(--tv-space-3);
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-xs);
-    text-transform: uppercase;
   }
 
   .tv-proof__row {
@@ -91,11 +87,6 @@
 
   .tv-proof__row p {
     margin: 0;
-  }
-
-  .tv-proof__test {
-    font-size: var(--tv-size-lg);
-    font-weight: var(--tv-weight-medium);
   }
 
   .tv-proof__pair p {

@@ -4,11 +4,11 @@ Copyright (c) 2026 Torviello.
 
 ## Install
 
-Every release carries one bundle per platform, built and signed by the
-`Release` workflow, plus `checksums.txt` and its cosign signature. The links
-below always point at the newest release; the files are on the
-[releases page](https://github.com/Evintkoo/torch-inference/releases/latest).
-The bundle is the `engine` profile: one self-contained CPU binary, no libtorch.
+Each release has one bundle per platform, plus `checksums.txt` and its cosign
+signature. The `Release` workflow builds and signs them. The links below always
+point at the newest release; the files are on the [releases
+page](https://github.com/Evintkoo/torch-inference/releases/latest). The bundle
+is the `engine` profile: one self-contained CPU binary, no libtorch.
 
 ### What the download runs
 
@@ -55,14 +55,15 @@ curl http://127.0.0.1:8000/health/live    # 200
 curl http://127.0.0.1:8000/health         # "degraded" until a model is loaded
 ```
 
-`/health/ready` stays 503 until a model is loaded; that is expected on a fresh
-install. The binary takes no command-line flags: `--help` starts the server.
+`/health/ready` returns 503 until a model is loaded, which is expected on a
+fresh install. The binary takes no command-line flags: `--help` starts the
+server.
 
-macOS: a bundle downloaded in a browser is quarantined and Gatekeeper will
-refuse the unsigned binary. Clear it once with
-`xattr -dr com.apple.quarantine torviello-engine-macos-arm64.tar.gz` before
-extracting (`curl` downloads are not quarantined). Platform signing and
-notarization are not done yet (REL-01.05).
+On macOS, a bundle downloaded in a browser is quarantined, and Gatekeeper will
+refuse the unsigned binary. Clear it once with `xattr -dr com.apple.quarantine
+torviello-engine-macos-arm64.tar.gz` before extracting (`curl` downloads are
+not quarantined). Platform signing and notarization are not done yet
+(REL-01.05).
 
 For a service install, copy the bundle to `/opt/torviello`, keeping the `bin/`
 and `share/torviello/` layout, install the systemd unit from
@@ -86,11 +87,11 @@ missing `VCRUNTIME140.dll`.
 4. Configure with environment variables (`TORCH_CONFIG`, `TORCH_AUTH_JWT_SECRET`,
    `TORCH_PORT`, ...) exactly as documented for the compose deployment.
 
-Verified so far: the macOS bundle built by the release workflow was extracted
-and started on a clean directory, answered `/health/live` with 200 and stopped
-cleanly on `SIGTERM`. The Linux and Windows bundles are built and
-manifest-verified by the same workflow; clean-host start checks for them are
-still open (tickets 0002 and 0018).
+Verified so far: the macOS bundle from the release workflow was extracted into
+a clean directory and started. It answered `/health/live` with
+200 and stopped cleanly on `SIGTERM`. The same workflow builds the Linux and
+Windows bundles and verifies their manifests, but their clean-host start checks
+are still open (tickets 0002 and 0018).
 
 ## Build from source
 
@@ -110,8 +111,8 @@ prepared libtorch-cache limitation for the `full` profile.
 
 ## Run and call it
 
-The step-by-step quickstart (libtorch provisioning, build, model export, token,
-start, load, classify, stop) lives in the engine
+For a step-by-step quickstart (libtorch provisioning, build, model export,
+token, start, load, classify, stop), see the engine
 [README](../../torviello-engine/README.md#quickstart-macos-apple-silicon-verified-on-this-host).
 Readiness (`GET /health/ready`) reports which device is in use under
 `accelerator`.
@@ -120,10 +121,11 @@ Readiness (`GET /health/ready`) reports which device is in use under
 
 1. Back up the SQLite database and model registry.
 2. Stop the service gracefully.
-3. Replace the artifact and run `just migrate`.
+3. Replace the artifact. There is no separate migration command: a build with
+   persistence applies its database migrations when it starts.
 4. Start the service and verify readiness.
 5. If verification fails, follow the rollback path in
    [DEPLOYMENT.md](DEPLOYMENT.md).
 
-Migration is forward-only; retain the pre-upgrade backup until the release
-has passed its observation window.
+Migration is forward-only, so keep the pre-upgrade backup until the release has
+passed its observation window.

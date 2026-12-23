@@ -2,7 +2,7 @@
 <!-- LP-17: outcome chip. Word + glyph + border style carry the outcome, colour
      only reinforces it; the three outcomes are the same size and weight. -->
 <script lang="ts">
-  import type { Outcome } from "../types";
+  import type { Outcome } from "../../types";
 
   let { outcome }: { outcome: Outcome } = $props();
 

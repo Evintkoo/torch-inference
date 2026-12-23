@@ -20,13 +20,13 @@
 
 <section class="tv-tech__block" aria-labelledby="tech-results">
   <h2 class="tv-section__title" id="tech-results">{technical.resultsTitle}</h2>
-  <p class="tv-tech__stamp" data-stamp>
-    <span class="tv-tech__label">{report.label}</span>
+  <p class="tv-tech__stamp tv-mono tv-size-sm" data-stamp>
+    <span class="tv-tech__label tv-semibold">{report.label}</span>
     <span>{report.date}</span>
     <span>{report.host.chip}, {report.host.cores} cores</span>
     <span>median of {report.protocol.runs} runs</span>
   </p>
-  <p class="tv-tech__note">
+  <p class="tv-tech__note tv-size-sm tv-leading-1_6">
     Answers per second for each test at each load. Bars are the median over the repeated runs and the whisker spans the
     slowest to the fastest run. The no-server ceilings run the model with no web layer, so they are 10 to 100 times
     faster than any server; the axis is logarithmic so both stay readable. A contender whose answers failed the check
@@ -36,7 +36,7 @@
 
   {#each report.workloads as w, i (w.id)}
     <article class="tv-tech__workload" data-workload={w.id}>
-      <h3 class="tv-tech__workload-title">{w.title} <span class="tv-tech__mono">{w.route} · {w.model_id}</span></h3>
+      <h3 class="tv-tech__workload-title tv-size-md tv-semibold">{w.title} <span class="tv-tech__mono tv-mono">{w.route} · {w.model_id}</span></h3>
       <div class="tv-tech__charts">
         {#each levels as k (k)}
           <ChartBars uid="tp-{i}-{k}" data={throughputChart(report, w.id, k)} />
@@ -46,8 +46,8 @@
   {/each}
 
   <article class="tv-tech__workload" data-family="footprint">
-    <h3 class="tv-tech__workload-title">Memory, start-up and size</h3>
-    <p class="tv-tech__note">
+    <h3 class="tv-tech__workload-title tv-size-md tv-semibold">Memory, start-up and size</h3>
+    <p class="tv-tech__note tv-size-sm tv-leading-1_6">
       The engine row is the TorchScript build plus libtorch. The no-server runners report no memory and no start-up
       time, so they are left off those two charts rather than drawn as zero. Memory is the peak at the busiest load.
     </p>
@@ -63,7 +63,7 @@
     {#each report.workloads as w (w.id)}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard-scrollable region) -->
       <div class="tv-tech__scroll" role="region" aria-label="{w.title} results table" tabindex="0">
-        <table class="tv-tech__table">
+        <table class="tv-tech__table tv-size-sm">
           <caption>{w.title}: medians over {report.protocol.runs} runs</caption>
           <thead>
             <tr>
@@ -78,18 +78,18 @@
                 <tr class="tv-tech__cell" data-engine={c.contender === ENGINE_ID ? "true" : "false"} data-parity={c.parity.verdict}>
                   <th scope="row">{contenderName(report, c.contender)}</th>
                   <td>{k}</td>
-                  <td class="tv-tech__mono">{fmtRps(c.median.rps)}</td>
-                  <td class="tv-tech__mono">min {fmtRps(c.min_rps)} / max {fmtRps(c.max_rps)}</td>
-                  <td class="tv-tech__mono">{fmtMs(c.median.p50_ms)}</td>
-                  <td class="tv-tech__mono">{fmtMs(c.median.p95_ms)}</td>
-                  <td class="tv-tech__mono">{fmtMs(c.median.p99_ms)}</td>
-                  <td class="tv-tech__mono">{fmtMb(c.rss_peak_mb)}</td>
-                  <td class="tv-tech__mono">{fmtMb(c.rss_idle_mb)}</td>
-                  <td class="tv-tech__mono">{fmtMs(c.cold_start_ms)}</td>
-                  <td class="tv-tech__mono">{fmtMb(c.artifact_mb)}</td>
-                  <td class="tv-tech__mono">
+                  <td class="tv-tech__mono tv-mono">{fmtRps(c.median.rps)}</td>
+                  <td class="tv-tech__mono tv-mono">min {fmtRps(c.min_rps)} / max {fmtRps(c.max_rps)}</td>
+                  <td class="tv-tech__mono tv-mono">{fmtMs(c.median.p50_ms)}</td>
+                  <td class="tv-tech__mono tv-mono">{fmtMs(c.median.p95_ms)}</td>
+                  <td class="tv-tech__mono tv-mono">{fmtMs(c.median.p99_ms)}</td>
+                  <td class="tv-tech__mono tv-mono">{fmtMb(c.rss_peak_mb)}</td>
+                  <td class="tv-tech__mono tv-mono">{fmtMb(c.rss_idle_mb)}</td>
+                  <td class="tv-tech__mono tv-mono">{fmtMs(c.cold_start_ms)}</td>
+                  <td class="tv-tech__mono tv-mono">{fmtMb(c.artifact_mb)}</td>
+                  <td class="tv-tech__mono tv-mono">
                     {c.parity.verdict}
-                    <span class="tv-tech__small">Δ {c.parity.max_abs_diff} · top-1 {c.parity.top1_agree}</span>
+                    <span class="tv-tech__small tv-size-xs">Δ {c.parity.max_abs_diff} · top-1 {c.parity.top1_agree}</span>
                   </td>
                 </tr>
               {/each}
@@ -110,8 +110,6 @@
     margin: var(--tv-space-3) 0 0;
     max-width: var(--tv-measure);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
-    line-height: 1.6;
   }
 
   .tv-tech__stamp {
@@ -120,13 +118,10 @@
     gap: var(--tv-space-1) var(--tv-space-4);
     margin: var(--tv-space-3) 0 0;
     color: var(--tv-text-muted);
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__label {
     color: var(--tv-action-primary);
-    font-weight: var(--tv-weight-semibold);
   }
 
   .tv-tech__charts {
@@ -164,8 +159,6 @@
     align-items: baseline;
     gap: var(--tv-space-1) var(--tv-space-4);
     margin: 0 0 var(--tv-space-4);
-    font-size: var(--tv-size-md);
-    font-weight: var(--tv-weight-semibold);
   }
 
   .tv-tech__workload-title .tv-tech__mono {
@@ -183,7 +176,6 @@
   .tv-tech__table {
     width: 100%;
     border-collapse: collapse;
-    font-size: var(--tv-size-sm);
   }
 
   .tv-tech__table caption {
@@ -215,14 +207,9 @@
     font-style: italic;
   }
 
-  .tv-tech__mono {
-    font-family: var(--tv-font-mono);
-  }
-
   .tv-tech__small {
     display: block;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-xs);
   }
 
   @media (max-width: 599px) {

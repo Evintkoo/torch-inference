@@ -25,11 +25,11 @@
 
 {#if headings.length > 0}
   <nav class="tv-docs-toc" aria-label="On this page">
-    <p class="tv-docs-toc__title">On this page</p>
+    <p class="tv-docs-toc__title tv-size-sm">On this page</p>
     <ul class="tv-docs-toc__list">
       {#each headings as heading (heading.id)}
         <li class:tv-docs-toc__item--sub={heading.depth === 3}>
-          <a class="tv-docs-toc__link" href={`#${heading.id}`} aria-current={heading.id === active ? "location" : undefined}
+          <a class="tv-docs-toc__link tv-size-label tv-leading-1_45" href={`#${heading.id}`} aria-current={heading.id === active ? "location" : undefined}
             >{heading.text}</a
           >
         </li>
@@ -42,9 +42,6 @@
   .tv-docs-toc__title {
     margin: 0 0 var(--tv-space-3);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-small);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .tv-docs-toc__list {
@@ -61,8 +58,6 @@
     display: block;
     padding: var(--tv-space-1) 0;
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
-    line-height: 1.45;
     text-decoration: none;
   }
 

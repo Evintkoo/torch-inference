@@ -2,9 +2,9 @@
 <!-- The website design's footer: brand and legal line, then one row of real
      destinations; externals carry safe rel attributes. -->
 <script lang="ts">
-  import type { FooterContent } from "../types";
-  import { linkAttrs } from "../lib/link";
-  import Logo from "../ui/Logo.svelte";
+  import type { FooterContent } from "../../types";
+  import { linkAttrs } from "../../lib/link";
+  import Logo from "../atoms/Logo.svelte";
 
   let { id, content }: { id?: string; content: FooterContent } = $props();
 

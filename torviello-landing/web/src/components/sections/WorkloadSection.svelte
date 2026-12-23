@@ -5,8 +5,8 @@
   import { workloads } from "../../content/home";
   import { links } from "../../content/site";
   import { linkAttrs } from "@torviello/design/src/lib/link";
-  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
-  import ViewTabs from "@torviello/design/src/ui/ViewTabs.svelte";
+  import Heading from "@torviello/design/src/typography/Heading.svelte";
+  import ViewTabs from "@torviello/design/src/ui/molecules/ViewTabs.svelte";
 
   let active = $state<string>(workloads[0].id);
   const index = $derived(workloads.findIndex((w) => w.id === active));
@@ -18,8 +18,8 @@
 <section class="tv-band tv-product" id="product" aria-labelledby="tv-product-title">
   <div class="tv-wrap tv-split">
     <div>
-      <div id="tv-product-title"><SectionHead eyebrow="The engine" lines={["From a local call", "to a prediction"]} /></div>
-      <p class="tv-product__lede">
+      <div id="tv-product-title"><Heading lines={["From a local call", "to a prediction"]} /></div>
+      <p class="tv-product__lede tv-type-muted">
         Your application sends a request to Torviello. The engine checks access, runs the loaded model and returns a result
         through the same local interface.
       </p>
@@ -31,9 +31,9 @@
       </div>
       {#each workloads as work (work.id)}
         <div class="tv-product__example" id="view-panel-{work.id}" role="tabpanel" aria-labelledby="view-tab-{work.id}" hidden={work.id !== active}>
-          <p class="tv-product__name">{work.title}</p>
-          <code>{work.route}</code>
-          <p>{work.body}</p>
+          <p class="tv-product__name tv-type-title-sm">{work.title}</p>
+          <code class="tv-type-code">{work.route}</code>
+          <p class="tv-type-muted">{work.body}</p>
         </div>
       {/each}
       <a class="tv-text-link" href={links.contract} {...linkAttrs(true)}>Explore the API contract</a>
@@ -42,10 +42,6 @@
 </section>
 
 <style>
-  .tv-product__lede {
-    color: var(--tv-text-muted);
-  }
-
   .tv-product__signal {
     display: flex;
     align-items: center;
@@ -66,16 +62,5 @@
 
   .tv-product__name {
     margin: 0 0 var(--tv-space-3);
-    font-size: var(--tv-size-lg);
-    font-weight: var(--tv-weight-medium);
-  }
-
-  .tv-product__example code {
-    color: var(--tv-action-primary);
-    font-family: var(--tv-font-mono);
-  }
-
-  .tv-product__example p:last-child {
-    color: var(--tv-text-muted);
   }
 </style>

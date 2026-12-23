@@ -2,9 +2,9 @@
 <!-- The website design's bar: brand left, the site's pages in the centre, the
      outlined install action right. The menu button takes over below 981px. -->
 <script lang="ts">
-  import type { NavItem } from "../types";
-  import Logo from "../ui/Logo.svelte";
-  import NavLink from "../ui/NavLink.svelte";
+  import type { NavItem } from "../../types";
+  import Logo from "../atoms/Logo.svelte";
+  import NavLink from "../atoms/NavLink.svelte";
 
   interface Props {
     links: readonly NavItem[];
@@ -88,10 +88,10 @@
     min-height: 44px;
     padding: 0 var(--tv-space-4);
     border: 1px solid var(--tv-border-glass);
-    border-radius: 999px;
+    border-radius: calc(var(--tv-radius-control) / 2);
     color: var(--tv-text-primary);
     font-size: var(--tv-size-sm);
-    font-weight: var(--tv-weight-semibold);
+    font-weight: var(--tv-weight-medium);
     text-decoration: none;
     white-space: nowrap;
   }

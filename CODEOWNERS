@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Torviello.
 * @torviello/engineering
-/services/engine/ @torviello/engine-team
-/services/engine-py/ @torviello/engine-team
-/web/ @torviello/web-team
-/docs/ @torviello/docs-team
-/packaging/ @torviello/platform-team
-/monitoring/ @torviello/platform-team
+/torviello-engine/services/engine/ @torviello/engine-team
+/torviello-engine/services/engine-py/ @torviello/engine-team
+/torviello-landing/web/ @torviello/web-team
+/torviello-docs/ @torviello/docs-team
+/torviello-engine/packaging/ @torviello/platform-team
+/torviello-serve/monitoring/ @torviello/platform-team

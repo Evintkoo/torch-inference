@@ -9,6 +9,10 @@ unmodified software only, commercial terms in `COMMERCIAL_LICENSE.md`) instead
 of PolyForm Noncommercial; counsel review under LIC-01.01 is still required
 before the policy is published or enforced.
 
+Note: the sections below record the state on 2026-10-22. Where they say the
+repository is MIT, that is no longer true. The current position is in
+[LICENSE_POLICY.md](../LICENSE_POLICY.md).
+
 ## Context
 
 The repository currently ships the MIT license and a commercial-license notice

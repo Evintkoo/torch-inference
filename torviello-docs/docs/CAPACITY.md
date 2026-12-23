@@ -11,15 +11,15 @@ Copyright (c) 2026 Torviello.
 | model cache | 10 GB | 50 GB |
 | concurrent requests | 8 | 32 |
 
-Queues are bounded by `max_queue_depth`. The engine rejects excess work with
-HTTP 429 and a Retry-After value rather than growing memory without limit.
-Concurrent inference is bounded separately by `inference_permits` (default the
-logical core count): the excess is shed with 429 and never queued. See
-[Configuration](CONFIGURATION.md#inference-concurrency).
+Queues are bounded by `max_queue_depth`. When a queue is full, the engine
+rejects extra work with HTTP 429 and a Retry-After value, so memory does not
+grow without limit. `inference_permits` (default: the logical core count)
+bounds concurrent inference separately. Requests over that limit get a 429 and
+are never queued. See [Configuration](CONFIGURATION.md#inference-concurrency).
 
 ## Readiness review
 
-Before a release, the operator confirms model checksum, available disk,
-accelerator fallback, migration status, and alert routing. Capacity is
-reviewed monthly against the SLOs; a sustained p95 above target triggers a
-resource review.
+Before a release, the operator checks the model checksum, available disk,
+accelerator fallback, migration status, and alert routing. Capacity is reviewed
+against the SLOs every month. A sustained p95 above target triggers a resource
+review.

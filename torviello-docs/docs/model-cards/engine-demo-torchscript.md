@@ -25,9 +25,10 @@ selects `bright`; black selects `dark`.
 
 ## Evaluation
 
-No production accuracy or robustness claim is recorded for this fixture. The
+We make no production accuracy or robustness claim for this fixture. The
 classify integration test checks input order, leading labels for red, green,
-white, and black inputs, top-k length, score ordering, and envelope attribution.
+white, and black inputs, top-k length, score ordering, and envelope
+attribution.
 
 A local CPU benchmark at revision `5e58f0d` recorded median p95 `0.653 ms`
 (range `0.191–1.016 ms`), median peak RSS `102.61 MiB`, and a quality score of

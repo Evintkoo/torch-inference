@@ -3,8 +3,8 @@
 Copyright (c) 2026 Torviello.
 
 Status as of 2026-11-24 (ticket 0003). One row per backend, one column per
-element of the compatibility tuple required by PERF-04.01. A backend is
-advertised only as far as the evidence column allows; compiling is not support
+element of the compatibility tuple required by PERF-04.01. We advertise a
+backend only as far as the evidence column allows. Compiling is not support
 (PERF-04 prohibited conditions).
 
 | Backend | Build feature | Hardware generation | OS | Driver / runtime provider | Toolchain | Model format | Precision | Evidence |
@@ -23,8 +23,8 @@ Enabling an unsupported key in `[accelerators]` fails startup with
 ## Selection and fallback
 
 Selection is deterministic (PERF-04.03): the first enabled key in the order
-`metal`, then `vulkan` is requested; the engine selects it only when it is
-compiled in and a one-op tensor executes on the device. `accelerator_fallback`
+`metal`, then `vulkan` is requested; the engine selects it only if it is
+compiled in and a one-op tensor runs on the device. `accelerator_fallback`
 decides what happens otherwise:
 
 - `cpu` (default): run on the CPU and report `fallback_reason` in
@@ -54,5 +54,5 @@ memory figure.
 Accelerator numbers come only from the `accelerator-bench` workflow on isolated
 self-hosted runners labelled `accel-isolated` and the profile (`metal` or
 `vulkan`). Dev machines and hosted runners never produce them. Public text
-states an accelerator number only with a link to a dated report; the claim lint
-(`torviello-enforcer/tools/claims_lint.py`) fails otherwise.
+states an accelerator number only with a link to a dated report. Without one,
+the claim lint (`torviello-enforcer/tools/claims_lint.py`) fails.

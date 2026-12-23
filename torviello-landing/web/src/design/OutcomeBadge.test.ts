@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import OutcomeBadge from "@torviello/design/src/ui/OutcomeBadge.svelte";
+import OutcomeBadge from "@torviello/design/src/ui/atoms/OutcomeBadge.svelte";
 
 test("each outcome has its own word and glyph", () => {
   const win = render(OutcomeBadge, { props: { outcome: "win" } }).html;

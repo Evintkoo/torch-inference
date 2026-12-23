@@ -2,10 +2,10 @@
 
 Copyright (c) 2026 Torviello.
 
-This is the repository standard for engineering, QA, infrastructure, AI, and
-analytics defects. It is normative through CHG-06.13. A report must let an
-engineer reproduce the defect, separate confirmed observations from
-hypotheses, and verify the fix objectively.
+Use this standard for engineering, QA, infrastructure, AI, and analytics
+defects in this repository. CHG-06.13 makes it normative. A report must let an
+engineer reproduce the defect, separate confirmed observations from hypotheses,
+and verify the fix objectively.
 
 ## Twelve required sections
 
@@ -24,14 +24,14 @@ hypotheses, and verify the fix objectively.
 | 11. Technical Investigation | diagnostic data and hypotheses | optional at filing |
 | 12. Verification Criteria | conditions to confirm resolution | required before closure |
 
-The first nine sections establish a usable report. The final three improve
+The first nine sections make a report usable. The last three help with
 prioritization, investigation, and closure.
 
 ## Severity and priority
 
-Severity measures technical or user-facing impact. Priority determines how
-urgently the team should act. They are separate fields and must not be
-collapsed into one value.
+Severity measures technical or user-facing impact. Priority says how urgently
+the team should act. They are separate fields and must not be collapsed into
+one value.
 
 | Severity | Definition |
 |---|---|
