@@ -9,8 +9,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use ort::environment::Environment;
 use ort::session::Session;
-use ort::value::Tensor;
+use ort::value::TensorRef;
 
+use super::coreml;
 use super::head::Head;
 use super::{
     AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, ONNX_FORMAT, Runtime, TensorInput,
@@ -26,11 +27,13 @@ struct OnnxModel {
     head: Head,
     labels: Vec<String>,
     image_spec: ImageSpec,
+    /// The session runs on `CoreML`, whose graph is fixed to one image.
+    coreml: bool,
 }
 
 /// ONNX Runtime allows one environment per process and cannot build another
 /// after the first is dropped, so the process keeps the one it built.
-fn environment() -> AppResult<Environment> {
+pub(super) fn environment() -> AppResult<Environment> {
     static ENVIRONMENT: Mutex<Option<Environment>> = Mutex::new(None);
     let mut slot = ENVIRONMENT.lock().unwrap_or_else(PoisonError::into_inner);
     if slot.is_none() {
@@ -43,13 +46,26 @@ fn environment() -> AppResult<Environment> {
     slot.clone().ok_or(AppError::BackendUnavailable)
 }
 
-/// Load a model. `intra_threads` is `inference_intra_threads`; 0 keeps
-/// ONNX Runtime's own default.
-pub(super) fn load(
+/// Load a model on the CPU.
+#[cfg(test)]
+fn load(
     record: &ModelRecord,
     path: &Path,
     max_bytes: u64,
     intra_threads: usize,
+) -> AppResult<Arc<dyn Runtime>> {
+    load_on(record, path, max_bytes, intra_threads, None)
+}
+
+/// Load a model. `intra_threads` is `inference_intra_threads`; 0 keeps
+/// ONNX Runtime's own default. A classifier runs on `CoreML` when `request` asks for
+/// it and `CoreML` takes the whole graph; other tasks stay on the CPU.
+pub(super) fn load_on(
+    record: &ModelRecord,
+    path: &Path,
+    max_bytes: u64,
+    intra_threads: usize,
+    request: Option<&coreml::Request>,
 ) -> AppResult<Arc<dyn Runtime>> {
     let image_spec = ImageSpec {
         channels: record.input_channels,
@@ -76,15 +92,19 @@ pub(super) fn load(
         return Err(AppError::BackendUnavailable);
     }
     let environment = environment()?;
-    let mut builder = Session::builder(&environment).map_err(|_| AppError::BackendUnavailable)?;
-    if intra_threads > 0 {
-        builder = builder
-            .with_intra_threads(intra_threads)
-            .map_err(|_| AppError::BackendUnavailable)?;
-    }
-    let session = builder
-        .commit_from_file(path)
-        .map_err(|_| AppError::BackendUnavailable)?;
+    let accelerated = match request.filter(|_| head == Head::Classifier) {
+        Some(request) => match coreml::session(&environment, &record.id, path, request) {
+            Ok(session) => Some(session),
+            Err(_) if request.required => return Err(AppError::BackendUnavailable),
+            Err(_) => None,
+        },
+        None => None,
+    };
+    let coreml = accelerated.is_some();
+    let session = match accelerated {
+        Some(session) => session,
+        None => cpu_session(&environment, path, intra_threads)?,
+    };
     let input_name = session
         .inputs()
         .first()
@@ -96,10 +116,61 @@ pub(super) fn load(
         head,
         labels: record.labels.clone(),
         image_spec,
+        coreml,
     }))
 }
 
+fn cpu_session(environment: &Environment, path: &Path, intra_threads: usize) -> AppResult<Session> {
+    let mut builder = Session::builder(environment).map_err(|_| AppError::BackendUnavailable)?;
+    if intra_threads > 0 {
+        builder = builder
+            .with_intra_threads(intra_threads)
+            .map_err(|_| AppError::BackendUnavailable)?;
+    }
+    builder
+        .commit_from_file(path)
+        .map_err(|_| AppError::BackendUnavailable)
+}
+
+impl OnnxModel {
+    /// One session run; returns the first output's values and shape.
+    fn forward(&self, data: &[f32], shape: &[i64]) -> AppResult<(Vec<f32>, Vec<i64>)> {
+        let tensor =
+            TensorRef::from_array_view((shape.to_vec(), data)).map_err(|_| AppError::Internal)?;
+        let mut session = self.session.lock().unwrap_or_else(PoisonError::into_inner);
+        let outputs = session
+            .run(ort::inputs![self.input_name.as_str() => tensor])
+            .map_err(|_| AppError::Internal)?;
+        let (shape, values) = outputs[0]
+            .try_extract_tensor::<f32>()
+            .map_err(|_| AppError::Internal)?;
+        Ok((values.to_vec(), shape.iter().copied().collect()))
+    }
+
+    /// One run per image, joined into the rows a batch run would give.
+    fn forward_each(&self, data: &[f32], shape: &[i64]) -> AppResult<(Vec<f32>, Vec<i64>)> {
+        let images = usize::try_from(shape[0]).map_err(|_| AppError::InvalidInput)?;
+        let one = [&[1], &shape[1..]].concat();
+        let (mut values, mut out_shape) = (Vec::new(), Vec::new());
+        for image in data.chunks_exact(data.len() / images) {
+            let (row, row_shape) = self.forward(image, &one)?;
+            values.extend(row);
+            out_shape = row_shape;
+        }
+        *out_shape.first_mut().ok_or(AppError::Internal)? = shape[0];
+        Ok((values, out_shape))
+    }
+}
+
 impl Runtime for OnnxModel {
+    fn backend(&self) -> &'static str {
+        if self.coreml { "coreml" } else { "cpu" }
+    }
+
+    fn device(&self) -> &'static str {
+        self.backend()
+    }
+
     fn format(&self) -> &'static str {
         ONNX_FORMAT
     }
@@ -142,23 +213,17 @@ impl Runtime for OnnxModel {
         {
             return Err(AppError::InvalidInput);
         }
-        let tensor = Tensor::from_array((input.shape.to_vec(), input.data.to_vec()))
-            .map_err(|_| AppError::Internal)?;
-        let mut session = self.session.lock().unwrap_or_else(PoisonError::into_inner);
-        let outputs = session
-            .run(ort::inputs![self.input_name.as_str() => tensor])
-            .map_err(|_| AppError::Internal)?;
-        let (shape, values) = outputs[0]
-            .try_extract_tensor::<f32>()
-            .map_err(|_| AppError::Internal)?;
-        let shape: Vec<i64> = shape.iter().copied().collect();
+        let (mut data, shape) = if self.coreml && input.shape[0] > 1 {
+            self.forward_each(input.data, input.shape)?
+        } else {
+            self.forward(input.data, input.shape)?
+        };
         let (rows, columns) = self.head.output_dims(self.labels.len(), &shape)?;
-        if values.len() != rows.checked_mul(columns).ok_or(AppError::Internal)?
-            || !super::output::all_finite(values)
+        if data.len() != rows.checked_mul(columns).ok_or(AppError::Internal)?
+            || !super::output::all_finite(&data)
         {
             return Err(AppError::Internal);
         }
-        let mut data = values.to_vec();
         if self.head == Head::Classifier {
             super::output::softmax_rows_in_place(&mut data, columns);
         }

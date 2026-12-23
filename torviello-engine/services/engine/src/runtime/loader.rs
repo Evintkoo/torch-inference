@@ -4,6 +4,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::device::DeviceDecision;
+#[cfg(feature = "onnx")]
+use super::device::FallbackPolicy;
 use super::layout::InputLayout;
 use super::reference::LinearClassifier;
 use super::{
@@ -16,6 +18,7 @@ pub(super) fn load_runtime(
     max_bytes: u64,
     decision: &DeviceDecision,
     (intra_threads, layout): (usize, InputLayout),
+    digest: &str,
 ) -> AppResult<Arc<dyn Runtime>> {
     let (runtime, backend) = match record.format.as_str() {
         REFERENCE_FORMAT => return Ok(Arc::new(LinearClassifier::load(path, max_bytes)?)),
@@ -23,7 +26,10 @@ pub(super) fn load_runtime(
             load_torchscript(record, path, max_bytes, decision, layout)?,
             "torchscript",
         ),
-        ONNX_FORMAT => (load_onnx(record, path, max_bytes, intra_threads)?, "onnx"),
+        ONNX_FORMAT => (
+            load_onnx(record, path, max_bytes, intra_threads, (decision, digest))?,
+            "onnx",
+        ),
         _ => return Err(AppError::BackendUnavailable),
     };
     tracing::info!(
@@ -63,8 +69,13 @@ fn load_onnx(
     path: &Path,
     max_bytes: u64,
     intra_threads: usize,
+    (decision, digest): (&DeviceDecision, &str),
 ) -> AppResult<Arc<dyn Runtime>> {
-    super::onnx::load(record, path, max_bytes, intra_threads)
+    let coreml = (decision.selected == "coreml").then(|| {
+        let required = decision.fallback_policy == FallbackPolicy::Fail;
+        super::coreml::Request::new(path, digest, required)
+    });
+    super::onnx::load_on(record, path, max_bytes, intra_threads, coreml.as_ref())
 }
 
 #[cfg(not(feature = "onnx"))]
@@ -73,6 +84,7 @@ fn load_onnx(
     _path: &Path,
     _max_bytes: u64,
     _intra_threads: usize,
+    _coreml: (&DeviceDecision, &str),
 ) -> AppResult<Arc<dyn Runtime>> {
     Err(AppError::BackendUnavailable)
 }

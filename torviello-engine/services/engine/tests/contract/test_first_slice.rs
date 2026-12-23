@@ -405,7 +405,7 @@ fn state_refuses_a_model_root_that_cannot_be_created() {
 #[test]
 fn state_refuses_an_accelerator_this_build_cannot_run() {
     // Ask for an accelerator this host cannot run, with fallback refused.
-    let support = torviello_engine::runtime::probe::probe();
+    let support = torviello_engine::runtime::probe::probe(false);
     let mut cfg = config();
     cfg.accelerator_fallback = "fail".to_owned();
     if support.vulkan.compiled && support.vulkan.present {

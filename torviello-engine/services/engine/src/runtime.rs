@@ -15,6 +15,8 @@ use plan::log_decision;
 pub use plan::{log_refusal, plan_device};
 
 pub mod batch;
+#[cfg(feature = "onnx")]
+mod coreml;
 pub mod device;
 mod freeze;
 #[cfg(feature = "onnx")]
@@ -335,6 +337,7 @@ impl ModelManager {
                 max_bytes,
                 &decision,
                 (intra_threads, layout),
+                &digest,
             )
         })
         .await

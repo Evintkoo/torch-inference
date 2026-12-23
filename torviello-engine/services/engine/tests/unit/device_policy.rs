@@ -61,6 +61,7 @@ fn probe_with(present: &[Backend]) -> DeviceSupport {
     DeviceSupport {
         metal: support(Backend::Metal),
         vulkan: support(Backend::Vulkan),
+        coreml: support(Backend::Coreml),
     }
 }
 
@@ -75,6 +76,7 @@ fn compiled_without_device(compiled: &[Backend]) -> DeviceSupport {
     DeviceSupport {
         metal: support(Backend::Metal),
         vulkan: support(Backend::Vulkan),
+        coreml: support(Backend::Coreml),
     }
 }
 
@@ -143,6 +145,26 @@ fn t_pol_4_uncompiled_accelerator_with_fail_policy_refuses() {
         refused,
         Err(Refusal {
             requested: "vulkan",
+            reason: "not_compiled"
+        })
+    );
+}
+
+#[test]
+fn coreml_is_selected_when_present_and_refused_or_explained_when_not() {
+    let want = Accelerators {
+        coreml: true,
+        ..Accelerators::default()
+    };
+    let chosen = decide(&want, probe_with(&[Backend::Coreml]), FallbackPolicy::Fail);
+    assert_eq!(chosen.expect("present").selected, "coreml");
+    let missing = decide(&want, DeviceSupport::default(), FallbackPolicy::Cpu).expect("cpu");
+    assert_eq!((missing.requested, missing.selected), ("coreml", "cpu"));
+    assert_eq!(missing.fallback_reason, Some("not_compiled"));
+    assert_eq!(
+        decide(&want, DeviceSupport::default(), FallbackPolicy::Fail),
+        Err(Refusal {
+            requested: "coreml",
             reason: "not_compiled"
         })
     );

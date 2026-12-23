@@ -159,9 +159,25 @@ override is `TORCH_ACCELERATOR_FALLBACK`. Startup logs one `accelerator_selected
 event (and `accelerator_probe` for an executing device). The readiness body and
 the model slot report the actual device; see the
 [backend matrix](BACKEND_MATRIX.md) for the fields and reason codes. The other
-accelerator keys (`cuda`, `rocm`, `coreml`, `directml`) are reserved: no Cargo
+accelerator keys (`cuda`, `rocm`, `directml`) are reserved: no Cargo
 feature or provider exists, so enabling one fails startup with
 `model.backend_unavailable` rather than claiming support.
+
+### CoreML on Apple silicon
+
+Set `coreml = true` under `[accelerators]` to run ONNX image classifiers on the
+Neural Engine. It needs a macOS build with the `onnx` feature, which the
+downloadable engine has. It is off by default because it computes in fp16:
+scores differ slightly from the CPU (at most 0.004 on a log scale in our
+ResNet-18 test, with the same top class). Check your own model before you rely on it.
+
+- The first load compiles the model and keeps the result next to the asset, in a
+  folder named `.coreml-` plus the asset's digest. Later loads reuse it. You can
+  delete the folder; the next load builds it again.
+- If CoreML cannot run the whole model, the engine logs `coreml_session_failed`
+  with a reason. With `accelerator_fallback = "cpu"` the model then runs on the
+  CPU and its slot reports `cpu`; with `fail` the load is refused.
+- Detection, speech and tensor models stay on the CPU.
 
 ## Telemetry export
 

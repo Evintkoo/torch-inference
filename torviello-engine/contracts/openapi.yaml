@@ -1339,12 +1339,12 @@ components:
       additionalProperties: false
       required: [requested, selected, compiled, fallback_policy, device_name_class, driver_class, precision]
       properties:
-        requested: { type: string, enum: [cpu, metal, vulkan], description: "First accelerator enabled in configuration, or cpu." }
-        selected: { type: string, enum: [cpu, metal, vulkan], description: Device the engine will load models on. }
+        requested: { type: string, enum: [cpu, metal, vulkan, coreml], description: "First accelerator enabled in configuration, or cpu." }
+        selected: { type: string, enum: [cpu, metal, vulkan, coreml], description: Device the engine will load models on. }
         compiled:
           type: array
           description: Backends compiled into this binary.
-          items: { type: string, enum: [cpu, metal, vulkan] }
+          items: { type: string, enum: [cpu, metal, vulkan, coreml] }
         fallback_reason:
           type: string
           enum: [not_compiled, device_unavailable, device_exec_failed]
@@ -1363,11 +1363,11 @@ components:
           description: "Memory the selected device can address, in MiB. Absent when the host cannot state it (the CPU, Vulkan). On Metal it is the unified memory size."
         driver_class:
           type: string
-          enum: [none, libtorch_mps, libtorch_vulkan, unknown]
-          description: libtorch backend bucket of the selected device. No raw driver string is ever reported.
+          enum: [none, libtorch_mps, libtorch_vulkan, onnxruntime_coreml, unknown]
+          description: Backend library bucket of the selected device. No raw driver string is ever reported.
         precision:
           type: string
-          enum: [fp32]
+          enum: [fp32, fp16]
           description: Numeric precision models execute in on the selected device.
     SystemInfo:
       type: object

@@ -13,7 +13,7 @@ use crate::config::Config;
 pub fn plan_device(config: &Config) -> Result<DeviceDecision, device::Refusal> {
     device::decide(
         &config.accelerators,
-        probe::probe(),
+        probe::probe(config.accelerators.coreml),
         config.fallback_policy(),
     )
 }

@@ -17,7 +17,8 @@ Accelerator support depends on what the host can do. The [accelerator backend
 matrix](BACKEND_MATRIX.md) records it per backend. CPU is the release baseline.
 Metal executes on Apple silicon (tested on an Apple M4) and Vulkan compiles but
 cannot execute with the official libtorch; neither has performance evidence
-yet. CUDA, ROCm, CoreML, and DirectML are unsupported: enabling one fails
+yet. CoreML runs ONNX image classifiers on Apple silicon (tested on
+the same Mac) and is off by default. CUDA, ROCm, and DirectML are unsupported: enabling one fails
 startup with `model.backend_unavailable`. Metal and Vulkan are selected only
 when the binary was built with the matching feature and a one-op probe runs on
 the device. Otherwise `accelerator_fallback` decides: `cpu` (default) falls
