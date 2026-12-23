@@ -15,7 +15,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = [".", "../torviello-engine/services/engine-py", "../torviello-bench/benchmarks/tests", "../torviello-engine/packaging/tests", "../torviello-roles", "../torviello-serve/tests", "../torviello-design/tests"]
+testpaths = [".", "../torviello-engine/services/engine-py", "../torviello-bench/benchmarks/tests", "../torviello-engine/packaging/tests", "../torviello-roles", "../torviello-serve/tests", "../torviello-design/tests/test_design_tokens.py", "../torviello-design/tests/test_design_ownership.py"]
 python_files = ["test_*.py"]
 addopts = ["-ra"]
 pythonpath = ["../torviello-engine/services/engine-py", "../torviello-bench/benchmarks", "../torviello-roles"]

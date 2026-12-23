@@ -228,7 +228,7 @@ def test_documentation_and_design_02_design_system_and_accessibility() -> None:
     require(
         any(
             (SOURCE / name).is_dir()
-            for name in ("torviello-landing/web/src/components/ui", "web/src/components/ui", "src/components/ui", "app/components/ui", "components/ui")
+            for name in ("torviello-design/src/ui", "web/src/components/ui", "src/components/ui", "app/components/ui", "components/ui")
         ),
         "no shared UI component layer",
     )
