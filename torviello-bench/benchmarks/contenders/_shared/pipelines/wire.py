@@ -12,7 +12,7 @@ import itertools
 
 import numpy as np
 
-ENGINE_VERSION = "1.1.0"  # CARGO_PKG_VERSION of torviello-engine
+ENGINE_VERSION = "1.2.0"  # CARGO_PKG_VERSION of torviello-engine
 JSON = "application/json"
 _request_ids = itertools.count(1)
 

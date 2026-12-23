@@ -66,12 +66,12 @@ export const pathStages = [
 // the server), so the session is the start command alone.
 export const engineSession = {
   commands: ["TORCH_PORT=8000 torviello-engine"],
-  output: '{"event":"startup","version":"1.1.0","correlation_id":"…","message":"engine started"}',
+  output: '{"event":"startup","version":"1.2.0","correlation_id":"…","message":"engine started"}',
 } as const satisfies EngineSession;
 
 export const sessionFields = [
   { key: "event", value: "startup", note: "says what happened." },
-  { key: "version", value: "1.1.0", note: "is the engine version." },
+  { key: "version", value: "1.2.0", note: "is the engine version." },
   { key: "correlation_id", value: "…", note: "is elided in the documentation." },
   { key: "message", value: "engine started", note: "is the human-readable summary." },
 ] as const satisfies readonly SessionField[];

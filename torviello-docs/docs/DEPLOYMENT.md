@@ -30,7 +30,7 @@ must terminate TLS 1.3 at the reverse proxy and set an allowed CORS origin.
 The release workflow publishes the CPU engine image to
 `ghcr.io/evintkoo/torch-inference-engine` on every release tag. The images for
 1.0.0 and 1.1.0 do not start: the model registry is not where the engine looks
-for it. Until a later release, build the image from a checkout:
+for it. Use 1.2.0 or later, or build the image from a checkout:
 
 ```sh
 docker build -f torviello-engine/containers/Dockerfile -t torviello-engine:local .

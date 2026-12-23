@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: engine
-          image: torviello/engine-serve:1.1.0
+          image: torviello/engine-serve:1.2.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
