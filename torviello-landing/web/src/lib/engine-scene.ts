@@ -3,13 +3,13 @@
 // plates (API cover, model runtime, host base) in an orthographic projection on
 // a 2D canvas. `yaw` turns the stack; `gap` is 1 separated, 0 assembled. The
 // colours are the drawing's materials, painted, not page styling.
-import { drawBeams, drawBoard, lightPower } from "./engine-light";
+import { drawBeams, drawBlast, drawBoard, lightPower } from "./engine-light";
 
 const TAU = Math.PI * 2;
 export const SCENE_WIDTH = 1200;
 export const SCENE_HEIGHT = 1050;
 
-export function drawEngine(c: CanvasRenderingContext2D, yaw: number, gap: number, mark: CanvasImageSource | null, time = 0, flash = 0): void {
+export function drawEngine(c: CanvasRenderingContext2D, yaw: number, gap: number, mark: CanvasImageSource | null, time = 0, flash = 0, charge = 0): void {
   const gradient = (x: number, y: number, X: number, Y: number, colours: readonly string[]): CanvasGradient => {
     const g = c.createLinearGradient(x, y, X, Y);
     colours.forEach((colour, i) => g.addColorStop(i / (colours.length - 1), colour));
@@ -135,4 +135,5 @@ export function drawEngine(c: CanvasRenderingContext2D, yaw: number, gap: number
   c.fillText("T O R V I E L L O    /    E N G I N E", -233, 282);
 
   drawBeams(c, 540 - top, yaw, power, time);
+  drawBlast(c, 540 - (base + top) / 2, charge, flash);
 }
