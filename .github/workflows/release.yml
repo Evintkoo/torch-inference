@@ -198,6 +198,22 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha
             type=raw,value=latest,enable=${{ matrix.variant == 'engine' }}
+      # A pushed image must first start and answer: run it before publishing.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: torviello-engine/containers/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: torviello-smoke
+      - name: Smoke test the image
+        run: |
+          docker run -d --name smoke --network host -e TORCH_AUTH_JWT_SECRET="$(openssl rand -hex 32)" torviello-smoke
+          trap 'docker logs smoke' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8000/health/live
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8000/models)" = 401
+          docker rm -f smoke
+          trap - EXIT
       - id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -205,8 +221,6 @@ jobs:
           file: torviello-engine/containers/Dockerfile
           push: ${{ startsWith(github.ref, 'refs/tags/v') }}
           platforms: linux/amd64
-          build-args: |
-            CARGO_FEATURES=${{ matrix.variant }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           provenance: true
