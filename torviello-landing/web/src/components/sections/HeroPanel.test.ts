@@ -29,13 +29,6 @@ const content = {
     external: true,
   },
   trust: ["Source-available", "Runs on your hardware"],
-  picture: {
-    src: "/hero.jpg",
-    width: 1600,
-    height: 686,
-    alt: "A thin orange line of light passing through four glass plates in a row",
-    sources: [{ type: "image/webp", srcset: "/hero.webp 1600w" }],
-  },
 } as const;
 const base = { content, stages };
 
@@ -74,7 +67,7 @@ test("the request path lists the four stages in order with a fact and evidence e
   const html = render(HeroPanel, { props: base }).html;
   const path = html.slice(html.indexOf('class="tv-path'));
   expect(path.match(/class="tv-path__stage"/g)).toHaveLength(4);
-  const names = ["Request", "Admission", "Model", "Result"].map((n) => path.indexOf(`>${n}</p>`));
+  const names = ["Request", "Admission", "Model", "Result"].map((n) => path.indexOf(`>${n}</span>`));
   expect(names.every((p) => p > -1)).toBe(true);
   for (let i = 1; i < names.length; i += 1) expect(names[i - 1]).toBeLessThan(names[i]!);
   expect(path.match(/class="tv-path__evidence"/g)).toHaveLength(4);
@@ -99,24 +92,19 @@ test("both actions keep destinations and pair an icon; the ghost is a safe exter
   expect(html).not.toContain('aria-label="Main"');
 });
 
-test("the hero visual sits between the promise and the path, eager and sized (LP-15)", () => {
+test("the hero visual is a reserved engine box between the promise and the path, with no photograph (LP3-07)", () => {
   const html = render(HeroPanel, { props: base }).html;
   const visual = html.indexOf('class="tv-hero__visual"');
   expect(visual).toBeGreaterThan(html.indexOf("</h1>"));
   expect(visual).toBeLessThan(html.indexOf('class="tv-path'));
-  const img = html.match(/<img [^>]*>/)?.[0] ?? "";
-  expect(img).toContain('loading="eager"');
-  expect(img).toContain('fetchpriority="high"');
-  expect(img).toMatch(/ width="\d+"/);
-  expect(img).toMatch(/ height="\d+"/);
-  expect(img).toMatch(/ alt="[^"]{20,}"/);
-  expect(html.match(/<img /g)).toHaveLength(1);
+  expect(html).not.toContain("<img ");
+  // the drawing is loaded after mount, so a server render carries no canvas
+  expect(html).not.toContain("<canvas");
 });
 
 test("the path is attached to the visual directly above it (LP-18)", () => {
   const html = render(HeroPanel, { props: base }).html;
   const between = html.slice(html.indexOf('class="tv-hero__visual"'), html.indexOf('class="tv-path'));
   expect(html).toContain('<figure class="tv-path tv-path--attached">');
-  expect(between).toContain("</figure>");
   expect(between).not.toContain("<figcaption");
 });

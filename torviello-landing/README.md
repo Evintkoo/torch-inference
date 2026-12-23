@@ -49,23 +49,22 @@ Public landing page and marketing site. Brand message: The execution layer for A
   Picture),
   `layout/` (LandingTemplate, NavBar, SiteFooter) and `sections/` (HeroPanel,
   RequestPath, SessionBand, CapabilityLedger, Guarantees, ProofBand,
-  AudienceList, InstallBand, CtaBand). Every component has one test beside it
+  AudienceList, InstallBand, CtaBand, EngineView, LicenseBand). Every component has one test beside it
   and its styles in a scoped `<style>` block; `web/src/styles/` keeps only
   `tokens.css` and `base.css`. `web/src/pages/LandingPage.svelte` only
   composes the sections from the content module (tickets 0041, 0052, 0053,
   [`specifications/landing-redesign.md`](specifications/landing-redesign.md)):
-  a sticky template-level nav, the hero with the request path, the documented
-  engine session, the capability ledger, guarantees, the pending-benchmark
-  proof band, the audience rows, the illustrative install terminal, the
-  closing CTA band, and the structured footer (#product / #use-cases /
-  #community anchors). The design-standard brand sheet is internal design
-  documentation and is not rendered (ticket 0040). The only transcript
-  presented as real behavior is the documented engine session; the pip/serve
-  example keeps its visible ILLUSTRATIVE label; the proof band shows pending
-  states only. Imagery (spec LP-15, ticket 0054): a hero visual above the
-  request path, a photo slot per audience row and a closing image, all
-  imported from `torviello-media/assets/landing` through `Picture` (sized,
-  alt text, lazy except the hero). Webfonts (Inter, JetBrains Mono) load locally via fontsource.
+  a sticky template-level nav, then the story of
+  [`specifications/landing-3d-redesign.md`](specifications/landing-3d-redesign.md)
+  (ticket 0081): the exploded-engine hero over the request path (a 2D canvas
+  drawn by `lib/engine-model`, `engine-draw` and `engine-motion`, loaded as a
+  lazy chunk), the documented engine session, the capability ledger,
+  performance on warm-white paper, install by platform, operations and
+  commercial licensing, then the footer. The only transcript presented as real
+  behavior is the documented engine session. No image is shown; `AudienceList`,
+  `CtaBand`, `content/images.ts` and the `lib/hero-*` road scene are no longer
+  mounted and await an owner decision on removal.
+  Webfonts (Inter, JetBrains Mono) load locally via fontsource.
 - `web/console/` — React inference-demo scaffold inherited from the engine, with its own npm tooling
   scaffold. It is not landing scope and not part of the Svelte app: it is
   excluded from this unit's `bun test` and `tsc` and is tested by the

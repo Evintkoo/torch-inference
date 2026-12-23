@@ -51,6 +51,16 @@
       "$type": "color",
       "$value": "#101827",
       "$description": "Board: elevated band behind the hero feature strip."
+    },
+    "graphite": {
+      "$type": "color",
+      "$value": "#39445a",
+      "$description": "Derived: dark machined material of the hero engine (ticket 0081)."
+    },
+    "steel": {
+      "$type": "color",
+      "$value": "#b7c1d3",
+      "$description": "Derived: bright machined material of the hero engine (ticket 0081)."
     }
   },
   "semantic": {
@@ -148,6 +158,46 @@
       "$type": "color",
       "$value": "#22d3c5",
       "$description": "Visible focus indicator on dark surfaces. 10.09:1 against midnight."
+    },
+    "metal-graphite": {
+      "$type": "color",
+      "$value": "#39445a",
+      "$description": "Hero engine housing material (ticket 0081)."
+    },
+    "metal-steel": {
+      "$type": "color",
+      "$value": "#b7c1d3",
+      "$description": "Hero engine machined faces (ticket 0081)."
+    },
+    "metal-copper": {
+      "$type": "color",
+      "$value": "#ff8a5b",
+      "$description": "Hero engine copper and the lit, selected part (ticket 0081)."
+    },
+    "surface-editorial": {
+      "$type": "color",
+      "$value": "#f7f8fa",
+      "$description": "Warm-white editorial paper of the performance section."
+    },
+    "editorial-text": {
+      "$type": "color",
+      "$value": "#0b1020",
+      "$description": "Text on warm-white paper. 17.82:1."
+    },
+    "editorial-muted": {
+      "$type": "color",
+      "$value": "rgba(11, 16, 32, 0.74)",
+      "$description": "Secondary text on warm-white paper, above 7:1."
+    },
+    "editorial-border": {
+      "$type": "color",
+      "$value": "rgba(11, 16, 32, 0.18)",
+      "$description": "Hairline on warm-white paper."
+    },
+    "editorial-accent": {
+      "$type": "color",
+      "$value": "#d94824",
+      "$description": "Orange graphics on warm-white paper (3:1 or more). Not for small text."
     }
   },
   "font": {

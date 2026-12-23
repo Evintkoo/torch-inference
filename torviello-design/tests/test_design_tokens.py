@@ -114,3 +114,15 @@ def test_stylesheet_values_match_the_contract(tokens: dict, stylesheet: str) -> 
             assert resolved.lower() == token["$value"].lower(), (
                 f"--tv-{name} drifted from the contract"
             )
+
+
+def test_editorial_paper_pairings_meet_wcag_aa(tokens: dict) -> None:
+    semantic = {name: token["$value"].lower() for name, token in tokens["semantic"].items()}
+    paper = semantic["surface-editorial"]
+    assert contrast(semantic["editorial-text"], paper) >= 12
+    assert contrast(semantic["editorial-accent"], paper) >= 3
+
+
+def test_engine_materials_are_tokens(tokens: dict) -> None:
+    for name in ("metal-graphite", "metal-steel", "metal-copper"):
+        assert tokens["semantic"][name]["$value"].startswith("#")

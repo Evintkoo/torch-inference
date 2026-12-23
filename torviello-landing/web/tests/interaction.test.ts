@@ -23,32 +23,70 @@ test("the composed app mounts with landmarks and anchors in place", () => {
   expect(document.querySelector('nav[aria-label="Main"]')).toBeTruthy();
   expect(document.querySelectorAll("h1")).toHaveLength(1);
   expect(document.getElementById("product")).toBeTruthy();
-  expect(document.getElementById("use-cases")).toBeTruthy();
+  expect(document.getElementById("license")).toBeTruthy();
   expect(document.getElementById("community")).toBeTruthy();
 
   unmount(app);
   target.remove();
 });
 
-test("the slice-two audience actions are reachable interactive links", () => {
+test("choosing a request stage selects it, and arrow, Home and End keys move the choice (LP3-03)", () => {
   const target = document.createElement("div");
   document.body.appendChild(target);
   const app = mount(App, { target });
 
-  const actions = [
-    ...document.querySelectorAll<HTMLAnchorElement>(".tv-audience .tv-button--ghost"),
-  ];
-  expect(actions.map((a) => a.textContent?.trim())).toEqual([
-    "Start building",
-    "Read the docs",
-    "See it on GitHub",
-  ]);
-  expect(actions.every((a) => a.getAttribute("href"))).toBe(true);
-  const [, docs, github] = actions;
-  expect(docs?.target).toBe("_blank");
-  expect(docs?.rel).toContain("noopener");
-  expect(github?.target).toBe("_blank");
-  expect(github?.rel).toContain("noopener");
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>(".tv-path__select")];
+  const pressed = () => buttons.map((b) => b.getAttribute("aria-pressed"));
+  expect(pressed()).toEqual(["true", "false", "false", "false"]);
+  buttons[2]!.click();
+  flushSync();
+  expect(pressed()).toEqual(["false", "false", "true", "false"]);
+  const key = (k: string, at: number) => {
+    buttons[at]!.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+    flushSync();
+  };
+  key("ArrowRight", 2);
+  expect(pressed()[3]).toBe("true");
+  expect(document.activeElement).toBe(buttons[3]!);
+  key("Home", 3);
+  expect(pressed()[0]).toBe("true");
+  key("End", 0);
+  expect(pressed()[3]).toBe("true");
+
+  unmount(app);
+  target.remove();
+});
+
+test("the install tabs show one platform at a time (LP3-11)", () => {
+  const target = document.createElement("div");
+  document.body.appendChild(target);
+  const app = mount(App, { target });
+
+  const hidden = () => ["macos", "linux", "windows"].map((id) => document.getElementById(`view-panel-${id}`)!.hidden);
+  expect(hidden()).toEqual([false, true, true]);
+  document.getElementById("view-tab-linux")!.click();
+  flushSync();
+  expect(hidden()).toEqual([true, false, true]);
+
+  unmount(app);
+  target.remove();
+});
+
+test("the engine drawing loads after mount with its controls, without a 2D context (LP3-04, LP3-05)", async () => {
+  const target = document.createElement("div");
+  document.body.appendChild(target);
+  const app = mount(App, { target });
+
+  for (let i = 0; i < 100 && !document.querySelector(".tv-engine canvas"); i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    flushSync();
+  }
+  const toggle = document.querySelector<HTMLButtonElement>(".tv-engine__toggle")!;
+  expect(document.querySelector('.tv-engine input[type="range"]')).toBeTruthy();
+  const before = toggle.textContent?.trim();
+  toggle.click();
+  flushSync();
+  expect(toggle.textContent?.trim()).not.toBe(before);
 
   unmount(app);
   target.remove();
@@ -90,12 +128,12 @@ test("the redesigned page mounts the sticky nav, hero, proof, and bands in place
   expect(navs[0]!.closest(".tv-topnav")).toBeTruthy();
   expect(document.querySelector(".tv-hero")?.querySelector('nav[aria-label="Main"]')).toBeNull();
 
-  // LP-02…LP-07: the redesigned sections all mount.
+  // LP3-01: the sections all mount.
   expect(document.querySelector(".tv-hero")).toBeTruthy();
   expect(document.querySelector(".tv-ledger")).toBeTruthy();
   expect(document.querySelector(".tv-proof")).toBeTruthy();
   expect(document.querySelector(".tv-terminal-band")).toBeTruthy();
-  expect(document.querySelector(".tv-cta")).toBeTruthy();
+  expect(document.querySelector(".tv-license")).toBeTruthy();
   expect(document.querySelector('aside[aria-label="Brand identity"]')).toBeNull();
   expect(document.querySelectorAll("h1")).toHaveLength(1);
 
@@ -168,17 +206,15 @@ test("the footer has no ghost wordmark and the copy chip is present", () => {
   target.remove();
 });
 
-test("the terminal band pairs its copy with the illustrative example in the dom", () => {
+test("the download band keeps its real macOS session and copy chip", () => {
   const target = document.createElement("div");
   document.body.appendChild(target);
   const app = mount(App, { target });
 
   const band = document.querySelector(".tv-terminal-band")!;
-  expect(band.querySelector("h2")?.textContent).toContain("Up and running in minutes.");
-  const label = band.querySelector(".tv-terminal-card__note");
-  expect(label?.textContent).toContain("Illustrative example");
-  expect(band.textContent).toContain("pip install torviello");
-  expect(band.textContent).toContain("Ready.");
+  expect(band.querySelector("h2")?.textContent).toContain("Download. Unpack. Serve.");
+  expect(band.textContent).toContain("macOS, Apple silicon");
+  expect(band.textContent).not.toContain("pip install");
 
   unmount(app);
   target.remove();

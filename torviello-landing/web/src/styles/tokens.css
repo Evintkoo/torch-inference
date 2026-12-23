@@ -18,6 +18,8 @@
   --tv-color-canvas: #080d14;
   --tv-color-deep: #09111b;
   --tv-color-elevated: #101827;
+  --tv-color-graphite: #39445a;
+  --tv-color-steel: #b7c1d3;
 
   /* semantic surfaces */
   --tv-surface-base: var(--tv-color-midnight);
@@ -30,6 +32,18 @@
   --tv-border-panel: rgba(169, 185, 209, 0.12);
   --tv-border-panel-strong: rgba(169, 185, 209, 0.23);
   --tv-glow-orange: rgba(255, 104, 59, 0.32);
+
+  /* hero engine materials (ticket 0081) */
+  --tv-metal-graphite: var(--tv-color-graphite);
+  --tv-metal-steel: var(--tv-color-steel);
+  --tv-metal-copper: var(--tv-color-orange-light);
+
+  /* warm-white editorial paper (performance section) */
+  --tv-surface-editorial: var(--tv-color-warm-white);
+  --tv-editorial-text: var(--tv-color-midnight);
+  --tv-editorial-muted: rgba(11, 16, 32, 0.74);
+  --tv-editorial-border: rgba(11, 16, 32, 0.18);
+  --tv-editorial-accent: var(--tv-color-orange-dark);
 
   /* semantic text */
   --tv-text-primary: var(--tv-color-warm-white);

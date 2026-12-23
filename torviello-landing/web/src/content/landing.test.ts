@@ -3,7 +3,7 @@
 // source, every external destination routed through the links module).
 import { expect, test } from "bun:test";
 
-import { audiences, cta, footer, hero, installBand, ledgerRows, navItems, proofMetrics } from "./landing";
+import { audiences, cta, footer, hero, installBand, ledgerRows, licensing, navItems, proofMetrics } from "./landing";
 import { links } from "./site";
 import type { NavItem } from "./types";
 
@@ -16,6 +16,7 @@ test("every destination is a link from the site module or an in-page anchor", ()
     installBand.docs.href,
     cta.primary.href,
     cta.secondary.href,
+    ...licensing.actions.map((a) => a.href),
     ...audiences.map((a) => a.action.href),
     ...footer.columns.flatMap((c) => c.links.map((l) => l.href)),
   ];
@@ -43,8 +44,8 @@ test("the proof metrics are labels only, with no figures (LP-04)", () => {
 });
 
 test("the install example keeps four log steps ending when the engine has started", () => {
-  expect(installBand.example.steps).toHaveLength(4);
-  expect(installBand.example.steps.at(-1)).toBe("Engine started");
+  expect(installBand.platforms[0].steps).toHaveLength(4);
+  expect(installBand.platforms[0].steps.at(-1)).toBe("Engine started");
 });
 
 test("every download is the version-free asset of the latest release, one per platform", () => {
@@ -55,7 +56,7 @@ test("every download is the version-free asset of the latest release, one per pl
     `${prefix}torviello-engine-windows-x86_64.msi`,
   ]);
   expect(links.checksums).toBe(`${prefix}checksums.txt`);
-  expect(installBand.example.commands[0]).toBe(`curl -LO ${links.downloadMacos}`);
+  expect(installBand.platforms[0].commands[0]).toBe(`curl -LO ${links.downloadMacos}`);
 });
 
 test("the install band no longer shows the invented pip example", () => {
