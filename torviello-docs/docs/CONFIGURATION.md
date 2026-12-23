@@ -119,6 +119,16 @@ Use the exact Axum matched template (for example `/models/{modelId}`), not a
 concrete URL. Setting `default_public = true` opens the local instance; keep it
 false when the bind address is not loopback.
 
+## Rate limiting
+
+`rate_limit_per_minute` (`TORCH_RATE_LIMIT_PER_MINUTE`, default 120) sets two
+separate budgets of that size for the whole process: one for requests with a
+valid token and one for everything else, including missing and bad tokens and
+public routes. Anonymous traffic therefore cannot lock out an authenticated
+caller. The limit is not per caller or per address. Health and metrics routes
+are never limited while they are public. After a failed JWKS fetch the engine
+waits 10 seconds before asking the identity provider again.
+
 ## API reference
 
 The engine serves an embedded Scalar reference at `/docs` and the OpenAPI

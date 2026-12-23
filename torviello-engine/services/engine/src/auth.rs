@@ -53,7 +53,8 @@ pub struct OidcVerifier {
     settings: OidcSettings,
     client: reqwest::Client,
     cache: RwLock<Option<CachedJwks>>,
-    refresh: Mutex<()>,
+    /// Held while fetching; remembers when a fetch last failed.
+    refresh: Mutex<Option<Instant>>,
 }
 
 impl OidcVerifier {
@@ -67,7 +68,7 @@ impl OidcVerifier {
             settings,
             client,
             cache: RwLock::new(None),
-            refresh: Mutex::new(()),
+            refresh: Mutex::new(None),
         })
     }
 
@@ -99,7 +100,7 @@ impl OidcVerifier {
             }
         }
 
-        let _guard = self.refresh.lock().await;
+        let mut failed_at = self.refresh.lock().await;
         {
             let cache = self.cache.read().await;
             if let Some(cached) = cache.as_ref()
@@ -114,7 +115,17 @@ impl OidcVerifier {
             }
         }
 
-        let keys = self.fetch_jwks().await?;
+        // Without this, a failing provider is asked once per request, by anyone.
+        if failed_at.is_some_and(|at| at.elapsed() < JWKS_UNKNOWN_KID_RETRY) {
+            return Err(AppError::Unavailable);
+        }
+        let keys = match self.fetch_jwks().await {
+            Ok(keys) => keys,
+            Err(error) => {
+                *failed_at = Some(Instant::now());
+                return Err(error);
+            }
+        };
         let jwk = keys.find(kid).cloned();
         *self.cache.write().await = Some(CachedJwks {
             keys,

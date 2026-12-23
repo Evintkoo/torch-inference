@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Torviello.
+# TLS 1.3 ingress for compose.public.yaml. Only the routes a client needs are
+# published; health, metrics, docs and system information stay inside.
+{$TORVIELLO_DOMAIN} {
+	tls {
+		protocols tls1.3
+	}
+	@client path /models /models/* /infer /classify /detect /stt /tts /tts/* /ws/* /api/v1/models /api/v1/models/* /api/v1/classify /api/v1/detect /api/v1/stt /api/v1/tts /api/v1/tts/*
+	handle @client {
+		reverse_proxy engine:8000
+	}
+	handle {
+		respond 404
+	}
+}

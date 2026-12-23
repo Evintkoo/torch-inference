@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Torviello.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: torviello-state
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi

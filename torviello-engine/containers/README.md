@@ -20,18 +20,19 @@ publishes it on `127.0.0.1:8000` only.
 
 ## Scope
 
-- `Dockerfile` builds the `engine` Cargo profile. The `full` profile needs a
+- `Dockerfile` builds the `engine` release profile (`engine,onnx`). The `full` profile needs a
   prepared libtorch cache and is not built by this image.
 - Vulkan and Metal are implemented in the TorchScript adapter but need a
   libtorch built for the target device. The published engine image is CPU-only;
   an accelerator container needs its own prepared runtime and smoke test.
 - Release tags publish the CPU engine image to
-  `ghcr.io/evint/torch-inference-engine` with semver, commit, and `latest` tags.
-- A `persistence` or `full` build writes SQLite under `/var/lib/torviello` by
-  default. Mount a writable volume there; the base compose file sets
-  `read_only: true`, so the state path must be an explicit volume.
-- The base images are pinned by release tag. Pin by digest before publishing a
-  supported release (REL-02.05).
+  `ghcr.io/evintkoo/torch-inference-engine` with semver, commit, and `latest` tags,
+  after starting it and calling it. The 1.0.0 and 1.1.0 images do not start.
+- Models, and SQLite in a `persistence` or `full` build, live under
+  `/var/lib/torviello`; the compose file mounts a volume there.
+- The base images are pinned by digest.
+- Cloud VM and Kubernetes deployment:
+  [torviello-serve/RUNBOOK.md](../../torviello-serve/RUNBOOK.md).
 
 ## Validation
 
@@ -40,7 +41,7 @@ every change here. From the repository root:
 
 ```sh
 docker compose -f torviello-engine/containers/compose.yaml config --quiet
-uv run --locked pytest torviello-engine/packaging/tests
+uv run --project torviello-enforcer --locked pytest torviello-engine/packaging/tests
 ```
 
 A compose file that renders is not a published image: record the CI image
@@ -48,6 +49,6 @@ build and smoke run as release evidence (REL-01).
 
 ## Status
 
-The CPU engine Dockerfile and compose file are defined. No accelerator image
-exists, base images are pinned by tag rather than digest, and no release image
-has been recorded as evidence in this repository.
+The CPU engine Dockerfile and compose file are defined; the image was built and
+run locally on arm64 (ticket 0083). No accelerator image exists, and no
+published release image has been verified to start.

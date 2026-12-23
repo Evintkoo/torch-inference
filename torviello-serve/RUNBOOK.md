@@ -1,0 +1,150 @@
+# Deploying the engine on your own cloud
+
+Copyright (c) 2026 Torviello.
+
+This is self-hosted deployment support. Torviello runs no service for you, and
+nothing here creates cloud resources. Requirements:
+[specifications/cloud-deployment.md](specifications/cloud-deployment.md).
+
+## Choose a path
+
+| | Private (default) | Public |
+| --- | --- | --- |
+| Auth | shared secret (HS256) | your OIDC provider |
+| Engine bind | loopback | all interfaces, behind TLS |
+| Access | SSH tunnel or `kubectl port-forward` | HTTPS |
+| VM | `containers/compose.yaml` | `containers/compose.public.yaml` |
+| Kubernetes | `kubernetes/base` | `kubernetes/overlays/ingress` |
+
+The engine refuses shared-secret auth on a non-loopback address. Do not work
+around that with a proxy.
+
+Commands run from the repository root unless a step says otherwise.
+
+## Generic Linux VM
+
+Needs Docker with Compose, 2 CPUs, 4 GB of memory and about 10 GB of disk to
+build. The first build compiles the engine and takes several minutes. It uses
+two build jobs.
+
+### Private
+
+```sh
+export TORCH_AUTH_JWT_SECRET="$(openssl rand -hex 32)"   # keep it in your secret store
+docker compose -f torviello-serve/containers/compose.yaml up --build -d
+curl http://127.0.0.1:8000/health/live
+```
+
+From your workstation: `ssh -L 8000:127.0.0.1:8000 you@vm`.
+This file uses host networking, so it is for Linux hosts.
+
+### Public
+
+Point a DNS name at the VM and open ports 80 and 443. Register an API audience
+with your OIDC provider. Tokens need `iss`, `aud`, `sub`, `exp`, `nbf`, a `kid`
+header, an ES256, RS256 or PS256 signature, and the roles or scopes the route
+needs.
+
+```sh
+export TORVIELLO_DOMAIN=engine.example.com
+export TORCH_OIDC_ISSUER=https://issuer.example
+export TORCH_OIDC_AUDIENCE=torviello-engine
+export TORCH_OIDC_JWKS_URL=https://issuer.example/.well-known/jwks.json
+docker compose -f torviello-serve/containers/compose.public.yaml up --build -d
+```
+
+Caddy obtains the certificate and accepts TLS 1.3 only.
+
+## Kubernetes
+
+Needs Kubernetes 1.30 or later and a default StorageClass. Build the image and
+make it available to the cluster: import it into the nodes, or push it to a
+registry you own and point the manifests at it with a kustomize `images:` entry.
+
+```sh
+docker build -f torviello-serve/containers/Dockerfile -t torviello/engine-serve:1.1.0 .
+```
+
+Build for the node architecture (`--platform linux/amd64` for x86_64 nodes).
+Check the rendered objects before you apply them, and check which cluster
+`kubectl config current-context` names.
+
+### Private
+
+```sh
+kubectl create namespace torviello
+kubectl -n torviello create secret generic torviello-auth \
+  --from-literal=TORCH_AUTH_JWT_SECRET="$(openssl rand -hex 32)"
+kubectl -n torviello apply -k torviello-serve/kubernetes/base
+kubectl -n torviello port-forward deploy/torviello-engine 8000:8000
+```
+
+The pod stays `0/1` ready until a model is loaded. Port-forward works anyway.
+
+### Public
+
+Needs an ingress controller and a TLS certificate. Edit the host in
+`kubernetes/overlays/ingress/ingress.yaml`. Set the controller to TLS 1.3; that
+setting differs per controller.
+
+```sh
+kubectl create namespace torviello
+kubectl -n torviello create secret tls torviello-tls --cert=tls.crt --key=tls.key
+kubectl -n torviello create secret generic torviello-oidc \
+  --from-literal=TORCH_OIDC_ISSUER=https://issuer.example \
+  --from-literal=TORCH_OIDC_AUDIENCE=torviello-engine \
+  --from-literal=TORCH_OIDC_JWKS_URL=https://issuer.example/.well-known/jwks.json
+kubectl -n torviello apply -k torviello-serve/kubernetes/overlays/ingress
+```
+
+Until a model is loaded the Service has no endpoint. Load the first model
+through `kubectl port-forward` with an operator token.
+
+## Call it and load a model
+
+Private path only, with the same secret the engine has:
+
+```sh
+TOKEN="$(python3 torviello-engine/services/engine-py/torviello_engine/mint_token.py)"
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/models
+```
+
+A model is an entry in the model registry plus its asset. The image carries
+`config/model-registry.toml`, whose demo source URLs do not resolve. Add your
+own entries, mount the registry file and set `TORCH_MODEL_REGISTRY`. Put the
+asset at `/var/lib/torviello/models/<id>/asset.bin` with its `manifest.json`,
+or download it from a host in `TORCH_MODEL_SOURCE_ALLOWLIST`. On the VM, copy a
+directory named `<id>` into the volume:
+
+```sh
+docker run --rm --user 10001:10001 --entrypoint cp \
+  -v torviello_torviello-state:/state -v "$PWD/<id>:/in/<id>:ro" \
+  torviello/engine-serve:1.1.0 -r /in/<id> /state/models/
+```
+
+On Kubernetes, `kubectl cp` the directory to the same path in the pod. Then:
+
+```sh
+curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8000/models/<id>/load
+curl http://127.0.0.1:8000/health/ready   # 200
+```
+
+## Operate
+
+- **Stop:** SIGTERM drains requests for up to `shutdown_timeout_ms` (15 s).
+- **Upgrade:** one replica, so expect a gap. Load models again afterwards.
+- **Roll back:** redeploy the previous image tag, then load models and check
+  `/health/ready`.
+- **Back up:** the `torviello-state` volume.
+- **Published routes:** the ingress serves the model, inference and WebSocket
+  routes only. Health, metrics, docs and `/system` answer inside the VM or pod
+  network. An outside uptime check needs a client route and a token.
+- **Metrics:** `/metrics` is open on the engine's own port. Scrape it from the same VM or pod network only. Prometheus
+  config and alerts are in [monitoring/](monitoring/README.md). The
+  `EngineNotReady` alert tests `up`, which shows reachability, not readiness.
+- **Rate limit:** 120 requests a minute for all authenticated callers together,
+  and a separate 120 for anonymous and bad-token requests, so a flood of those
+  cannot lock out a valid token. It is not per client. Probes are exempt. Raise
+  `TORCH_RATE_LIMIT_PER_MINUTE` before real traffic.
+- **Outbound:** OIDC needs the issuer's JWKS URL; downloads need the allowlisted
+  hosts.

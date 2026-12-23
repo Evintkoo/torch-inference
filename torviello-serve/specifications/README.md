@@ -16,4 +16,4 @@ Every requirement ID resolves and is referenced by a contract, test, or evaluati
 
 ## Status
 
-Repository shape only. No artifact, implementation, or evaluation evidence is recorded here yet.
+- [cloud-deployment.md](cloud-deployment.md): self-hosted deployment, SRV-DEP-001 to 012.
