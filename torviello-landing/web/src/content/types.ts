@@ -26,40 +26,6 @@ export interface FooterContent {
   links: readonly { label: string; href: string }[];
 }
 
-export interface PathStage {
-  name: string;
-  fact: string;
-  evidence: string;
-}
-
-export interface EngineSession {
-  commands: readonly string[];
-  output: string;
-}
-
-export interface SessionField {
-  key: string;
-  value: string;
-  note: string;
-}
-
-export type RouteStatus = "implemented" | "specified";
-
-export interface LedgerRow {
-  route: string;
-  purpose: string;
-  status: RouteStatus;
-}
-
-export interface Guarantee {
-  statement: string;
-  evidence: string;
-}
-
-export interface ProofMetric {
-  label: string;
-}
-
 /** A responsive image: a fallback file plus modern sources, with intrinsic size. */
 export interface Picture {
   /** The fallback file; its size is `width` x `height`. */
@@ -71,60 +37,6 @@ export interface Picture {
   sources: readonly { type: string; srcset: string }[];
   /** CSS object-position: the art-directed focal point of the crop. */
   focus?: string;
-}
-
-export interface HeroContent {
-  lead: string;
-  finale: string;
-  body: string;
-  primary: Action;
-  secondary: Action;
-  trust: readonly string[];
-}
-
-export interface InstallExample {
-  commands: readonly string[];
-  steps: readonly string[];
-  /** The chrome label. Defaults to "Illustrative example" for invented sessions. */
-  note?: string;
-}
-
-/** One platform's install tab (LP3-11): commands and notes come from INSTALL.md. */
-export interface InstallPlatform extends InstallExample {
-  id: string;
-  tab: string;
-  caveat: string;
-}
-
-export interface InstallBandContent {
-  heading: string;
-  body: string;
-  docs: Action;
-  /** One direct download per platform, from the latest release. */
-  downloads: readonly Action[];
-  /** Where the checksums and every other release file live. */
-  verify: Action;
-  platforms: readonly InstallPlatform[];
-}
-
-export interface OperatorCheck {
-  question: string;
-  signal: string;
-  answer: string;
-}
-
-export interface PlatformEvidence {
-  platform: string;
-  built: string;
-  started: string;
-  state: "verified" | "open";
-}
-
-export interface LicensingContent {
-  heading: string;
-  body: string;
-  sides: readonly { title: string; statements: readonly string[] }[];
-  actions: readonly Action[];
 }
 
 export interface CtaContent {

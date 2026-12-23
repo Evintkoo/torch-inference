@@ -3,7 +3,7 @@
      model. #download keeps resolving, and ONNX keeps a download per platform. -->
 <script lang="ts">
   import { builds, checks } from "../../content/home";
-  import { installBand } from "../../content/landing";
+  import { downloads } from "../../content/landing";
   import { links } from "../../content/site";
   import { linkAttrs } from "../../lib/link";
   import { copyText } from "../../features/copy-command/copy-command";
@@ -32,7 +32,7 @@
           <p class="tv-install__body">{item.body}</p>
           {#if item.id === "onnx"}
             <p class="tv-install__downloads">
-              {#each installBand.downloads as download (download.href)}
+              {#each downloads as download (download.href)}
                 <a class="tv-text-link" href={download.href}>{download.label}</a>
               {/each}
               <a class="tv-text-link" href={links.releases} {...linkAttrs(true)}>Checksums</a>

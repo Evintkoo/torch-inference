@@ -53,8 +53,7 @@ Public landing page and marketing site. Brand message: The execution layer for A
   OperationsSection and CommercialTeaser; `/commercial/` composes InquiryBuilder.
   Copy lives in `content/home.ts`, requirements in
   [`specifications/landing-torviello-design.md`](specifications/landing-torviello-design.md)
-  (ticket 0084). The sections of the previous page remain in the tree, unmounted,
-  until the owner approves removing them.
+  (ticket 0084).
   Webfonts (Inter, JetBrains Mono) load locally via fontsource.
 - `web/console/` — React inference-demo scaffold inherited from the engine, with its own npm tooling
   scaffold. It is not landing scope and not part of the Svelte app: it is
