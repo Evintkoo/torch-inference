@@ -23,10 +23,10 @@ optional so the minimal profile stays small; the `full` bundle enables it.
 Startup opens the database and applies embedded migrations before the listener
 accepts traffic, with a 60-second migration bound. The process fails closed if
 the database cannot be opened or migrated. WAL journalling and a five-second
-busy timeout are set on every pool connection. Audit inserts are synchronous:
-the intent row is written before the side effect, and a request that cannot
-write it fails rather than performing an unaudited action. The outcome update
-after the side effect is logged if it fails, leaving the intent row durable.
+busy timeout are set on every pool connection. Audit inserts are synchronous.
+The intent row is written before the side effect, and a request that cannot
+write it fails, so no unaudited action happens. If the outcome update after the
+side effect fails, it is logged, and the intent row stays durable.
 
 The initial scope records `download`, `load`, `unload`, and `inference`
 actions with the authenticated actor, or `local` when authentication is

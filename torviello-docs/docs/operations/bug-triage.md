@@ -32,6 +32,6 @@ ground-truth reference, and evaluation result where applicable. Severity and
 priority are separate fields.
 
 A bug closes only when the fix is merged, a regression test exists, and the
-reporter or owner confirms the result. Duplicate, invalid, and deferred
-reports record the disposition and reason. Security defects additionally
-require an advisory and a CVE decision.
+reporter or owner confirms the result. For duplicate, invalid, and deferred
+reports, record the disposition and reason. Security defects also require an
+advisory and a CVE decision.

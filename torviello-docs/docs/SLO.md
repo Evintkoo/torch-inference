@@ -9,5 +9,5 @@ Copyright (c) 2026 Torviello.
 | Model activation success | 99.9% | 43 minutes | activation counter |
 | Error rate | under 1% | 1% of requests | 5xx and 4xx policy split |
 
-The error budget is reviewed weekly. A burn rate above 2x pauses feature
-changes until the incident owner records restoration evidence.
+We review the error budget every week. A burn rate above 2x pauses feature
+changes until the incident owner records evidence that service is restored.

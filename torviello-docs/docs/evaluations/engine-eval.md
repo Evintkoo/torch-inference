@@ -32,8 +32,9 @@ a `1.0` quality score. Run-to-run spread was wide on the shared host. Version `1
 the earlier `1.0.0` report is superseded.
 
 Raw evidence is in
-`torviello-bench/evaluations/reports/2026-10-22-classify-cpu/`. Process start was
-measured with a warm OS file cache, so this does not establish a true cold start.
-The CI `performance-cpu` job has not yet run on the GitHub runner, and no GPU,
-competitor, or same-hardware regression baseline is recorded. These gaps mean
-this report is local CPU evidence, not a release decision.
+`torviello-bench/evaluations/reports/2026-10-22-classify-cpu/`. Process start
+was measured with a warm OS file cache, so this does not establish a true cold
+start. The CI `performance-cpu` job has not yet run on the GitHub runner, and
+no GPU, competitor, or same-hardware regression baseline is recorded. Because
+of these gaps, this report is local CPU evidence only and does not decide a
+release.

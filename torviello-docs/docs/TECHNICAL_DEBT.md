@@ -10,5 +10,6 @@ Copyright (c) 2026 Torviello.
 | TD-005 | packaging | The benchmark container pins its base image by tag, not digest (engine and serve images use digests) | reproducibility and supply-chain drift | release-team | next release |
 | TD-006 | packaging | Full container image is blocked on a packaged libtorch runtime | no GPU/TorchScript container | release-team | next release |
 
-Debt is accepted only with an owner and review date. Breaking or unsafe debt
-blocks release. Completed items record the change and removal evidence.
+We accept debt only if it has an owner and a review date. Breaking or unsafe
+debt blocks a release. When an item is completed, record the change and the
+evidence that the debt is gone.

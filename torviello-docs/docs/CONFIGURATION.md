@@ -17,21 +17,22 @@ TORCH_AUTH_JWT_SECRET=<injected-by-secret-manager>
 TORCH_HOST=127.0.0.1
 ```
 
-Secrets are never committed. Inject them from the environment or an approved
-secret manager. Each unit owns its env example at the unit root — the engine's
-is [`torviello-engine/.env.example`](../../torviello-engine/.env.example); the
-repository root carries no env files. It documents optional local variables and
-contains no real credentials. Configuration is validated against
+Never commit secrets. Inject them from the environment or an approved secret
+manager. Each unit keeps its own env example at the unit root, and the
+repository root has no env files. The engine's example is
+[`torviello-engine/.env.example`](../../torviello-engine/.env.example). It
+documents optional local variables and contains no real credentials.
+Configuration is validated against
 [services/engine/api/contracts/schema.json](../../torviello-engine/services/engine/api/contracts/schema.json)
 before activation. `model_registry` selects the model catalog file.
 
 ## Authentication
 
 `auth_mode = "local"` (the default) verifies the loopback HS256 secret in
-`TORCH_AUTH_JWT_SECRET`. The engine reads the secret once at startup, so
-rotating it means restarting the engine; a secret shorter than 32 bytes, or
-none, makes every local token fail with 401. Hosted deployments set `auth_mode = "oidc"` and must
-configure the issuer, audience, and JWKS URL:
+`TORCH_AUTH_JWT_SECRET`. The engine reads the secret once at startup, so you
+have to restart it to rotate the secret. If the secret is missing or shorter
+than 32 bytes, every local token fails with 401. Hosted deployments set
+`auth_mode = "oidc"` and must configure the issuer, audience, and JWKS URL:
 
 ```toml
 auth_mode = "oidc"
@@ -49,9 +50,9 @@ redirects, and cached for five minutes. Unknown `kid` values are re-fetched at
 most once every ten seconds.
 
 `oidc_*` values must be empty in local mode. Local HS256 is accepted only when
-`host` is `127.0.0.1`, `::1`, or `localhost`; bind a non-loopback interface only
-with OIDC. `oidc_issuer` and `oidc_jwks_url` must use HTTPS, except that plain
-HTTP is accepted for exact loopback hosts during testing.
+`host` is `127.0.0.1`, `::1`, or `localhost`. Bind a non-loopback interface
+only with OIDC. `oidc_issuer` and `oidc_jwks_url` must use HTTPS, except that
+plain HTTP is accepted for exact loopback hosts during testing.
 
 Tokens may carry `roles` and a space-delimited `scope`. Inference routes accept
 role `inference` or scope `engine.inference`; lifecycle mutations require
@@ -60,20 +61,20 @@ role `inference` or scope `engine.inference`; lifecycle mutations require
 
 ## Local persistence
 
-The `persistence` feature uses an embedded SQLite database; no database server
-is required. `database_url` (or `TORCH_DATABASE_URL`) defaults to
-`sqlite://data/engine.db`. The parent directory is created at startup, embedded
-migrations run before the listener starts, and the process fails closed if the
-database cannot be opened. Audit rows older than `retention_max_age_days` are
-purged at startup and hourly thereafter.
+The `persistence` feature uses an embedded SQLite database, so you don't need a
+database server. `database_url` (or `TORCH_DATABASE_URL`) defaults to
+`sqlite://data/engine.db`. At startup the engine creates the parent directory
+and runs the embedded migrations before the listener starts. If the database
+cannot be opened, the process fails closed. Audit rows older than
+`retention_max_age_days` are purged at startup and hourly thereafter.
 
-Audit writes cover model `download`, `load`, `unload`, and `inference` actions.
-The actor is the authenticated principal, or `local` when the matched route is
-open. Each record carries its request ID, organization, token ID, action,
-outcome, and error code. The intent row is written before the side effect, so a
-database failure rejects the request instead of performing an unaudited action.
-A failure to update the outcome after the side effect is logged and leaves the
-durable intent row intact.
+The audit log covers model `download`, `load`, `unload`, and `inference`
+actions. The actor is the authenticated principal, or `local` when the matched
+route is open. Each record carries its request ID, organization, token ID,
+action, outcome, and error code. The engine writes an intent row before the
+side effect, so if the database fails, the request is rejected and no unaudited
+action happens. If updating the outcome fails after the side effect, the engine
+logs the failure and the durable intent row stays.
 
 Model asset settings:
 
@@ -87,8 +88,8 @@ Model asset settings:
 - `model_source_allowlist` restricts remote acquisition to those hosts. `local`
   sources are relative to `model_root`; `file://` URLs are rejected.
 
-The scaffold loads configuration at startup. Live reload is supervisor-driven;
-the SIGHUP hook is present but does not reload a running engine yet.
+The scaffold loads configuration at startup. A supervisor drives live reload.
+The SIGHUP hook exists, but it does not reload a running engine yet.
 
 ## Logging
 
@@ -96,9 +97,9 @@ The engine writes one JSON object per line to stdout and leaves collection to
 the container runtime or systemd journal. `RUST_LOG` sets the filter and
 defaults to `info`; use a crate or target filter such as
 `torviello_engine=debug` for diagnosis. Records carry `timestamp`, `level`,
-`target`, `fields`, and a `correlation_id` for the startup event. Do not place
-tokens, passwords, or key material in log fields; secrets are injected through
-the environment and are never written to the log stream.
+`target`, `fields`, and a `correlation_id` for the startup event. Do not put
+tokens, passwords, or key material in log fields. Secrets come in through the
+environment and are never written to the log stream.
 
 
 ## Route access
@@ -126,14 +127,14 @@ separate budgets of that size for the whole process: one for requests with a
 valid token and one for everything else, including missing and bad tokens and
 public routes. Anonymous traffic therefore cannot lock out an authenticated
 caller. The limit is not per caller or per address. Health and metrics routes
-are never limited while they are public. After a failed JWKS fetch the engine
-waits 10 seconds before asking the identity provider again.
+are never limited while they are public. After a failed JWKS fetch, the engine
+waits 10 seconds before it asks the identity provider again.
 
 ## API reference
 
 The engine serves an embedded Scalar reference at `/docs` and the OpenAPI
-document at `/openapi.yaml`. Both are offline-capable; Scalar is bundled in the
-binary and does not call a CDN.
+document at `/openapi.yaml`. Both work offline: Scalar is bundled in the binary
+and does not call a CDN.
 
 ## Accelerators
 
@@ -145,8 +146,8 @@ metal = true
 
 `vulkan` and `metal` select the TorchScript device when the binary was built
 with the matching feature and a one-op tensor executes on the device. Metal is
-requested before Vulkan when both are enabled. What happens when the request
-cannot be met is set by `accelerator_fallback`:
+requested before Vulkan when both are enabled. `accelerator_fallback` sets what
+happens when that request cannot be met:
 
 | Value | Behavior |
 |---|---|
@@ -181,78 +182,79 @@ a request. `OTEL_BSP_SCHEDULE_DELAY` and `OTEL_METRIC_EXPORT_INTERVAL`
 
 Every inference route (`/classify`, `/detect`, `/stt`, `/infer`, `/tts`,
 `/tts/stream`, their `/api/v1` aliases, and the WebSocket media messages) runs
-its CPU-bound work on a blocking thread, never on a request-handling thread.
-At most `inference_permits` inferences run at once (`TORCH_INFERENCE_PERMITS`,
+its CPU-bound work on a blocking thread, never on a request-handling thread. At
+most `inference_permits` inferences run at once (`TORCH_INFERENCE_PERMITS`,
 default the logical core count, 1 to 1024). A request that finds every permit
-busy is not queued: it is answered at once with HTTP 429 `rate_limited` and a
-`Retry-After: 1` header (a WebSocket media message gets an `error` message with
-the same code and the session stays open). The permit, and the model
-reference, are held until the inference thread finishes, even when the client
-has already disconnected, because a running inference cannot be interrupted.
-Raise the permits only after a runner report
-shows headroom; a sustained `inference_shed` log (warn, at most once a second,
-fields `route`, `queue_depth`, `limit`) or growth of the
-`inference_shed_total{route}` counter means the engine is saturated. The
-startup `pool_config` record (info) states the values in force. A value of 0
-permits is refused at startup with exit status 2.
+busy is not queued. The engine answers it at once with HTTP 429 `rate_limited`
+and a `Retry-After: 1` header. A WebSocket media message gets an `error`
+message with the same code, and the session stays open. A running inference
+cannot be interrupted, so the permit and the model reference are held until the
+inference thread finishes, even if the client has already disconnected. Raise
+the permits only after a runner report shows headroom. A sustained
+`inference_shed` log (warn, at most once a second, fields `route`,
+`queue_depth`, `limit`) or growth of the `inference_shed_total{route}` counter
+means the engine is saturated. The startup `pool_config` record (info) states
+the values in force. A value of 0 permits is refused at startup with exit
+status 2.
 
 `inference_intra_threads` (`TORCH_INTRA_THREADS`, default 0) sets libtorch's
 intra-op thread count per inference when it is above 0; 0 keeps libtorch's own
-default so outputs do not change. Raise or lower it only with a runner report:
-the engine applies it once at startup for the whole process, `permits` times
-intra-op threads above the core count oversubscribes the CPU, and a different
-thread count can change the summation order inside libtorch, so outputs are
-only promised bit-identical at 0. The value is bounded at 1024 and is stated in
-the `pool_config` record.
+default so outputs do not change. Raise or lower it only with a runner report.
+The engine applies it once at startup for the whole process, and if `permits`
+times intra-op threads exceeds the core count, the CPU is oversubscribed. A
+different thread count can also change the summation order inside libtorch, so
+outputs are only promised to be bit-identical at 0. The maximum value is 1024,
+and the `pool_config` record states it.
 
 ## Classify micro-batching (opt-in)
 
-Off by default (ticket 0065, lane B). `inference_batch_max` (`TORCH_BATCH_MAX`,
-default 1, 1 to 64) lets concurrent `/classify` requests for the same model
-share one forward pass of up to that many rows under one inference permit;
-1 bypasses the batcher and the request path is the unbatched one. It needs the
-prepare stage: with `inference_batch_max` above 1, `inference_prepare_slots`
-(`TORCH_PREPARE_SLOTS`) must be above 0, otherwise startup is refused with exit
-status 2. `inference_batch_wait_us` (`TORCH_BATCH_WAIT_US`, default 0, at most
-50000) is the longest a request may wait for company; a request with no other
-request queued or running never waits. `inference_batch_queue`
-(`TORCH_BATCH_QUEUE`, default `inference_batch_max` times `inference_permits`,
-1 to 4096) bounds the requests waiting for a batch; a full queue is answered at
-once with HTTP 429 `rate_limited` and counted in `inference_shed_total`. Each
-request is ranked with its own `top_k`, and batched scores agree with the
-single-request scores within a relative 5e-5, not bit for bit. Batching helps
-only where the CPU runs a batch faster per image than single images, so measure
-before enabling it. Events: `stage_config` (info, once at startup),
-`batch_formed` (debug: `size`, `wait_us`, `reason` full or timeout) and
-`batch_shed` (warn, at most once a second, field `queue_len`); the
-`batch_size` histogram counts rows per forward. A rising `batch_shed` means
-raising `inference_batch_queue`.
+Off by default (ticket 0065, lane B). `inference_batch_max`
+(`TORCH_BATCH_MAX`, default 1, 1 to 64) lets concurrent `/classify` requests
+for the same model share one forward pass of up to that many rows under one
+inference permit; At 1, requests skip the batcher and take the unbatched path.
+Batching needs the prepare stage: with `inference_batch_max` above 1,
+`inference_prepare_slots` (`TORCH_PREPARE_SLOTS`) must be above 0, otherwise
+startup is refused with exit status 2. `inference_batch_wait_us`
+(`TORCH_BATCH_WAIT_US`, default 0, at most 50000) is the longest a request may
+wait for company; a request with no other request queued or running never
+waits. `inference_batch_queue` (`TORCH_BATCH_QUEUE`, default
+`inference_batch_max` times `inference_permits`, 1 to 4096) bounds the
+requests waiting for a batch; a full queue is answered at once with HTTP 429
+`rate_limited` and counted in `inference_shed_total`. Each request is ranked
+with its own `top_k`. Batched scores match single-request scores within a
+relative 5e-5, though not bit for bit. Batching helps only if the CPU runs a
+batch faster per image than single images, so measure before you enable it.
+Events: `stage_config` (info, once at startup), `batch_formed` (debug: `size`,
+`wait_us`, `reason` full or timeout) and `batch_shed` (warn, at most once a
+second, field `queue_len`); the `batch_size` histogram counts rows per
+forward. A rising `batch_shed` means raising `inference_batch_queue`.
 
 ## Asset variants and input layout (opt-in)
 
-Both are off by default (ticket 0065, C1 and C6) and neither claims a speedup:
-the paired spike found no variant 1.05x faster than the shipped channels-last
-asset and the input layout saves under 1 percent of a ResNet-18 request, so
-they exist to be measured, not because they are known to help.
+Both are off by default (ticket 0065, C1 and C6), and neither claims a speedup.
+The paired spike found no variant 1.05x faster than the shipped channels-last
+asset, and the input layout saves under 1 percent of a ResNet-18 request. The
+settings exist so you can measure them.
 
 `model_variant` (`TORCH_MODEL_VARIANT`, `plain`, `frozen`, `channels_last` or
 `fused`, default `plain`) picks which sibling asset file of a model to run.
 `plain` is `asset.bin` and is exactly today's behaviour, with no new log
 record. Any other value reads the model's `manifest.json`, which may list
 `"variants": {"frozen": {"file": "asset.frozen.bin", "digest": "sha256:...",
-"size_bytes": N}}`; the file must sit next to `asset.bin`. A model that lists no
-such variant serves `plain`, so one setting is safe for every model. Any other
-value than the four names is refused at startup with exit status 2
+"size_bytes": N}}`; the file must sit next to `asset.bin`. A model that lists
+no such variant serves `plain`, so one setting is safe for every model. Any
+other value than the four names is refused at startup with exit status 2
 (`config_rejected`). The digest of the file about to run is checked at load, as
 for `asset.bin`: a mismatch is refused with `model.digest_mismatch`, logs
 `asset_digest_mismatch` (warn: `model_id`, `variant`) and logs no selection. A
 load that passes logs `asset_variant_selected` (info: `model_id`, `variant`
-actually served, `requested`, `digest` the first 12 hex characters), so a wrong
-or missing variant (`variant` `plain` while `requested` is something else) is
-visible from that record alone. The bench tool writes the files and their
-digests: `python -m benchlib.variants` (every variant must match the plain model
-within a relative 5e-5 before its file is written), and every torch contender in
-the competitive benchmark serves the same file through `BENCH_MODEL_VARIANT`.
+actually served, `requested`, `digest` the first 12 hex characters). That
+record alone shows a wrong or missing variant: `variant` is `plain` while
+`requested` is something else. The bench tool writes the variant files and
+their digests: `python -m benchlib.variants` (every variant must match the
+plain model within a relative 5e-5 before its file is written), and every torch
+contender in the competitive benchmark serves the same file through
+`BENCH_MODEL_VARIANT`.
 
 `inference_input_layout` (`TORCH_INPUT_LAYOUT`, `nchw` or `channels_last`,
 default `nchw`) sets the memory order `/classify` writes the normalized tensor
@@ -271,57 +273,56 @@ makes the loader freeze each plain `TorchScript` asset once through libtorch
 (`torch::jit::freeze_module` then `optimize_for_inference`) and serve the
 result. The frozen copy is written beside the asset as
 `<model_id>.asset.freeze-<digest12>.pt`, named after the verified source digest
-so a changed asset is never served from a stale freeze, with a
-`<name>.sha256` sidecar holding the digest of the frozen file. It is written
-through an exclusive-create partial file with a random name, and a symlink or a
-file owned by another user at the cache path is refused. The next load reuses
-the copy only when its digest equals the sidecar; a mismatch or a missing
-sidecar refreezes. There is no fallback directory: when the model directory
-is not writable and no valid cache is there, the load is refused. The
-load logs `asset_variant_selected` (info: `variant` `freeze_at_load`); a freeze
-that fails logs `freeze_failed` (warn: `model_id` only) and refuses the load.
-The call needs the separate `torviello-freeze-shim` crate, built with
-`--features freeze-shim` against the libtorch in `LIBTORCH`; asking for the
-flag in a build without the feature is refused at startup with exit status 2
-(`config_rejected`). Flag off is today's behaviour. The only `unsafe` code in
-the workspace is in that crate (ADR 0008).
+so a changed asset is never served from a stale freeze, with a `<name>.sha256`
+sidecar holding the digest of the frozen file. The engine writes it through an
+exclusive-create partial file with a random name, and refuses a symlink or
+another user's file at the cache path. The next load reuses the copy only when
+its digest equals the sidecar; a mismatch or a missing sidecar refreezes. There
+is no fallback directory. If the model directory is not writable and holds no
+valid cache, the load is refused. The load logs `asset_variant_selected` (info:
+`variant` `freeze_at_load`); a freeze that fails logs `freeze_failed` (warn:
+`model_id` only) and refuses the load. The call needs the separate
+`torviello-freeze-shim` crate, built with `--features freeze-shim` against the
+libtorch in `LIBTORCH`; asking for the flag in a build without the feature is
+refused at startup with exit status 2 (`config_rejected`). Flag off is today's
+behaviour. The only `unsafe` code in the workspace is in that crate (ADR 0008).
 
 ## Asset digests and catalog freshness
 
-A load hashes the model file and checks the digest against the manifest.
+Each load hashes the model file and checks the digest against the manifest.
 `digest_cache` (`TORCH_DIGEST_CACHE`, default `true`) reuses a digest the
 engine computed earlier while the file's length, mtime, inode and ctime are
 unchanged and the file is older than two seconds (owner decision, ticket 0078).
-Any write to the file moves its ctime, which a process without root cannot set
+Any write to the file moves its ctime, and a process without root cannot set it
 back, so a changed file is always hashed again. Corruption that never touches
-the file's metadata (bit rot) is caught only with the flag off, which hashes
-every load. A reused digest logs `asset_digest_reused` at debug.
+the file's metadata (bit rot) is caught only with the flag off, because then
+every load hashes the file. A reused digest logs `asset_digest_reused` at
+debug.
 
-`GET /models` and every ready check serve a checked catalog entry for up to
-250 ms without touching the disk; after that the entry's file stamp is checked
-again. A change made outside the engine (a file edited, truncated or removed)
-is therefore seen at most 250 ms late. A model the engine itself commits is
-seen at once.
+`GET /models` and every ready check serve a checked catalog entry for up to 250
+ms without touching the disk. After that the engine checks the entry's file
+stamp again. So it sees a change made outside it (a file edited, truncated or
+removed) at most 250 ms late. It sees a model it commits itself at once.
 
 ## ONNX Runtime backend (opt-in)
 
 Off by default (ticket 0065, L2). Build with `--features onnx` and register a
 classification model with `format = "onnx"`; the asset digest is verified at
 load exactly as for `torchscript` and a mismatch is refused with
-`model.digest_mismatch`. Input is f32 NCHW, output is the same logits tensor
-softmaxed in the shared output path, and scores agree with `torchscript`
+`model.digest_mismatch`. Input is f32 NCHW. The output is the same logits
+tensor, softmaxed in the shared output path. Scores agree with `torchscript`
 within a relative 5e-5 (parity test `T-ONNX-1`). `inference_intra_threads`
 (`TORCH_INTRA_THREADS`) sets the ONNX Runtime intra-op threads; 0 keeps its
-default. One loaded ONNX model runs one forward at a time. Each successful
-load logs `backend_selected` (info: `model_id`, `backend` `torchscript` or
-`onnx`). A binary built without the feature answers an `onnx` load with
+default. One loaded ONNX model runs one forward at a time. Each successful load
+logs `backend_selected` (info: `model_id`, `backend` `torchscript` or `onnx`).
+A binary built without the feature answers an `onnx` load with
 `model.backend_unavailable`. The dependency is `ort` 2.0.0-rc.15 (no stable 2.x
 exists), licence MIT OR Apache-2.0, with ONNX Runtime itself MIT. Its
-`download-binaries` feature fetches the prebuilt ONNX Runtime from the
-network at build time, so only `--features onnx` builds (including
-`--all-features`) need network access; default builds never compile `ort`.
-Measured on this CPU, ONNX Runtime was slower than the shipped `TorchScript`
-ResNet-18 asset (ticket 0065, Task 0), so nothing here claims a speedup.
+`download-binaries` feature fetches the prebuilt ONNX Runtime from the network
+at build time, so only `--features onnx` builds (including `--all-features`)
+need network access; default builds never compile `ort`. Measured on this CPU,
+ONNX Runtime was slower than the shipped `TorchScript` ResNet-18 asset (ticket
+0065, Task 0), so nothing here claims a speedup.
 
 ## WebSocket sessions
 
@@ -338,5 +339,5 @@ on the upgrade request; tokens are never accepted in the URL.
 
 The engine has an optional cargo feature `mimalloc` that replaces the system
 allocator in the `torviello-engine` binary. It is off by default and is a local
-experiment (ticket 0065); the allocator decision stays with ticket 0061 and
-needs `performance-cpu` runner evidence, never local timings.
+experiment (ticket 0065). The allocator decision stays with ticket 0061 and
+needs evidence from the `performance-cpu` runner, never local timings.

@@ -17,5 +17,5 @@ explicitly configures an upstream assistant proxy.
 
 Logs redact authorization headers, cookies, API keys, and model paths.
 Operators can delete diagnostic logs through the audited administrative API.
-Data-subject requests are handled by the privacy owner and recorded in the
+The privacy owner handles data-subject requests and records them in the
 assurance register.

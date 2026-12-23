@@ -7,9 +7,9 @@ Accepted. Date: 2026-10-22. Owner: runtime owner.
 ## Context
 
 The CPU TorchScript path is the release baseline (ADR 0002). Accelerators were
-feature flags with no implementation: enabling one only changed configuration,
-not execution. The product priority is one vendor-neutral GPU path before
-vendor-specific providers.
+feature flags with no implementation, so enabling one changed the configuration
+and left execution as it was. The product priority is one vendor-neutral GPU
+path before vendor-specific providers.
 
 PyTorch's Vulkan backend runs on Vulkan 1.1 devices from AMD, Intel, NVIDIA,
 and Apple (through MoltenVK), but it is experimental on desktop, supports
@@ -47,8 +47,8 @@ float32 operators, and requires PyTorch built with `USE_VULKAN=1`
   Metal is unavailable. Both paths are compiled only when requested.
 - Packaging must not imply Vulkan support in the engine-only profile. A future
   Vulkan profile needs its own prepared cache and smoke test.
-- The current capability check is truthful: a compiled feature without a device
-  falls back to CPU and is visible in the model status.
+- The current capability check reports the truth: a compiled feature without a
+  device falls back to CPU, and the model status shows it.
 
 ## Evidence and open questions
 

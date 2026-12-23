@@ -11,9 +11,9 @@ Copyright (c) 2026 Torviello.
 
 ## Trust boundaries
 
-The HTTP boundary, WebSocket upgrade, model download path, and administrative
-registry API are untrusted. The process boundary and local model cache are
-trusted only after checksum verification.
+We do not trust the HTTP boundary, the WebSocket upgrade, the model download
+path, or the administrative registry API. We trust the process boundary and
+local model cache only after checksum verification.
 
 ## Threats and controls
 
@@ -26,5 +26,5 @@ trusted only after checksum verification.
 | Secret leakage | environment injection and log redaction |
 | Supply-chain compromise | lockfiles, SBOM, signed release artifacts |
 
-Residual risks are tracked in [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) and
-reviewed at each release gate.
+We track residual risks in [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md) and review
+them at each release gate.

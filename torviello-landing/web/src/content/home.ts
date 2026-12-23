@@ -71,7 +71,7 @@ export const targets = ["macOS · Apple silicon", "Linux · x86-64", "Windows ·
 
 /** The local draft of an inquiry. Nothing is sent anywhere (TD-05). */
 export function inquiry(use: string, platform: string): string {
-  return `I’d like to discuss Torviello for this deployment — ${use} on ${platform}. Could you share applicable terms, pricing and support options?`;
+  return `I’d like to discuss Torviello for this deployment: ${use} on ${platform}. Could you share applicable terms, pricing and support options?`;
 }
 
 export const discussion = [

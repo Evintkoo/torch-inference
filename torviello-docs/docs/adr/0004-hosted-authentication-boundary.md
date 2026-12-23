@@ -8,9 +8,9 @@ Accepted. Date: 2026-10-22. Owner: security owner.
 
 The engine is local-first and must keep working offline without an account. The
 managed offering needs login, organizations, entitlements, and revocation
-across a web console, desktop app, and CLI. Implementing an identity provider
-inside this repository would add password storage, MFA, recovery, and abuse
-handling to a codebase that should stay an inference server.
+across a web console, desktop app, and CLI. Building an identity provider in
+this repository would add password storage, MFA, recovery, and abuse handling
+to a codebase that should stay an inference server.
 
 OWASP recommends standard protocols over bespoke authentication, PKCE for
 public clients, and strict JWT algorithm, issuer, and audience validation

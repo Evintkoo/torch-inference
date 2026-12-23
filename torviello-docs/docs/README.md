@@ -2,18 +2,17 @@
 
 Copyright (c) 2026 Torviello.
 
-Torviello Engine is a local-first inference service. This book is the operator
-and engineering reference for installing, configuring, deploying, and
-operating it.
+Torviello Engine is a local-first inference service. This book is the reference
+for operators and engineers who install, configure, deploy, and run it.
 
 Start with [Installation](INSTALL.md) for a release bundle, or
-[Architecture](ARCHITECTURE.md) for the system blueprint. Deployment profiles,
-configuration precedence, SLOs, and rollback steps are in the Operations
-section.
+[Architecture](ARCHITECTURE.md) for the system blueprint. The Operations
+section covers deployment profiles, configuration precedence, SLOs, and
+rollback.
 
 ## Build this book
 
-The site is rendered with mdBook:
+mdBook renders the site:
 
 ```sh
 mdbook build docs

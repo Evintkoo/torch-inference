@@ -22,10 +22,11 @@ Copyright (c) 2026 Torviello.
 
 Build the bundle with `python packaging/torviello_package.py build --profile
 engine --offline` (or `full` for the complete package). The engine-only bundle
-contains the backend binary and operator documents; the full bundle adds
-SQLite persistence, telemetry, and TorchScript. Deploy with the signed release
-bundle and verify the checksum and SBOM before starting the service. The default bind is `127.0.0.1`; remote deployments
-must terminate TLS 1.3 at the reverse proxy and set an allowed CORS origin.
+contains the backend binary and operator documents. The full bundle adds SQLite
+persistence, telemetry, and TorchScript. Deploy with the signed release bundle
+and verify the checksum and SBOM before starting the service. The default bind
+is `127.0.0.1`. Remote deployments must terminate TLS 1.3 at the reverse proxy
+and set an allowed CORS origin.
 
 The release workflow publishes the CPU engine image to
 `ghcr.io/evintkoo/torch-inference-engine` on every release tag. The images for
@@ -71,17 +72,17 @@ cosign verify ghcr.io/evintkoo/torch-inference-engine:latest \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The engine is a resource server: it validates tokens but does not host login,
-password recovery, MFA, or device authorization. Those flows belong to the OIDC
-provider and the client applications.
+The engine is a resource server. It validates tokens but does not host login,
+password recovery, MFA, or device authorization; the OIDC provider and the
+client applications handle those.
 
-The engine image is CPU-only and runs the `engine` profile: ONNX Runtime
-linked in, without the `persistence` or `torchscript` features. A full image
-with TorchScript and SQLite is not published until the libtorch runtime is
-packaged with the binary. Keep models on a volume at `/var/lib/torviello`. A
-locally built persistence-enabled image writes SQLite there too: back it up
-before upgrades, and do not run two containers against the same file because
-SQLite permits only one writer.
+The engine image is CPU-only and runs the `engine` profile: ONNX Runtime linked
+in, without the `persistence` or `torchscript` features. No full image with
+TorchScript and SQLite is published until the libtorch runtime is packaged with
+the binary. Keep models on a volume at `/var/lib/torviello`. A locally built
+persistence-enabled image writes SQLite there too: back it up before upgrades,
+and do not run two containers against the same file because SQLite permits only
+one writer.
 
 ## Compose and Kubernetes
 
@@ -94,15 +95,17 @@ later), each with a private and a public auth path. What has been checked:
   been applied to any cluster.
 - The amd64 image, a Linux VM and an OIDC login have not been tried.
 
-Autoscaling, more than one replica and a Helm chart are not provided.
+There is no autoscaling, no support for more than one replica, and no Helm
+chart.
 
-Requests without a valid token share one rate-limit budget and authenticated
-requests another; public health and metrics routes are exempt.
+Requests without a valid token share one rate-limit budget, and authenticated
+requests share another. Public health and metrics routes are exempt.
 
 `GET /metrics` is public by default for local scraping. Keep it on a private
-interface or move `/metrics` to `private_routes`; do not expose an open metrics
-endpoint to the internet. The exported series, alert rules, and local
-run command are documented in [monitoring/README.md](../../torviello-serve/monitoring/README.md).
+interface or move `/metrics` to `private_routes`. Do not expose an open metrics
+endpoint to the internet. For the exported series, alert rules, and local run
+command, see
+[monitoring/README.md](../../torviello-serve/monitoring/README.md).
 
 ## Rollback
 
@@ -112,5 +115,5 @@ run command are documented in [monitoring/README.md](../../torviello-serve/monit
 4. Confirm error rate and latency return to the SLO baseline.
 5. Record the rollback reason, actor, and evidence in the incident log.
 
-Database migrations are forward-only; rollback uses the pre-migration
-backup or the previous release's compatible schema.
+Database migrations are forward-only, so rollback uses the pre-migration backup
+or the previous release's compatible schema.

@@ -34,15 +34,15 @@ without a full PyTorch distribution.
    model ecosystem and does not directly execute the PyTorch artifacts we
    already train.
 2. **TorchScript via `tch`/libtorch.** Executes traced or scripted PyTorch
-   modules directly, supports CPU deterministically, and keeps training and
+   modules directly, runs deterministically on CPU, and keeps training and
    serving artifacts aligned. The dependency is large and needs a feature gate.
-3. **Safetensors with a Rust-native graph runtime.** Smallest binary, but
-   requires reimplementing model graphs and operator coverage; too much scope
-   for the first slice.
+3. **Safetensors with a Rust-native graph runtime.** Smallest binary, but we
+   would have to reimplement model graphs and operator coverage. That is too
+   much scope for the first slice.
 
 ## Decision
 
-Use **TorchScript on CPU** as the first execution backend.
+Use TorchScript on CPU as the first execution backend.
 
 - The model descriptor selects the format; `torchscript` is loaded through the
   existing `Runtime` port. No route depends on `tch` types.
