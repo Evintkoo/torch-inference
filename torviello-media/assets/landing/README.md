@@ -122,9 +122,3 @@ Crops (WxH+X+Y on the 1920px rendition) and outputs: hero 1920x740+0+340 ->
 1280x427; proof 1220x407+560+330 -> 1280x427; closing 1000x333+0+250 ->
 1000x333. Transfer weight on the page (webp, one width chosen by the browser):
 about 505 KB at desktop, about 152 KB on a phone for all five.
-
-## Social share image (2026-12-23, ticket 0084)
-
-`og-home.jpg` (1200×630) is a screenshot of the home page hero with reduced
-motion, taken with playwright-core and local Chrome. It replaced `builders.jpg`
-as the Open Graph image because that photograph shows the previous logo.
