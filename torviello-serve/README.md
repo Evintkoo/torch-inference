@@ -38,5 +38,5 @@ Self-hosted deployment support only; no managed service. The image and the
 manifests exist and the manifest tests pass. The image was built and run
 locally on arm64 (ticket 0083). Nothing has been deployed to a cloud VM or a
 Kubernetes cluster, the amd64 image was not built, no image is published, and
-no release evidence is recorded. CI does not run these tests yet. The other layout
+no release evidence is recorded. CI runs the manifest tests in `rules-check`. The other layout
 directories are still shape only.
