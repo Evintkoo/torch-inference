@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Torviello.
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
@@ -148,4 +150,34 @@ async fn oidc_mode_fails_closed_without_a_verifier() {
         .await,
         Err(torviello_engine::error::AppError::Unavailable)
     ));
+}
+
+/// A failing identity provider is asked once per retry interval, not once per
+/// request: an anonymous caller with an unknown key cannot make the engine
+/// hammer it.
+#[tokio::test]
+async fn a_failing_jwks_endpoint_is_not_refetched_on_every_request() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("listener");
+    let url = format!("http://{}/jwks", listener.local_addr().expect("address"));
+    let hits = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&hits);
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.expect("accept");
+            counted.fetch_add(1, Ordering::SeqCst);
+            let _ = stream.read(&mut [0_u8; 4096]);
+            let _ = stream.write_all(
+                b"HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+            );
+        }
+    });
+    let app = router(&build_state(config(url)).expect("state"));
+
+    for _ in 0..5 {
+        assert_eq!(
+            get(&app, "/models", Some(VALID)).await,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+    }
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
 }
