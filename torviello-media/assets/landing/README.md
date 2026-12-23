@@ -17,7 +17,7 @@ Delivered files (2026-10-25; re-cropped for the three-card row on ticket 0040):
 ## Provenance
 
 Sliced from the project's approved brand board,
-`torviello-design/brand/reference-board.png` (the showcase row), with
+`torviello-design/brand/reference-board.png` (removed 2026-12-23; in git history; the showcase row), with
 ImageMagick: cropped to text-free photo regions, Lanczos-upscaled 2×, stripped
 of metadata, progressive JPEG quality 88. Not stock photography and not
 generated media — the assets are derived from the project's own approved

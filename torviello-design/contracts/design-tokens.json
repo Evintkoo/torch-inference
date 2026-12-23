@@ -1,5 +1,5 @@
 {
-  "$description": "Torviello design tokens, sliced from the approved brand board (torviello-design/brand/reference-board.png). W3C Design Tokens Community Group draft format. Primitives are the board values; semantic aliases are the only tokens components may consume.",
+  "$description": "Torviello design tokens, sliced from the approved brand board (torviello-design/brand/reference-board.png, removed 2026-12-23; in git history). W3C Design Tokens Community Group draft format. Primitives are the board values; semantic aliases are the only tokens components may consume.",
   "$schema": "https://design-tokens.github.io/community-group/format/",
   "color": {
     "midnight": {

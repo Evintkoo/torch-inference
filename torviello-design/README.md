@@ -13,7 +13,7 @@ Brand identity, design tokens, UI components, and visual assets. Brand message: 
   the consumer, which owns the Svelte toolchain.
 - `tests/` — unit, contract, and integration tests.
 - `evaluations/` — plans, datasets, reports, and release decisions.
-- `brand/` — approved brand board (`reference-board.png`), the canonical
+- `brand/` — the canonical
   brand assets (`logo-mark.svg`, `icons/*.svg`, `favicon.svg`), and their
   published code twins (`icons.ts`, `logo-mark.ts`) that unit consumers
   import per GOV-12.07; the sync contract test keeps twins and assets equal.

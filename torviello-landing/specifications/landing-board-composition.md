@@ -3,7 +3,7 @@
 **Unit:** torviello-landing
 **Ticket:** [0038](../../../torviello-roles/tickets/0038-assemble-the-full-board-composition-on-the-landing-page.md)
 **Design source:** the approved brand board
-([reference-board.png](../../../torviello-design/brand/reference-board.png)) and the
+(`reference-board.png`, removed 2026-12-23; in git history) and the
 board-composition task direction (2026-10-25)
 **Sheets:** [`torviello-design/specifications/landing-design-sheets.md`](../../../torviello-design/specifications/landing-design-sheets.md)
 **Functional design:** [`torviello-design/specifications/landing-functional-design.md`](../../../torviello-design/specifications/landing-functional-design.md)
