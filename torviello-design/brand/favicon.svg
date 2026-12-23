@@ -3,10 +3,11 @@
      per-region gradients); owned here, consumed by import. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
   <defs>
-<linearGradient id="tv-mark-bar" gradientUnits="userSpaceOnUse" x1="8400" y1="18000" x2="69100" y2="14000"><stop offset="0" stop-color="#FE8C56"/><stop offset="0.55" stop-color="#F9713F"/><stop offset="1" stop-color="#F96D41"/></linearGradient>
-<linearGradient id="tv-mark-leg" gradientUnits="userSpaceOnUse" x1="40000" y1="30100" x2="44000" y2="60000"><stop offset="0" stop-color="#FA7244"/><stop offset="1" stop-color="#F8663B"/></linearGradient>
+<linearGradient id="tv-mark-bar" gradientUnits="userSpaceOnUse" x1="210" y1="450" x2="1727" y2="350"><stop offset="0" stop-color="#FE8C56"/><stop offset="0.55" stop-color="#F9713F"/><stop offset="1" stop-color="#F96D41"/></linearGradient>
+<linearGradient id="tv-mark-leg" gradientUnits="userSpaceOnUse" x1="1000" y1="752" x2="1100" y2="1500"><stop offset="0" stop-color="#FA7244"/><stop offset="1" stop-color="#F8663B"/></linearGradient>
   </defs>
-  <g transform="translate(5.6 -1.22) scale(0.060627)">
+  <rect width="48" height="48" rx="10" fill="#0B1020"/>
+  <g transform="translate(1.94 0.08) scale(0.24251)">
     <g transform="translate(0.000000,200.000000) scale(0.100000,-0.100000)">
       <path fill="url(#tv-mark-bar)" d="M1645 1668 c-19 -7 -229 -13 -575 -17 l-545 -6 -65 -32 c-123 -61
 -217 -188 -243 -331 l-7 -32 58 30 c114 59 120 60 567 60 596 1 661 11 752
