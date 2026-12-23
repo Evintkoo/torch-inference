@@ -26,11 +26,13 @@ struct Engine {
     child: Child,
     base: String,
     client: Client,
+    data: PathBuf,
 }
 
 impl Drop for Engine {
     fn drop(&mut self) {
         process::stop(&mut self.child);
+        let _ = std::fs::remove_dir_all(&self.data);
     }
 }
 
@@ -60,7 +62,14 @@ async fn start_with(config: Option<PathBuf>) -> Engine {
     if let Some(config) = config {
         command.env("TORCH_CONFIG", config);
     }
+    // One database each: parallel engines migrating a shared file fail to start.
+    let data = std::env::temp_dir().join(format!("torviello-ui-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&data).expect("data dir");
     let child = command
+        .env(
+            "TORCH_DATABASE_URL",
+            format!("sqlite://{}/engine.db", data.display()),
+        )
         .env("TORCH_PORT", port.to_string())
         .env("TORCH_AUTH_JWT_SECRET", SECRET)
         .env("TORCH_MODEL_ROOT", manifest("../../models"))
@@ -77,6 +86,7 @@ async fn start_with(config: Option<PathBuf>) -> Engine {
         child,
         base: format!("http://127.0.0.1:{port}"),
         client: Client::new(),
+        data,
     };
     for _ in 0..200 {
         let live = format!("{}/health/live", engine.base);
