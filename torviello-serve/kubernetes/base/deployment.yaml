@@ -59,13 +59,13 @@ spec:
           # exec, not httpGet: the kubelet cannot reach a loopback bind.
           startupProbe:
             exec:
-              command: ["curl", "--silent", "--output", "/dev/null", "--max-time", "3", "http://127.0.0.1:8000/health/live"]
+              command: ["curl", "--fail", "--silent", "--output", "/dev/null", "--max-time", "3", "http://127.0.0.1:8000/health/live"]
             periodSeconds: 2
             timeoutSeconds: 5
             failureThreshold: 30
           livenessProbe:
             exec:
-              command: ["curl", "--silent", "--output", "/dev/null", "--max-time", "3", "http://127.0.0.1:8000/health/live"]
+              command: ["curl", "--fail", "--silent", "--output", "/dev/null", "--max-time", "3", "http://127.0.0.1:8000/health/live"]
             periodSeconds: 20
             timeoutSeconds: 5
           # Ready only once a model is loaded.

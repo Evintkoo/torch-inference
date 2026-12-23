@@ -136,11 +136,15 @@ curl http://127.0.0.1:8000/health/ready   # 200
 - **Roll back:** redeploy the previous image tag, then load models and check
   `/health/ready`.
 - **Back up:** the `torviello-state` volume.
-- **Metrics:** `/metrics` is open on the engine's own port and is not served by
-  the ingress. Scrape it from the same VM or pod network only. Prometheus
+- **Published routes:** the ingress serves the model, inference and WebSocket
+  routes only. Health, metrics, docs and `/system` answer inside the VM or pod
+  network. An outside uptime check needs a client route and a token.
+- **Metrics:** `/metrics` is open on the engine's own port. Scrape it from the same VM or pod network only. Prometheus
   config and alerts are in [monitoring/](monitoring/README.md). The
   `EngineNotReady` alert tests `up`, which shows reachability, not readiness.
-- **Rate limit:** 120 requests a minute for the whole process by default,
-  probes included. Raise `TORCH_RATE_LIMIT_PER_MINUTE` before real traffic.
+- **Rate limit:** 120 requests a minute for all authenticated callers together,
+  and a separate 120 for anonymous and bad-token requests, so a flood of those
+  cannot lock out a valid token. It is not per client. Probes are exempt. Raise
+  `TORCH_RATE_LIMIT_PER_MINUTE` before real traffic.
 - **Outbound:** OIDC needs the issuer's JWKS URL; downloads need the allowlisted
   hosts.

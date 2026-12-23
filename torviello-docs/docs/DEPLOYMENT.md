@@ -96,6 +96,9 @@ later), each with a private and a public auth path. What has been checked:
 
 Autoscaling, more than one replica and a Helm chart are not provided.
 
+Requests without a valid token share one rate-limit budget and authenticated
+requests another; public health and metrics routes are exempt.
+
 `GET /metrics` is public by default for local scraping. Keep it on a private
 interface or move `/metrics` to `private_routes`; do not expose an open metrics
 endpoint to the internet. The exported series, alert rules, and local

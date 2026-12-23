@@ -167,13 +167,45 @@ def test_no_secret_object_is_committed(overlay):
     assert "Secret" not in render(overlay)
 
 
+CLIENT_ROUTES = (
+    "/models",
+    "/models/{id}/load",
+    "/infer",
+    "/classify",
+    "/detect",
+    "/stt",
+    "/tts",
+    "/tts/stream",
+    "/ws/audio",
+    "/api/v1/models",
+    "/api/v1/classify",
+    "/api/v1/tts/stream",
+)
+
+
+def assert_publishes_only_client_routes(covers):
+    for route in CLIENT_ROUTES:
+        assert covers(route), f"{route} is not published"
+    for route in CONFIG["access_control"]["public_routes"]:
+        assert not covers(route), f"anonymous route {route} is published"
+
+
 def test_compose_public_exposure_is_only_through_the_tls_proxy():
     services = compose("compose.public.yaml")["services"]
     assert "ports" not in services["engine"]
     assert "443:443" in services["proxy"]["ports"]
     caddyfile = (SERVE / "containers" / "Caddyfile").read_text()
-    assert f"reverse_proxy engine:{CONFIG['port']}" in caddyfile
-    assert re.search(r"respond /metrics\S* 404", caddyfile)
+    (matcher,) = re.findall(r"^\s*@client path (.+)$", caddyfile, re.MULTILINE)
+    proxy = rf"handle @client \{{\s*reverse_proxy engine:{CONFIG['port']}\s*\}}"
+    assert re.search(proxy, caddyfile)
+    assert re.search(r"handle \{\s*respond 404\s*\}", caddyfile)
+    assert caddyfile.count("reverse_proxy") == 1
+    patterns = matcher.split()
+    assert_publishes_only_client_routes(
+        lambda route: any(
+            route.startswith(p[:-1]) if p.endswith("/*") else route == p for p in patterns
+        )
+    )
 
 
 @pytest.mark.parametrize("name", COMPOSE_FILES)
@@ -206,9 +238,7 @@ def test_probes_call_public_health_routes_from_inside_the_pod(overlay):
         assert command[0] == "curl"
         assert command[-1] == f"http://127.0.0.1:{CONFIG['port']}{path}"
         assert path in public
-        # Readiness follows the status code. Liveness accepts any answer, so a
-        # rate-limited 429 never restarts a serving process.
-        assert ("--fail" in command) is (probe == "readinessProbe")
+        assert "--fail" in command
 
 
 @pytest.mark.parametrize("overlay", OVERLAYS)
@@ -229,17 +259,20 @@ def test_private_base_exposes_no_service():
     assert not {"Service", "Ingress"} & set(render("base"))
 
 
-def test_ingress_terminates_tls_and_does_not_route_metrics():
+def test_ingress_terminates_tls_and_publishes_only_client_routes():
     objects = render("overlays/ingress")
     ingress = objects["Ingress"]["spec"]
     assert ingress["tls"][0]["secretName"]
     (rule,) = ingress["rules"]
     assert ingress["tls"][0]["hosts"] == [rule["host"]]
-    paths = [p["path"] for p in rule["http"]["paths"]]
-    assert "/" not in paths
-    assert not any("/metrics".startswith(p) for p in paths)
-    for needed in ("/health", "/models", "/infer", "/classify", "/api"):
-        assert needed in paths
+    paths = rule["http"]["paths"]
+    assert {p["pathType"] for p in paths} == {"Prefix"}
+    # Prefix matches whole segments, and "/" would match everything.
+    assert_publishes_only_client_routes(
+        lambda route: any(
+            route == p["path"] or route.startswith(p["path"].rstrip("/") + "/") for p in paths
+        )
+    )
     (port,) = objects["Service"]["spec"]["ports"]
     assert port["port"] == CONFIG["port"]
 
