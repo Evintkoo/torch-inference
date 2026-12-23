@@ -1,0 +1,35 @@
+# Copyright (c) 2026 Torviello.
+# Private single-operator deployment on one Linux VM: shared-secret auth, bound
+# to the VM's loopback only. Reach it through an SSH tunnel. See RUNBOOK.md.
+name: torviello
+services:
+  engine:
+    build:
+      context: ../..
+      dockerfile: torviello-serve/containers/Dockerfile
+    image: torviello/engine-serve:1.1.0
+    network_mode: host
+    environment:
+      TORCH_HOST: 127.0.0.1
+      TORCH_AUTH_ENABLED: "true"
+      TORCH_AUTH_JWT_SECRET: ${TORCH_AUTH_JWT_SECRET:?set TORCH_AUTH_JWT_SECRET}
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - torviello-state:/var/lib/torviello
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    cpus: 2
+    mem_limit: 2g
+    # Longer than the engine's 15 s shutdown_timeout_ms.
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--output", "/dev/null", "http://127.0.0.1:8000/health/live"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+    restart: unless-stopped
+volumes:
+  torviello-state:

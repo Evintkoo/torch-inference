@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Torviello.
-//! Route-to-role mapping and CORS handling for the HTTP boundary (split out of api/mod.rs for the CQ-02 500-line bound).
+//! Route-to-role mapping, rate-limit budgets and CORS handling for the HTTP boundary (split out of api/mod.rs for the CQ-02 500-line bound).
 
 use axum::extract::Request;
 use axum::http::header::{
@@ -8,6 +8,9 @@ use axum::http::header::{
 };
 use axum::http::{HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
+
+use crate::api::AppState;
+use crate::error::{AppError, AppResult};
 
 pub(super) fn required_access(method: &Method, path: &str) -> (&'static str, &'static str) {
     if path.starts_with("/system") {
@@ -60,6 +63,29 @@ pub(super) fn preflight(cors_origin: &str, request: &Request) -> Option<Response
         .headers_mut()
         .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
     Some(response)
+}
+
+/// ENG-018: health and metrics are never limited while they are open.
+const UNLIMITED_ROUTES: [&str; 5] = [
+    "/health",
+    "/health/live",
+    "/health/ready",
+    "/api/v1/health",
+    "/metrics",
+];
+
+/// Charge one request to its budget. Only a valid token spends the
+/// authenticated one, so anonymous and bad-token traffic cannot exhaust it.
+pub(super) fn spend_budget(state: &AppState, route: &str, authenticated: bool) -> AppResult<()> {
+    if UNLIMITED_ROUTES.contains(&route) && !state.config.access_control.requires_auth(route) {
+        return Ok(());
+    }
+    let limiter = if authenticated {
+        &state.rate
+    } else {
+        &state.anon_rate
+    };
+    limiter.lock().map_err(|_| AppError::Internal)?.check()
 }
 
 #[cfg(test)]

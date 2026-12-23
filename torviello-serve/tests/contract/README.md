@@ -16,4 +16,4 @@ Both sides validate against the same contract version.
 
 ## Status
 
-Repository shape only. No artifact, implementation, or evaluation evidence is recorded here yet.
+- `test_deploy_manifests.py`: deployment artifacts against the engine config. Run from the repository root with `uv run --directory torviello-serve --locked pytest`. Needs `uv` and `kubectl` (render only, no cluster).

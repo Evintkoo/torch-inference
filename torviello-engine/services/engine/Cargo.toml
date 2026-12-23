@@ -106,6 +106,10 @@ name = "transport_limits"
 path = "tests/contract/test_transport_limits.rs"
 
 [[test]]
+name = "rate_limit"
+path = "tests/contract/test_rate_limit.rs"
+
+[[test]]
 name = "endpoint_usage"
 path = "tests/contract/test_endpoint_usage.rs"
 

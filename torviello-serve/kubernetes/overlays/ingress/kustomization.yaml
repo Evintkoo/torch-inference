@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Torviello.
+# Public deployment: OIDC auth behind a TLS-terminating ingress.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - service.yaml
+  - ingress.yaml
+patches:
+  - path: oidc.yaml

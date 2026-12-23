@@ -31,6 +31,12 @@
 </div>
 
 <style>
+  /* LP3-14: the landing page sits on the near-black canvas */
+  .tv-template {
+    --tv-surface-base: var(--tv-surface-canvas);
+    background: var(--tv-surface-canvas);
+  }
+
   /* LP-01 sticky nav wrapper — the bar floats as a glass pill; the wrapper
      itself stays transparent so the page scrolls under it */
   .tv-topnav {

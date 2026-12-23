@@ -1,0 +1,37 @@
+# Copyright (c) 2026 Torviello.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: torviello-engine
+spec:
+  template:
+    spec:
+      containers:
+        - name: engine
+          # Keep serving while the endpoint is removed (Kubernetes 1.30+).
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          env:
+            - name: TORCH_HOST
+              value: 0.0.0.0
+            - name: TORCH_AUTH_JWT_SECRET
+              $patch: delete
+            - name: TORCH_AUTH_MODE
+              value: oidc
+            - name: TORCH_OIDC_ISSUER
+              valueFrom:
+                secretKeyRef:
+                  name: torviello-oidc
+                  key: TORCH_OIDC_ISSUER
+            - name: TORCH_OIDC_AUDIENCE
+              valueFrom:
+                secretKeyRef:
+                  name: torviello-oidc
+                  key: TORCH_OIDC_AUDIENCE
+            - name: TORCH_OIDC_JWKS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: torviello-oidc
+                  key: TORCH_OIDC_JWKS_URL

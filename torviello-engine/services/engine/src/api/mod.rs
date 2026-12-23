@@ -13,7 +13,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, delete, get, post};
 
-use self::access::{cors_headers, preflight, required_access};
+use self::access::{cors_headers, preflight, required_access, spend_budget};
 use crate::acquisition::Acquisition;
 use crate::asset::AssetStore;
 use crate::auth::{LocalKey, OidcSettings, OidcVerifier, Principal, authenticate, authorize};
@@ -60,7 +60,10 @@ pub struct AppState {
     /// Decode stage outside the permit; `None` keeps decode inside it (the default).
     pub prepare: Option<Arc<crate::runtime::prepare::PrepareStage>>,
     pub batcher: Option<Arc<crate::runtime::batch::Batcher>>,
+    /// Budget of requests that carry a valid token.
     pub rate: Arc<Mutex<RateLimiter>>,
+    /// Budget of everything else, so it can never exhaust `rate`.
+    pub anon_rate: Arc<Mutex<RateLimiter>>,
     pub oidc: Option<Arc<OidcVerifier>>,
     /// Local-mode HS256 key, read once at startup (`None`: every token refused).
     pub local_key: Option<Arc<LocalKey>>,
@@ -95,6 +98,7 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
     let batcher = crate::runtime::batch::Batcher::from_config(&config, &pool)?.map(Arc::new);
     crate::runtime::pool::InferencePool::announce(&config);
     let rate = Arc::new(Mutex::new(RateLimiter::new(config.rate_limit_per_minute)));
+    let anon_rate = Arc::new(Mutex::new(RateLimiter::new(config.rate_limit_per_minute)));
     let oidc = if config.auth_mode == crate::config::AuthMode::Oidc {
         Some(Arc::new(OidcVerifier::new(OidcSettings {
             issuer: config.oidc_issuer.clone(),
@@ -116,6 +120,7 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         prepare,
         batcher,
         rate,
+        anon_rate,
         oidc,
         local_key: LocalKey::from_env().map(Arc::new),
         #[cfg(feature = "persistence")]
@@ -271,24 +276,26 @@ async fn authorize_request(
     mut request: Request,
     next: Next,
 ) -> Response {
-    if let Err(error) = state
-        .rate
-        .lock()
-        .map_err(|_| AppError::Internal)
-        .and_then(|mut limiter| limiter.check())
-    {
-        return error.into_response();
-    }
     let matched = request.extensions().get::<MatchedPath>().cloned();
     let path = matched.as_ref().map_or("unmatched", MatchedPath::as_str);
     // A browser preflight carries no credentials. One from the configured
-    // origin is answered here, after the rate limiter and before auth; it
+    // origin is answered below, after the rate limiter and without auth; it
     // never reaches a handler.
-    if let Some(response) = preflight(&state.config.cors_allowed_origin, &request) {
+    let preflight = preflight(&state.config.cors_allowed_origin, &request);
+    let principal = if preflight.is_some() {
+        Ok(None)
+    } else {
+        authenticate_request(&state, request.headers(), path).await
+    };
+    let authenticated = matches!(principal, Ok(Some(_)));
+    if let Err(error) = spend_budget(&state, path, authenticated) {
+        return error.into_response();
+    }
+    if let Some(response) = preflight {
         tracing::debug!(event = "cors_preflight", route = path);
         return response;
     }
-    let principal = match authenticate_request(&state, request.headers(), path).await {
+    let principal = match principal {
         Ok(principal) => principal,
         Err(error) => return error.into_response(),
     };

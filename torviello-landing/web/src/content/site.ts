@@ -19,5 +19,8 @@ export const links = {
   // Same-site pages built into the Pages artifact next to the landing page.
   docs: "./docs/",
   benchmark: "./benchmark/",
+  license: `${repo}/blob/main/LICENSE`,
+  commercialLicense: `${repo}/blob/main/COMMERCIAL_LICENSE.md`,
+  security: `${repo}/blob/main/SECURITY.md`,
   contract: `${repo}/blob/main/torviello-engine/contracts/openapi.yaml`,
 } as const satisfies Record<string, string>;
