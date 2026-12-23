@@ -108,12 +108,12 @@ pub fn support_from(compiled: bool, probe: Result<ProbeInfo, ProbeError>) -> Bac
     }
 }
 
-#[cfg(feature = "onnx")]
+#[cfg(all(feature = "onnx", target_os = "macos"))]
 fn coreml_exec() -> Result<ProbeInfo, ProbeError> {
     super::coreml::probe()
 }
 
-#[cfg(not(feature = "onnx"))]
+#[cfg(not(all(feature = "onnx", target_os = "macos")))]
 fn coreml_exec() -> Result<ProbeInfo, ProbeError> {
     Err(ProbeError::NotCompiled)
 }
@@ -261,6 +261,16 @@ mod tests {
                 Err(ProbeError::NotCompiled)
             );
         }
+    }
+
+    #[test]
+    fn coreml_is_probed_only_when_asked_for() {
+        let compiled = Backend::Coreml.compiled();
+        let idle = probe(false).coreml;
+        assert_eq!((idle.compiled, idle.present), (compiled, false));
+        let asked = probe(true).coreml;
+        assert_eq!((asked.compiled, asked.present), (compiled, compiled));
+        assert_eq!(asked.info.is_some(), compiled);
     }
 
     #[cfg(any(all(feature = "metal", target_os = "macos"), feature = "vulkan"))]

@@ -11,12 +11,13 @@ use std::time::Instant;
 use ort::environment::Environment;
 use ort::ep::ExecutionProviderDispatch;
 use ort::session::Session;
-use ort::value::TensorRef;
 
+#[cfg(target_os = "macos")]
 use super::probe::{ProbeError, ProbeInfo};
 
 pub(super) const PRECISION: &str = "fp16";
 /// `x + x` on a 1x1x2x2 float tensor.
+#[cfg(target_os = "macos")]
 const PROBE_MODEL: &[u8] = include_bytes!("coreml_probe.onnx");
 
 /// How a load should use `CoreML`.
@@ -119,6 +120,7 @@ fn build(
 }
 
 /// Run `ones + ones` through `CoreML` and require exactly two everywhere.
+#[cfg(target_os = "macos")]
 pub(super) fn probe() -> Result<ProbeInfo, ProbeError> {
     let environment = super::onnx::environment().map_err(|_| ProbeError::ExecutionFailed)?;
     let mut session = build(&environment, None, |mut builder| {
@@ -127,7 +129,7 @@ pub(super) fn probe() -> Result<ProbeInfo, ProbeError> {
     .ok_or(ProbeError::ExecutionFailed)?;
     let ones = [1.0_f32; 4];
     let run = || -> ort::Result<bool> {
-        let input = TensorRef::from_array_view(([1_i64, 1, 2, 2], ones.as_slice()))?;
+        let input = ort::value::TensorRef::from_array_view(([1_i64, 1, 2, 2], ones.as_slice()))?;
         let outputs = session.run(ort::inputs!["x" => input])?;
         let (_, sums) = outputs[0].try_extract_tensor::<f32>()?;
         Ok(sums.len() == 4 && sums.iter().all(|sum| (sum - 2.0).abs() < f32::EPSILON))

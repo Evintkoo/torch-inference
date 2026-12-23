@@ -8,7 +8,7 @@ use super::Request;
 use crate::error::{AppError, AppResult};
 use crate::runtime::onnx::load_on;
 use crate::runtime::test_support::{capture, record};
-use crate::runtime::{ModelRecord, ONNX_FORMAT, Runtime, TensorInput};
+use crate::runtime::{ModelRecord, ONNX_FORMAT, Runtime};
 
 struct Dir(PathBuf);
 
@@ -50,9 +50,8 @@ fn load(path: &Path, digest: &str, required: bool) -> AppResult<Arc<dyn Runtime>
 #[test]
 fn a_model_coreml_cannot_take_follows_the_fallback_policy() {
     let dir = Dir::new();
-    let path = dir.0.join("model.onnx");
+    let path = dir.model("tiny-conv-a");
     // The cache path is a file, so the cache cannot be written.
-    std::fs::copy(fixture("tiny-conv-a"), &path).expect("copy");
     std::fs::write(dir.0.join(".coreml-x"), b"in the way").expect("blocker");
     let (loaded, events) = capture(|| load(&path, "sha256:x", false));
     assert_eq!(loaded.expect("cpu fallback").backend(), "cpu");
@@ -73,9 +72,61 @@ fn a_model_coreml_cannot_take_follows_the_fallback_policy() {
     ));
 }
 
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_target_without_the_provider_says_it_was_rejected() {
+    let dir = Dir::new();
+    let path = dir.model("tiny-conv-a");
+    let (loaded, events) = capture(|| load(&path, "sha256:a", false));
+    assert_eq!(loaded.expect("cpu fallback").backend(), "cpu");
+    assert!(
+        events
+            .iter()
+            .any(|event| event["fields"]["reason"] == "provider_rejected")
+    );
+}
+
+/// The loader turns the startup decision into a `CoreML` request.
+#[test]
+fn the_loader_asks_for_coreml_only_when_it_was_selected() {
+    use crate::config::Accelerators;
+    use crate::runtime::device::{DeviceSupport, FallbackPolicy, decide};
+    use crate::runtime::layout::InputLayout;
+    let dir = Dir::new();
+    let path = dir.model("tiny-conv-a");
+    let cpu = decide(
+        &Accelerators::default(),
+        DeviceSupport::default(),
+        FallbackPolicy::Cpu,
+    )
+    .expect("cpu");
+    let mut coreml = cpu.clone();
+    coreml.selected = "coreml";
+    let backend = |decision| {
+        crate::runtime::loader::load_runtime(
+            &spec(),
+            &path,
+            1 << 20,
+            decision,
+            (1, InputLayout::Nchw),
+            "sha256:a",
+        )
+        .expect("load")
+        .backend()
+    };
+    assert_eq!(backend(&cpu), "cpu");
+    let expected = if cfg!(target_os = "macos") {
+        "coreml"
+    } else {
+        "cpu"
+    };
+    assert_eq!(backend(&coreml), expected);
+}
+
 #[cfg(target_os = "macos")]
 mod on_a_mac {
     use super::*;
+    use crate::runtime::TensorInput;
 
     fn images(count: usize) -> Vec<f32> {
         (0..count * 3 * 16 * 16)

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::load;
+use super::{Head, OnnxModel, cpu_session, environment, load};
 use crate::error::AppError;
 use crate::runtime::test_support::record;
 use crate::runtime::{ImageSpec, ModelRecord, ONNX_FORMAT, Runtime, TensorInput};
@@ -229,4 +229,41 @@ fn a_head_that_needs_labels_is_refused_without_them_but_a_tensor_model_is_not() 
     ));
     let runtime = load_demo("engine-demo-affine", "tensor", &[], (3, 1, 1));
     assert_eq!(runtime.labels(), Vec::<String>::new());
+}
+
+/// The one-image-per-run path `CoreML` needs, on a CPU session so every target checks it.
+#[test]
+fn running_images_one_at_a_time_gives_the_rows_of_a_batch() {
+    let session = cpu_session(&environment().expect("environment"), &demo(), 1).expect("session");
+    let one_by_one = OnnxModel {
+        session: std::sync::Mutex::new(session),
+        input_name: "input".to_owned(),
+        head: Head::Classifier,
+        labels: LABELS.map(str::to_owned).to_vec(),
+        image_spec: ImageSpec {
+            channels: 3,
+            height: 32,
+            width: 32,
+        },
+        coreml: true,
+    };
+    assert_eq!(
+        (one_by_one.backend(), one_by_one.device()),
+        ("coreml", "coreml")
+    );
+    let batch = load(&spec(&LABELS), &demo(), size(), 1).expect("load");
+    let data: Vec<f32> = [0.1_f32, 0.5, 0.9]
+        .iter()
+        .flat_map(|value| std::iter::repeat_n(*value, 3 * 32 * 32))
+        .collect();
+    let input = TensorInput::new(&data, &[3, 3, 32, 32]);
+    let (separate, together) = (
+        one_by_one.infer(input).expect("one by one"),
+        batch.infer(input).expect("batch"),
+    );
+    assert_eq!(separate.shape, [3, 5]);
+    assert_eq!(separate.shape, together.shape);
+    for (a, b) in separate.data.iter().zip(&together.data) {
+        assert!((a - b).abs() < 1e-6, "{a} {b}");
+    }
 }
