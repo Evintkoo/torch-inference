@@ -2,7 +2,7 @@
 
 **Role:** designer  
 **Unit:** torviello-design  
-**Reference:** the approved brand board (`torviello-design/brand/reference-board.png`)  
+**Reference:** the approved brand board (`torviello-design/brand/reference-board.png`, removed 2026-12-23; in git history)  
 **Status:** slices 1–2 — design prep, ready for implementation in `torviello-landing/web`
 (slice 2 adds the per-card audience actions deferred by sheet O3; designed on
 track 0024)

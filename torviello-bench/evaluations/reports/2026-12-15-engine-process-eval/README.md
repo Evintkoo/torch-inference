@@ -182,3 +182,5 @@ OIDC verification (needs an issuer and JWKS), https and Hugging Face acquisition
 progress stream, adaptive intra-op threads, persistence and telemetry (not compiled in), and the
 metal, vulkan, onnx and freeze-shim paths. Stage rows share their parent row's cost: decode,
 colour conversion and the two resize passes cannot be separated without instrumenting the engine.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

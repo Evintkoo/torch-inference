@@ -7,8 +7,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const SRC = join(import.meta.dir, "..", "src");
-const tokens = readFileSync(join(SRC, "styles", "tokens.css"), "utf8");
-const base = readFileSync(join(SRC, "styles", "base.css"), "utf8");
+const DESIGN = join(import.meta.dir, "..", "..", "..", "torviello-design", "src");
+const tokens = readFileSync(join(DESIGN, "styles", "tokens.css"), "utf8");
+const base = readFileSync(join(DESIGN, "styles", "base.css"), "utf8");
 
 /** The docs pages are owned by another change; the rules still hold there but are not scanned here. */
 const SKIP = [/components\/docs\//, /DocsPage/, /prose\.css/, /\.test\./];
@@ -21,7 +22,7 @@ function walk(dir: string): string[] {
   });
 }
 
-const files = walk(SRC)
+const files = [...walk(SRC), ...walk(DESIGN)]
   .filter((path) => !SKIP.some((rule) => rule.test(relative(SRC, path))))
   .map((path) => ({ name: relative(SRC, path), text: readFileSync(path, "utf8") }));
 

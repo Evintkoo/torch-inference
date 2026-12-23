@@ -17,7 +17,7 @@ Delivered files (2026-10-25; re-cropped for the three-card row on ticket 0040):
 ## Provenance
 
 Sliced from the project's approved brand board,
-`torviello-design/brand/reference-board.png` (the showcase row), with
+`torviello-design/brand/reference-board.png` (removed 2026-12-23; in git history; the showcase row), with
 ImageMagick: cropped to text-free photo regions, Lanczos-upscaled 2×, stripped
 of metadata, progressive JPEG quality 88. Not stock photography and not
 generated media — the assets are derived from the project's own approved
@@ -122,3 +122,5 @@ Crops (WxH+X+Y on the 1920px rendition) and outputs: hero 1920x740+0+340 ->
 1280x427; proof 1220x407+560+330 -> 1280x427; closing 1000x333+0+250 ->
 1000x333. Transfer weight on the page (webp, one width chosen by the browser):
 about 505 KB at desktop, about 152 KB on a phone for all five.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

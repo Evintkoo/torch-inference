@@ -16,3 +16,5 @@ effects of 5% to 15%, so the finding rests on the paired measurement (E30, E31 1
 E51, E60, E63 5% to 8%; E61 2%; E52 unchanged; none slower):
 [`../2026-12-17-engine-iteration-3-proofs/README.md`](../2026-12-17-engine-iteration-3-proofs/README.md).
 No scaling data, so no charts 05..09.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Torviello.
 import { expect, test } from "bun:test";
 
-import { nextView } from "./tab-keys";
+import { nextView } from "@torviello/design/src/lib/tab-keys";
 
 test("arrow keys wrap, Home and End jump, other keys do nothing", () => {
   const ids = ["plain", "technical"];

@@ -9,10 +9,10 @@
   import TechMethod from "../components/sections/TechMethod.svelte";
   import TechResults from "../components/sections/TechResults.svelte";
   import TechStats from "../components/sections/TechStats.svelte";
-  import LandingTemplate from "../components/layout/LandingTemplate.svelte";
-  import NavBar from "../components/layout/NavBar.svelte";
-  import SiteFooter from "../components/layout/SiteFooter.svelte";
-  import ViewTabs from "../components/ui/ViewTabs.svelte";
+  import LandingTemplate from "@torviello/design/src/layout/LandingTemplate.svelte";
+  import NavBar from "@torviello/design/src/layout/NavBar.svelte";
+  import SiteFooter from "@torviello/design/src/layout/SiteFooter.svelte";
+  import ViewTabs from "@torviello/design/src/ui/ViewTabs.svelte";
   import { views } from "../content/benchmark-copy";
   import type { BenchmarkReport } from "../content/benchmark-report";
   import { buildStory } from "../content/benchmark-story";

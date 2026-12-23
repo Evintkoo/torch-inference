@@ -2,8 +2,8 @@
 <!-- TD-01 #commercial: the closing question, with the orange light behind it. -->
 <script lang="ts">
   import { commercialTeaser as copy } from "../../content/home";
-  import Button from "../ui/Button.svelte";
-  import SectionHead from "../ui/SectionHead.svelte";
+  import Button from "@torviello/design/src/ui/Button.svelte";
+  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
 </script>
 
 <section class="tv-band tv-license" id="commercial">

@@ -48,3 +48,5 @@ Run `uv run pytest -q torviello-enforcer/test_requirement_documents.py torviello
 ## Status
 
 All 27 feature files are specified and `@HPA-4` tagged. Scaffold tests cover parts of `load-config-and-list-models`, `model-acquisition`, `model-loading`, and `health-and-metrics`, but no Gherkin step definitions or HPA-4 evaluation evidence exist, so no feature is claimed as passing.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

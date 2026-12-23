@@ -10,3 +10,5 @@ Scope: the **code-quality** rule domain (development stage TDD) — its normativ
 - Do not hand-edit `tests/test_*.py`; change the rule document or `tools/generate_rule_tests.py` and regenerate.
 - Do not weaken a control, its evidence requirements, or its assessment criteria to make a change pass; such a change requires explicit user authorization.
 - Run `uv run --locked pytest torviello-enforcer/code-quality` and report the actual result.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

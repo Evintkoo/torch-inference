@@ -21,3 +21,5 @@ ISO/IEC/IEEE 29119 concepts (risk-based planning, explicit test items and
 completion criteria); quality characteristics follow ISO/IEC 25010; security
 testing follows the OWASP Web Security Testing Guide where the surface is
 web-facing.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

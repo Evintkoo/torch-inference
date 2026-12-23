@@ -256,3 +256,5 @@ The full proof record for the fixes is in [`../2026-12-15-weak-point-proofs/proo
 - the hardware SHA-256 measurement
 - the debugging records
 - the gates
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

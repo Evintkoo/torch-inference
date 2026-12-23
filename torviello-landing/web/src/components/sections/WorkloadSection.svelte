@@ -4,9 +4,9 @@
 <script lang="ts">
   import { workloads } from "../../content/home";
   import { links } from "../../content/site";
-  import { linkAttrs } from "../../lib/link";
-  import SectionHead from "../ui/SectionHead.svelte";
-  import ViewTabs from "../ui/ViewTabs.svelte";
+  import { linkAttrs } from "@torviello/design/src/lib/link";
+  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
+  import ViewTabs from "@torviello/design/src/ui/ViewTabs.svelte";
 
   let active = $state<string>(workloads[0].id);
   const index = $derived(workloads.findIndex((w) => w.id === active));

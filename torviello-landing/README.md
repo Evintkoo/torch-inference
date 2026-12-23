@@ -38,16 +38,15 @@ Public landing page and marketing site. Brand message: The execution layer for A
   (icons, mark, favicon) are imported from `torviello-design` via the
   `@torviello/design/*` alias and showcase photography from `torviello-media`
   via `@torviello/media/*` (GOV-12.07) — never copied into this unit.
-  Stylesheets in `web/src/styles/` consume semantic `--tv-*` tokens only; a raw
+  Stylesheets (in `torviello-design/src/styles/`) consume semantic `--tv-*` tokens only; a raw
   value where a token exists is a review finding.
 - Structure (spec LP-14): `web/src/content/` holds all copy and data as typed
   readonly modules (`landing.ts`, `site.ts` for URLs, `types.ts`);
-  `web/src/lib/` holds `link.ts` (the one owner of external-link attributes),
-  `icons.ts` and `brand.ts` (re-exports from `torviello-design`).
-  `web/src/components/` has three layers: `ui/` (primitives: Button, Icon,
-  Logo, NavLink, SectionLabel, TerminalLine, TerminalWindow, TerminalCard,
-  Picture),
-  `layout/` (LandingTemplate, NavBar, SiteFooter) and `sections/`. The home page
+  Shared UI, layout, styles and helpers live in `torviello-design/src/` (GOV-12.09).
+  The design unit holds `ui/` (Button, Icon, Logo, NavLink, SectionHead,
+  SectionLabel, ViewTabs and the story primitives) and `layout/`
+  (LandingTemplate, NavBar, SiteFooter); this unit keeps `components/sections/`,
+  `charts/` and `docs/`. The home page
   (`web/src/pages/LandingPage.svelte`) composes HomeHero (with the lazy
   EngineStack canvas), WorkloadSection, ResultsSection, FirstRunSection,
   OperationsSection and CommercialTeaser; `/commercial/` composes InquiryBuilder.
@@ -155,3 +154,5 @@ Follow-ups: confirm the placeholder domains (docs.torviello.dev,
 github.com/torviello), fill the proof-band slots when the first benchmark run
 publishes, replace the vector-interpreted logo mark when official
 brand files exist, and run the screen-reader pass (designer role evidence).
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

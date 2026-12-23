@@ -39,3 +39,5 @@ uv run pytest -q torviello-enforcer/test_contract_artifacts.py
 ## Status
 
 Generated for all 32 operations, including aliases. Every contract path is routed; 13 operations are implemented and 19 return `501 not_implemented`.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

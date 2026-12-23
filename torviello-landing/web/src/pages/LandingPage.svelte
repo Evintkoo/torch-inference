@@ -8,9 +8,9 @@
   import OperationsSection from "../components/sections/OperationsSection.svelte";
   import ResultsSection from "../components/sections/ResultsSection.svelte";
   import WorkloadSection from "../components/sections/WorkloadSection.svelte";
-  import LandingTemplate from "../components/layout/LandingTemplate.svelte";
-  import NavBar from "../components/layout/NavBar.svelte";
-  import SiteFooter from "../components/layout/SiteFooter.svelte";
+  import LandingTemplate from "@torviello/design/src/layout/LandingTemplate.svelte";
+  import NavBar from "@torviello/design/src/layout/NavBar.svelte";
+  import SiteFooter from "@torviello/design/src/layout/SiteFooter.svelte";
   import { proofSummary } from "../content/benchmark-derive";
   import type { BenchmarkReport } from "../content/benchmark-report";
   import { siteNav } from "../content/home";

@@ -6,12 +6,12 @@
 <script lang="ts">
   import type { Slide } from "../../content/benchmark-story";
   import type { Action } from "../../content/types";
-  import Button from "../ui/Button.svelte";
-  import DuelBars from "../ui/DuelBars.svelte";
-  import OutcomeBadge from "../ui/OutcomeBadge.svelte";
-  import RaceTrack from "../ui/RaceTrack.svelte";
-  import SectionLabel from "../ui/SectionLabel.svelte";
-  import StoryIcon from "../ui/StoryIcon.svelte";
+  import Button from "@torviello/design/src/ui/Button.svelte";
+  import DuelBars from "../charts/DuelBars.svelte";
+  import OutcomeBadge from "@torviello/design/src/ui/OutcomeBadge.svelte";
+  import RaceTrack from "../charts/RaceTrack.svelte";
+  import SectionLabel from "@torviello/design/src/ui/SectionLabel.svelte";
+  import StoryIcon from "@torviello/design/src/ui/StoryIcon.svelte";
 
   interface Props {
     slide: Slide;

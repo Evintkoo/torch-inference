@@ -31,3 +31,5 @@ Review the model with the engine specification and the acceptance criteria. Ever
 ## Status
 
 Domain model drafted for the full engine capability set. Model-format and baseline-backend choices remain open in `requirements/open-decisions.md` (OD-001, OD-002).
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

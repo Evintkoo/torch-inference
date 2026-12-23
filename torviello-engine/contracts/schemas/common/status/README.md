@@ -33,3 +33,5 @@ uv run pytest -q torviello-enforcer/test_contract_artifacts.py
 ## Status
 
 Generated policy schemas. Header and body expectations are contract metadata; handlers are not yet tested against them.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

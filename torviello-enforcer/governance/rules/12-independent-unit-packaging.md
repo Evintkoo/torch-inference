@@ -49,6 +49,10 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 
 **Requirement:** No build manifest, lockfile, toolchain pin or tool configuration file MAY exist at the repository root. This covers `Cargo.toml`, `Cargo.lock`, `rustfmt.toml`, `clippy.toml`, `.cargo/`, `package.json`, `package-lock.json`, `tsconfig*.json`, `eslint.config.*`, `.prettierrc*`, `pyproject.toml`, `uv.lock`, `ruff.toml`, `.python-version` and any other `*.toml` or `*.lock`. Each of them MUST sit inside the `torviello-*` unit that builds, tests or lints the code it configures, and commands that need one MUST name it (`--project`, `--manifest-path`, `--prefix`) from the `justfile`, CI and documentation (owner direction 2026-12-04: "no toml and setups in root, all should be on the modules").
 
+### GOV-12.09 — All reusable design MUST live in torviello-design
+
+**Requirement:** Reusable design — UI components, layout shells and navigation, global stylesheets, design tokens, brand assets and icons — MUST be created and maintained in `torviello-design/`. Other units MUST import it through the `@torviello/design` alias or the owning unit's declared entry point (GOV-12.07) and MUST NOT create their own. A consuming unit keeps only its page composition, content, and views bound to its own data, styled with the design tokens. The React console in `torviello-landing/web/console/` predates this clause; new design MUST NOT be added to it, and moving it needs a ticket. Owner direction 2026-12-23.
+
 ## Prohibited conditions
 
 - Creating a new committed file or directory at the repository root outside the fixed file set.
@@ -60,6 +64,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 - Moving or deleting a legacy root directory without a recorded owner decision on a ticket.
 - Using an unnamed "temporary" root location for an artifact that a unit could own.
 - Re-declaring, embedding, or forking another unit's artifact without an owning-unit sync contract.
+- Creating a shared component, layout, global stylesheet, design token or brand asset outside `torviello-design/`.
 
 ## Decision procedure
 

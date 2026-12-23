@@ -6,8 +6,8 @@ import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/jetbrains-mono/400.css";
-import "./styles/tokens.css";
-import "./styles/base.css";
+import "@torviello/design/src/styles/tokens.css";
+import "@torviello/design/src/styles/base.css";
 import faviconUrl from "@torviello/design/brand/favicon.svg?url";
 
 // GOV-12.07: the favicon is owned by torviello-design and imported here.

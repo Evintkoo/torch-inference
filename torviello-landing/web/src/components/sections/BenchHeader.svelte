@@ -4,7 +4,7 @@
 <script lang="ts">
   import { page } from "../../content/benchmark-copy";
   import type { BenchmarkReport } from "../../content/benchmark-report";
-  import SectionLabel from "../ui/SectionLabel.svelte";
+  import SectionLabel from "@torviello/design/src/ui/SectionLabel.svelte";
 
   /** Compact head for the story view: title and facts only. */
   let { report, compact = false }: { report: BenchmarkReport; compact?: boolean } = $props();

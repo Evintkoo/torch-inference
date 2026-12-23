@@ -15,3 +15,5 @@ uv run --locked python torviello-enforcer/tools/generate_rule_tests.py
 ```
 
 Do not hand-edit these files. Change the rule or the generator and regenerate.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

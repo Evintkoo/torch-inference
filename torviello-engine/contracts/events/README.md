@@ -35,3 +35,5 @@ This directory is governed by [HPA-4](../../../torviello-enforcer/requirements/a
 ## Status
 
 The catalog and 47 event schemas exist and are structurally validated. No producer emits these events, no consumer validates live payloads, and no compatibility review has approved the field choices.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

@@ -42,3 +42,5 @@ and 1440 with each slide aligned to the viewport bottom: the lowest content edge
 above the strip top in every case (0 failures). The CSS contract is also pinned by a unit
 test in `StoryDeck.test.ts` (server render has no layout). The full-page captures
 (`plain-*.png`) predate this padding change and are slightly shorter than the current page.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

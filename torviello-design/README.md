@@ -7,10 +7,13 @@ Brand identity, design tokens, UI components, and visual assets. Brand message: 
 - `domain/` — domain model, invariants, and ownership.
 - `specifications/` — use cases, requirement IDs, and acceptance criteria.
 - `contracts/` — machine-readable interfaces and event schemas.
-- `src/` — production implementation.
+- `src/` — production implementation: `ui/` components, `layout/` shells and
+  navigation, `styles/` (tokens, base, prose), `lib/` helpers and `types.ts`.
+  Consumers import them as `@torviello/design/src/*`; their render tests stay in
+  the consumer, which owns the Svelte toolchain.
 - `tests/` — unit, contract, and integration tests.
 - `evaluations/` — plans, datasets, reports, and release decisions.
-- `brand/` — approved brand board (`reference-board.png`), the canonical
+- `brand/` — the canonical
   brand assets (`logo-mark.svg`, `icons/*.svg`, `favicon.svg`), and their
   published code twins (`icons.ts`, `logo-mark.ts`) that unit consumers
   import per GOV-12.07; the sync contract test keeps twins and assets equal.
@@ -32,3 +35,5 @@ Active: the brand board, the design-token contract with parity and contrast
 tests (extended with the board panel tokens on ticket 0038), the landing
 functional design, and the design sheets (slices 1–3) exist. The landing
 implementation lives in torviello-landing.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

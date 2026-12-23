@@ -29,3 +29,5 @@ Every critical requirement resolves to recorded evaluation evidence.
 CPU classifier evidence is recorded in
 `reports/2026-10-22-classify-cpu/`. The report is local CPU evidence, not a
 release decision; competitor, GPU, and true cold-start measurements remain open.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

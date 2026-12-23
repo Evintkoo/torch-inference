@@ -13,3 +13,5 @@ One document per check ID (7 total). Each document states the observable check, 
 - [AC-BENCH-07](AC-BENCH-07.md)
 
 The source [acceptance-criteria.md](../acceptance-criteria.md) is authoritative.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

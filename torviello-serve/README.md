@@ -40,3 +40,5 @@ locally on arm64 (ticket 0083). Nothing has been deployed to a cloud VM or a
 Kubernetes cluster, the amd64 image was not built, no image is published, and
 no release evidence is recorded. CI runs the manifest tests in `rules-check`. The other layout
 directories are still shape only.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

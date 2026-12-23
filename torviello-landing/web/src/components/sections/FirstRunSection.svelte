@@ -5,10 +5,10 @@
   import { builds, checks } from "../../content/home";
   import { downloads } from "../../content/landing";
   import { links } from "../../content/site";
-  import { linkAttrs } from "../../lib/link";
+  import { linkAttrs } from "@torviello/design/src/lib/link";
   import { copyText } from "../../features/copy-command/copy-command";
-  import SectionHead from "../ui/SectionHead.svelte";
-  import ViewTabs from "../ui/ViewTabs.svelte";
+  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
+  import ViewTabs from "@torviello/design/src/ui/ViewTabs.svelte";
 
   let build = $state<string>(builds[0].id);
   let check = $state<string>(checks[0].id);

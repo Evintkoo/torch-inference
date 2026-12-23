@@ -112,3 +112,5 @@ Charts 05–09 (scaling) are not produced; see Scaling.
 - The same gaps as the earlier reports: OIDC verification, https and Hugging Face acquisition, the SSE progress stream,
   adaptive intra-op threads, persistence and telemetry (not compiled into this build), the metal, vulkan, onnx and
   freeze-shim paths.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

@@ -4,8 +4,8 @@
      owns the external-link attributes; without one it is a button. House rule
      10: the icon pairs with the label and stays decorative. -->
 <script lang="ts">
-  import { linkAttrs } from "../../lib/link";
-  import type { IconName } from "../../lib/icons";
+  import { linkAttrs } from "../lib/link";
+  import type { IconName } from "../../brand/icons";
   import Icon from "./Icon.svelte";
 
   export type ButtonVariant = "primary" | "ghost" | "inverse";

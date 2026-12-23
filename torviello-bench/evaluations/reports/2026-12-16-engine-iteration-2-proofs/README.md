@@ -73,3 +73,5 @@ The first gate run looked green only because a wrapper misread exit codes; it wa
    for this comparison were mislabelled.
 5. W5 (decode, `turbojpeg`) and W6 (a faster JSON number parser) stay **blocked** on dependency approval.
 6. Merge, push and the next recurring run need the owner's go-ahead.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

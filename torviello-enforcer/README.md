@@ -86,3 +86,5 @@ Numbered documents are normative project controls, not summaries of external sta
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" have the meanings described by [IETF BCP 14](https://www.rfc-editor.org/info/bcp14/) only when they appear in all capitals. The control design is informed by outcome-focused controls in [NIST SP 800-53 Rev. 5, Release 5.2.0](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) and assessment methods in [NIST SP 800-53A Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/a/r5/final), tailored to this repository. This does not assert that Torviello has adopted a NIST baseline or achieved certification.
 
 Update the affected control documents and this index when domains are added, renamed, or split.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

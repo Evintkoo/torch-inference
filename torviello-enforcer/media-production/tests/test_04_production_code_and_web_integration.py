@@ -228,7 +228,7 @@ def test_media_production_04_production_code_and_web_integration() -> None:
     require(
         any(
             (SOURCE / name).is_dir()
-            for name in ("torviello-landing/web/src/components/ui", "web/src/components/ui", "src/components/ui", "app/components/ui", "components/ui")
+            for name in ("torviello-design/src/ui", "web/src/components/ui", "src/components/ui", "app/components/ui", "components/ui")
         ),
         "no shared UI component layer",
     )

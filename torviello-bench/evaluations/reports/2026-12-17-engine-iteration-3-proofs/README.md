@@ -30,3 +30,5 @@ for T-REQ-6 is the red run on the old code (18 allocations against the budget 0)
 2. **Next candidates** (not done, below the 10% floor or blocked): per-request `Uuid::new_v4()` (about 4% of E50),
    remaining malloc/free (a new symbolised sample of fix 1 would name the next target); W5 and W6 need dependency approvals.
 3. Ticket 0079 stays `in_progress`; merge and push need the owner's go-ahead.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

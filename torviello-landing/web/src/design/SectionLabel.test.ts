@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import SectionLabel from "./SectionLabel.svelte";
+import SectionLabel from "@torviello/design/src/ui/SectionLabel.svelte";
 
 test("section label renders the eyebrow pattern with muted text", () => {
   const html = render(SectionLabel, { props: { label: "For builders" } }).html;

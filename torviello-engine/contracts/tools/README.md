@@ -36,3 +36,5 @@ uv run ruff check .
 ## Status
 
 Generator and check are implemented; generated artifacts are current. The Operation usage test proves router reachability and response-contract behavior for the exercised requests; it does not prove every error path or payload field.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

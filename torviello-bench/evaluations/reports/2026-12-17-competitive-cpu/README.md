@@ -26,3 +26,5 @@ gate", expected refused) observed **accepted**, so the step exited 7. A direct p
 reads CPU busy 99% with all 10 cores spinning, so F3 would refuse. The probable cause is that F3 waits a fixed 1 s
 for its spinner processes to start, which is not enough on a heavily loaded host; this is **unproven**. The step was
 rerun once without any change: all 11 checks tripped (`faults.json`). The F3 timing is a known weakness of the check.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

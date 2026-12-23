@@ -10,3 +10,5 @@
 - Keep documents numbered and self-contained; do not renumber an existing
   document to insert one. Add the next number instead.
 - Update the role table in `README.md` when a role is added, renamed, or removed.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import NavBar from "./NavBar.svelte";
+import NavBar from "@torviello/design/src/layout/NavBar.svelte";
 
 const links = [
   { label: "Product", href: "#product" },

@@ -19,3 +19,5 @@ torviello-engine — Core PyTorch inference runtime.
 - Reject any change when a fatal criterion in `../../../../specifications/acceptance-criteria.md` applies when reachable from this unit. No waiver, skipped gate, or conditional pass is permitted.
 - Run the applicable contract checks and report the actual commands, results, skips, assumptions, and limitations.
 - Keep status honest: generated artifact presence is not implementation, conformance, or performance evidence.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

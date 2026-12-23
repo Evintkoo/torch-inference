@@ -27,3 +27,5 @@ The CPU `engine-demo-torchscript` benchmark and three clean-revision reports exi
 in `evaluations/reports/2026-10-22-classify-cpu/`. Competitor, GPU, and other
 reference-workload coverage is not implemented. Other unit directories remain
 repository shape only.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

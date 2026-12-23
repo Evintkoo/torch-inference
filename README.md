@@ -108,3 +108,5 @@ uv run --locked --project torviello-enforcer pytest
 ## License
 
 Source-available under the Torviello Source-Available License 1.0. Commercial use needs a license. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

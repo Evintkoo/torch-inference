@@ -16,3 +16,5 @@ Scope: one document per acceptance-check ID.
 - Reject any change when a fatal criterion in [acceptance-criteria.md](../acceptance-criteria.md) applies. No waiver, skipped gate, or conditional pass is permitted.
 - Run the applicable unit, contract, integration, security, and evaluation checks and report the actual commands, results, skips, assumptions, and limitations.
 - Keep status honest: repository shape is not implementation, conformance, or performance evidence.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

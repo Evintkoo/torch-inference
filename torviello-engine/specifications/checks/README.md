@@ -57,3 +57,5 @@ Run `uv run pytest -q torviello-enforcer/test_requirement_documents.py torviello
 ## Status
 
 All 32 check documents and their HPA-4 gates are specified. No product implementation exists, so no check has execution evidence and no pass is claimed.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

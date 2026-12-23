@@ -9,7 +9,7 @@
   import { latencyChart } from "../../content/benchmark-derive";
   import ChartBars from "../charts/ChartBars.svelte";
   import ChartLegend from "../charts/ChartLegend.svelte";
-  import OutcomeBadge from "../ui/OutcomeBadge.svelte";
+  import OutcomeBadge from "@torviello/design/src/ui/OutcomeBadge.svelte";
 
   let { report, sha256 }: { report: BenchmarkReport; sha256: string } = $props();
 

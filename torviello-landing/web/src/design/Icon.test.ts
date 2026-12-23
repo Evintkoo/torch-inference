@@ -3,8 +3,8 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import Icon from "./Icon.svelte";
-import { iconNames } from "../../lib/icons";
+import Icon from "@torviello/design/src/ui/Icon.svelte";
+import { iconNames } from "@torviello/design/brand/icons";
 
 test("icon atom renders the sliced asset svg inside an aria-hidden span", () => {
   const html = render(Icon, { props: { name: "zap" } }).html;
