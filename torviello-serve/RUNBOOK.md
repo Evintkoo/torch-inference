@@ -62,7 +62,7 @@ make it available to the cluster: import it into the nodes, or push it to a
 registry you own and point the manifests at it with a kustomize `images:` entry.
 
 ```sh
-docker build -f torviello-serve/containers/Dockerfile -t torviello/engine-serve:1.1.0 .
+docker build -f torviello-serve/containers/Dockerfile -t torviello/engine-serve:1.2.0 .
 ```
 
 Build for the node architecture (`--platform linux/amd64` for x86_64 nodes).
@@ -119,7 +119,7 @@ directory named `<id>` into the volume:
 ```sh
 docker run --rm --user 10001:10001 --entrypoint cp \
   -v torviello_torviello-state:/state -v "$PWD/<id>:/in/<id>:ro" \
-  torviello/engine-serve:1.1.0 -r /in/<id> /state/models/
+  torviello/engine-serve:1.2.0 -r /in/<id> /state/models/
 ```
 
 On Kubernetes, `kubectl cp` the directory to the same path in the pod. Then:

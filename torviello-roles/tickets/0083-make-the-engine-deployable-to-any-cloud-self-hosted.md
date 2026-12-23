@@ -1,7 +1,7 @@
 +++
 id = "0083"
 title = "Make the engine deployable to any cloud as self-hosted deployment support"
-status = "in_progress"
+status = "done"
 priority = "P2"
 owner = "engineer"
 created = "2026-12-22"
@@ -35,3 +35,4 @@ proposed.
 - 2026-12-23 — follow-up (user approved): torviello-engine image as-is built, then exited 1 with startup_failed; fixed (registry and model paths, engine,onnx, trixie because bookworm cannot link ONNX Runtime, compose build context and state volume). Fixed image on arm64: /health/live 200, /models 401 without token, ONNX /infer [3,5,7]
 - 2026-12-23 — release.yml now runs the image before pushing (not yet run on GitHub); manifest tests run in rules-check via the enforcer testpaths; enforcer suite 539 passed, 2 skipped (test_hostgate f3 failed once on a first run, passed on rerun)
 - 2026-12-23 — security: one rate limiter ran before auth for every route, so anonymous traffic could 429 valid tokens and probes (against ENG-018). Now separate authenticated and anonymous budgets, health and metrics exempt while public, failed JWKS fetches retried at most once per 10 s. Public edge publishes client routes only. Engine tests red then green (419 passed); live: 10 bad tokens 401x3 then 429, valid token then 200x3, probes unaffected
+- 2026-12-23 — closed at the owner's request. Evidence: PR #60 merged into main, main CI success; the release workflow dry run built the engine image and its smoke test passed. Not verified: a real cloud VM, cluster or identity provider.

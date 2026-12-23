@@ -27,7 +27,8 @@ publishes it on `127.0.0.1:8000` only.
   an accelerator container needs its own prepared runtime and smoke test.
 - Release tags publish the CPU engine image to
   `ghcr.io/evintkoo/torch-inference-engine` with semver, commit, and `latest` tags,
-  after starting it and calling it. The 1.0.0 and 1.1.0 images do not start.
+  after starting it and calling it. The 1.0.0 and 1.1.0 images do not start;
+  use 1.2.0 or later.
 - Models, and SQLite in a `persistence` or `full` build, live under
   `/var/lib/torviello`; the compose file mounts a volume there.
 - The base images are pinned by digest.

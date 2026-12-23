@@ -5,7 +5,6 @@
 // its visible ILLUSTRATIVE label (LP-06, BC-06).
 import { links } from "./site";
 import type {
-  Audience,
   CtaContent,
   EngineSession,
   FooterColumn,
@@ -67,12 +66,12 @@ export const pathStages = [
 // the server), so the session is the start command alone.
 export const engineSession = {
   commands: ["TORCH_PORT=8000 torviello-engine"],
-  output: '{"event":"startup","version":"1.1.0","correlation_id":"…","message":"engine started"}',
+  output: '{"event":"startup","version":"1.2.0","correlation_id":"…","message":"engine started"}',
 } as const satisfies EngineSession;
 
 export const sessionFields = [
   { key: "event", value: "startup", note: "says what happened." },
-  { key: "version", value: "1.1.0", note: "is the engine version." },
+  { key: "version", value: "1.2.0", note: "is the engine version." },
   { key: "correlation_id", value: "…", note: "is elided in the documentation." },
   { key: "message", value: "engine started", note: "is the human-readable summary." },
 ] as const satisfies readonly SessionField[];
@@ -115,30 +114,6 @@ export const proofMetrics = [
   { label: "Throughput" },
   { label: "Cold start" },
 ] as const satisfies readonly ProofMetric[];
-
-export const audiences = [
-  {
-    name: "For builders",
-    statement: "From idea to impact.",
-    body: "The inference engine that moves with you, from a laptop to a server.",
-    action: { label: "Start building", href: links.install, icon: "arrow-right" },
-    mark: { form: "pair", workloads: ["classify-demo"] },
-  },
-  {
-    name: "For AI teams",
-    statement: "Build, deploy, scale together.",
-    body: "A unified inference engine for researchers, engineers, and product teams.",
-    action: { label: "Read the docs", href: links.docs, icon: "book-open" },
-    mark: { form: "multiples", workloads: "all" },
-  },
-  {
-    name: "For real-world AI",
-    statement: "Models in motion.",
-    body: "Local inference for images, objects and speech, on the TorchScript build.",
-    action: { label: "See it on GitHub", href: links.repo, icon: "github", external: true },
-    mark: { form: "pair", workloads: ["stt", "tts"] },
-  },
-] as const satisfies readonly Audience[];
 
 // The download band links the newest release (built by the Release workflow)
 // and shows the real session: the commands and log lines below were run against

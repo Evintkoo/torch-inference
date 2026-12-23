@@ -7,7 +7,7 @@ services:
     build:
       context: ../..
       dockerfile: torviello-serve/containers/Dockerfile
-    image: torviello/engine-serve:1.1.0
+    image: torviello/engine-serve:1.2.0
     environment:
       TORCH_HOST: 0.0.0.0
       TORCH_AUTH_ENABLED: "true"

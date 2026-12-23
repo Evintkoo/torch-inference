@@ -1,7 +1,7 @@
 openapi: 3.2.1
 info:
   title: Torviello Engine API - implemented first slice
-  version: 1.1.0
+  version: 1.2.0
   summary: 'Implemented subset: health, catalog, model lifecycle, system information, and metrics.'
   description: This file records the routes implemented by the current scaffold.
     It is a subset of `openapi.yaml`, which remains the full product target. Routes
