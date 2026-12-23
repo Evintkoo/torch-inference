@@ -5,8 +5,8 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import { footer } from "../../content/landing";
-import SiteFooter from "./SiteFooter.svelte";
+import { footer } from "../content/landing";
+import SiteFooter from "@torviello/design/src/layout/SiteFooter.svelte";
 
 test("the footer renders the brand, the legal line and one row of links", () => {
   const html = render(SiteFooter, { props: { id: "community", content: footer } }).html;

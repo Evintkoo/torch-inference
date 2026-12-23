@@ -7,6 +7,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const SRC = join(import.meta.dir, "..", "src");
+const DESIGN = join(import.meta.dir, "..", "..", "..", "torviello-design", "src");
 const DOCS = [
   join("components", "docs"),
   join("pages", "DocsPage.svelte"),
@@ -25,13 +26,16 @@ function files(dir: string): string[] {
   });
 }
 
-const pageFiles = files(SRC).filter((f) => !DOCS.some((d) => relative(SRC, f).startsWith(d)));
+const pageFiles = [SRC, DESIGN].flatMap((root) =>
+  files(root).filter((f) => !DOCS.some((d) => relative(root, f).startsWith(d))),
+);
 
 test("the scan covers the components, pages and content the landing is built from", () => {
   const names = pageFiles.map((f) => relative(SRC, f));
   expect(names).toContain(join("components", "sections", "OperationsSection.svelte"));
   expect(names).toContain(join("pages", "BenchmarkPage.svelte"));
   expect(names).toContain(join("content", "landing.ts"));
+  expect(pageFiles).toContain(join(DESIGN, "layout", "NavBar.svelte"));
   expect(names.some((n) => n.startsWith(join("components", "docs")))).toBe(false);
 });
 

@@ -12,3 +12,5 @@ torviello-landing — Public landing page and marketing site.
   `deploy/deploy.sh`, and keep
   `../tests/integration/deploy-script.test.ts` cross-checking both sides.
 - Do not weaken the contract to match an implementation defect (GOV-08.06).
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import StoryIcon from "./StoryIcon.svelte";
+import StoryIcon from "@torviello/design/src/ui/StoryIcon.svelte";
 
 test("each icon is a decorative svg using currentColor", () => {
   for (const name of ["computer", "check", "repeat"] as const) {

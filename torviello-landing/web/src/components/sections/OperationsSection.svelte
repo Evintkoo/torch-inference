@@ -2,7 +2,7 @@
 <!-- TD-01 #operations: the deployment constraints as a quiet accordion. -->
 <script lang="ts">
   import { questions } from "../../content/home";
-  import SectionHead from "../ui/SectionHead.svelte";
+  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
 </script>
 
 <section class="tv-band tv-operations" id="operations">

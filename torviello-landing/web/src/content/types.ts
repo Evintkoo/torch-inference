@@ -1,29 +1,17 @@
 // Copyright (c) 2026 Torviello.
 // Domain types shared by the landing content module and the components that
 // render it. Components accept these shapes instead of loose per-field strings.
-import type { IconName } from "../lib/icons";
+import type { IconName } from "@torviello/design/brand/icons";
+import type { LinkTarget } from "@torviello/design/src/types";
+
+export type { FooterContent, LinkTarget, NavItem } from "@torviello/design/src/types";
 
 export type { IconName };
-
-/** A link that may leave the site. External links open safely in a new tab. */
-export interface LinkTarget {
-  href: string;
-  external?: boolean;
-}
 
 /** A labelled call to action rendered by the Button primitive. */
 export interface Action extends LinkTarget {
   label: string;
   icon?: IconName;
-}
-
-export interface NavItem extends LinkTarget {
-  label: string;
-}
-
-export interface FooterContent {
-  legal: string;
-  links: readonly { label: string; href: string }[];
 }
 
 /** A responsive image: a fallback file plus modern sources, with intrinsic size. */

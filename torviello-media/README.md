@@ -37,3 +37,5 @@ approved brand board with provenance recorded in
 `torviello-landing/web` through the `@torviello/media` alias. No implementation,
 contract, test, or evaluation evidence exists yet beyond the asset provenance
 record and the landing evaluation report.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

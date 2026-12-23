@@ -5,7 +5,7 @@
   import type { Component } from "svelte";
 
   import { facts, heroCopy } from "../../content/home";
-  import Button from "../ui/Button.svelte";
+  import Button from "@torviello/design/src/ui/Button.svelte";
 
   let Engine = $state<Component | null>(null);
 

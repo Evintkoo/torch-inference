@@ -11,7 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "torviello-design" / "contracts" / "design-tokens.json"
-STYLESHEET = ROOT / "torviello-landing" / "web" / "src" / "styles" / "tokens.css"
+STYLESHEET = ROOT / "torviello-design" / "src" / "styles" / "tokens.css"
 
 
 def luminance(hex_color: str) -> float:

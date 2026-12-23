@@ -94,3 +94,5 @@ Results are same-host relative rankings under AC-BENCH-08 and AC-BENCH-09.
 The campaign runs one discarded burn-in round before the five measured runs
 (`Protocol.burn_in`, plan `evaluations/plans/2026-12-04-benchmark-burn-in-and-auth-row.md`);
 burn-in rows are stored in `state.json` and never reach a verdict.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

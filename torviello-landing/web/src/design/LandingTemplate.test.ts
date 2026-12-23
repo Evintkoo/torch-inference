@@ -4,7 +4,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
-import LandingTemplate from "./LandingTemplate.svelte";
+import LandingTemplate from "@torviello/design/src/layout/LandingTemplate.svelte";
 
 const snippets = {
   nav: ($$renderer: { push: (value: string) => void }) => $$renderer.push("NAV-CONTENT"),
@@ -33,6 +33,6 @@ test("template keeps the skip link and the #top anchor", () => {
 });
 
 test("anchored sections stop below the sticky nav pill (112px, not 80px)", async () => {
-  const source = await Bun.file(new URL("./LandingTemplate.svelte", import.meta.url)).text();
+  const source = await Bun.file(new URL("../../../../torviello-design/src/layout/LandingTemplate.svelte", import.meta.url)).text();
   expect(source).toContain("scroll-margin-top: calc(var(--tv-space-16) + var(--tv-space-12));");
 });

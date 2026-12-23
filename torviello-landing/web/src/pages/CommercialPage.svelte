@@ -3,14 +3,14 @@
      license files. Nothing is collected or sent. -->
 <script lang="ts">
   import InquiryBuilder from "../components/sections/InquiryBuilder.svelte";
-  import LandingTemplate from "../components/layout/LandingTemplate.svelte";
-  import NavBar from "../components/layout/NavBar.svelte";
-  import SiteFooter from "../components/layout/SiteFooter.svelte";
-  import SectionHead from "../components/ui/SectionHead.svelte";
+  import LandingTemplate from "@torviello/design/src/layout/LandingTemplate.svelte";
+  import NavBar from "@torviello/design/src/layout/NavBar.svelte";
+  import SiteFooter from "@torviello/design/src/layout/SiteFooter.svelte";
+  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
   import { discussion, siteNav } from "../content/home";
   import { footer as footerContent } from "../content/landing";
   import { links } from "../content/site";
-  import { linkAttrs } from "../lib/link";
+  import { linkAttrs } from "@torviello/design/src/lib/link";
   import { footerFromRoot, fromRoot } from "../lib/site-links";
 
   // Served at /commercial/, one level below the site root.

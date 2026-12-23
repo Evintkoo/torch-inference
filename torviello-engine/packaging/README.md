@@ -105,3 +105,5 @@ The driver validates, plans, and builds the engine profile, with tests for
 deterministic archives and tamper rejection. The macOS smoke run is recorded on
 ticket 0002; Windows MSI output is CI-produced, and clean-host Linux and
 Windows bundle evidence is still open on tickets 0002 and 0018.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

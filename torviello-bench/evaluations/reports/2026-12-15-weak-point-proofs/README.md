@@ -139,3 +139,5 @@ Every mutation was made on a backed-up file and restored; `git diff` was empty a
 | `spikes/spikes.json` | Q1–Q3 on the pre-SHA binary (49df9ea1) |
 | `spikes/q4-E50.txt`, `spikes/q4-E33.txt` | `sample` profiles for Q4 |
 | `spikes-sha256/spikes.json` | Q1–Q3 repeated on the final binary (89114de5), for the H4 measurement |
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

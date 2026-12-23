@@ -3,7 +3,7 @@
      assembling powers up its light. Off screen it stops; under reduced motion it
      only redraws on input. -->
 <script lang="ts">
-  import { logoMark } from "../../lib/brand";
+  import { logoMark } from "@torviello/design/brand/logo-mark";
   import { drawEngine, SCENE_HEIGHT, SCENE_WIDTH } from "../../lib/engine-scene";
 
   const SPIN = 0.22; // radians per second

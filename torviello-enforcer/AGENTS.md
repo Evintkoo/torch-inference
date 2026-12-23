@@ -21,3 +21,5 @@ This directory is the source of enforceable engineering rules for Torviello and 
 - Keep unresolved product or architecture choices in `requirements/open-decisions.md` until they are decided.
 - Commit completed, verified changes before handoff in coherent revisions so each change has a rollback point; leave no task-owned change uncommitted unless the user explicitly requests it, and report the commit hashes. Do not commit secrets or unrelated user changes. Do not push or publish without explicit authorization.
 - Do not add product implementation code under `torviello-enforcer/`.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

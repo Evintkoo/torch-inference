@@ -23,3 +23,5 @@ Active. Dated reports with screenshot evidence:
 [2026-10-25-landing-showcase-photos.md](reports/2026-10-25-landing-showcase-photos.md),
 [2026-10-25-landing-recomposition.md](reports/2026-10-25-landing-recomposition.md),
 [2026-11-03-landing-redesign.md](reports/2026-11-03-landing-redesign.md).
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

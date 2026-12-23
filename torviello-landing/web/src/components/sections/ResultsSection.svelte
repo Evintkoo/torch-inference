@@ -5,7 +5,7 @@
   import { barsFor, fmtRps, type ProofBar, type ProofSummary } from "../../content/benchmark-derive";
   import { resultTests } from "../../content/home";
   import { links } from "../../content/site";
-  import SectionHead from "../ui/SectionHead.svelte";
+  import SectionHead from "@torviello/design/src/ui/SectionHead.svelte";
 
   let { summary = null }: { summary?: ProofSummary | null } = $props();
 

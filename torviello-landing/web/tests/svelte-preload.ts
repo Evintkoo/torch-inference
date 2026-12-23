@@ -4,6 +4,7 @@
 // generate: "server"; the DOM interaction category opts into the client
 // runtime via SVELTE_COMPILE_MODE=client. The app itself builds through Vite.
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { compile } from "svelte/compiler";
 
@@ -26,7 +27,11 @@ Bun.plugin({
       for (const warning of warnings) {
         process.stderr.write(`[svelte] ${args.path}: ${warning.message}\n`);
       }
-      return { contents: js.code, loader: "js" };
+      // Design-unit components have no node_modules above them: point their
+      // runtime imports at this unit's Svelte, as Vite's dedupe does.
+      const contents = js.code.replace(/(from\s*|import\s*)(["'])(svelte(?:\/[^"']+)?)\2/g, (_, lead, quote, name) =>
+        `${lead}${quote}${Bun.resolveSync(name, join(import.meta.dir, ".."))}${quote}`);
+      return { contents, loader: "js" };
     });
   },
 });

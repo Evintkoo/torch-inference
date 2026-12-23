@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { blend, mermaidConfig, mermaidThemeVariables, parseColor, readTokens, TOKEN_NAMES } from "./mermaid-theme";
 
 // The tokens come from the stylesheet itself, so a renamed token fails here.
-const css = readFileSync(join(import.meta.dir, "..", "styles", "tokens.css"), "utf8");
+const css = readFileSync(join(import.meta.dir, "..", "..", "..", "..", "torviello-design", "src", "styles", "tokens.css"), "utf8");
 const declared = new Map([...css.matchAll(/(--tv-[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
 const resolve = (name: string, depth = 0): string => {
   const value = declared.get(name) ?? "";
@@ -48,7 +48,7 @@ test("orange is the accent and teal the secondary, nothing else is coloured", ()
 test("the font is at least 14px and corners are rounded", () => {
   const v = mermaidThemeVariables(tokens);
   expect(parseInt(v.fontSize, 10)).toBeGreaterThanOrEqual(14);
-  const prose = readFileSync(join(import.meta.dir, "..", "styles", "prose.css"), "utf8");
+  const prose = readFileSync(join(import.meta.dir, "..", "..", "..", "..", "torviello-design", "src", "styles", "prose.css"), "utf8");
   expect(prose).toMatch(/\.tv-diagram__canvas \.node rect[^{]*\{[^}]*rx:\s*8px/);
 });
 

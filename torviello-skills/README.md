@@ -24,3 +24,5 @@ its directory here, its link there, and its row in the table above.
 Repository shape only. The intended artifact form is a directory of skills that
 can be copied into any agent runtime's skills directory. No manifest, version or
 package exists yet, and no packaging evidence exists.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

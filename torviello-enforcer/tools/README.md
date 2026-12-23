@@ -18,3 +18,5 @@ Do not import the generator from tests. Generated tests must remain self-contain
 uv run python torviello-enforcer/tools/claims_lint.py            # scan the public surfaces
 uv run python torviello-enforcer/tools/claims_lint.py README.md  # scan given files
 ```
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

@@ -31,3 +31,5 @@ Plan: `torviello-bench/evaluations/plans/2026-12-19-engine-iteration-4.md`. Tick
 
 1. Approve merging this branch: it changes the shipped profile (a new release would carry ONNX Runtime, 32 MB).
 2. Iteration 5 scope: the three ONNX adapters, or the request-overhead work first.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

@@ -5,7 +5,9 @@ import type { ChartGroup, ChartRow, Tone } from "../lib/chart-layout";
 import { linearScale, linearTicks, logScale, logTicks, niceLogDomain, type Scale } from "../lib/chart-scale";
 import { ENGINE_ID, type BenchmarkReport, type Cell, type Verdict } from "./benchmark-report";
 
-export type Outcome = "win" | "tie" | "loss";
+import type { Outcome } from "@torviello/design/src/types";
+
+export type { Outcome };
 
 /** Below this ratio an unproven result counts as slower, not level. */
 export const TIE_FLOOR = 0.95;

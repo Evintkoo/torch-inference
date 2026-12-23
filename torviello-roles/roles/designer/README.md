@@ -25,3 +25,5 @@ principles (hierarchy, progressive disclosure, consistency, contrast,
 accessibility, proximity, alignment); WCAG 2.2 AA; atomic design composition
 with a mandatory design sheet per level; and W3C-model design tokens for all
 theming and configurability.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

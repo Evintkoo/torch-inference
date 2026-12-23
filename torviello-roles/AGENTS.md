@@ -24,3 +24,5 @@ before changing the ticket store, role definitions, or CLI.
   and the governing rule together when the format or lifecycle changes.
 - Run `uv run pytest torviello-roles`, `uv run python -m torviello_roles check`,
   and `uv run ruff check torviello-roles` after a change.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

@@ -15,3 +15,5 @@ implementation, reliability, security, verification, and handoff.
 The standard this role holds work to: test-driven, bounded, observable,
 reviewable, and evidence-backed. Obligations are entry conditions for review;
 exceptions are stated on the ticket, never assumed.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

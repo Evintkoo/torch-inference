@@ -21,3 +21,5 @@ Every critical requirement resolves to recorded evaluation evidence. A plan, a g
 ## Status
 
 Evaluation plan drafted for the full engine capability set and the HPA-4 assurance gates. No evaluation run or report exists yet.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

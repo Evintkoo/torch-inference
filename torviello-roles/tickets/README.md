@@ -47,3 +47,5 @@ What becomes true.
 - No secrets, tokens, personal data, or customer content.
 
 `uv run python -m torviello_roles check` validates the whole store.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- Sheet A3: top navigation item; focus and current-section states are token-driven. -->
 <script lang="ts">
-  import { linkAttrs } from "../../lib/link";
+  import { linkAttrs } from "../lib/link";
 
   interface Props {
     label: string;

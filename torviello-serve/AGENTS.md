@@ -9,3 +9,5 @@ torviello-serve — Model serving layer.
 - Do not weaken tests, specifications, contracts, or evaluation thresholds to make a change pass.
 - Keep the unit `README.md` aligned with the actual layout and validation commands.
 - Report actual commands, results, skipped checks, assumptions, and limitations.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

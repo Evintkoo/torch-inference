@@ -78,3 +78,5 @@ uv run ruff check torviello-roles
 The store and CLI are implemented and tested. The seeded tickets record the
 first tracked work items; they do not claim that the described outcomes are
 complete.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

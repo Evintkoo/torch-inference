@@ -15,3 +15,5 @@ host in two batches of three rounds (`after/old-*`, `after/new-*`; they are copi
 **Result: 126 of 126 rows overlap. No faster, no SLOWER.** The gains are in dedicated measurements: reload CPU −80.4%
 (`../2026-12-16-engine-iteration-2-proofs/reload/`) and the catalog E33/E34 ratio 1.54 to 1.28. Verdicts for every
 hypothesis: [`../2026-12-16-engine-iteration-2-proofs/README.md`](../2026-12-16-engine-iteration-2-proofs/README.md).
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

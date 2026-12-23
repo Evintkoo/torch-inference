@@ -53,3 +53,5 @@ build and smoke run as release evidence (REL-01).
 The CPU engine Dockerfile and compose file are defined; the image was built and
 run locally on arm64 (ticket 0083). No accelerator image exists, and no
 published release image has been verified to start.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

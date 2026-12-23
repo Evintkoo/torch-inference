@@ -117,3 +117,5 @@ Charts 05–09 (scaling) are not produced; see Scaling.
   adaptive intra-op threads, persistence and telemetry (not compiled into this build), the metal, vulkan, onnx and
   freeze-shim paths.
 - E01 start-up: rechecked on rebuilt binaries (same source, different bytes) in six rounds; not separated, not settled.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

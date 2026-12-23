@@ -62,3 +62,5 @@ Each requirement ID resolves in [`requirements/engine-runtime.md`](../../torviel
 ## Status
 
 Requirements, features, acceptance checks, the HTTP contract, and the HPA-4 assurance standard are drafted for the full engine capability set. Implementation, automated tests, formal models, fuzz corpora, and evaluation evidence have not started.
+
+Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.
