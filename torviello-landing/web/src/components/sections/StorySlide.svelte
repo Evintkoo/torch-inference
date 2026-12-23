@@ -33,28 +33,28 @@
   aria-labelledby="slide-{slide.id}-title"
 >
   <div class="tv-slide__copy">
-    <h2 class="tv-slide__title" id="slide-{slide.id}-title" tabindex="-1">{slide.heading}</h2>
-    <p class="tv-slide__body">{slide.body}</p>
+    <h2 class="tv-slide__title tv-size-h1 tv-semibold tv-tracking-display tv-leading-display" id="slide-{slide.id}-title" tabindex="-1">{slide.heading}</h2>
+    <p class="tv-slide__body tv-size-md tv-leading-ui">{slide.body}</p>
   </div>
 
   <div class="tv-slide__visual">
     {#if v.type === "question"}
       <figure class="tv-slide__queue">
         <div class="tv-slide__queue-row">
-          <span class="tv-slide__queue-label">Fastest rival server</span>
+          <span class="tv-slide__queue-label tv-size-sm">Fastest rival server</span>
           <svg viewBox="0 0 {Math.max(v.answers, 1) * 28} 24" height="24" aria-hidden="true" focusable="false">
             <circle class="tv-slide__person" cx="12" cy="12" r="10" />
           </svg>
         </div>
         <div class="tv-slide__queue-row">
-          <span class="tv-slide__queue-label">Torviello engine</span>
+          <span class="tv-slide__queue-label tv-size-sm">Torviello engine</span>
           <svg viewBox="0 0 {v.answers * 28} 24" height="24" aria-hidden="true" focusable="false">
             {#each Array.from({ length: v.answers }, (_, k) => k) as k (k)}
               <circle class="tv-slide__person" data-first="true" cx={12 + k * 28} cy="12" r="10" />
             {/each}
           </svg>
         </div>
-        <figcaption class="tv-slide__caption">
+        <figcaption class="tv-slide__caption tv-size-sm">
           Each dot is one answer. In the time the fastest rival server gives one, the engine gives about {v.answers}
           (the middle result of {v.tests} tests, {v.concurrency} requests at once).
         </figcaption>
@@ -64,7 +64,7 @@
     {:else if v.type === "rules"}
       <ul class="tv-slide__rules">
         {#each v.items as item (item.icon)}
-          <li class="tv-slide__rule"><StoryIcon name={item.icon} /><span>{item.text}</span></li>
+          <li class="tv-slide__rule tv-size-md tv-leading-1_35"><StoryIcon name={item.icon} /><span>{item.text}</span></li>
         {/each}
       </ul>
     {:else if v.type === "tally"}
@@ -72,8 +72,8 @@
         {#each v.items as item (item.outcome)}
           <li class="tv-slide__tally-item" data-outcome-item={item.outcome}>
             <OutcomeBadge outcome={item.outcome} />
-            <span class="tv-slide__numeral">{item.value}</span>
-            <span class="tv-slide__caption">of {v.total} {item.label}</span>
+            <span class="tv-slide__numeral tv-mono tv-size-hero tv-semibold tv-tracking-0_05 tv-leading-1">{item.value}</span>
+            <span class="tv-slide__caption tv-size-sm">of {v.total} {item.label}</span>
           </li>
         {/each}
       </ul>
@@ -92,7 +92,7 @@
         {#each v.items as item, i (i)}
           <li class="tv-slide__list-item">
             <OutcomeBadge outcome={item.outcome} />
-            <span class="tv-slide__list-title">{item.title}</span>
+            <span class="tv-slide__list-title tv-size-md tv-semibold">{item.title}</span>
             <span class="tv-slide__list-text">{item.text}</span>
           </li>
         {/each}
@@ -101,17 +101,17 @@
       <ul class="tv-slide__cmps">
         {#each v.items as item (item.label)}
           <li class="tv-slide__cmp" data-direction={item.direction}>
-            <span class="tv-slide__cmp-label">{item.label}</span>
+            <span class="tv-slide__cmp-label tv-size-sm">{item.label}</span>
             <span class="tv-slide__cmp-figures">
-              <span class="tv-slide__cmp-engine">{item.engine}</span>
-              <span class="tv-slide__cmp-rival">vs {item.rival}</span>
+              <span class="tv-slide__cmp-engine tv-mono tv-size-h1 tv-semibold tv-tracking-0_04 tv-leading-1_05">{item.engine}</span>
+              <span class="tv-slide__cmp-rival tv-mono tv-size-md">vs {item.rival}</span>
             </span>
             <span class="tv-slide__cmp-words">{item.words}.</span>
           </li>
         {/each}
       </ul>
     {:else if v.type === "facts"}
-      <ul class="tv-slide__facts">
+      <ul class="tv-slide__facts tv-size-base tv-leading-1_5">
         {#each v.items as item (item)}<li>{item}</li>{/each}
       </ul>
     {:else if v.type === "proof"}
@@ -158,10 +158,6 @@
 
   .tv-slide__title {
     margin: 0;
-    font-size: var(--tv-size-h1);
-    font-weight: var(--tv-weight-semibold);
-    letter-spacing: var(--tv-tracking-display);
-    line-height: var(--tv-leading-display);
     overflow-wrap: break-word;
   }
 
@@ -173,13 +169,10 @@
     margin: var(--tv-space-6) 0 0;
     max-width: var(--tv-measure-narrow);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-md);
-    line-height: var(--tv-leading-ui);
   }
 
   .tv-slide__caption {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
   }
 
   /* The hook sits right under the head instead of floating mid-screen. */
@@ -202,7 +195,6 @@
 
   .tv-slide__queue-label {
     color: var(--tv-text-primary);
-    font-size: var(--tv-size-sm);
   }
 
   .tv-slide__queue svg {
@@ -245,8 +237,6 @@
     border: 1px solid var(--tv-border-panel-strong);
     border-radius: var(--tv-radius-card);
     background: var(--tv-surface-card);
-    font-size: var(--tv-size-md);
-    line-height: 1.35;
   }
 
   .tv-slide__rule :global(.tv-story-icon) {
@@ -272,19 +262,6 @@
     background: var(--tv-surface-card);
   }
 
-  .tv-slide__numeral {
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-hero);
-    font-weight: var(--tv-weight-semibold);
-    letter-spacing: -0.05em;
-    line-height: 1;
-  }
-
-  .tv-slide__list-title {
-    font-size: var(--tv-size-md);
-    font-weight: var(--tv-weight-semibold);
-  }
-
   .tv-slide__list-text,
   .tv-slide__cmp-words {
     color: var(--tv-text-muted);
@@ -293,7 +270,6 @@
 
   .tv-slide__cmp-label {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
   }
 
   .tv-slide__cmp-figures {
@@ -305,24 +281,15 @@
 
   .tv-slide__cmp-engine {
     color: var(--tv-action-primary);
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-h1);
-    font-weight: var(--tv-weight-semibold);
-    letter-spacing: -0.04em;
-    line-height: 1.05;
   }
 
   .tv-slide__cmp-rival {
     color: var(--tv-text-muted);
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-md);
   }
 
   .tv-slide__facts {
     display: grid;
     gap: var(--tv-space-3);
-    font-size: var(--tv-size-base);
-    line-height: 1.5;
   }
 
   .tv-slide__facts li {

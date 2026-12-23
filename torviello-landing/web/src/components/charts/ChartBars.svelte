@@ -17,7 +17,7 @@
 
 {#snippet plot(l: Layout, id: string)}
   <svg
-    class="tv-chart__svg"
+    class="tv-chart__svg tv-sans"
     data-layout={l.mode}
     viewBox="0 0 {l.width} {l.height}"
     role="img"
@@ -32,7 +32,7 @@
       <line class="tv-chart__axis" x1={l.plot.x0} x2={l.plot.x1} y1={l.axisY} y2={l.axisY} />
     </g>
     {#each l.groups as g (g.y)}
-      <text class="tv-chart__group" x={l.mode === "wide" ? 0 : 8} y={g.y}>{g.heading}</text>
+      <text class="tv-chart__group tv-semibold" x={l.mode === "wide" ? 0 : 8} y={g.y}>{g.heading}</text>
     {/each}
     {#each l.rows as r (id + r.id + r.barY)}
       <g class="tv-chart__row" data-tone={r.tone} data-row={r.id}>
@@ -46,7 +46,7 @@
             <line x1={r.whisker.x2} x2={r.whisker.x2} y1={r.whisker.y - 5} y2={r.whisker.y + 5} />
           </g>
         {/if}
-        <text class="tv-chart__value" x={r.textX} y={r.textY}>{r.text}</text>
+        <text class="tv-chart__value tv-mono" x={r.textX} y={r.textY}>{r.text}</text>
       </g>
     {/each}
   </svg>
@@ -54,8 +54,8 @@
 
 <figure class="tv-chart" data-chart data-scale={data.scale.kind} data-empty={empty}>
   <figcaption class="tv-chart__caption">
-    <span class="tv-chart__title" id="{uid}-title">{data.title}</span>
-    <span class="tv-chart__scale">{scaleWords}</span>
+    <span class="tv-chart__title tv-size-base tv-semibold" id="{uid}-title">{data.title}</span>
+    <span class="tv-chart__scale tv-mono tv-size-xs">{scaleWords}</span>
   </figcaption>
   <p class="tv-chart__finding" id="{uid}-finding">{data.finding}</p>
   {#if !empty}
@@ -81,18 +81,11 @@
     gap: var(--tv-space-1) var(--tv-space-3);
   }
 
-  .tv-chart__title {
-    font-size: var(--tv-size-base);
-    font-weight: var(--tv-weight-semibold);
-  }
-
   .tv-chart__scale {
     padding: 1px var(--tv-space-2);
     border: 1px solid var(--tv-accent-secondary);
     border-radius: var(--tv-radius-control);
     color: var(--tv-accent-secondary);
-    font-family: var(--tv-font-mono);
-    font-size: var(--tv-size-xs);
   }
 
   .tv-chart__finding,
@@ -115,7 +108,6 @@
     width: 100%;
     height: auto;
     overflow: visible;
-    font-family: var(--tv-font-sans);
   }
 
   .tv-chart__svg[data-layout="wide"] {
@@ -155,7 +147,6 @@
 
   .tv-chart__group {
     fill: var(--tv-text-primary);
-    font-weight: var(--tv-weight-semibold);
   }
 
   .tv-chart__label {
@@ -168,7 +159,6 @@
 
   .tv-chart__value {
     fill: var(--tv-text-primary);
-    font-family: var(--tv-font-mono);
   }
 
   .tv-chart__bar {

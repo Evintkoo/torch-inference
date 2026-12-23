@@ -10,7 +10,7 @@
   }: { hasAuth?: boolean; hasWhisker?: boolean; hasCeiling?: boolean } = $props();
 </script>
 
-<div class="tv-legend" role="group" aria-label="How to read the bars">
+<div class="tv-legend tv-size-sm" role="group" aria-label="How to read the bars">
   <span class="tv-legend__item"><i class="tv-legend__sw" data-tone="engine"></i>Torviello engine</span>
   {#if hasAuth}<span class="tv-legend__item"><i class="tv-legend__sw" data-tone="auth"></i>Engine with login on</span>{/if}
   <span class="tv-legend__item"><i class="tv-legend__sw" data-tone="rival"></i>Rival server</span>
@@ -25,7 +25,6 @@
     gap: var(--tv-space-2) var(--tv-space-6);
     margin-top: var(--tv-space-4);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
   }
 
   .tv-legend__item {

@@ -67,7 +67,7 @@ package-verify manifest:
     uv run --project torviello-enforcer python torviello-engine/packaging/torviello_package.py verify {{manifest}}
 
 docs:
-    mdbook build docs
+    mdbook build torviello-docs/docs
 
 docs-serve:
-    mdbook serve docs
+    mdbook serve torviello-docs/docs

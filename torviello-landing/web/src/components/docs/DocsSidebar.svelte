@@ -20,12 +20,12 @@
 
 <nav class="tv-docs-nav" aria-label="Documentation">
   {#each sections as section (section.title ?? "")}
-    {#if section.title}<p class="tv-docs-nav__title">{section.title}</p>{/if}
+    {#if section.title}<p class="tv-docs-nav__title tv-size-sm">{section.title}</p>{/if}
     <ul class="tv-docs-nav__list">
       {#each section.pages as page (page.out)}
         <li>
           <a
-            class="tv-docs-nav__link"
+            class="tv-docs-nav__link tv-size-label tv-leading-1_5"
             href={relativeUrl(current, page.out)}
             aria-current={page.out === current ? "page" : undefined}>{page.navTitle}</a
           >
@@ -39,7 +39,6 @@
   .tv-docs-nav__title {
     margin: var(--tv-space-6) 0 var(--tv-space-2);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
   }
 
   .tv-docs-nav__title:first-child {
@@ -57,8 +56,6 @@
     padding: var(--tv-space-1) var(--tv-space-3);
     border-left: 2px solid var(--tv-border-panel);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-label);
-    line-height: 1.5;
     text-decoration: none;
   }
 

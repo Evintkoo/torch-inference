@@ -44,3 +44,112 @@
   min-height: 44px;
   color: var(--tv-action-primary);
 }
+
+/* one property each, for data views that mix sizes and weights */
+.tv-mono {
+  font-family: var(--tv-font-mono);
+}
+
+.tv-sans {
+  font-family: var(--tv-font-sans);
+}
+
+.tv-leading-1 {
+  line-height: 1;
+}
+
+.tv-leading-1_05 {
+  line-height: 1.05;
+}
+
+.tv-leading-1_35 {
+  line-height: 1.35;
+}
+
+.tv-leading-1_45 {
+  line-height: 1.45;
+}
+
+.tv-leading-1_5 {
+  line-height: 1.5;
+}
+
+.tv-leading-1_6 {
+  line-height: 1.6;
+}
+
+.tv-leading-1_65 {
+  line-height: 1.65;
+}
+
+.tv-leading-1_7 {
+  line-height: 1.7;
+}
+
+.tv-leading-display {
+  line-height: var(--tv-leading-display);
+}
+
+.tv-leading-ui {
+  line-height: var(--tv-leading-ui);
+}
+
+.tv-semibold {
+  font-weight: var(--tv-weight-semibold);
+}
+
+.tv-size-base {
+  font-size: var(--tv-size-base);
+}
+
+.tv-size-h1 {
+  font-size: var(--tv-size-h1);
+}
+
+.tv-size-h2 {
+  font-size: var(--tv-size-h2);
+}
+
+.tv-size-hero {
+  font-size: var(--tv-size-hero);
+}
+
+.tv-size-label {
+  font-size: var(--tv-size-label);
+}
+
+.tv-size-md {
+  font-size: var(--tv-size-md);
+}
+
+.tv-size-sm {
+  font-size: var(--tv-size-sm);
+}
+
+.tv-size-small {
+  font-size: var(--tv-size-small);
+}
+
+.tv-size-xs {
+  font-size: var(--tv-size-xs);
+}
+
+.tv-tracking-0_02 {
+  letter-spacing: -0.02em;
+}
+
+.tv-tracking-0_03 {
+  letter-spacing: -0.03em;
+}
+
+.tv-tracking-0_04 {
+  letter-spacing: -0.04em;
+}
+
+.tv-tracking-0_05 {
+  letter-spacing: -0.05em;
+}
+
+.tv-tracking-display {
+  letter-spacing: var(--tv-tracking-display);
+}

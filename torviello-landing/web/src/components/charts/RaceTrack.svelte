@@ -23,7 +23,7 @@
 </script>
 
 <figure class="tv-race" aria-labelledby="{uid}-cap">
-  <figcaption class="tv-race__cap" id="{uid}-cap">
+  <figcaption class="tv-race__cap tv-size-sm" id="{uid}-cap">
     All runners start from the same line, on the same machine.
   </figcaption>
   <ul class="tv-race__lanes">
@@ -34,8 +34,8 @@
         data-sits-out={runner.sitsOut !== null}
         data-role={runner.role ?? "server"}
       >
-        <span class="tv-race__name">{runner.name}</span>
-        <span class="tv-race__role">{runner.sitsOut !== null ? `Sat out: ${runner.sitsOut}` : roleText[runner.role ?? "server"]}</span>
+        <span class="tv-race__name tv-size-md tv-semibold">{runner.name}</span>
+        <span class="tv-race__role tv-size-sm">{runner.sitsOut !== null ? `Sat out: ${runner.sitsOut}` : roleText[runner.role ?? "server"]}</span>
       </li>
     {/each}
   </ul>
@@ -49,7 +49,6 @@
   .tv-race__cap {
     margin-bottom: var(--tv-space-4);
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
   }
 
   .tv-race__lanes {
@@ -70,18 +69,12 @@
     border-bottom: 1px solid var(--tv-border-panel);
   }
 
-  .tv-race__name {
-    font-size: var(--tv-size-md);
-    font-weight: var(--tv-weight-semibold);
-  }
-
   .tv-race__lane[data-engine="true"] .tv-race__name {
     color: var(--tv-action-primary);
   }
 
   .tv-race__role {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
   }
 
   .tv-race__lane[data-role="ceiling"] .tv-race__role,

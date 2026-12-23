@@ -14,7 +14,7 @@ Part of **torviello-design** — Brand identity, design tokens, UI components, a
 | Templates | `layout/` | `LandingTemplate` |
 
 A level imports only from the levels above it in this table. Consumers build
-pages from these parts and keep only layout in their own styles. The charts, the
-benchmark story and the docs sidebar still set their own type.
+pages from these parts, take type from the classes in `type.css`, and keep only
+layout and colour in their own styles.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

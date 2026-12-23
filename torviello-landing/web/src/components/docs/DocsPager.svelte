@@ -14,16 +14,16 @@
 <nav class="tv-docs-pager" aria-label="Pagination">
   {#if previous}
     <a class="tv-docs-pager__link" rel="prev" href={relativeUrl(current, previous.out)}>
-      <span class="tv-docs-pager__hint">Previous</span>
-      <span class="tv-docs-pager__label">{previous.navTitle}</span>
+      <span class="tv-docs-pager__hint tv-size-sm">Previous</span>
+      <span class="tv-docs-pager__label tv-semibold">{previous.navTitle}</span>
     </a>
   {:else}
     <span></span>
   {/if}
   {#if next}
     <a class="tv-docs-pager__link tv-docs-pager__link--next" rel="next" href={relativeUrl(current, next.out)}>
-      <span class="tv-docs-pager__hint">Next</span>
-      <span class="tv-docs-pager__label">{next.navTitle}</span>
+      <span class="tv-docs-pager__hint tv-size-sm">Next</span>
+      <span class="tv-docs-pager__label tv-semibold">{next.navTitle}</span>
     </a>
   {/if}
 </nav>
@@ -60,11 +60,9 @@
 
   .tv-docs-pager__hint {
     color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
   }
 
   .tv-docs-pager__label {
     color: var(--tv-text-primary);
-    font-weight: var(--tv-weight-semibold);
   }
 </style>
