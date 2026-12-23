@@ -156,8 +156,8 @@ test("same-site links climb to the root from any depth", () => {
   expect(fromRoot("./docs/INSTALL.html", 2)).toBe("../../docs/INSTALL.html");
   expect(fromRoot("#download", 2)).toBe("../../#download");
   expect(fromRoot("https://example.com/", 2)).toBe("https://example.com/");
-  const footer = footerFromRoot({ columns: [{ title: "T", links: [{ label: "Docs", href: "./docs/" }] }] }, 1);
-  expect(footer.columns[0]!.links[0]!.href).toBe("../docs/");
+  const footer = footerFromRoot({ legal: "L", links: [{ label: "Docs", href: "./docs/" }] }, 1);
+  expect(footer.links[0]!.href).toBe("../docs/");
   expect(relativeUrl("index.html", "INSTALL.html")).toBe("INSTALL.html");
   expect(relativeUrl("adr/1.html", "INSTALL.html")).toBe("../INSTALL.html");
   expect(relativeUrl("adr/1.html", "adr/2.html")).toBe("2.html");
@@ -174,7 +174,7 @@ test("the page wraps the article in the landing page's nav and footer, with the 
   expect(html).toContain('aria-label="Documentation"');
   expect(html).toMatch(/aria-current="page">0003 Packaging automation</);
   expect(html).toContain('href="../../benchmark/"');
-  expect(html).toContain('href="../../#download"');
+  expect(html).toContain('href="../../docs/INSTALL.html"');
   expect(html).toContain('rel="prev"');
   expect(html).toContain('rel="next"');
   expect(html).toContain('aria-label="On this page"');

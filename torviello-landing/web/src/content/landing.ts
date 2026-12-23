@@ -7,7 +7,7 @@ import { links } from "./site";
 import type {
   CtaContent,
   EngineSession,
-  FooterColumn,
+  FooterContent,
   Guarantee,
   HeroContent,
   InstallBandContent,
@@ -183,33 +183,18 @@ export const cta = {
 } as const satisfies CtaContent;
 
 export const footer = {
-  tagline: "The execution layer for AI.",
   legal: "Source-available. Commercial use needs a license.",
-  columns: [
-    {
-      title: "Product",
-      links: [
-        { label: "Install", href: links.install },
-        { label: "Docs", href: links.docs },
-      ],
-    },
-    {
-      title: "Resources",
-      links: [
-        { label: "Documentation", href: links.docs },
-        { label: "API Reference", href: links.contract },
-      ],
-    },
-    {
-      title: "Community",
-      links: [
-        { label: "GitHub", href: links.repo },
-        { label: "Issues", href: links.issues },
-        { label: "Contributing", href: links.contributing },
-      ],
-    },
+  links: [
+    { label: "Docs", href: links.docs },
+    { label: "API", href: links.contract },
+    { label: "Licensing", href: links.commercial },
+    { label: "Releases", href: links.releases },
+    { label: "GitHub", href: links.repo },
+    { label: "Issues", href: links.issues },
+    { label: "Contribute", href: links.contributing },
+    { label: "License", href: links.license },
   ],
-} as const satisfies { tagline: string; legal: string; columns: readonly FooterColumn[] };
+} as const satisfies FooterContent;
 
 // LP3-12: how an operator checks a running engine (engine README, INSTALL.md).
 export const operatorChecks = [

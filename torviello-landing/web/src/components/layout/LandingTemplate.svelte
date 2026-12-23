@@ -10,9 +10,11 @@
     nav: Snippet;
     children: Snippet;
     footer: Snippet;
+    /** Sections run edge to edge and own their rail (the website design). */
+    flush?: boolean;
   }
 
-  let { nav, children, footer }: Props = $props();
+  let { nav, children, footer, flush = false }: Props = $props();
 </script>
 
 <div class="tv-template" id="top">
@@ -21,7 +23,7 @@
     {@render nav()}
   </div>
   <main class="tv-template__main" id="main">
-    <div class="tv-canvas">
+    <div class="tv-canvas" data-flush={flush}>
       {@render children()}
     </div>
   </main>
@@ -37,13 +39,10 @@
     background: var(--tv-surface-canvas);
   }
 
-  /* LP-01 sticky nav wrapper — the bar floats as a glass pill; the wrapper
-     itself stays transparent so the page scrolls under it */
+  /* The design's flat bar: it scrolls with the page. */
   .tv-topnav {
-    position: sticky;
-    top: 0;
+    position: relative;
     z-index: 20;
-    padding: var(--tv-space-3) var(--tv-space-4) 0;
   }
 
   /* Sections breathe on the unboxed canvas */
@@ -54,6 +53,16 @@
     max-width: 1600px;
     margin: 0 auto;
     padding: 0 var(--tv-space-3) var(--tv-space-16);
+  }
+
+  .tv-canvas[data-flush="true"] {
+    gap: 0;
+    max-width: none;
+    padding: 0;
+  }
+
+  .tv-canvas[data-flush="true"] > :global(*) {
+    max-width: none;
   }
 
   .tv-template__main {
@@ -96,13 +105,9 @@
     transform: translateY(0);
   }
 
-  @media (max-width: 767px) {
-    .tv-topnav {
-      padding: var(--tv-space-2) var(--tv-space-3) 0;
-    }
-
-    .tv-canvas {
-      padding: 0 var(--tv-space-4) var(--tv-space-8);
-    }
+  /* Pages that do not run edge to edge sit on the bar's rail. */
+  .tv-canvas:not([data-flush="true"]) {
+    width: var(--tv-rail);
+    padding-inline: 0;
   }
 </style>

@@ -14,15 +14,15 @@ export interface LinkTarget {
 /** A labelled call to action rendered by the Button primitive. */
 export interface Action extends LinkTarget {
   label: string;
-  icon: IconName;
+  icon?: IconName;
 }
 
 export interface NavItem extends LinkTarget {
   label: string;
 }
 
-export interface FooterColumn {
-  title: string;
+export interface FooterContent {
+  legal: string;
   links: readonly { label: string; href: string }[];
 }
 

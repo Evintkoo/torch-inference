@@ -3,6 +3,7 @@
 // contract), the token stylesheets and the design-owned favicon. Each page
 // entry (landing, benchmark report) imports this first, then mounts its page.
 import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "./styles/tokens.css";

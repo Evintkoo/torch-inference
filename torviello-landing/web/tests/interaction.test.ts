@@ -23,73 +23,54 @@ test("the composed app mounts with landmarks and anchors in place", () => {
   expect(document.querySelector('nav[aria-label="Main"]')).toBeTruthy();
   expect(document.querySelectorAll("h1")).toHaveLength(1);
   expect(document.getElementById("product")).toBeTruthy();
-  expect(document.getElementById("license")).toBeTruthy();
+  expect(document.getElementById("commercial")).toBeTruthy();
   expect(document.getElementById("community")).toBeTruthy();
 
   unmount(app);
   target.remove();
 });
 
-test("choosing a request stage selects it, and arrow, Home and End keys move the choice (LP3-03)", () => {
+const open = () => {
   const target = document.createElement("div");
   document.body.appendChild(target);
   const app = mount(App, { target });
-
-  const buttons = [...document.querySelectorAll<HTMLButtonElement>(".tv-path__select")];
-  const pressed = () => buttons.map((b) => b.getAttribute("aria-pressed"));
-  expect(pressed()).toEqual(["true", "false", "false", "false"]);
-  buttons[2]!.click();
-  flushSync();
-  expect(pressed()).toEqual(["false", "false", "true", "false"]);
-  const key = (k: string, at: number) => {
-    buttons[at]!.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
-    flushSync();
+  return () => {
+    unmount(app);
+    target.remove();
   };
-  key("ArrowRight", 2);
-  expect(pressed()[3]).toBe("true");
-  expect(document.activeElement).toBe(buttons[3]!);
-  key("Home", 3);
-  expect(pressed()[0]).toBe("true");
-  key("End", 0);
-  expect(pressed()[3]).toBe("true");
+};
 
-  unmount(app);
-  target.remove();
-});
-
-test("the install tabs show one platform at a time (LP3-11)", () => {
-  const target = document.createElement("div");
-  document.body.appendChild(target);
-  const app = mount(App, { target });
-
-  const hidden = () => ["macos", "linux", "windows"].map((id) => document.getElementById(`view-panel-${id}`)!.hidden);
-  expect(hidden()).toEqual([false, true, true]);
-  document.getElementById("view-tab-linux")!.click();
+test("each tab set shows one panel and moves with the arrow keys (TD-04)", () => {
+  const close = open();
+  const panel = (id: string) => document.getElementById(`view-panel-${id}`)!;
+  expect(panel("classify").hidden).toBe(false);
+  document.getElementById("view-tab-detect")!.click();
   flushSync();
-  expect(hidden()).toEqual([true, false, true]);
-
-  unmount(app);
-  target.remove();
+  expect([panel("classify").hidden, panel("detect").hidden]).toEqual([true, false]);
+  document.getElementById("view-tab-detect")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+  flushSync();
+  expect(panel("stt").hidden).toBe(false);
+  document.getElementById("view-tab-torchscript")!.click();
+  document.getElementById("view-tab-ready")!.click();
+  flushSync();
+  expect([panel("onnx").hidden, panel("torchscript").hidden]).toEqual([true, false]);
+  expect(panel("ready").textContent).toContain("HTTP 503");
+  close();
 });
 
-test("the engine drawing loads after mount with its controls, without a 2D context (LP3-04, LP3-05)", async () => {
-  const target = document.createElement("div");
-  document.body.appendChild(target);
-  const app = mount(App, { target });
-
+test("the engine drawing loads after mount and assembles, without a 2D context (TD-02)", async () => {
+  const close = open();
   for (let i = 0; i < 100 && !document.querySelector(".tv-engine canvas"); i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 10));
     flushSync();
   }
   const toggle = document.querySelector<HTMLButtonElement>(".tv-engine__toggle")!;
-  expect(document.querySelector('.tv-engine input[type="range"]')).toBeTruthy();
-  const before = toggle.textContent?.trim();
+  expect(toggle.textContent?.trim()).toBe("Assemble");
   toggle.click();
   flushSync();
-  expect(toggle.textContent?.trim()).not.toBe(before);
-
-  unmount(app);
-  target.remove();
+  expect(toggle.textContent?.trim()).toBe("Separate layers");
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  close();
 });
 
 test("the mobile menu button toggles aria-expanded and the list state", () => {
@@ -112,56 +93,6 @@ test("the mobile menu button toggles aria-expanded and the list state", () => {
   flushSync();
   expect(menu.getAttribute("aria-expanded")).toBe("false");
   expect(nav.getAttribute("data-menu")).toBe("closed");
-
-  unmount(app);
-  target.remove();
-});
-
-test("the redesigned page mounts the sticky nav, hero, proof, and bands in place", () => {
-  const target = document.createElement("div");
-  document.body.appendChild(target);
-  const app = mount(App, { target });
-
-  // LP-01: one nav at template level in a sticky wrapper; no nested hero nav.
-  const navs = document.querySelectorAll('nav[aria-label="Main"]');
-  expect(navs).toHaveLength(1);
-  expect(navs[0]!.closest(".tv-topnav")).toBeTruthy();
-  expect(document.querySelector(".tv-hero")?.querySelector('nav[aria-label="Main"]')).toBeNull();
-
-  // LP3-01: the sections all mount.
-  expect(document.querySelector(".tv-hero")).toBeTruthy();
-  expect(document.querySelector(".tv-ledger")).toBeTruthy();
-  expect(document.querySelector(".tv-proof")).toBeTruthy();
-  expect(document.querySelector(".tv-terminal-band")).toBeTruthy();
-  expect(document.querySelector(".tv-license")).toBeTruthy();
-  expect(document.querySelector('aside[aria-label="Brand identity"]')).toBeNull();
-  expect(document.querySelectorAll("h1")).toHaveLength(1);
-
-  unmount(app);
-  target.remove();
-});
-
-test("the hero renders the request path and the pending proof band", () => {
-  const target = document.createElement("div");
-  document.body.appendChild(target);
-  const app = mount(App, { target });
-
-  const hero = document.querySelector(".tv-hero")!;
-  expect(hero.querySelector(".tv-path__signal")?.getAttribute("aria-hidden")).toBe("true");
-  expect(hero.querySelectorAll(".tv-path__stage")).toHaveLength(4);
-  expect(hero.textContent).not.toContain("Documented engine session");
-
-  // The verified transcript lives in the session band.
-  const session = document.querySelector(".tv-session")!;
-  expect(session.textContent).toContain("Documented engine session");
-  expect(session.textContent).toContain('"event":"startup"');
-
-  const slots = document.querySelectorAll(".tv-proof__value[data-pending]");
-  expect(slots).toHaveLength(3);
-  for (const slot of slots) expect(slot.textContent).not.toMatch(/\d/);
-  expect(document.querySelector(".tv-proof")?.textContent).toContain(
-    "No performance number is claimed until the first benchmark run publishes",
-  );
 
   unmount(app);
   target.remove();
@@ -194,28 +125,3 @@ test("Escape closes the open mobile menu and returns focus to its button; a link
   target.remove();
 });
 
-test("the footer has no ghost wordmark and the copy chip is present", () => {
-  const target = document.createElement("div");
-  document.body.appendChild(target);
-  const app = mount(App, { target });
-
-  expect(document.querySelector(".tv-footer__mega")).toBeNull();
-  expect(document.querySelector('button[aria-label="Copy install command"]')).toBeTruthy();
-
-  unmount(app);
-  target.remove();
-});
-
-test("the download band keeps its real macOS session and copy chip", () => {
-  const target = document.createElement("div");
-  document.body.appendChild(target);
-  const app = mount(App, { target });
-
-  const band = document.querySelector(".tv-terminal-band")!;
-  expect(band.querySelector("h2")?.textContent).toContain("Download. Unpack. Serve.");
-  expect(band.textContent).toContain("macOS, Apple silicon");
-  expect(band.textContent).not.toContain("pip install");
-
-  unmount(app);
-  target.remove();
-});

@@ -17,7 +17,7 @@ test("every destination is a link from the site module or an in-page anchor", ()
     cta.primary.href,
     cta.secondary.href,
     ...licensing.actions.map((a) => a.href),
-    ...footer.columns.flatMap((c) => c.links.map((l) => l.href)),
+    ...footer.links.map((l) => l.href),
   ];
   for (const href of hrefs) expect(href.startsWith("#") || known.has(href)).toBe(true);
 });

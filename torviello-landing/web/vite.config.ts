@@ -17,6 +17,7 @@ export default defineConfig(async () => {
         input: {
           main: fileURLToPath(new URL("./index.html", import.meta.url)),
           benchmark: fileURLToPath(new URL("./benchmark/index.html", import.meta.url)),
+          commercial: fileURLToPath(new URL("./commercial/index.html", import.meta.url)),
         },
       },
     },

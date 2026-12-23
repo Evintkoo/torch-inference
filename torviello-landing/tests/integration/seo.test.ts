@@ -66,7 +66,7 @@ afterAll(() => {
 
 describe("SEO-01 — primary meta", () => {
   test("title and meta description ship in the built HTML", () => {
-    expect(html).toContain("<title>Torviello — The execution layer for AI</title>");
+    expect(html).toContain("<title>Run inference on your own hardware • Torviello</title>");
     expect(html).toMatch(/<meta name="description" content="[^"]{50,}"\s*\/?>/);
   });
 

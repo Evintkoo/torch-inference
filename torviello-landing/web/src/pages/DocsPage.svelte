@@ -13,6 +13,7 @@
   import NavBar from "../components/layout/NavBar.svelte";
   import SiteFooter from "../components/layout/SiteFooter.svelte";
   import type { DocsSearchEntry, DocsSiteData } from "../content/docs-types";
+  import { siteNav } from "../content/home";
   import { footer as footerContent } from "../content/landing";
   import { links } from "../content/site";
   import { renderDiagrams } from "../features/diagrams/render-diagrams";
@@ -30,15 +31,8 @@
 
   // /docs/<current>: one level below the site root, plus one per directory.
   const depth = $derived(current.split("/").length);
-  const up = $derived("../".repeat(depth));
   const docsHref = $derived(relativeUrl(current, "index.html"));
   const page = $derived(site.pages.find((candidate) => candidate.out === current));
-  const navLinks = $derived([
-    { label: "Home", href: up },
-    { label: "Benchmark", href: `${up}benchmark/` },
-    { label: "Docs", href: docsHref },
-    { label: "Community", href: `${up}#community` },
-  ]);
   const siteFooter = $derived(footerFromRoot(footerContent, depth));
 
   let menuOpen = $state(false);
@@ -71,7 +65,7 @@
 
 <LandingTemplate>
   {#snippet nav()}
-    <NavBar links={navLinks} currentHref={docsHref} getStartedHref={fromRoot("#download", depth)} githubHref={links.repo} />
+    <NavBar links={siteNav(depth, docsHref)} currentHref={docsHref} installHref={fromRoot(links.install, depth)} />
   {/snippet}
 
   <div class="tv-docs">
@@ -113,9 +107,9 @@
   .tv-docs__side,
   .tv-docs__toc {
     position: sticky;
-    top: 112px;
+    top: var(--tv-space-6);
     align-self: start;
-    max-height: calc(100vh - 136px);
+    max-height: calc(100vh - 48px);
     overflow-y: auto;
   }
 
