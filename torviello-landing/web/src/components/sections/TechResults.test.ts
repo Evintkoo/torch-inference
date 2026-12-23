@@ -23,7 +23,7 @@ test("each chart has its finding as text", () => {
 });
 
 test("every plotted throughput figure is a figure in the report", () => {
-  const plotted = [...html.matchAll(/class="tv-chart__value"[^>]*>([^<]+)</g)].map((m) => m[1]!);
+  const plotted = [...html.matchAll(/class="tv-chart__value[^"]*"[^>]*>([^<]+)</g)].map((m) => m[1]!);
   expect(plotted.length).toBeGreaterThan(0);
   const known = new Set(
     report.cells.flatMap((c) => [fmtRps(c.median.rps), fmtMb(c.rss_peak_mb), fmtMs(c.cold_start_ms), fmtMb(c.artifact_mb)]),
