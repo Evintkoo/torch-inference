@@ -12,7 +12,8 @@
     content: {
       tagline: string;
       legal: string;
-      credits: string;
+      /** Credits for images the page shows; none today. */
+      credits?: string;
       columns: readonly FooterColumn[];
     };
   }
@@ -39,7 +40,7 @@
       {/each}
     </nav>
   </div>
-  <div class="tv-container"><p class="tv-footer__credits">{content.credits}</p></div>
+  {#if content.credits}<div class="tv-container"><p class="tv-footer__credits">{content.credits}</p></div>{/if}
   <div class="tv-container tv-footer__bottom">
     <p class="tv-footer__copyright">© {year} Torviello</p>
     <p class="tv-footer__legal">{content.legal}</p>

@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
+import { operatorChecks, platformEvidence } from "../../content/landing";
 import Guarantees from "./Guarantees.svelte";
 
 const items = [
@@ -14,7 +15,7 @@ const items = [
 
 
 test("the section heads itself and renders each statement with its evidence", () => {
-  const html = render(Guarantees, { props: { items } }).html;
+  const html = render(Guarantees, { props: { items, checks: operatorChecks, platforms: platformEvidence } }).html;
   expect(html).toContain(">Local by default.</h2>");
   expect(html.match(/class="tv-guarantees__item"/g)).toHaveLength(4);
   for (const item of items) {
@@ -24,12 +25,22 @@ test("the section heads itself and renders each statement with its evidence", ()
 });
 
 test("statements are a description list so each term pairs with its evidence", () => {
-  const html = render(Guarantees, { props: { items } }).html;
+  const html = render(Guarantees, { props: { items, checks: operatorChecks, platforms: platformEvidence } }).html;
   expect(html).toContain('<dl class="tv-guarantees__list"');
   expect(html).not.toContain("<h3");
 });
 
 test("the guarantees carry no photograph: the statements and their evidence are the content", () => {
-  const html = render(Guarantees, { props: { items } }).html;
+  const html = render(Guarantees, { props: { items, checks: operatorChecks, platforms: platformEvidence } }).html;
   expect(html).not.toContain("<img ");
+});
+
+test("an operator sees how to check a running engine and what is verified per platform (LP3-12)", () => {
+  const html = render(Guarantees, { props: { items, checks: operatorChecks, platforms: platformEvidence } }).html;
+  for (const signal of ["GET /health/live", "GET /health/ready", "GET /metrics", "SIGTERM", "checksums.txt"]) {
+    expect(html).toContain(signal);
+  }
+  expect(html.match(/data-platform=/g)).toHaveLength(3);
+  expect(html.match(/data-state="open"/g)).toHaveLength(2);
+  expect(html).toContain("Still open");
 });

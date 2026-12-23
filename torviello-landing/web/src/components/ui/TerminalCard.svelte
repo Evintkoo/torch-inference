@@ -49,14 +49,14 @@
       <pre class="tv-terminal-card__transcript"
         >{#each commands as command (command)}<TerminalLine kind="prompt" text={command} />{/each}</pre
       >
-      <ol class="tv-terminal-card__rail">
+      {#if steps.length > 0}<ol class="tv-terminal-card__rail">
         {#each steps as step, index (step)}
           <li class="tv-terminal-card__step" data-step={index + 1}>
             <span class="tv-terminal-card__marker" aria-hidden="true"></span>
             <span class="tv-terminal-card__step-text">{step}</span>
           </li>
         {/each}
-      </ol>
+      </ol>{/if}
     </TerminalWindow>
   </div>
 </article>
