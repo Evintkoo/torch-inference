@@ -73,6 +73,72 @@ paths:
           content:
             text/javascript:
               schema: { type: string }
+  /ui:
+    get:
+      tags: [Documentation]
+      operationId: getWebUi
+      summary: Serve the built-in web UI page.
+      description: Public static shell; every API call it makes still needs a bearer token. Sent with a strict Content-Security-Policy.
+      security: []
+      responses:
+        "500": { $ref: "#/components/responses/InternalError" }
+        "200":
+          description: Web UI page.
+          content:
+            text/html:
+              schema: { type: string }
+  /ui/app.js:
+    get:
+      tags: [Documentation]
+      operationId: getWebUiAppScript
+      summary: Serve the web UI core script.
+      security: []
+      responses:
+        "500": { $ref: "#/components/responses/InternalError" }
+        "200":
+          description: Script for status and models.
+          content:
+            text/javascript:
+              schema: { type: string }
+  /ui/tasks.js:
+    get:
+      tags: [Documentation]
+      operationId: getWebUiTaskScript
+      summary: Serve the web UI task script.
+      security: []
+      responses:
+        "500": { $ref: "#/components/responses/InternalError" }
+        "200":
+          description: Script for the inference screens.
+          content:
+            text/javascript:
+              schema: { type: string }
+  /ui/app.css:
+    get:
+      tags: [Documentation]
+      operationId: getWebUiStylesheet
+      summary: Serve the web UI stylesheet.
+      security: []
+      responses:
+        "500": { $ref: "#/components/responses/InternalError" }
+        "200":
+          description: Stylesheet.
+          content:
+            text/css:
+              schema: { type: string }
+  /ui/logo.svg:
+    get:
+      tags: [Documentation]
+      operationId: getWebUiLogo
+      summary: Serve the brand mark used by the web UI.
+      security: []
+      responses:
+        "500": { $ref: "#/components/responses/InternalError" }
+        "200":
+          description: Brand mark.
+          content:
+            image/svg+xml:
+              schema: { type: string }
   /health:
     get:
       tags: [Health]

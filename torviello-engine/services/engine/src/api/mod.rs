@@ -37,6 +37,7 @@ pub mod stt;
 pub mod system;
 pub mod tensor;
 pub mod tts;
+pub mod ui;
 pub mod upload;
 pub mod wire;
 pub mod ws;
@@ -162,6 +163,11 @@ pub fn router(state: &AppState) -> Router {
         .route("/docs", get(docs::scalar))
         .route("/openapi.yaml", get(docs::openapi))
         .route("/assets/scalar.js", get(docs::scalar_js))
+        .route("/ui", get(ui::index))
+        .route("/ui/app.js", get(ui::app_js))
+        .route("/ui/tasks.js", get(ui::tasks_js))
+        .route("/ui/app.css", get(ui::app_css))
+        .route("/ui/logo.svg", get(ui::logo))
         .route("/system", get(system::info))
         .route("/system/logs", get(not_implemented).delete(not_implemented))
         .route("/tts", posted(tts::speak, max_body_bytes))

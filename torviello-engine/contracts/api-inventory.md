@@ -23,6 +23,7 @@ Human-readable index of the routes in [openapi.yaml](openapi.yaml). The OpenAPI 
 | Download model | POST | `/models/{modelId}/download` | Protected | ENG-005 | AC-ENG-11 |
 | Download status | GET | `/models/{modelId}/status` | Protected | ENG-005 | AC-ENG-11 |
 | Download progress | GET | `/models/{modelId}/download/progress` | Protected | ENG-005 | AC-ENG-11 |
+| Web UI | GET | `/ui`, `/ui/app.js`, `/ui/tasks.js`, `/ui/app.css`, `/ui/logo.svg` | Public | ENG-021 | AC-ENG-27 |
 | Speech synthesis | POST | `/tts` | Protected | ENG-008 | AC-ENG-14 |
 | Speech stream | POST | `/tts/stream` | Protected | ENG-008, ENG-013 | AC-ENG-14, AC-ENG-19 |
 | Transcription | POST | `/stt` | Protected | ENG-009 | AC-ENG-15 |

@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Torviello. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Torviello Engine</title>
+  <link rel="icon" href="/ui/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/ui/app.css">
+  <script src="/ui/app.js" defer></script>
+  <script src="/ui/tasks.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="/ui/logo.svg" alt="" width="32" height="32"><span>Torviello Engine</span></div>
+    <form id="token-form">
+      <label for="token">Bearer token</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false">
+      <button type="submit">Use token</button>
+      <button type="button" id="token-forget" class="quiet">Forget</button>
+      <span id="token-state" class="muted" role="status"></span>
+    </form>
+  </header>
+  <nav aria-label="Screens">
+    <button type="button" data-screen="status" aria-current="page">Status</button>
+    <button type="button" data-screen="models">Models</button>
+    <button type="button" data-screen="classify">Classify</button>
+    <button type="button" data-screen="detect">Detect</button>
+    <button type="button" data-screen="speak">Speak</button>
+    <button type="button" data-screen="transcribe">Transcribe</button>
+  </nav>
+  <main>
+    <section id="screen-status">
+      <div class="title"><h1>Status</h1><button type="button" id="status-refresh" class="quiet">Refresh</button></div>
+      <p class="error" id="status-error" role="alert" hidden></p>
+      <div class="cards">
+        <article><h2>Health</h2><dl id="health"></dl></article>
+        <article><h2>Readiness</h2><dl id="readiness"></dl></article>
+        <article><h2>Device</h2><dl id="device"></dl></article>
+      </div>
+    </section>
+
+    <section id="screen-models" hidden>
+      <div class="title"><h1>Models</h1><button type="button" id="models-refresh" class="quiet">Refresh</button></div>
+      <p class="error" id="models-error" role="alert" hidden></p>
+      <p class="muted" id="models-note" role="status"></p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Model</th><th>Task</th><th>Files</th><th>Runtime</th><th>Actions</th></tr></thead>
+          <tbody id="models-body"></tbody>
+        </table>
+      </div>
+      <article id="model-detail" hidden>
+        <h2 id="model-detail-title"></h2>
+        <dl id="model-detail-fields"></dl>
+        <form id="download-form">
+          <h2>Download</h2>
+          <label>Source
+            <select id="download-scheme">
+              <option value="huggingface">Hugging Face</option>
+              <option value="https">HTTPS URL</option>
+              <option value="local">Local path</option>
+            </select>
+          </label>
+          <label data-scheme="huggingface">Repository <input id="download-repository" placeholder="organization/name"></label>
+          <label data-scheme="huggingface">Revision <input id="download-revision" placeholder="tag or commit"></label>
+          <label data-scheme="huggingface">File <input id="download-file" placeholder="model.pt"></label>
+          <label data-scheme="https" hidden>URL <input id="download-url" placeholder="https://host/model.pt"></label>
+          <label data-scheme="local" hidden>Path <input id="download-path" placeholder="path the engine accepts"></label>
+          <button type="submit">Start download</button>
+          <p class="muted" id="download-progress" role="status"></p>
+        </form>
+      </article>
+    </section>
+
+    <section id="screen-classify" hidden>
+      <h1>Classify</h1>
+      <p class="error" id="classify-error" role="alert" hidden></p>
+      <form id="classify-form">
+        <label>Model <select id="classify-model" data-task="classification" required></select></label>
+        <label>Images <input id="classify-files" type="file" accept="image/*" multiple required></label>
+        <label>Top results <input id="classify-top" type="number" min="1" max="1000" value="5"></label>
+        <button type="submit">Classify</button>
+      </form>
+      <p class="muted" id="classify-meta" role="status"></p>
+      <div class="cards" id="classify-results"></div>
+    </section>
+
+    <section id="screen-detect" hidden>
+      <h1>Detect</h1>
+      <p class="error" id="detect-error" role="alert" hidden></p>
+      <form id="detect-form">
+        <label>Model <select id="detect-model" data-task="detection" required></select></label>
+        <label>Image <input id="detect-file" type="file" accept="image/*" required></label>
+        <label>Confidence <input id="detect-confidence" type="number" min="0" max="1" step="0.01" value="0.25"></label>
+        <label>Overlap (IoU) <input id="detect-iou" type="number" min="0" max="1" step="0.01" value="0.45"></label>
+        <button type="submit">Detect</button>
+      </form>
+      <p class="muted" id="detect-meta" role="status"></p>
+      <canvas id="detect-canvas" hidden></canvas>
+      <div class="scroll"><table id="detect-table" hidden>
+        <thead><tr><th>Label</th><th>Confidence</th><th>x</th><th>y</th><th>Width</th><th>Height</th></tr></thead>
+        <tbody id="detect-body"></tbody>
+      </table></div>
+    </section>
+
+    <section id="screen-speak" hidden>
+      <h1>Speak</h1>
+      <p class="error" id="speak-error" role="alert" hidden></p>
+      <form id="speak-form">
+        <label>Model <select id="speak-model" data-task="tts" required></select></label>
+        <label class="wide">Text <textarea id="speak-text" rows="4" maxlength="5000" required></textarea></label>
+        <button type="submit">Synthesize</button>
+      </form>
+      <p class="muted" id="speak-meta" role="status"></p>
+      <audio id="speak-audio" controls hidden></audio>
+    </section>
+
+    <section id="screen-transcribe" hidden>
+      <h1>Transcribe</h1>
+      <p class="error" id="transcribe-error" role="alert" hidden></p>
+      <form id="transcribe-form">
+        <label>Model <select id="transcribe-model" data-task="stt" required></select></label>
+        <label>WAV file <input id="transcribe-file" type="file" accept=".wav,audio/wav" required></label>
+        <button type="submit">Transcribe</button>
+      </form>
+      <p class="muted" id="transcribe-meta" role="status"></p>
+      <output id="transcribe-text" hidden></output>
+    </section>
+  </main>
+  <footer><a href="/docs">API reference</a></footer>
+</body>
+</html>

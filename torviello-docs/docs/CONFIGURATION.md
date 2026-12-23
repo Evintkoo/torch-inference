@@ -110,7 +110,7 @@ are public, and everything else is private.
 ```toml
 [access_control]
 default_public = false
-public_routes = ["/health", "/health/live", "/health/ready", "/api/v1/health", "/metrics", "/docs", "/openapi.yaml", "/assets/scalar.js"]
+public_routes = ["/health", "/health/live", "/health/ready", "/api/v1/health", "/metrics", "/docs", "/openapi.yaml", "/assets/scalar.js", "/ui", "/ui/app.js", "/ui/tasks.js", "/ui/app.css", "/ui/logo.svg"]
 private_routes = []
 ```
 

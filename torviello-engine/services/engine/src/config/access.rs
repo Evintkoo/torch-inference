@@ -86,6 +86,11 @@ impl Default for AccessControl {
                 "/docs".to_owned(),
                 "/openapi.yaml".to_owned(),
                 "/assets/scalar.js".to_owned(),
+                "/ui".to_owned(),
+                "/ui/app.js".to_owned(),
+                "/ui/tasks.js".to_owned(),
+                "/ui/app.css".to_owned(),
+                "/ui/logo.svg".to_owned(),
             ],
             private_routes: Vec::new(),
         }
