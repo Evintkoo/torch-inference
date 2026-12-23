@@ -3,7 +3,7 @@
 // source, every external destination routed through the links module).
 import { expect, test } from "bun:test";
 
-import { audiences, cta, footer, hero, installBand, ledgerRows, licensing, navItems, proofMetrics } from "./landing";
+import { cta, footer, hero, installBand, ledgerRows, licensing, navItems, proofMetrics } from "./landing";
 import { links } from "./site";
 import type { NavItem } from "./types";
 
@@ -17,7 +17,6 @@ test("every destination is a link from the site module or an in-page anchor", ()
     cta.primary.href,
     cta.secondary.href,
     ...licensing.actions.map((a) => a.href),
-    ...audiences.map((a) => a.action.href),
     ...footer.columns.flatMap((c) => c.links.map((l) => l.href)),
   ];
   for (const href of hrefs) expect(href.startsWith("#") || known.has(href)).toBe(true);
@@ -69,11 +68,4 @@ test("the claims name what the download runs and which backend runs which task",
   expect(copy).toContain("TorchScript build with libtorch is optional");
   expect(hero.body).not.toContain("today");
   expect(installBand.body).not.toContain("The docs cover models, configuration and deployment");
-});
-
-test("each audience row names the benchmark tests it draws, never a figure or a picture (LP-20)", () => {
-  for (const a of audiences) {
-    expect("picture" in a).toBe(false);
-    expect(JSON.stringify(a.mark)).not.toMatch(/\d\.\d/);
-  }
 });

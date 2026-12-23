@@ -49,7 +49,7 @@ Public landing page and marketing site. Brand message: The execution layer for A
   Picture),
   `layout/` (LandingTemplate, NavBar, SiteFooter) and `sections/` (HeroPanel,
   RequestPath, SessionBand, CapabilityLedger, Guarantees, ProofBand,
-  AudienceList, InstallBand, CtaBand, EngineView, LicenseBand). Every component has one test beside it
+  InstallBand, EngineView, LicenseBand). Every component has one test beside it
   and its styles in a scoped `<style>` block; `web/src/styles/` keeps only
   `tokens.css` and `base.css`. `web/src/pages/LandingPage.svelte` only
   composes the sections from the content module (tickets 0041, 0052, 0053,
@@ -61,9 +61,7 @@ Public landing page and marketing site. Brand message: The execution layer for A
   lazy chunk), the documented engine session, the capability ledger,
   performance on warm-white paper, install by platform, operations and
   commercial licensing, then the footer. The only transcript presented as real
-  behavior is the documented engine session. No image is shown; `AudienceList`,
-  `CtaBand`, `content/images.ts` and the `lib/hero-*` road scene are no longer
-  mounted and await an owner decision on removal.
+  behavior is the documented engine session. No image is shown.
   Webfonts (Inter, JetBrains Mono) load locally via fontsource.
 - `web/console/` — React inference-demo scaffold inherited from the engine, with its own npm tooling
   scaffold. It is not landing scope and not part of the Svelte app: it is
