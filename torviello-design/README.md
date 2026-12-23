@@ -12,8 +12,7 @@ Brand identity, design tokens, UI components, and visual assets. Brand message: 
 - `evaluations/` — plans, datasets, reports, and release decisions.
 - `brand/` — approved brand board (`reference-board.png`), the canonical
   brand assets (`logo-mark.svg`, `icons/*.svg`, `favicon.svg`), and their
-  published code twins (`icons.ts`, `logo-mark.ts`; the mark changed to the
-  website design's on 2026-12-23, ticket 0084) that unit consumers
+  published code twins (`icons.ts`, `logo-mark.ts`) that unit consumers
   import per GOV-12.07; the sync contract test keeps twins and assets equal.
 
 ## Packaging

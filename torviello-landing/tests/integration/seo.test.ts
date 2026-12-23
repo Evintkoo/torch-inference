@@ -36,7 +36,7 @@ const BASE = readFileSync(join(WEB, ".env"), "utf8")
   .trim()
   .replace(/\/+$/, "") as string;
 const DESIGN_FAVICON = join(UNIT_ROOT, "..", "torviello-design", "brand", "favicon.svg");
-const MEDIA_OG = join(UNIT_ROOT, "..", "torviello-media", "assets", "landing", "og-home.jpg");
+const MEDIA_OG = join(UNIT_ROOT, "..", "torviello-media", "assets", "landing", "builders.jpg");
 
 // LP-17: the build refuses to run without benchmark data. This hermetic build
 // reads the synthetic test fixture from a temporary directory (never from
