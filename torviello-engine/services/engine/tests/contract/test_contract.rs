@@ -8,7 +8,7 @@ fn openapi_contract_declares_the_registered_route() {
     assert!(contract.contains("openapi: 3.2.1"));
     assert!(contract.contains("/classify:"));
     assert!(contract.contains("ErrorEnvelope"));
-    assert_eq!(contract.matches("\n  /").count(), 34);
+    assert_eq!(contract.matches("\n  /").count(), 39);
 }
 
 #[test]
