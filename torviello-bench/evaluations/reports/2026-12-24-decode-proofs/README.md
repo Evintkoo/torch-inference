@@ -34,6 +34,24 @@ side of 1024 pixels; `photo-12mp` is 4032x3024, enlarged from a smaller photo. `
 The thresholds were not changed. Detailed images gain less because most of their time goes to unpacking the compressed data, which a
 reduced size cannot skip.
 
+## ResNet-18 again, at a lower load (`quiet/accel-quiet.json`)
+
+The iteration 5 comparison, repeated: 3 interleaved rounds, load1 4.5 to 5.0, CPU busy 26% to 40%, **on battery**, no errors. The new
+engine is `torviello-engine-6d89cc3d`, which does not contain the change above. "New engine is faster by" compares medians; every new
+run beat every other run.
+
+| Server | Requests/s, 1 client | 2 clients | New engine is faster by |
+|---|---|---|---|
+| New engine, CoreML | 354.8 | 613.1 |  |
+| Old engine, CPU | 29.2 | 39.8 | 12.15x and 15.4x |
+| FastAPI + PyTorch, CPU | 31.5 | 48.7 | 11.26x and 12.59x |
+| FastAPI + ONNX Runtime, CoreML | 187.6 | 304.9 | 1.89x and 2.01x |
+
+**Do not publish the 11x to 15x.** The old engine reached 148 and 155 requests/s on a quiet host on 2026-12-17, and only 29 and 40
+here, so something still held the CPU arms back. Battery power and background work are both possible causes; neither was isolated. The
+comparison with FastAPI on the same CoreML model (1.9x and 2.0x) matches iteration 5 (1.8x and 1.9x). A run on AC power with the
+background work stopped is still needed for the ratio against the CPU arms.
+
 ## Not done
 
-A quiet-host run, Linux and Windows timing, photos straight from a camera, and accuracy with a trained model.
+A quiet run on AC power, Linux and Windows timing, photos straight from a camera, and accuracy with a trained model.
