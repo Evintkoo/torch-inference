@@ -27,3 +27,4 @@ Not recorded yet.
 - 2026-12-23 — 2026-12-23 spikes: forward is 8.0 of 9.2 ms; 2-client fix closed (2-core budget); INT8 fails parity; CoreML is the lead (timing not settled, host busy). Plan: 2026-12-23-engine-iteration-5-coreml.md, waits for owner approval.
 - 2026-12-23 — 2026-12-23 owner approved the iteration 5 plan, including LOCAL-ONLY Neural Engine numbers from this Mac, fp16 on this path only, and separate rows. Task 1 waits for the S2 timing go/no-go (3x).
 - 2026-12-24 — 2026-12-24 iteration 5 measured (LOCAL-ONLY, busy Mac): 10.2x and 11.7x the old engine, 1.8x and 1.9x FastAPI on the same CoreML options; parity 64/64, worst 0.0037. H3 and a quiet-host run are open.
+- 2026-12-24 — 2026-12-24 merged as PR 68. Iteration 6 spike: jpeg-decoder rejected (scaled decode as slow as today's full decode); libjpeg-turbo 1.2x to 1.8x on photos under load, needs a C dependency; owner decision pending.
