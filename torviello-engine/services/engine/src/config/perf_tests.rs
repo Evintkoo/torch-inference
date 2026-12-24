@@ -44,3 +44,12 @@ fn perf_keys_parse_exactly_as_before() {
     let config = Config::assemble(file).expect("derived queue");
     assert_eq!(config.inference_batch_queue, 16, "max * permits");
 }
+
+#[test]
+fn scaled_jpeg_defaults_off_and_needs_its_feature() {
+    let config = Config::assemble(FileConfig::default()).expect("defaults");
+    assert!(!config.inference_scaled_jpeg);
+    let mut asked = config;
+    asked.inference_scaled_jpeg = true;
+    assert_eq!(asked.validate().is_ok(), cfg!(feature = "turbojpeg"));
+}

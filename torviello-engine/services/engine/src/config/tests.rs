@@ -454,15 +454,6 @@ fn freeze_at_load_defaults_off_and_needs_the_shim_feature() {
 }
 
 #[test]
-fn scaled_jpeg_defaults_off_and_needs_its_feature() {
-    let config = Config::assemble(FileConfig::default()).expect("defaults");
-    assert!(!config.inference_scaled_jpeg);
-    let mut asked = config;
-    asked.inference_scaled_jpeg = true;
-    assert_eq!(asked.validate().is_ok(), cfg!(feature = "turbojpeg"));
-}
-
-#[test]
 fn digest_cache_defaults_on_and_the_file_can_turn_it_off() {
     // T-DCACHE-05 (FR-4): `TORCH_DIGEST_CACHE` / `digest_cache` = false re-hashes every load.
     assert!(
