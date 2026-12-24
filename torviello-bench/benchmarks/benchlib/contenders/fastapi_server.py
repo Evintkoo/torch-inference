@@ -27,8 +27,12 @@ class FastApiServer:
     def __init__(self, runtime: str) -> None:
         self.runtime = runtime
         self.id = f"fastapi-{runtime}"
-        self.name = "FastAPI + torch" if runtime == "torch" else "FastAPI + ONNX Runtime"
-        self.role = "rival"
+        self.name = {
+            "torch": "FastAPI + torch",
+            "ort": "FastAPI + ONNX Runtime",
+            "ort-coreml": "FastAPI + ONNX Runtime (CoreML)",
+        }[runtime]
+        self.role = "accelerator" if runtime == "ort-coreml" else "rival"
 
     def version(self) -> str:
         try:

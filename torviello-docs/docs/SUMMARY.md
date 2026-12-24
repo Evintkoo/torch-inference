@@ -39,6 +39,7 @@
 - [0006 Licensing and offline entitlement](adr/0006-licensing-and-offline-entitlement.md)
 - [0007 Local SQLite audit store](adr/0007-local-sqlite-audit-store.md)
 - [0008 Freeze shim crate and its unsafe exception](adr/0008-freeze-shim-unsafe-exception.md)
+- [0009 CoreML for ONNX classifiers](adr/0009-coreml-for-onnx-classifiers.md)
 
 # Model cards
 

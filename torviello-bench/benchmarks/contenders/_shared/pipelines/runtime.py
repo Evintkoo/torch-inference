@@ -74,15 +74,17 @@ class TorchRuntime(_Specs):
 
 
 class OrtRuntime(_Specs):
-    """ONNX Runtime CPUExecutionProvider with a fixed intra-op thread count."""
+    """ONNX Runtime with a fixed intra-op thread count: on the CPU, or on CoreML with the
+    options the engine uses (ticket 0087) when `coreml` is set."""
 
     kind = "ort"
 
-    def __init__(self, threads: int = 1) -> None:
+    def __init__(self, threads: int = 1, coreml: bool = False) -> None:
         import onnxruntime
 
         self._ort = onnxruntime
         self._threads = threads
+        self._coreml = coreml
         self._sessions: dict[str, object] = {}
 
     def _session(self, model_id: str):
@@ -92,8 +94,16 @@ class OrtRuntime(_Specs):
             options.intra_op_num_threads = self._threads
             options.inter_op_num_threads = 1
             options.log_severity_level = 3
+            providers: list[object] = ["CPUExecutionProvider"]
+            if self._coreml:
+                options.add_free_dimension_override_by_name("batch", 1)
+                units = {
+                    "MLComputeUnits": "CPUAndNeuralEngine",
+                    "ModelFormat": "NeuralNetwork",
+                }
+                providers.insert(0, ("CoreMLExecutionProvider", units))
             session = self._ort.InferenceSession(
-                str(registry.onnx_path(model_id)), options, providers=["CPUExecutionProvider"]
+                str(registry.onnx_path(model_id)), options, providers=providers
             )
             self._sessions[model_id] = session
         return session

@@ -228,7 +228,6 @@ fn unsupported_accelerators_fail_only_when_enabled() {
     config.accelerator_fallback = "cpu".to_owned();
     for enable in [
         |c: &mut Config| c.accelerators.rocm = true,
-        |c: &mut Config| c.accelerators.coreml = true,
         |c: &mut Config| c.accelerators.directml = true,
     ] {
         let mut other = valid_config();

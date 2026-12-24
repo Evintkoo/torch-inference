@@ -385,7 +385,7 @@ impl Config {
     }
 
     /// Accelerator requests. Providers the engine does not have (cuda, rocm,
-    /// coreml, directml) are always rejected. Metal and Vulkan are the
+    /// directml) are always rejected. Metal, Vulkan and `CoreML` are the
     /// planner's call (`runtime::plan_device`): this build or host may not be
     /// able to drive them, and then `accelerator_fallback = cpu` falls back with
     /// a recorded reason while `fail` refuses startup with `accelerator_refused`.
@@ -393,7 +393,6 @@ impl Config {
         let unsupported = [
             self.accelerators.cuda,
             self.accelerators.rocm,
-            self.accelerators.coreml,
             self.accelerators.directml,
         ];
         if unsupported.into_iter().any(|enabled| enabled) {

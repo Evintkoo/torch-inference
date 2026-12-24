@@ -27,6 +27,7 @@ pub struct BackendSupport {
 pub struct DeviceSupport {
     pub metal: BackendSupport,
     pub vulkan: BackendSupport,
+    pub coreml: BackendSupport,
 }
 
 /// What to do when a requested accelerator cannot be used (PERF-04.04).
@@ -121,9 +122,13 @@ pub fn decide(
     if support.vulkan.compiled {
         compiled.push("vulkan");
     }
+    if support.coreml.compiled {
+        compiled.push("coreml");
+    }
     let wanted: Vec<(&'static str, BackendSupport)> = [
         ("metal", accelerators.metal, support.metal),
         ("vulkan", accelerators.vulkan, support.vulkan),
+        ("coreml", accelerators.coreml, support.coreml),
     ]
     .into_iter()
     .filter(|(_, enabled, _)| *enabled)
@@ -184,8 +189,8 @@ fn reason((_, backend): (&'static str, BackendSupport)) -> &'static str {
 mod tests {
     use super::*;
 
-    fn plan(accelerators: &Accelerators, support: DeviceSupport) -> DeviceDecision {
-        decide(accelerators, support, FallbackPolicy::Cpu).expect("the cpu policy never refuses")
+    fn plan(accelerators: &Accelerators, support: &DeviceSupport) -> DeviceDecision {
+        decide(accelerators, *support, FallbackPolicy::Cpu).expect("the cpu policy never refuses")
     }
 
     fn acc(metal: bool, vulkan: bool) -> Accelerators {
@@ -206,12 +211,13 @@ mod tests {
         DeviceSupport {
             metal: backend(metal),
             vulkan: backend(vulkan),
+            ..DeviceSupport::default()
         }
     }
 
     #[test]
     fn nothing_requested_selects_cpu_without_a_reason() {
-        let decision = plan(&acc(false, false), support((true, true), (true, true)));
+        let decision = plan(&acc(false, false), &support((true, true), (true, true)));
         assert_eq!(decision.requested, "cpu");
         assert_eq!(decision.selected, "cpu");
         assert_eq!(decision.fallback_reason, None);
@@ -220,7 +226,7 @@ mod tests {
 
     #[test]
     fn requested_accelerator_present_is_selected() {
-        let decision = plan(&acc(true, false), support((true, true), (false, false)));
+        let decision = plan(&acc(true, false), &support((true, true), (false, false)));
         assert_eq!((decision.requested, decision.selected), ("metal", "metal"));
         assert_eq!(decision.fallback_reason, None);
         assert_eq!(decision.compiled, vec!["cpu", "metal"]);
@@ -228,7 +234,7 @@ mod tests {
 
     #[test]
     fn feature_absent_falls_back_with_not_compiled() {
-        let decision = plan(&acc(true, false), DeviceSupport::default());
+        let decision = plan(&acc(true, false), &DeviceSupport::default());
         assert_eq!((decision.requested, decision.selected), ("metal", "cpu"));
         assert_eq!(decision.fallback_reason, Some("not_compiled"));
         assert_eq!(decision.compiled, vec!["cpu"]);
@@ -236,22 +242,22 @@ mod tests {
 
     #[test]
     fn device_missing_falls_back_with_device_unavailable() {
-        let decision = plan(&acc(false, true), support((false, false), (true, false)));
+        let decision = plan(&acc(false, true), &support((false, false), (true, false)));
         assert_eq!((decision.requested, decision.selected), ("vulkan", "cpu"));
         assert_eq!(decision.fallback_reason, Some("device_unavailable"));
     }
 
     #[test]
     fn second_choice_is_used_and_the_first_miss_is_explained() {
-        let decision = plan(&acc(true, true), support((true, false), (true, true)));
+        let decision = plan(&acc(true, true), &support((true, false), (true, true)));
         assert_eq!((decision.requested, decision.selected), ("metal", "vulkan"));
         assert_eq!(decision.fallback_reason, Some("device_unavailable"));
     }
 
     #[test]
     fn serializes_without_a_reason_when_none() {
-        let value =
-            serde_json::to_value(plan(&acc(false, false), DeviceSupport::default())).expect("json");
+        let value = serde_json::to_value(plan(&acc(false, false), &DeviceSupport::default()))
+            .expect("json");
         assert!(value.get("fallback_reason").is_none());
         assert_eq!(value["selected"], "cpu");
     }

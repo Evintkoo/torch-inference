@@ -1594,12 +1594,14 @@ components:
           - cpu
           - metal
           - vulkan
+          - coreml
         selected:
           type: string
           enum:
           - cpu
           - metal
           - vulkan
+          - coreml
         compiled:
           type: array
           items:
@@ -1608,6 +1610,7 @@ components:
             - cpu
             - metal
             - vulkan
+            - coreml
         fallback_reason:
           type: string
           enum:
@@ -1636,8 +1639,10 @@ components:
           - none
           - libtorch_mps
           - libtorch_vulkan
+          - onnxruntime_coreml
           - unknown
         precision:
           type: string
           enum:
           - fp32
+          - fp16

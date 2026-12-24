@@ -14,7 +14,7 @@ backend only as far as the evidence column allows. Compiling is not support
 | Vulkan | `vulkan` | none tested | Linux (compile job on ubuntu-latest) | The official libtorch has no Vulkan backend, so the probe reports `device_unavailable`; a libtorch built from source with `USE_VULKAN=1` is required | rustc stable | TorchScript prepared for the Vulkan backend ([ADR 0005](adr/0005-vulkan-first-accelerator.md)) | fp32 | Compiles in CI only. Unsupported at runtime with the official libtorch (verified by inspecting libtorch 2.15.0 for macOS arm64 and Linux CPU). Not executed anywhere: no Vulkan host. |
 | CUDA | none | none | none | none | none | none | none | unsupported: no provider |
 | ROCm | none | none | none | none | none | none | none | unsupported: no provider |
-| CoreML | none | none | none | none | none | none | none | unsupported: no provider |
+| CoreML | `onnx` on macOS | Apple M4 (tested); other Apple silicon unverified | macOS 26.6 (tested) | CoreML provider of ONNX Runtime, class `onnxruntime_coreml` | rustc stable | ONNX image classifiers whose whole graph CoreML accepts | fp16 | Executes: one-op probe, model load, and score parity within 0.01 of the CPU ([ADR 0009](adr/0009-coreml-for-onnx-classifiers.md)). No release evidence: measured on one development Mac only. |
 | DirectML | none | none | none | none | none | none | none | unsupported: no provider |
 
 Enabling an unsupported key in `[accelerators]` fails startup with
@@ -23,7 +23,7 @@ Enabling an unsupported key in `[accelerators]` fails startup with
 ## Selection and fallback
 
 Selection is deterministic (PERF-04.03): the first enabled key in the order
-`metal`, then `vulkan` is requested; the engine selects it only if it is
+`metal`, `vulkan`, `coreml` is requested; the engine selects it only if it is
 compiled in and a one-op tensor runs on the device. `accelerator_fallback`
 decides what happens otherwise:
 
@@ -34,7 +34,7 @@ decides what happens otherwise:
 
 | `reason_code` | Meaning | Fix |
 |---|---|---|
-| `not_compiled` | The binary was built without the matching Cargo feature, or Metal on a non-macOS target | Build with `--features metal` or `--features vulkan` on a supported OS |
+| `not_compiled` | The binary was built without the matching Cargo feature, or Metal or CoreML on a non-macOS target | Build with `--features metal`, `--features vulkan` or, for CoreML, `--features onnx` on a supported OS |
 | `device_unavailable` | The feature is compiled but no device (or no backend in libtorch) exists | Check the host; for Vulkan use a libtorch built with `USE_VULKAN=1` |
 | `device_exec_failed` | The device was reported present but a one-op tensor did not execute on it | Check the driver and libtorch install; the model is not touched |
 
@@ -53,6 +53,8 @@ memory figure.
 
 Accelerator numbers come only from the `accelerator-bench` workflow on isolated
 self-hosted runners labelled `accel-isolated` and the profile (`metal` or
-`vulkan`). Dev machines and hosted runners never produce them. Public text
+`vulkan`). Dev machines and hosted runners never produce them. One
+exception ([ADR 0009](adr/0009-coreml-for-onnx-classifiers.md)): CoreML reports from the
+owner's Mac may be recorded when they are labelled LOCAL-ONLY; they are not release evidence. Public text
 states an accelerator number only with a link to a dated report. Without one,
 the claim lint (`torviello-enforcer/tools/claims_lint.py`) fails.

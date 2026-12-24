@@ -20,7 +20,8 @@
       "enum": [
         "cpu",
         "metal",
-        "vulkan"
+        "vulkan",
+        "coreml"
       ],
       "description": "First accelerator enabled in configuration, or cpu."
     },
@@ -29,7 +30,8 @@
       "enum": [
         "cpu",
         "metal",
-        "vulkan"
+        "vulkan",
+        "coreml"
       ],
       "description": "Device the engine will load models on."
     },
@@ -41,7 +43,8 @@
         "enum": [
           "cpu",
           "metal",
-          "vulkan"
+          "vulkan",
+          "coreml"
         ]
       }
     },
@@ -84,14 +87,16 @@
         "none",
         "libtorch_mps",
         "libtorch_vulkan",
+        "onnxruntime_coreml",
         "unknown"
       ],
-      "description": "libtorch backend bucket of the selected device. No raw driver string is ever reported."
+      "description": "Backend library bucket of the selected device. No raw driver string is ever reported."
     },
     "precision": {
       "type": "string",
       "enum": [
-        "fp32"
+        "fp32",
+        "fp16"
       ],
       "description": "Numeric precision models execute in on the selected device."
     }

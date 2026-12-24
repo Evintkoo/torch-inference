@@ -1,0 +1,371 @@
+{
+ "label": "LOCAL-ONLY, Apple silicon, CoreML with the Neural Engine requested, fp16",
+ "rows": [
+  {
+   "round": 0,
+   "arm": "fastapi-ort-coreml",
+   "clients": 1,
+   "rps": 182.6,
+   "p50_ms": 5.53,
+   "p99_ms": 7.681,
+   "errors": 0,
+   "load1": 9.08,
+   "busy": 42.38,
+   "power": "ac",
+   "load1_after": 8.8
+  },
+  {
+   "round": 0,
+   "arm": "fastapi-ort-coreml",
+   "clients": 2,
+   "rps": 320.3,
+   "p50_ms": 5.937,
+   "p99_ms": 12.957,
+   "errors": 0,
+   "load1": 8.83,
+   "busy": 57.41,
+   "power": "ac",
+   "load1_after": 8.8
+  },
+  {
+   "round": 0,
+   "arm": "engine-coreml",
+   "clients": 1,
+   "rps": 356.3,
+   "p50_ms": 2.746,
+   "p99_ms": 3.997,
+   "errors": 0,
+   "load1": 9.48,
+   "busy": 53.54,
+   "power": "ac",
+   "load1_after": 9.6
+  },
+  {
+   "round": 0,
+   "arm": "engine-coreml",
+   "clients": 2,
+   "rps": 673.2,
+   "p50_ms": 2.816,
+   "p99_ms": 5.129,
+   "errors": 0,
+   "load1": 8.87,
+   "busy": 47.5,
+   "power": "ac",
+   "load1_after": 9.6
+  },
+  {
+   "round": 0,
+   "arm": "fastapi-torch",
+   "clients": 1,
+   "rps": 37.6,
+   "p50_ms": 25.587,
+   "p99_ms": 38.539,
+   "errors": 0,
+   "load1": 9.47,
+   "busy": 47.72,
+   "power": "ac",
+   "load1_after": 9.2
+  },
+  {
+   "round": 0,
+   "arm": "fastapi-torch",
+   "clients": 2,
+   "rps": 51.3,
+   "p50_ms": 38.361,
+   "p99_ms": 56.314,
+   "errors": 0,
+   "load1": 9.16,
+   "busy": 43.6,
+   "power": "ac",
+   "load1_after": 9.1
+  },
+  {
+   "round": 0,
+   "arm": "engine-old",
+   "clients": 1,
+   "rps": 36.3,
+   "p50_ms": 26.699,
+   "p99_ms": 36.251,
+   "errors": 0,
+   "load1": 8.9,
+   "busy": 40.34,
+   "power": "ac",
+   "load1_after": 8.3
+  },
+  {
+   "round": 0,
+   "arm": "engine-old",
+   "clients": 2,
+   "rps": 57.6,
+   "p50_ms": 33.768,
+   "p99_ms": 54.717,
+   "errors": 0,
+   "load1": 8.31,
+   "busy": 55.8,
+   "power": "ac",
+   "load1_after": 8.1
+  },
+  {
+   "round": 1,
+   "arm": "engine-old",
+   "clients": 1,
+   "rps": 34.6,
+   "p50_ms": 28.966,
+   "p99_ms": 39.562,
+   "errors": 0,
+   "load1": 8.03,
+   "busy": 51.28,
+   "power": "ac",
+   "load1_after": 7.8
+  },
+  {
+   "round": 1,
+   "arm": "engine-old",
+   "clients": 2,
+   "rps": 49.5,
+   "p50_ms": 39.974,
+   "p99_ms": 58.682,
+   "errors": 0,
+   "load1": 7.79,
+   "busy": 48.39,
+   "power": "ac",
+   "load1_after": 8.0
+  },
+  {
+   "round": 1,
+   "arm": "fastapi-torch",
+   "clients": 1,
+   "rps": 37.8,
+   "p50_ms": 25.761,
+   "p99_ms": 38.773,
+   "errors": 0,
+   "load1": 7.73,
+   "busy": 54.82,
+   "power": "ac",
+   "load1_after": 7.6
+  },
+  {
+   "round": 1,
+   "arm": "fastapi-torch",
+   "clients": 2,
+   "rps": 49.8,
+   "p50_ms": 39.526,
+   "p99_ms": 55.941,
+   "errors": 0,
+   "load1": 10.21,
+   "busy": 56.21,
+   "power": "ac",
+   "load1_after": 10.2
+  },
+  {
+   "round": 1,
+   "arm": "engine-coreml",
+   "clients": 1,
+   "rps": 370.9,
+   "p50_ms": 2.628,
+   "p99_ms": 4.167,
+   "errors": 0,
+   "load1": 10.01,
+   "busy": 56.3,
+   "power": "ac",
+   "load1_after": 10.0
+  },
+  {
+   "round": 1,
+   "arm": "engine-coreml",
+   "clients": 2,
+   "rps": 564.1,
+   "p50_ms": 3.205,
+   "p99_ms": 8.048,
+   "errors": 0,
+   "load1": 7.81,
+   "busy": 59.47,
+   "power": "ac",
+   "load1_after": 8.5
+  },
+  {
+   "round": 1,
+   "arm": "fastapi-ort-coreml",
+   "clients": 1,
+   "rps": 201.7,
+   "p50_ms": 4.862,
+   "p99_ms": 5.913,
+   "errors": 0,
+   "load1": 8.11,
+   "busy": 51.35,
+   "power": "ac",
+   "load1_after": 7.9
+  },
+  {
+   "round": 1,
+   "arm": "fastapi-ort-coreml",
+   "clients": 2,
+   "rps": 345.8,
+   "p50_ms": 5.702,
+   "p99_ms": 6.995,
+   "errors": 0,
+   "load1": 8.54,
+   "busy": 47.44,
+   "power": "ac",
+   "load1_after": 8.3
+  },
+  {
+   "round": 2,
+   "arm": "fastapi-torch",
+   "clients": 1,
+   "rps": 44.5,
+   "p50_ms": 21.781,
+   "p99_ms": 34.455,
+   "errors": 0,
+   "load1": 8.04,
+   "busy": 41.64,
+   "power": "ac",
+   "load1_after": 7.7
+  },
+  {
+   "round": 2,
+   "arm": "fastapi-torch",
+   "clients": 2,
+   "rps": 65.5,
+   "p50_ms": 30.256,
+   "p99_ms": 48.186,
+   "errors": 0,
+   "load1": 7.72,
+   "busy": 37.85,
+   "power": "ac",
+   "load1_after": 7.3
+  },
+  {
+   "round": 2,
+   "arm": "engine-old",
+   "clients": 1,
+   "rps": 48.9,
+   "p50_ms": 20.484,
+   "p99_ms": 33.49,
+   "errors": 0,
+   "load1": 7.2,
+   "busy": 41.46,
+   "power": "ac",
+   "load1_after": 7.1
+  },
+  {
+   "round": 2,
+   "arm": "engine-old",
+   "clients": 2,
+   "rps": 71.2,
+   "p50_ms": 27.446,
+   "p99_ms": 39.083,
+   "errors": 0,
+   "load1": 7.1,
+   "busy": 41.4,
+   "power": "ac",
+   "load1_after": 6.9
+  },
+  {
+   "round": 2,
+   "arm": "fastapi-ort-coreml",
+   "clients": 1,
+   "rps": 227.5,
+   "p50_ms": 4.339,
+   "p99_ms": 5.934,
+   "errors": 0,
+   "load1": 7.18,
+   "busy": 42.29,
+   "power": "ac",
+   "load1_after": 7.1
+  },
+  {
+   "round": 2,
+   "arm": "fastapi-ort-coreml",
+   "clients": 2,
+   "rps": 375.8,
+   "p50_ms": 5.339,
+   "p99_ms": 6.558,
+   "errors": 0,
+   "load1": 7.09,
+   "busy": 36.7,
+   "power": "ac",
+   "load1_after": 7.1
+  },
+  {
+   "round": 2,
+   "arm": "engine-coreml",
+   "clients": 1,
+   "rps": 434.1,
+   "p50_ms": 2.264,
+   "p99_ms": 2.905,
+   "errors": 0,
+   "load1": 7.07,
+   "busy": 41.42,
+   "power": "ac",
+   "load1_after": 6.7
+  },
+  {
+   "round": 2,
+   "arm": "engine-coreml",
+   "clients": 2,
+   "rps": 770.3,
+   "p50_ms": 2.575,
+   "p99_ms": 3.356,
+   "errors": 0,
+   "load1": 6.75,
+   "busy": 43.51,
+   "power": "ac",
+   "load1_after": 6.5
+  }
+ ],
+ "summary": {
+  "1": {
+   "fastapi-ort-coreml": {
+    "runs": 3,
+    "rps_median": 201.7,
+    "ratio": 1.84,
+    "separated": true
+   },
+   "engine-coreml": {
+    "runs": 3,
+    "rps_median": 370.9,
+    "ratio": 1.0,
+    "separated": false
+   },
+   "fastapi-torch": {
+    "runs": 3,
+    "rps_median": 37.8,
+    "ratio": 9.81,
+    "separated": true
+   },
+   "engine-old": {
+    "runs": 3,
+    "rps_median": 36.3,
+    "ratio": 10.22,
+    "separated": true
+   }
+  },
+  "2": {
+   "fastapi-ort-coreml": {
+    "runs": 3,
+    "rps_median": 345.8,
+    "ratio": 1.95,
+    "separated": true
+   },
+   "engine-coreml": {
+    "runs": 3,
+    "rps_median": 673.2,
+    "ratio": 1.0,
+    "separated": false
+   },
+   "fastapi-torch": {
+    "runs": 3,
+    "rps_median": 51.3,
+    "ratio": 13.12,
+    "separated": true
+   },
+   "engine-old": {
+    "runs": 3,
+    "rps_median": 57.6,
+    "ratio": 11.69,
+    "separated": true
+   }
+  }
+ }
+}

@@ -14,6 +14,7 @@ use super::device::{BackendSupport, DeviceSupport};
 pub enum Backend {
     Metal,
     Vulkan,
+    Coreml,
 }
 
 impl Backend {
@@ -22,6 +23,7 @@ impl Backend {
         match self {
             Self::Metal => "metal",
             Self::Vulkan => "vulkan",
+            Self::Coreml => "coreml",
         }
     }
 
@@ -31,6 +33,7 @@ impl Backend {
         match self {
             Self::Metal => cfg!(all(feature = "metal", target_os = "macos")),
             Self::Vulkan => cfg!(feature = "vulkan"),
+            Self::Coreml => cfg!(all(feature = "onnx", target_os = "macos")),
         }
     }
 }
@@ -81,6 +84,7 @@ fn probe_exec_with(compiled: bool, backend: Backend) -> Result<ProbeInfo, ProbeE
     match backend {
         Backend::Metal => metal_exec(),
         Backend::Vulkan => vulkan_exec(),
+        Backend::Coreml => coreml_exec(),
     }
 }
 
@@ -104,14 +108,39 @@ pub fn support_from(compiled: bool, probe: Result<ProbeInfo, ProbeError>) -> Bac
     }
 }
 
-/// Capability snapshot for the running binary and host.
+#[cfg(all(feature = "onnx", target_os = "macos"))]
+fn coreml_exec() -> Result<ProbeInfo, ProbeError> {
+    super::coreml::probe()
+}
+
+#[cfg(not(all(feature = "onnx", target_os = "macos")))]
+fn coreml_exec() -> Result<ProbeInfo, ProbeError> {
+    Err(ProbeError::NotCompiled)
+}
+
+/// Capability snapshot for the running binary and host. The `CoreML` probe compiles a
+/// model, so it runs only when `coreml_requested`; a start without it pays nothing.
 #[must_use]
-pub fn probe() -> DeviceSupport {
+pub fn probe(coreml_requested: bool) -> DeviceSupport {
     tracing::debug!(step = "probe.has_mps", "probing metal");
     let metal = support_from(Backend::Metal.compiled(), probe_exec(Backend::Metal));
     tracing::debug!(step = "probe.has_vulkan", "probing vulkan");
     let vulkan = support_from(Backend::Vulkan.compiled(), probe_exec(Backend::Vulkan));
-    DeviceSupport { metal, vulkan }
+    let compiled = Backend::Coreml.compiled();
+    let coreml = if coreml_requested {
+        tracing::debug!(step = "probe.coreml", "probing coreml");
+        support_from(compiled, probe_exec(Backend::Coreml))
+    } else {
+        BackendSupport {
+            compiled,
+            ..BackendSupport::default()
+        }
+    };
+    DeviceSupport {
+        metal,
+        vulkan,
+        coreml,
+    }
 }
 
 #[cfg(all(feature = "metal", target_os = "macos"))]
@@ -226,12 +255,22 @@ mod tests {
 
     #[test]
     fn a_backend_not_compiled_in_is_refused_before_any_device_call() {
-        for backend in [Backend::Metal, Backend::Vulkan] {
+        for backend in [Backend::Metal, Backend::Vulkan, Backend::Coreml] {
             assert_eq!(
                 probe_exec_with(false, backend),
                 Err(ProbeError::NotCompiled)
             );
         }
+    }
+
+    #[test]
+    fn coreml_is_probed_only_when_asked_for() {
+        let compiled = Backend::Coreml.compiled();
+        let idle = probe(false).coreml;
+        assert_eq!((idle.compiled, idle.present), (compiled, false));
+        let asked = probe(true).coreml;
+        assert_eq!((asked.compiled, asked.present), (compiled, compiled));
+        assert_eq!(asked.info.is_some(), compiled);
     }
 
     #[cfg(any(all(feature = "metal", target_os = "macos"), feature = "vulkan"))]

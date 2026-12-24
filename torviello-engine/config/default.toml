@@ -54,8 +54,11 @@ accelerator_fallback = "cpu"
 
 # Enable Vulkan or Metal only when the binary is built with the matching Cargo
 # feature; both use the TorchScript adapter and follow `accelerator_fallback`
-# when the build or the device cannot run them. `cuda`, `rocm`, `coreml`, and `directml` have no provider yet and
+# when the build or the device cannot run them. `cuda`, `rocm`, and `directml` have no provider yet and
 # fail startup with `model.backend_unavailable` if enabled.
+# `coreml` runs ONNX image classifiers on the Neural Engine of an Apple silicon Mac
+# (a macOS build with the `onnx` feature). It computes in fp16, so scores differ slightly
+# from the CPU; other models stay on the CPU.
 [accelerators]
 cuda = false
 metal = false

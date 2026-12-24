@@ -16,7 +16,9 @@ Copyright (c) 2026 Torviello.
   macOS requires MoltenVK.
 - `metal`: Metal execution on macOS (`--features metal`, which implies
   `torchscript`). It uses the MPS device and falls back to CPU when unavailable.
-- `cuda`, `rocm`, `coreml`, and `directml` have no Cargo feature or provider.
+- `coreml` has no Cargo feature of its own: a macOS build with `onnx` can use it
+  once `coreml = true` is set. See [CONFIGURATION](CONFIGURATION.md).
+- `cuda`, `rocm`, and `directml` have no Cargo feature or provider.
   Enabling one in configuration fails startup with `model.backend_unavailable`
   rather than silently claiming support.
 
