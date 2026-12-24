@@ -50,6 +50,7 @@ fn config() -> Config {
         inference_adaptive_threads: false,
         freeze_at_load: false,
         digest_cache: true,
+        inference_scaled_jpeg: false,
         model_registry: "../../config/model-registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "../../models".to_owned(),

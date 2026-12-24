@@ -5,6 +5,8 @@ use std::time::Instant;
 
 pub mod prepared;
 pub mod preprocess;
+#[cfg(feature = "turbojpeg")]
+mod scaled_jpeg;
 
 use prepared::run_inference;
 pub use prepared::{Prepared, infer_prepared, prepare_images, rank_rows};

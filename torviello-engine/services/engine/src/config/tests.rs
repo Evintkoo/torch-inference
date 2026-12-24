@@ -33,6 +33,7 @@ fn valid_config() -> Config {
         inference_adaptive_threads: false,
         freeze_at_load: false,
         digest_cache: true,
+        inference_scaled_jpeg: false,
         model_registry: "registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "torviello-engine/models".to_owned(),
@@ -82,6 +83,7 @@ fn rejects_empty_limits() {
         inference_adaptive_threads: false,
         freeze_at_load: false,
         digest_cache: true,
+        inference_scaled_jpeg: false,
         model_registry: String::new(),
         database_url: String::new(),
         model_root: String::new(),
@@ -449,6 +451,15 @@ fn freeze_at_load_defaults_off_and_needs_the_shim_feature() {
     let mut asked = config;
     asked.freeze_at_load = true;
     assert_eq!(asked.validate().is_ok(), cfg!(feature = "freeze-shim"));
+}
+
+#[test]
+fn scaled_jpeg_defaults_off_and_needs_its_feature() {
+    let config = Config::assemble(FileConfig::default()).expect("defaults");
+    assert!(!config.inference_scaled_jpeg);
+    let mut asked = config;
+    asked.inference_scaled_jpeg = true;
+    assert_eq!(asked.validate().is_ok(), cfg!(feature = "turbojpeg"));
 }
 
 #[test]

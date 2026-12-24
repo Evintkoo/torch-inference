@@ -1,0 +1,6 @@
+{
+ "label": "LOCAL-ONLY, Apple silicon, CoreML with the Neural Engine requested, fp16",
+ "images": 71,
+ "same_top": 71,
+ "worst_log_score_change": 0.01536
+}

@@ -280,6 +280,27 @@ with channels-last weights skips a transposing copy; no `unsafe` is needed. It
 applies to `TorchScript` classifiers only. Scores agree with the default within
 a relative 5e-5, and `nchw` is the original code path, bit for bit.
 
+## Large photos at a reduced size (opt-in)
+
+`inference_scaled_jpeg` (`TORCH_SCALED_JPEG`, default `false`) makes `/classify`
+open a large JPEG directly at 1/2, 1/4 or 1/8 of its size, whichever is the
+smallest that still covers the model's input. Everything else, including PNG,
+CMYK and images that cannot shrink, keeps the regular decoder. `/detect` is not
+affected.
+
+- **Scores change slightly**, because the pixels are not exactly the same. Compare
+  predictions on your own photos before you turn it on.
+- **It uses C code.** libjpeg-turbo reads the uploaded bytes, so a memory bug in it
+  could be a security problem. The regular decoder is written in Rust. The engine
+  checks the declared size first and limits the library's memory and scan count
+  ([ADR 0010](adr/0010-libjpeg-turbo-for-large-photos.md)).
+- It needs a build with `--features turbojpeg`, which needs cmake, and nasm on x86.
+  The downloads do not include it. Without the feature, `true` is refused at
+  startup with exit status 2 (`config_rejected`).
+
+`stage_config` logs the setting at startup, and `prepare_done` (debug) counts the
+images that took this path in `scaled`.
+
 ## Freeze at load (opt-in)
 
 Off by default (ticket 0065, C5) and no speedup is claimed: the paired spike

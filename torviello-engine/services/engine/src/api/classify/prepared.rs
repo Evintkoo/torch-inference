@@ -27,11 +27,13 @@ pub struct Prepared {
 /// `BackendUnavailable` without an image spec, `InvalidInput` for an image
 /// that does not decode, `PayloadTooLarge` for a batch beyond `i64`.
 pub fn prepare_images(guard: &ModelGuard, images: &[Bytes]) -> AppResult<Prepared> {
-    prepare_with_layout(
+    prepare_timed(
         guard.image_spec().ok_or(AppError::BackendUnavailable)?,
         guard.input_layout(),
+        guard.scaled_jpeg(),
         images,
     )
+    .map(|(prepared, _)| prepared)
 }
 
 /// [`prepare_images`] for a known spec.
@@ -53,7 +55,7 @@ pub fn prepare_with_layout(
     layout: InputLayout,
     images: &[Bytes],
 ) -> AppResult<Prepared> {
-    prepare_timed(spec, layout, images).map(|(prepared, _)| prepared)
+    prepare_timed(spec, layout, false, images).map(|(prepared, _)| prepared)
 }
 
 /// Time spent in the two halves of prepare, summed over the batch (Q2).
@@ -63,19 +65,23 @@ pub struct PrepareTimes {
     pub decode_us: u64,
     /// Pixels to normalized floats (resize, colour conversion, layout).
     pub resize_us: u64,
+    /// Images opened at a reduced size (`inference_scaled_jpeg`).
+    pub scaled: usize,
 }
 
 fn micros_since(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX)
 }
 
-/// [`prepare_with_layout`] that also reports how long decode and resize took.
+/// [`prepare_with_layout`] that also reports how long decode and resize took, and opens
+/// large JPEGs at a reduced size when `scaled_jpeg` is set and compiled in.
 ///
 /// # Errors
 /// As [`prepare_images`].
 pub fn prepare_timed(
     spec: ImageSpec,
     layout: InputLayout,
+    scaled_jpeg: bool,
     images: &[Bytes],
 ) -> AppResult<(Prepared, PrepareTimes)> {
     let mut data = Vec::with_capacity(
@@ -85,7 +91,12 @@ pub fn prepare_timed(
     preprocess::with_scratch(spec, layout, |preprocessor| {
         for image in images {
             let started = Instant::now();
-            let decoded = decode_image(image)?;
+            let decoded = if let Some(reduced) = decode_reduced(scaled_jpeg, image, spec) {
+                times.scaled += 1;
+                reduced?
+            } else {
+                decode_image(image)?
+            };
             times.decode_us = times.decode_us.saturating_add(micros_since(started));
             let started = Instant::now();
             preprocessor.push(&decoded, &mut data)?;
@@ -104,6 +115,27 @@ pub fn prepare_timed(
     Ok((Prepared { data, shape, rows }, times))
 }
 
+#[cfg(feature = "turbojpeg")]
+fn decode_reduced(
+    enabled: bool,
+    image: &[u8],
+    spec: ImageSpec,
+) -> Option<AppResult<image::DynamicImage>> {
+    enabled
+        .then(|| super::scaled_jpeg::decode(image, spec))
+        .flatten()
+}
+
+/// Configuration refuses the setting in a build without the feature.
+#[cfg(not(feature = "turbojpeg"))]
+fn decode_reduced(
+    _enabled: bool,
+    _image: &[u8],
+    _spec: ImageSpec,
+) -> Option<AppResult<image::DynamicImage>> {
+    None
+}
+
 /// [`prepare_images`] for a blocking closure that owns the model reference
 /// and the uploads: the guard comes back with the batch so the permit step can
 /// use it. Logs `prepare_done` at debug.
@@ -115,6 +147,7 @@ pub fn prepare_owned(guard: ModelGuard, images: &[Bytes]) -> AppResult<(ModelGua
     let (prepared, times) = prepare_timed(
         guard.image_spec().ok_or(AppError::BackendUnavailable)?,
         guard.input_layout(),
+        guard.scaled_jpeg(),
         images,
     )?;
     let bytes_in: usize = images.iter().map(Bytes::len).sum();
@@ -128,6 +161,7 @@ pub fn prepare_owned(guard: ModelGuard, images: &[Bytes]) -> AppResult<(ModelGua
         micros,
         decode_us = times.decode_us,
         resize_us = times.resize_us,
+        scaled = times.scaled,
         "prepared"
     );
     Ok((guard, prepared))

@@ -33,6 +33,8 @@ tch = { version = "0.27", optional = true }
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "download-binaries", "tls-rustls"], optional = true }
 torviello-freeze-shim = { path = "../../crates/freeze-shim", optional = true }
 thiserror = "2"
+# No `pkg-config`: always the bundled source, never whatever the host has installed.
+turbojpeg = { version = "1.6", default-features = false, features = ["cmake", "require-simd"], optional = true }
 time = { version = "0.3", features = ["formatting"] }
 tokio = { version = "1", features = ["full"] }
 tokio-stream = "0.1"
@@ -56,6 +58,8 @@ onnx = ["dep:ort"]
 full = ["persistence", "telemetry", "torchscript"]
 # Freeze each plain asset at load through the native shim crate (ticket 0065, C5); off by default.
 freeze-shim = ["torchscript", "dep:torviello-freeze-shim"]
+# Open large JPEGs at a reduced size with libjpeg-turbo (ticket 0087); C code, built with cmake (and nasm on x86).
+turbojpeg = ["dep:turbojpeg"]
 metal = ["torchscript"]
 vulkan = ["torchscript"]
 

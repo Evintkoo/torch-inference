@@ -119,6 +119,7 @@ impl Slot {
 pub struct ModelGuard {
     slot: Arc<Slot>,
     runtime: Arc<dyn Runtime>,
+    scaled_jpeg: bool,
 }
 
 impl ModelGuard {
@@ -176,6 +177,12 @@ impl ModelGuard {
     pub fn input_layout(&self) -> InputLayout {
         self.runtime.input_layout()
     }
+
+    /// `inference_scaled_jpeg`: large JPEGs may be opened at a reduced size.
+    #[must_use]
+    pub const fn scaled_jpeg(&self) -> bool {
+        self.scaled_jpeg
+    }
 }
 
 impl Drop for ModelGuard {
@@ -197,6 +204,7 @@ pub struct ModelManager {
     layout: InputLayout,
     freeze_at_load: bool,
     digest_cache: bool,
+    scaled_jpeg: bool,
 }
 
 impl ModelManager {
@@ -236,6 +244,7 @@ impl ModelManager {
             layout: config.inference_input_layout,
             freeze_at_load: config.freeze_at_load,
             digest_cache: config.digest_cache,
+            scaled_jpeg: config.inference_scaled_jpeg,
         })
     }
 
@@ -401,7 +410,11 @@ impl ModelManager {
         let runtime = inner.runtime.clone().ok_or(AppError::ModelNotReady)?;
         inner.references = inner.references.saturating_add(1);
         drop(inner);
-        Ok(ModelGuard { slot, runtime })
+        Ok(ModelGuard {
+            slot,
+            runtime,
+            scaled_jpeg: self.scaled_jpeg,
+        })
     }
 }
 

@@ -206,6 +206,7 @@ pub fn log_stage_config(config: &crate::config::Config) {
         prepare_slots = config.inference_prepare_slots,
         batch_max = config.inference_batch_max,
         batch_wait_us = config.inference_batch_wait_us,
+        scaled_jpeg = config.inference_scaled_jpeg,
         "inference stages configured"
     );
 }
