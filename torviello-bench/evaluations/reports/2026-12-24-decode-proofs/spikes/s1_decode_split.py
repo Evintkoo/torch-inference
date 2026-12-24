@@ -19,8 +19,8 @@ from benchlib.contenders.base import Config
 from benchlib.contenders.engine import Engine
 from benchlib.loadgen import LoadSpec, run_load
 from benchlib.workloads import BY_ID, request_for
-from pipelines import corpus
 from PIL import Image
+from pipelines import corpus
 
 W = BY_ID["w2-classify-resnet18"]
 
