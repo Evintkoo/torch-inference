@@ -12,7 +12,7 @@ Part 1 is the plan (an optional libjpeg-turbo path for `/classify`, off by defau
 
 **Spec:** ticket 0087; owner direction of 2026-12-24 ("lanjut dengan turbo"). Evidence: `../reports/2026-12-24-decode-proofs/spikes/`.
 
-**Status:** 📋 PLANNED (waits for the owner's approval)
+**Status:** ✅ DONE on 2026-12-24 (owner approved the same day); H1 and H5 falsified as written, see the proofs README
 
 ## What the operator does
 
