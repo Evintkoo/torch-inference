@@ -47,7 +47,7 @@ run beat every other run.
 | FastAPI + PyTorch, CPU | 31.5 | 48.7 | 11.26x and 12.59x |
 | FastAPI + ONNX Runtime, CoreML | 187.6 | 304.9 | 1.89x and 2.01x |
 
-**Do not publish the 11x to 15x.** The old engine reached 148 and 155 requests/s on a quiet host on 2026-12-17, and only 29 and 40
+**Replaced by the quiet run in `../2026-12-25-resnet18-quiet/`.** **Do not publish the 11x to 15x.** The old engine reached 148 and 155 requests/s on a quiet host on 2026-12-17, and only 29 and 40
 here, so something still held the CPU arms back. Battery power and background work are both possible causes; neither was isolated. The
 comparison with FastAPI on the same CoreML model (1.9x and 2.0x) matches iteration 5 (1.8x and 1.9x). A run on AC power with the
 background work stopped is still needed for the ratio against the CPU arms.
