@@ -1,0 +1,32 @@
+use image::{RgbImage, imageops::{FilterType, resize}};
+use std::{hint::black_box, time::Instant};
+const N: u32 = 224;
+fn full(b: &[u8]) -> RgbImage { image::load_from_memory(b).unwrap().to_rgb8() }
+fn plain(b: &[u8]) -> RgbImage {
+    let mut d = jpeg_decoder::Decoder::new(b);
+    let p = d.decode().unwrap(); let i = d.info().unwrap();
+    RgbImage::from_raw(i.width.into(), i.height.into(), p).unwrap()
+}
+fn scaled(b: &[u8]) -> RgbImage {
+    let mut d = jpeg_decoder::Decoder::new(b);
+    let (w, h) = d.scale(N as u16, N as u16).unwrap();
+    RgbImage::from_raw(w.into(), h.into(), d.decode().unwrap()).unwrap()
+}
+fn fit(i: &RgbImage) -> RgbImage { resize(i, N, N, FilterType::Triangle) }
+fn main() {
+    for path in std::env::args().skip(1) {
+        let b = std::fs::read(&path).unwrap();
+        let arms: [(&str, fn(&[u8]) -> RgbImage); 3] = [("zune full (today)", full), ("jpeg-decoder full", plain), ("jpeg-decoder scaled", scaled)];
+        let mut t = [const { (Vec::new(), Vec::new()) }; 3];
+        for round in 0..40 { for k in 0..3 { let a = (k + round) % 3;
+            let s = Instant::now(); let i = black_box(arms[a].1(&b)); let d = s.elapsed().as_secs_f64() * 1e3;
+            let s = Instant::now(); black_box(fit(&i)); t[a].0.push(d); t[a].1.push(s.elapsed().as_secs_f64() * 1e3);
+        } }
+        for (a, (name, f)) in arms.iter().enumerate() {
+            let q = |v: &mut Vec<f64>| { v.sort_by(f64::total_cmp); (v[v.len() / 2], v[v.len() / 10]) };
+            let i = f(&b); let (d, r) = (q(&mut t[a].0), q(&mut t[a].1));
+            println!("{:22} {name:20} {:4}x{:<4} decode med {:6.2} p10 {:6.2} | resize med {:5.2} p10 {:5.2}", path.rsplit('/').next().unwrap(), i.width(), i.height(), d.0, d.1, r.0, r.1);
+            std::fs::write(format!("{path}.{a}.rgb"), fit(&i).as_raw()).unwrap();
+        }
+    }
+}

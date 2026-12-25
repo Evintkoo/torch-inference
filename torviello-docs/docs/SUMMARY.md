@@ -40,6 +40,7 @@
 - [0007 Local SQLite audit store](adr/0007-local-sqlite-audit-store.md)
 - [0008 Freeze shim crate and its unsafe exception](adr/0008-freeze-shim-unsafe-exception.md)
 - [0009 CoreML for ONNX classifiers](adr/0009-coreml-for-onnx-classifiers.md)
+- [0010 libjpeg-turbo for large photos](adr/0010-libjpeg-turbo-for-large-photos.md)
 
 # Model cards
 

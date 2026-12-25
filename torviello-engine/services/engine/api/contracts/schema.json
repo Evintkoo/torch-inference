@@ -108,6 +108,9 @@
       "type": "string",
       "enum": ["nchw", "channels_last"]
     },
+    "inference_scaled_jpeg": {
+      "type": "boolean"
+    },
     "inference_intra_threads": {
       "type": "integer",
       "minimum": 0,

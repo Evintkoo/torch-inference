@@ -1,0 +1,35 @@
+use std::{hint::black_box, time::Instant};
+use image::{DynamicImage, RgbImage};
+use torviello_engine::{api::classify::{decode_image, preprocess::normalize}, runtime::ImageSpec};
+use turbojpeg::{Decompressor, Image, PixelFormat, ScalingFactor};
+const SPEC: ImageSpec = ImageSpec { channels: 3, height: 224, width: 224 };
+fn turbo(b: &[u8], scaled: bool) -> DynamicImage {
+    let mut d = Decompressor::new().unwrap();
+    let h = d.read_header(b).unwrap();
+    let f = if scaled { [ScalingFactor::ONE_EIGHTH, ScalingFactor::ONE_QUARTER, ScalingFactor::ONE_HALF].into_iter()
+        .find(|f| f.scale(h.width) >= 224 && f.scale(h.height) >= 224).unwrap_or(ScalingFactor::ONE) } else { ScalingFactor::ONE };
+    d.set_scaling_factor(f).unwrap();
+    let (w, hh) = (f.scale(h.width), f.scale(h.height));
+    let mut px = vec![0u8; w * hh * 3];
+    d.decompress(b, Image { pixels: px.as_mut_slice(), width: w, pitch: w * 3, height: hh, format: PixelFormat::RGB }).unwrap();
+    DynamicImage::ImageRgb8(RgbImage::from_raw(w as u32, hh as u32, px).unwrap())
+}
+fn main() {
+    for p in std::env::args().skip(1) {
+        let b = std::fs::read(&p).unwrap();
+        let arms: [(&str, fn(&[u8]) -> DynamicImage); 3] = [("today", |b| decode_image(b).unwrap()), ("turbo full", |b| turbo(b, false)), ("turbo scaled", |b| turbo(b, true))];
+        let mut t = [const { (Vec::new(), Vec::new(), Vec::new()) }; 3];
+        for r in 0..60 { for k in 0..3 { let a = (k + r) % 3;
+            let s = Instant::now(); let i = black_box(arms[a].1(&b)); let d = s.elapsed().as_secs_f64() * 1e3;
+            black_box(normalize(&i, SPEC).unwrap()); let all = s.elapsed().as_secs_f64() * 1e3;
+            t[a].0.push(d); t[a].1.push(all - d); t[a].2.push(all);
+        } }
+        for (a, (n, f)) in arms.iter().enumerate() {
+            let q = |v: &mut Vec<f64>| { v.sort_by(f64::total_cmp); (v[v.len() / 10], v[v.len() / 2]) };
+            let i = f(&b); let (d, r, all) = (q(&mut t[a].0), q(&mut t[a].1), q(&mut t[a].2));
+            println!("{:10} {n:13} {:4}x{:<4} decode {:5.2} resize {:5.2} TOTAL p10 {:5.2} med {:5.2}", p.rsplit('/').next().unwrap(), i.width(), i.height(), d.0, r.0, all.0, all.1);
+            let raw: Vec<u8> = normalize(&i, SPEC).unwrap().iter().flat_map(|v| v.to_le_bytes()).collect();
+            std::fs::write(format!("{p}.{a}.f32"), raw).unwrap();
+        }
+    }
+}

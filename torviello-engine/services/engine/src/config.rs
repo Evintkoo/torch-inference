@@ -61,6 +61,9 @@ pub struct Config {
     pub model_variant: ModelVariant,
     /// Memory order classify writes its input tensor in.
     pub inference_input_layout: InputLayout,
+    /// Open large JPEGs at a reduced size in classify. Needs the `turbojpeg` feature;
+    /// without it the configuration is refused.
+    pub inference_scaled_jpeg: bool,
     pub model_registry: String,
     pub database_url: String,
     pub model_root: String,
@@ -110,6 +113,7 @@ struct FileConfig {
     digest_cache: Option<bool>,
     model_variant: Option<ModelVariant>,
     inference_input_layout: Option<InputLayout>,
+    inference_scaled_jpeg: Option<bool>,
     timeout_ms: Option<u64>,
     shutdown_timeout_ms: Option<u64>,
     retention_max_age_days: Option<u64>,
@@ -212,6 +216,9 @@ impl Config {
         let inference_input_layout = env_parse("TORCH_INPUT_LAYOUT")?
             .or(file.inference_input_layout)
             .unwrap_or_default();
+        let inference_scaled_jpeg = env_bool("TORCH_SCALED_JPEG")?
+            .or(file.inference_scaled_jpeg)
+            .unwrap_or(false);
         let timeout_ms = env_parse("INFERENCE_TIMEOUT_MS")?
             .or(file.timeout_ms)
             .unwrap_or(30_000);
@@ -302,6 +309,7 @@ impl Config {
             digest_cache,
             model_variant,
             inference_input_layout,
+            inference_scaled_jpeg,
             model_registry,
             database_url,
             model_root,
@@ -351,6 +359,7 @@ impl Config {
             || self.max_queue_depth == 0
             || !self.perf().is_valid()
             || (self.freeze_at_load && !cfg!(feature = "freeze-shim"))
+            || (self.inference_scaled_jpeg && !cfg!(feature = "turbojpeg"))
             || self.timeout_ms == 0
             || self.retention_max_age_days == 0
             || self.model_registry.is_empty()

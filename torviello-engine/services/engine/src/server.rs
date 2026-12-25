@@ -122,6 +122,7 @@ mod tests {
             inference_adaptive_threads: false,
             freeze_at_load: false,
             digest_cache: true,
+            inference_scaled_jpeg: false,
             model_registry: concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/../../config/model-registry.toml"
