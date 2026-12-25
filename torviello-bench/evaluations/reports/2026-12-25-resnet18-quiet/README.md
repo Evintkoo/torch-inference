@@ -20,11 +20,25 @@ Every new run beat every other run. On the quiet host of 2026-12-17 the old engi
 Here it is back at that level with 2 clients. With 1 client only the third round (145.4) is; the other two were slower, so the 7.11x may
 be too high and 5.6x is the safe figure. This run replaces the ratios measured on busier hosts on 2026-12-23 and 2026-12-24.
 
+## The packaged 1.3.0 engine (`accel-1.3.0.json`)
+
+The same test with the binary from the macOS 1.3.0 package (sha256 `8d2c59bf04b6...`): 3 rounds, load1 2.8 to 4.1, 0 errors.
+
+| Server | Requests/s, 1 client (median, range) | 2 clients (median, range) | 1.3.0 against it |
+|---|---|---|---|
+| Engine 1.3.0, CoreML | 868.4 (853.1 to 885.2) | 1561.2 (1559.5 to 1627.4) | |
+| FastAPI + ONNX Runtime, same CoreML model | 467.2 (458.4 to 475.2) | 873.5 (810.7 to 884.2) | 1.86x and 1.79x |
+| FastAPI + PyTorch, CPU | 90.5 (80.0 to 108.2) | 123.1 (121.8 to 126.4) | 9.6x and 12.68x |
+
+An earlier attempt stopped after one round, because its CPU arm was given a PyTorch model and the package reads only ONNX. Its rows
+were engine 890.9 and 1527.5, FastAPI with CoreML 440.1 and 948.8, FastAPI with PyTorch 110.3 and 156.3. Its file was not kept. The
+CPU mode of the package loads the ONNX model; its speed was not measured.
+
 ## How to quote it
 
-- Same model, same chip: **1.9x the requests of FastAPI with ONNX Runtime and CoreML**.
-- Neural Engine against CPU: **8.4x (1 client) and 11.7x (2 clients) FastAPI with PyTorch on the CPU**. Always say that the two sides
-  use different hardware. It is not a like-for-like server comparison.
+- Same model, same chip: **about 1.8x the requests of FastAPI with ONNX Runtime and CoreML**.
+- Neural Engine against CPU: **about 8x (1 client) and 12x (2 clients) FastAPI with PyTorch on the CPU**, from both runs together. The
+  PyTorch server varied from run to run, so do not quote a decimal. Always say that the two sides use different hardware.
 - Always say: one Apple M4 Mac, image classification with ResNet-18, CoreML turned on (`coreml = true`; it is off by default).
 
 ## Not measured
