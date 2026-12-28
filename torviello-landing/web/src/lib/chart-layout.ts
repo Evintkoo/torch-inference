@@ -86,6 +86,16 @@ const DIMS: Record<Mode, Dims> = {
 
 const plottable = (r: ChartRow): boolean => Number.isFinite(r.value) && r.value > 0;
 
+/** Longest heading that fits one line of the narrow layout; a longer one breaks at its last comma. */
+const NARROW_HEADING_CHARS = 44;
+const HEADING_LINE = 16;
+
+function headingLines(heading: string, mode: Mode): string[] {
+  const cut = heading.lastIndexOf(", ");
+  if (mode === "wide" || heading.length <= NARROW_HEADING_CHARS || cut < 0) return [heading];
+  return [heading.slice(0, cut + 1), heading.slice(cut + 2)];
+}
+
 export function layoutChart(spec: ChartSpec, mode: Mode): Layout {
   const d = DIMS[mode];
   const x0 = d.padL + d.labelW + (mode === "wide" ? 8 : 0);
@@ -99,8 +109,10 @@ export function layoutChart(spec: ChartSpec, mode: Mode): Layout {
     const list = g.rows.filter(plottable);
     if (list.length === 0) continue;
     if (g.heading) {
-      groups.push({ heading: g.heading, y: y + d.head - 8 });
-      y += d.head;
+      headingLines(g.heading, mode).forEach((heading, i) => {
+        y += i === 0 ? d.head : HEADING_LINE;
+        groups.push({ heading, y: y - 8 });
+      });
     }
     for (const r of list) {
       // Stacked layout: a ceiling's tag gets its own line between the name and the bar.

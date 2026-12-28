@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 
 import { layoutChart, type ChartSpec } from "./chart-layout";
-import { logScale } from "./chart-scale";
+import { linearScale, logScale } from "./chart-scale";
 
 const spec: ChartSpec = {
   scale: logScale(1, 1000),
@@ -77,4 +77,20 @@ test("a chart with no plottable row has no rows and still a height", () => {
   const l = layoutChart({ ...spec, groups: [{ rows: [] }] }, "wide");
   expect(l.rows).toEqual([]);
   expect(l.height).toBeGreaterThan(0);
+});
+
+test("a long group heading takes two lines on a narrow screen, and one on a wide screen", () => {
+  const heading = "Image classification (demo model), 2 requests at once";
+  const group = (h: string) => ({
+    scale: linearScale(100),
+    ticks: [0, 100],
+    groups: [{ heading: h, rows: [{ id: "a", label: "A", value: 50, text: "50", tone: "engine" as const }] }],
+  });
+  const narrow = layoutChart(group(heading), "narrow");
+  expect(narrow.groups.map((g) => g.heading)).toEqual(["Image classification (demo model),", "2 requests at once"]);
+  expect(narrow.groups[1]!.y).toBeGreaterThan(narrow.groups[0]!.y);
+  expect(narrow.rows[0]!.labelY - narrow.groups[1]!.y).toBe(
+    layoutChart(group("Short"), "narrow").rows[0]!.labelY - layoutChart(group("Short"), "narrow").groups[0]!.y,
+  );
+  expect(layoutChart(group(heading), "wide").groups.map((g) => g.heading)).toEqual([heading]);
 });
