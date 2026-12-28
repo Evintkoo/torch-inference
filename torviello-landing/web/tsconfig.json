@@ -24,6 +24,9 @@
       ],
       "@torviello/media/*": [
         "../../torviello-media/*"
+      ],
+      "@torviello/bench/*": [
+        "../../torviello-bench/*"
       ]
     }
   },

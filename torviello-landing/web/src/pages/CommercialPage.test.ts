@@ -13,7 +13,7 @@ test("it offers both choices and states that nothing is sent", () => {
   expect(html.match(/<select/g)).toHaveLength(2);
   expect(html).toContain("nothing is sent");
   expect(html).not.toContain("<form");
-  expect(html).toContain("COMMERCIAL_LICENSE.md");
+  expect(html).toContain("../docs/commercial-license.html");
 });
 
 test("the draft names the chosen deployment and platform", () => {

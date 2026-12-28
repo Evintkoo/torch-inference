@@ -6,7 +6,6 @@
   import { builds, checks } from "../../content/home";
   import { downloads } from "../../content/landing";
   import { links } from "../../content/site";
-  import { linkAttrs } from "@torviello/design/src/lib/link";
   import { copyText } from "../../features/copy-command/copy-command";
   import Heading from "@torviello/design/src/typography/Heading.svelte";
   import ViewTabs from "@torviello/design/src/ui/molecules/ViewTabs.svelte";
@@ -36,11 +35,11 @@
               {#each downloads as download (download.href)}
                 <a class="tv-text-link" href={download.href}>{download.label}</a>
               {/each}
-              <a class="tv-text-link" href={links.releases} {...linkAttrs(true)}>Checksums</a>
+              <a class="tv-text-link" href={links.checksums}>Checksums</a>
             </p>
             <a class="tv-text-link" href={links.install}>Open installation guide</a>
           {:else}
-            <a class="tv-text-link" href="{links.repo}/blob/main/torviello-engine/README.md" {...linkAttrs(true)}>View source build instructions</a>
+            <a class="tv-text-link" href={links.sourceBuild}>View source build instructions</a>
           {/if}
         </div>
       {/each}

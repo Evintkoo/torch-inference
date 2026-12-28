@@ -31,6 +31,6 @@ test("the engine lane and the sat-out lane are distinguishable by more than colo
 test("every row says its role in words, and nothing on the slide is decoration", () => {
   expect(html).toContain(">Torviello<");
   expect(html).toContain(">Rival server<");
-  expect(html).toContain("No server: the ceiling");
+  expect(html).toContain("Model only: the limit");
   expect(html).not.toContain("<svg");
 });

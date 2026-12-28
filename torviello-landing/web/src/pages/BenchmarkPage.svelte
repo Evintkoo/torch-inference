@@ -6,6 +6,7 @@
 <script lang="ts">
   import BenchHeader from "../components/sections/BenchHeader.svelte";
   import StoryDeck from "../components/sections/StoryDeck.svelte";
+  import TechAccelerator from "../components/sections/TechAccelerator.svelte";
   import TechMethod from "../components/sections/TechMethod.svelte";
   import TechResults from "../components/sections/TechResults.svelte";
   import TechStats from "../components/sections/TechStats.svelte";
@@ -13,6 +14,7 @@
   import NavBar from "@torviello/design/src/ui/organisms/NavBar.svelte";
   import SiteFooter from "@torviello/design/src/ui/organisms/SiteFooter.svelte";
   import ViewTabs from "@torviello/design/src/ui/molecules/ViewTabs.svelte";
+  import { acceleratorSlide } from "../content/accelerator";
   import { views } from "../content/benchmark-copy";
   import type { BenchmarkReport } from "../content/benchmark-report";
   import { buildStory } from "../content/benchmark-story";
@@ -38,7 +40,8 @@
     if (typeof history !== "undefined") history.replaceState(null, "", id === "plain" ? "#plain" : `#${id}`);
   }
 
-  const slides = $derived(buildStory(report));
+  // The Neural Engine run is a separate report: it opens the results, after the rules.
+  const slides = $derived(buildStory(report).flatMap((slide) => (slide.id === "rules" ? [slide, acceleratorSlide] : [slide])));
   const meta = $derived({ label: report.label, date: report.date, host: report.host.chip });
 
   /** "See the proof": switch to the technical view and start at its top. */
@@ -85,6 +88,7 @@
       aria-labelledby="view-tab-technical"
       hidden={active !== "technical"}
     >
+      <TechAccelerator />
       <TechMethod {report} />
       <TechResults {report} />
       <TechStats {report} {sha256} />

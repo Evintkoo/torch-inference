@@ -142,7 +142,7 @@ test("the throughput chart plots only report medians, with the ceiling marked an
   const eng = rows.find((r) => r.id === "torviello")!;
   expect(eng.lo).toBeLessThanOrEqual(eng.value);
   expect(eng.hi).toBeGreaterThanOrEqual(eng.value);
-  expect(c.finding).toContain("with no server at all the model reaches 220");
+  expect(c.finding).toContain("the model alone, without any server, reaches 220");
 });
 
 test("a parity-rejected contender is not charted and the note says so", () => {

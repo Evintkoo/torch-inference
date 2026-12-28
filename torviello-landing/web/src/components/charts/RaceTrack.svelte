@@ -15,7 +15,7 @@
   const roleText = {
     engine: "Torviello",
     server: "Rival server",
-    ceiling: "No server: the ceiling",
+    ceiling: "Model only: the limit",
     extra: "The same engine with login on",
   } as const;
 

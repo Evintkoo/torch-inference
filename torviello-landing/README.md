@@ -69,9 +69,14 @@ story deck (default, a pitch-deck-style sequence of full-viewport slides built b
 `content/benchmark-story.ts`) and the technical report. The home page's proof band links to it and shows a tally strip (one cell per test) and a headline derived
 from the data.
 
-The release log reads the published GitHub releases. The deploy refreshes them
-before each build; `bun run sync:releases` updates the committed copy that local
-builds and tests use.
+The release log and `/releases/` read the published GitHub releases. The deploy
+refreshes them before each build; `bun run sync:releases` updates the committed
+copy that local builds and tests use.
+
+Links inside the project open pages of this site (LP-24). The docs build writes
+`docs/api-reference.html` and `docs/api-contract.html` from the engine's OpenAPI
+document and copies the documents listed in `web/scripts/docs/repo-pages.ts`.
+Add a document there before you link to it.
 
 Data flow: the source of truth is
 `torviello-bench/evaluations/reports/<date>-competitive-cpu/results.json`

@@ -14,7 +14,7 @@
   {#if !compact}<p class="tv-benchhead__intro tv-size-md tv-leading-1_65">{page.intro}</p>{/if}
   <ul class="tv-benchhead__facts tv-size-sm">
     <li class="tv-benchhead__label tv-mono tv-semibold" data-label="local-only">{report.label}</li>
-    <li><span class="tv-benchhead__k">Run date</span> <time datetime={report.date}>{report.date}</time></li>
+    <li><span class="tv-benchhead__k">CPU run date</span> <time datetime={report.date}>{report.date}</time></li>
     <li>
       <span class="tv-benchhead__k">Host</span>
       {report.host.chip}, {report.host.cores} cores, {report.host.ram_gb} GB, {report.host.os}

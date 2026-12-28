@@ -25,8 +25,18 @@ on:
     branches: [main]
     paths:
       - "torviello-landing/**"
+      - "torviello-design/**"
       # The docs pages are rendered from this unit's Markdown at build time.
       - "torviello-docs/**"
+      # So are the documents of scripts/docs/repo-pages.ts (LP-24).
+      - "torviello-engine/contracts/openapi.yaml"
+      - "torviello-engine/README.md"
+      - "torviello-engine/packaging/README.md"
+      - "torviello-serve/**.md"
+      - "CONTRIBUTING.md"
+      - "SECURITY.md"
+      - "LICENSE"
+      - "COMMERCIAL_LICENSE.md"
       - ".github/workflows/deploy-landing.yml"
   # TD-08: the release log on the home page follows the releases. A release that
   # the Release workflow creates sends no `release` event, so its run is watched.

@@ -12,12 +12,13 @@ export default defineConfig(async () => {
   return {
     plugins: [svelte(), benchmarkReport(), docsSite()],
     build: {
-      // LP-17: two static entries — the landing page and the benchmark report.
+      // The static entries; the docs plugin adds one per docs page.
       rollupOptions: {
         input: {
           main: fileURLToPath(new URL("./index.html", import.meta.url)),
           benchmark: fileURLToPath(new URL("./benchmark/index.html", import.meta.url)),
           commercial: fileURLToPath(new URL("./commercial/index.html", import.meta.url)),
+          releases: fileURLToPath(new URL("./releases/index.html", import.meta.url)),
         },
       },
     },
@@ -35,6 +36,9 @@ export default defineConfig(async () => {
         ),
         "@torviello/media": fileURLToPath(
           new URL("../../torviello-media", import.meta.url),
+        ),
+        "@torviello/bench": fileURLToPath(
+          new URL("../../torviello-bench", import.meta.url),
         ),
       },
     },

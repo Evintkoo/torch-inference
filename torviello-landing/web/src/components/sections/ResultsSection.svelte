@@ -1,8 +1,10 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- TD-03 #performance on warm-white paper: two tests, each pair on its own
-     scale. Every figure and verdict comes from the benchmark report. -->
+<!-- TD-03 #performance on warm-white paper: the newest Neural Engine run, then two
+     CPU tests, each pair on its own scale. Every figure and verdict comes from a
+     benchmark report. -->
 <script lang="ts">
   import { barsFor, fmtRps, type ProofBar, type ProofSummary } from "../../content/benchmark-derive";
+  import { accelerator } from "../../content/accelerator";
   import { resultTests } from "../../content/home";
   import { links } from "../../content/site";
   import Heading from "@torviello/design/src/typography/Heading.svelte";
@@ -21,32 +23,46 @@
       : bar.outcome === "tie"
         ? `On ${named(bar).inSentence} there was no clear difference from ${bar.rivalName}.`
         : `On ${named(bar).inSentence} Torviello was ${bar.multiple} than ${bar.rivalName}.`;
-  const width = (bar: ProofBar, value: number): string => `${(100 * value) / Math.max(bar.engine, bar.rival)}%`;
 </script>
+
+{#snippet row(test: string, engine: number, rival: number, rivalName: string, outcome: string)}
+  <div class="tv-proof__row">
+    <p class="tv-proof__test tv-type-title-sm">{test}</p>
+    <div class="tv-proof__pair">
+      <p>Torviello {fmtRps(engine)}</p>
+      <span class="tv-proof__bar" style:width="{(100 * engine) / Math.max(engine, rival)}%"></span>
+      <p>{rivalName} {fmtRps(rival)}</p>
+      <span class="tv-proof__bar tv-proof__bar--rival" style:width="{(100 * rival) / Math.max(engine, rival)}%"></span>
+    </div>
+    <p class="tv-proof__verdict">{outcome}</p>
+  </div>
+{/snippet}
+
 
 <section class="tv-band tv-proof" id="performance">
   <div class="tv-wrap">
     <Heading lines={["Same server. Different models"]} />
     {#if summary && bars.length > 0}
-      <p class="tv-proof__lede">{bars.map(sentence).join(" ")}</p>
+      <p class="tv-proof__lede">
+        {#if accelerator.win}
+          On the Neural Engine of the same Mac, Torviello {accelerator.version} answered {accelerator.times} times as many ResNet-18 requests as
+          {accelerator.rivalName} with the same model.
+        {/if}
+      </p>
       <p class="tv-proof__meta tv-type-meta">
-        {summary.label} · TorchScript + libtorch · {summary.host} · {summary.barsConcurrency} concurrent requests · {summary.date}
+        LOCAL-ONLY · Neural Engine · Torviello {accelerator.version} download · Apple M4 · {accelerator.clients} concurrent requests · {accelerator.date}
+      </p>
+      {@render row("ResNet-18 on the Neural Engine", accelerator.engine, accelerator.rival, accelerator.rivalName, accelerator.win ? `${accelerator.times}×` : "No clear difference")}
+      <p class="tv-proof__lede tv-proof__lede--next">{bars.map(sentence).join(" ")}</p>
+      <p class="tv-proof__meta tv-type-meta">
+        {summary.label} · CPU · TorchScript + libtorch · {summary.host} · {summary.barsConcurrency} concurrent requests · {summary.date}
       </p>
       {#each bars as bar (bar.workload)}
-        <div class="tv-proof__row">
-          <p class="tv-proof__test tv-type-title-sm">{named(bar).name}</p>
-          <div class="tv-proof__pair">
-            <p>Torviello {fmtRps(bar.engine)}</p>
-            <span class="tv-proof__bar" style:width={width(bar, bar.engine)}></span>
-            <p>{bar.rivalName} {fmtRps(bar.rival)}</p>
-            <span class="tv-proof__bar tv-proof__bar--rival" style:width={width(bar, bar.rival)}></span>
-          </div>
-          <p class="tv-proof__verdict">{verdict(bar)}</p>
-        </div>
+        {@render row(named(bar).name, bar.engine, bar.rival, bar.rivalName, verdict(bar))}
       {/each}
       <p class="tv-proof__meta tv-type-meta">Responses per second · each pair has its own scale</p>
       <p class="tv-proof__note">
-        These local tests used the TorchScript source build. The ONNX download needs separate testing.
+        The CPU tests used the TorchScript source build of an earlier version. The Neural Engine is off until you turn it on, and works with ONNX image classifiers.
         {#if summary.ceiling}{summary.ceiling}{/if}
       </p>
     {:else}
@@ -74,7 +90,12 @@
   }
 
   .tv-proof__meta {
+    max-width: none;
     margin: var(--tv-space-8) 0 var(--tv-space-3);
+  }
+
+  .tv-proof__lede--next {
+    margin-top: var(--tv-space-12);
   }
 
   .tv-proof__row {

@@ -2,7 +2,8 @@
 /**
  * Vite plugin: the docs site, built from the docs unit's Markdown.
  *
- * At config time it renders every page named in SUMMARY.md and writes one
+ * At config time it renders every page named in SUMMARY.md, the documents of
+ * other units that the site links to and the API pages (LP-24), and writes one
  * static HTML page per document into web/docs/ (generated, gitignored). Those
  * pages are added as Vite inputs, so they are bundled, hashed and emitted next
  * to the landing page and the benchmark report at dist/docs/**. Each page
@@ -11,13 +12,14 @@
  * page list (`virtual:docs-site`) and the search index (`virtual:docs-search`).
  * A dead link in the docs source throws, which fails the build.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 
 import type { DocsSearchEntry, DocsSiteData } from "../src/content/docs-types";
 import { buildDocsSite, type DocsPage, type DocsSite } from "./docs/build-site";
+import { CONTRACT, repoPages } from "./docs/repo-pages";
 
 const SITE = "virtual:docs-site";
 const SEARCH = "virtual:docs-search";
@@ -91,11 +93,18 @@ export function generatePages(site: DocsSite, outDir: string): Record<string, st
 }
 
 export function docsSite(): Plugin {
-  const site = buildDocsSite(DOCS_DIR, REPO_ROOT);
+  const site = buildDocsSite(DOCS_DIR, REPO_ROOT, repoPages(REPO_ROOT));
+  const contract = join(REPO_ROOT, CONTRACT);
   return {
     name: "torviello-docs-site",
     config() {
-      return { build: { rollupOptions: { input: generatePages(site, join(WEB, "docs")) } } };
+      const input = generatePages(site, join(WEB, "docs"));
+      copyFileSync(contract, join(WEB, "docs", "openapi.yaml")); // for the dev server
+      return { build: { rollupOptions: { input } } };
+    },
+    generateBundle() {
+      // The file the contract page offers for download.
+      this.emitFile({ type: "asset", fileName: "docs/openapi.yaml", source: readFileSync(contract) });
     },
     resolveId(id) {
       return id === SITE || id === SEARCH ? `\0${id}` : null;

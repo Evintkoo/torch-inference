@@ -97,4 +97,4 @@ asymmetric tokens as a resource server (ADR 0004).
 
 We evaluate availability, latency, isolation, auditability, and recoverability
 against the thresholds in [SLO.md](SLO.md). Architecture decisions are in
-[adr/](adr/), and module ownership is in [OWNERSHIP.md](OWNERSHIP.md).
+listed under Decisions, starting with [ADR 0001](adr/0001-local-first-rust-engine.md), and module ownership is in [OWNERSHIP.md](OWNERSHIP.md).

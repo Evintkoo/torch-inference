@@ -2,9 +2,9 @@
 <!-- TD-08 #releases: the published releases, newest first. Nothing here is typed
      by hand; the deploy workflow reads the list from GitHub before each build. -->
 <script lang="ts">
-  import { linkAttrs } from "@torviello/design/src/lib/link";
   import Heading from "@torviello/design/src/typography/Heading.svelte";
-  import { formatDate, releaseEntries, releaseUrl, type ReleaseEntry } from "../../content/releases";
+  import Button from "@torviello/design/src/ui/atoms/Button.svelte";
+  import { formatDate, notesHref, releaseEntries, type ReleaseEntry } from "../../content/releases";
   import { links } from "../../content/site";
 
   let { releases = releaseEntries }: { releases?: readonly ReleaseEntry[] } = $props();
@@ -14,8 +14,8 @@
   <div class="tv-wrap tv-split">
     <div>
       <Heading lines={["Release log"]} />
-      <p class="tv-type-muted">The newest versions of the engine, with their downloads and full notes.</p>
-      <a class="tv-text-link" href="{links.repo}/releases" {...linkAttrs(true)}>All releases on GitHub</a>
+      <p class="tv-type-muted">What changed in the newest versions of the engine.</p>
+      <Button label="See all releases" href={links.releases} variant="ghost" />
     </div>
     <ol class="tv-releases">
       {#each releases.slice(0, 4) as release, i (release.version)}
@@ -34,7 +34,7 @@
             {:else}
               <p class="tv-type-muted">{release.changes} merged {release.changes === 1 ? "change" : "changes"}</p>
             {/if}
-            <a class="tv-text-link" href={releaseUrl(release.version)} {...linkAttrs(true)}>Notes for {release.version}</a>
+            <a class="tv-text-link" href={notesHref(release.version)}>Notes for {release.version}</a>
           </div>
         </li>
       {/each}

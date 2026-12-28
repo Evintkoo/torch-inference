@@ -53,7 +53,7 @@ test("the latency chart pairs the engine with the fastest rival for every compar
   expect(html.match(/class="tv-chart__group[ "]/g)).toHaveLength(12);
   expect(html).toContain("milliseconds");
   expect(html).toContain("log scale");
-  expect(html).not.toContain("no server: ceiling (the model alone");
+  expect(html).not.toContain("model only, not a server");
 });
 
 test("the verdict table is inside a collapsible block", () => {

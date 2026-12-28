@@ -28,8 +28,8 @@ where the design differs.
   request and send nothing.
 - **TD-06** Colours MUST be design tokens; shared nav and footer MUST carry the
   design to the benchmark and docs pages.
-- **TD-07** The API reference link points at the OpenAPI contract until a
-  rendered reference page exists.
+- **TD-07** The API reference and the API contract are pages of this site
+  (LP-24). (Revised 2026-12-28, owner direction.)
 - **TD-08** The release log MUST show the four newest published releases of the
   engine with version, date and a link to the notes. It MUST be read from the
   GitHub releases API when the site is deployed, never typed by hand, and a
@@ -37,4 +37,9 @@ where the design differs.
   first `##` heading and first paragraph of the release notes; without them the
   row shows up to three `feat`, `fix` or `perf` pull request titles of the
   engine or serve units, or else the number of merged changes. An invalid answer MUST stop the deploy.
+  `/releases/` MUST show every release with its full notes, and the home page MUST link to it.
   (Added 2026-12-28, owner direction.)
+- **TD-09** The picture of a workload MUST morph its input into its output when it
+  scrolls into view, when the tab changes and when the pointer enters it. It rests
+  in between, and under reduced motion both sides stand still. (Added 2026-12-28,
+  owner direction.)

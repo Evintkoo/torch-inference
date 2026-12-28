@@ -4,7 +4,6 @@
 <script lang="ts">
   import { workloads } from "../../content/home";
   import { links } from "../../content/site";
-  import { linkAttrs } from "@torviello/design/src/lib/link";
   import Heading from "@torviello/design/src/typography/Heading.svelte";
   import TaskVisual from "@torviello/design/src/ui/molecules/TaskVisual.svelte";
   import ViewTabs from "@torviello/design/src/ui/molecules/ViewTabs.svelte";
@@ -31,7 +30,7 @@
           <p class="tv-type-muted">{work.body}</p>
         </div>
       {/each}
-      <a class="tv-text-link" href={links.contract} {...linkAttrs(true)}>Explore the API contract</a>
+      <a class="tv-text-link" href={links.contract}>Explore the API contract</a>
     </div>
   </div>
 </section>

@@ -207,8 +207,8 @@ export function buildStory(r: BenchmarkReport): Slide[] {
         ...(floors.ahead > 0
           ? [{
               outcome: "loss" as const,
-              title: "No-server runners",
-              text: `${floors.names.join(" and ")} ran the model alone, with no web layer, and were faster than the engine in ${floors.ahead} of ${floors.total} comparisons. They are the ceiling for any server.`,
+              title: "The model alone",
+              text: `Running just the model, with no server around it, was faster in ${floors.ahead} of ${floors.total} comparisons. No server can beat that limit.`,
             }]
           : [])],
       },

@@ -4,7 +4,7 @@
      start-up and size per contender. The exact figures sit in a collapsible table. -->
 <script lang="ts">
   import {
-    cellsFor, contenderName, fmtMb, fmtMs, fmtRps, footprintCharts, throughputChart, toneOf,
+    ceilingWords, cellsFor, contenderName, fmtMb, fmtMs, fmtRps, footprintCharts, throughputChart, toneOf,
   } from "../../content/benchmark-derive";
   import { technical } from "../../content/benchmark-copy";
   import { ENGINE_ID, type BenchmarkReport } from "../../content/benchmark-report";
@@ -28,10 +28,10 @@
   </p>
   <p class="tv-tech__note tv-size-sm tv-leading-1_6">
     Answers per second for each test at each load. Bars are the median over the repeated runs and the whisker spans the
-    slowest to the fastest run. The no-server ceilings run the model with no web layer, so they are 10 to 100 times
-    faster than any server; the axis is logarithmic so both stay readable. A contender whose answers failed the check
-    against the reference is not charted as a result.
+    slowest to the fastest run. The axis is logarithmic. A contender whose answers failed the check against the reference
+    is not charted as a result.
   </p>
+  <p class="tv-tech__note tv-size-sm tv-leading-1_6" data-ceiling>{ceilingWords(report)}</p>
   <ChartLegend {hasAuth} />
 
   {#each report.workloads as w, i (w.id)}
@@ -48,7 +48,7 @@
   <article class="tv-tech__workload" data-family="footprint">
     <h3 class="tv-tech__workload-title tv-size-md tv-semibold">Memory, start-up and size</h3>
     <p class="tv-tech__note tv-size-sm tv-leading-1_6">
-      The engine row is the TorchScript build plus libtorch. The no-server runners report no memory and no start-up
+      The engine row is the TorchScript build plus libtorch. The model-only rows report no memory and no start-up
       time, so they are left off those two charts rather than drawn as zero. Memory is the peak at the busiest load.
     </p>
     <div class="tv-tech__charts">

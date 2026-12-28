@@ -12,7 +12,8 @@ export function siteNav(depth: number, docsHref = fromRoot(links.docs, depth)) {
     { label: "Engine", href: up },
     { label: "Benchmark", href: fromRoot(links.benchmark, depth) },
     { label: "Documentation", href: docsHref },
-    { label: "API reference", href: links.contract, external: true },
+    { label: "API reference", href: fromRoot(links.apiReference, depth) },
+    { label: "Releases", href: fromRoot(links.releases, depth) },
     { label: "Commercial", href: fromRoot(links.commercial, depth) },
   ];
 }
@@ -20,7 +21,7 @@ export function siteNav(depth: number, docsHref = fromRoot(links.docs, depth)) {
 /** The two tests the home page draws, by the names a visitor reads. */
 export const resultTests = [
   { id: "classify-demo", name: "Demo classifier", inSentence: "a small demo model" },
-  { id: "classify-resnet18", name: "ResNet-18", inSentence: "ResNet-18" },
+  { id: "classify-resnet18", name: "ResNet-18", inSentence: "ResNet-18, on the CPU," },
 ] as const;
 
 export const heroCopy = {
@@ -33,7 +34,7 @@ export const heroCopy = {
 export const facts = [
   { label: "Interface", value: "Local HTTP API" },
   { label: "Workloads", value: "Vision & speech" },
-  { label: "Runtime", value: "Local CPU" },
+  { label: "Runtime", value: "CPU or Apple Neural Engine" },
   { label: "Platforms", value: "macOS, Linux, Windows" },
 ] as const;
 
@@ -45,8 +46,8 @@ export const workloads = [
 ] as const;
 
 export const builds = [
-  { id: "onnx", label: "ONNX", body: "The install guide lists ONNX in the CPU package from v1.1.0. Choose Apple silicon on macOS or x86-64 on Linux and Windows." },
-  { id: "torchscript", label: "TorchScript", body: "TorchScript needs the full source build with libtorch. This is the build used in the benchmark above." },
+  { id: "onnx", label: "ONNX", body: "The ready-made download runs ONNX models on the CPU. On an Apple silicon Mac, image classifiers can also use the Neural Engine. Linux and Windows need x86-64." },
+  { id: "torchscript", label: "TorchScript", body: "TorchScript needs the full source build with libtorch. The CPU figures above were measured with this build." },
 ] as const;
 
 export const checks = [
