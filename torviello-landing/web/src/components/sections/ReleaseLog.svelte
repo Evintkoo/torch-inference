@@ -30,7 +30,7 @@
               <p class="tv-releases__title">{release.title}</p>
               {#if release.summary}<p class="tv-type-muted">{release.summary}</p>{/if}
             {:else if release.highlights.length > 0}
-              {#each release.highlights as highlight}<p>{highlight}</p>{/each}
+              {#each release.highlights as highlight}<p class="tv-releases__change">{highlight}</p>{/each}
             {:else}
               <p class="tv-type-muted">{release.changes} merged {release.changes === 1 ? "change" : "changes"}</p>
             {/if}
@@ -63,6 +63,10 @@
 
   .tv-releases__title {
     font-size: var(--tv-size-md);
+  }
+
+  .tv-releases__change + .tv-releases__change {
+    margin-top: var(--tv-space-2);
   }
 
   .tv-releases__latest {
