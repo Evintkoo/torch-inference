@@ -10,16 +10,17 @@ import TechResults from "./TechResults.svelte";
 
 const report = parseReport(structuredClone(fixture));
 const html = render(TechResults, { props: { report } }).html;
-const figures = html.match(/<figure/g)!.length;
+const figures = html.match(/<figure[^>]*data-chart/g)!.length;
 
-test("one throughput chart per test and load, plus memory, start-up and size", () => {
-  expect(figures).toBe(report.workloads.length * report.protocol.concurrencies.length + 3);
+test("one story and one chart per test, plus memory, start-up and size", () => {
+  expect(figures).toBe(report.workloads.length + 3);
   expect(html.match(/role="img"/g)).toHaveLength(figures * 2);
+  expect(html.match(/<article[^>]*data-workload/g)).toHaveLength(report.workloads.length);
 });
 
 test("each chart has its finding as text", () => {
   expect(html.match(/tv-chart__finding/g)).toHaveLength(figures);
-  expect(html).toContain("the engine answers 264 per second");
+  expect(html).toContain("the engine gives 264 answers per second");
 });
 
 test("every plotted throughput figure is a figure in the report", () => {
@@ -31,11 +32,14 @@ test("every plotted throughput figure is a figure in the report", () => {
   for (const p of plotted) expect({ p, known: known.has(p) }).toEqual({ p, known: true });
 });
 
-test("no-server ceilings are marked and never charted as rivals; the log axis is stated", () => {
+test("the model-only limit stands apart from the rivals, on a linear axis", () => {
   expect(html).toContain("model only, not a server");
   expect(html).toContain('data-tone="ceiling"');
-  expect(html).toContain("log scale");
-  expect(html).toContain("linear scale from zero");
+  const stories = html.slice(0, html.indexOf('data-family="footprint"'));
+  expect(stories).not.toContain('data-row="torch-raw"');
+  expect(stories).toContain("it is a ceiling and not a rival");
+  expect(stories).toContain("linear scale from zero");
+  expect(html).not.toContain("log scale");
 });
 
 test("a parity-rejected contender is not charted and the page says so", () => {

@@ -51,22 +51,6 @@ export function isServerRival(r: BenchmarkReport, id: string): boolean {
   return r.contenders.find((c) => c.id === id)?.role === "rival";
 }
 
-/** What the model-only rows leave out, and how close the engine gets to them at the busiest load. */
-export function ceilingWords(r: BenchmarkReport): string {
-  const top = Math.max(1, ...r.protocol.concurrencies);
-  const shares = r.workloads.flatMap((w) => {
-    const cells = r.cells.filter((c) => c.workload === w.id && c.concurrency === top && c.parity.verdict === "pass");
-    const engine = cells.find((c) => c.contender === ENGINE_ID)?.median.rps ?? 0;
-    const alone = Math.max(0, ...cells.filter((c) => isFloor(r, c.contender)).map((c) => c.median.rps));
-    return engine > 0 && alone > 0 ? [{ title: w.title, share: Math.round((100 * engine) / alone) }] : [];
-  }).sort((a, b) => a.share - b.share);
-  const what =
-    "The dashed rows are not servers. They run only the model, on data already prepared in memory: no web request, no image or audio to open, no answer to write. Every server has to do that work, so they show the limit, not a rival.";
-  const [low, high] = [shares[0], shares.at(-1)];
-  if (!low || !high || low === high) return what;
-  return `${what} The heavier the model, the closer a server gets: the engine reaches ${low.share}% of that limit on ${low.title} and ${high.share}% on ${high.title}.`;
-}
-
 export interface FloorSummary {
   names: string[];
   /** Comparisons in which at least one floor out-ran the engine. */
@@ -296,7 +280,7 @@ const workloadTitle = (r: BenchmarkReport, id: string): string => r.workloads.fi
 const maxLevel = (r: BenchmarkReport): number => (r.protocol.concurrencies.length > 0 ? Math.max(...r.protocol.concurrencies) : 1);
 
 /** A parity-rejected cell is a failed answer check: it is never charted as a result. */
-function withheldNote(r: BenchmarkReport, cells: readonly Cell[]): string | null {
+export function withheldNote(r: BenchmarkReport, cells: readonly Cell[]): string | null {
   const names = [...new Set(cells.filter((c) => c.parity.verdict === "reject").map((c) => contenderName(r, c.contender)))];
   return names.length === 0 ? null : `Not charted: ${names.join(", ")} failed the answer check, so no result is shown for it here.`;
 }
@@ -306,37 +290,9 @@ function rowOf(r: BenchmarkReport, c: Cell, value: number, text: string, extra: 
   return { id: c.contender, label: contenderName(r, c.contender), value, text, tone, tag: tone === "ceiling" ? CEILING_TAG : undefined, ...extra };
 }
 
-/** Every throughput chart shares one log axis so bars compare across tests. */
-function throughputScale(r: BenchmarkReport): { scale: Scale; ticks: number[] } {
-  const ok = r.cells.filter((c) => c.parity.verdict === "pass");
-  const [lo, hi] = niceLogDomain(ok.flatMap((c) => [c.min_rps, c.median.rps, c.max_rps]));
-  return { scale: logScale(lo, hi), ticks: logTicks(lo, hi) };
-}
-
-/** Answers per second for one test at one load: median bar, min..max whisker, per contender. */
-export function throughputChart(r: BenchmarkReport, workload: string, k: number): ChartData {
-  const cells = cellsFor(r, workload, k);
-  const rows = cells
-    .filter((c) => c.parity.verdict === "pass")
-    .map((c) => rowOf(r, c, c.median.rps, fmtRps(c.median.rps), { lo: c.min_rps, hi: c.max_rps }));
-  const v = r.verdicts.find((x) => x.workload === workload && x.concurrency === k);
-  const best = Math.max(0, ...rows.filter((x) => x.tone === "ceiling").map((x) => x.value));
-  const ceiling = best > 0 ? `; the model alone, without any server, reaches ${fmtRps(best)}` : "";
-  const rival = v ? contenderName(r, v.fastest_rival) : "";
-  const versus = v && outcomeOf(v) === "win" && v.ratio >= 2 ? `${ratioText(v.ratio)} times as fast as ${rival}` : v ? comparisonWords(v, rival) : "";
-  const finding = v
-    ? `With ${concurrencyWords(k)}, the engine answers ${fmtRps(v.engine_rps)} per second, ${versus}${ceiling}.`
-    : `With ${concurrencyWords(k)}: ${rows.length} contenders measured.`;
-  const { scale, ticks } = throughputScale(r);
-  return {
-    title: `${workloadTitle(r, workload)}, ${concurrencyWords(k)}`,
-    finding,
-    unit: "answers per second (median of runs, whisker = slowest to fastest run)",
-    scale,
-    ticks,
-    groups: [{ rows }],
-    note: withheldNote(r, cells),
-  };
+/** One contender's answers per second: median bar, slowest to fastest run as the whisker. */
+export function throughputRow(r: BenchmarkReport, c: Cell): ChartRow {
+  return rowOf(r, c, c.median.rps, fmtRps(c.median.rps), { lo: c.min_rps, hi: c.max_rps });
 }
 
 /** p99 latency of the engine against the fastest rival server, per test and load, on a log axis. */

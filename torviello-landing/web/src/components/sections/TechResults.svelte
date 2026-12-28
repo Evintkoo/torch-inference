@@ -1,11 +1,12 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- LP-21: technical results as charts. Per test and load, answers per second on a log
-     axis (median bar, run min-max whisker, no-server ceilings dashed); then memory,
-     start-up and size per contender. The exact figures sit in a collapsible table. -->
+<!-- LP-21, LP-25: each test tells one story. A headline from the verdict, the servers
+     on a linear axis from zero, and the model-only limit apart from the rivals. Then
+     memory, start-up and size. The exact figures sit in a collapsible table. -->
 <script lang="ts">
-  import {
-    ceilingWords, cellsFor, contenderName, fmtMb, fmtMs, fmtRps, footprintCharts, throughputChart, toneOf,
-  } from "../../content/benchmark-derive";
+  import ShareMeter from "@torviello/design/src/ui/molecules/ShareMeter.svelte";
+  import { accelerator } from "../../content/accelerator";
+  import { chapters, openingWords } from "../../content/benchmark-chapters";
+  import { cellsFor, contenderName, fmtMb, fmtMs, fmtRps, footprintCharts } from "../../content/benchmark-derive";
   import { technical } from "../../content/benchmark-copy";
   import { ENGINE_ID, type BenchmarkReport } from "../../content/benchmark-report";
   import ChartBars from "../charts/ChartBars.svelte";
@@ -14,34 +15,44 @@
   let { report }: { report: BenchmarkReport } = $props();
 
   const levels = $derived([...report.protocol.concurrencies].sort((a, b) => a - b));
+  const story = $derived(chapters(report));
   const footprint = $derived(footprintCharts(report));
-  const hasAuth = $derived(report.contenders.some((c) => toneOf(report, c.id) === "auth"));
 </script>
 
 <section class="tv-tech__block" aria-labelledby="tech-results">
   <h2 class="tv-section__title" id="tech-results">{technical.resultsTitle}</h2>
+  <p class="tv-tech__opening tv-size-md tv-leading-1_5" data-opening>{openingWords(story)}</p>
   <p class="tv-tech__stamp tv-mono tv-size-sm" data-stamp>
     <span class="tv-tech__label tv-semibold">{report.label}</span>
     <span>{report.date}</span>
     <span>{report.host.chip}, {report.host.cores} cores</span>
     <span>median of {report.protocol.runs} runs</span>
   </p>
-  <p class="tv-tech__note tv-size-sm tv-leading-1_6">
-    Answers per second for each test at each load. Bars are the median over the repeated runs and the whisker spans the
-    slowest to the fastest run. The axis is logarithmic. A contender whose answers failed the check against the reference
-    is not charted as a result.
-  </p>
-  <p class="tv-tech__note tv-size-sm tv-leading-1_6" data-ceiling>{ceilingWords(report)}</p>
-  <ChartLegend {hasAuth} />
+  <ChartLegend hasCeiling={false} />
 
-  {#each report.workloads as w, i (w.id)}
-    <article class="tv-tech__workload" data-workload={w.id}>
-      <h3 class="tv-tech__workload-title tv-size-md tv-semibold">{w.title} <span class="tv-tech__mono tv-mono">{w.route} · {w.model_id}</span></h3>
-      <div class="tv-tech__charts">
-        {#each levels as k (k)}
-          <ChartBars uid="tp-{i}-{k}" data={throughputChart(report, w.id, k)} />
-        {/each}
+  {#each story as c, i (c.id)}
+    <article class="tv-tech__workload tv-tech__chapter" data-workload={c.id} data-heavy={c.heavy}>
+      <div class="tv-tech__story">
+        <p class="tv-tech__test tv-size-sm"><span class="tv-semibold">{c.title}</span> <span class="tv-tech__mono tv-mono">{c.route} · {c.model}</span></p>
+        <h3 class="tv-tech__headline tv-size-h2 tv-semibold tv-tracking-0_03 tv-leading-1_05">{c.headline}</h3>
+        <p class="tv-tech__note">{c.lead}</p>
+        {#if c.million}<p class="tv-tech__million">{c.million}</p>{/if}
+        {#if c.limit}
+          <ShareMeter
+            title="How close to the limit?"
+            limit="The limit is the model alone, {c.limit.alone} answers per second. It takes no web requests, so it is a ceiling and not a rival."
+            shares={c.limit.shares}
+          />
+        {/if}
+        {#if c.weight}<p class="tv-tech__note tv-size-sm" data-weight>{c.weight}</p>{/if}
+        {#if c.login}<p class="tv-tech__note tv-size-sm">{c.login}</p>{/if}
+        {#if c.heavy && c.id === "classify-resnet18"}
+          <p class="tv-tech__note tv-size-sm">
+            <a class="tv-text-link" href="#tech-accelerator">Next: ResNet-18 on the Neural Engine, version {accelerator.version}</a>
+          </p>
+        {/if}
       </div>
+      <ChartBars uid="tp-{i}" data={c.chart} />
     </article>
   {/each}
 
@@ -112,6 +123,47 @@
     color: var(--tv-text-muted);
   }
 
+  .tv-tech__opening {
+    margin: var(--tv-space-4) 0 0;
+    max-width: var(--tv-measure);
+  }
+
+  .tv-tech__chapter {
+    display: grid;
+    gap: var(--tv-space-8) var(--tv-space-12);
+  }
+
+  .tv-tech__story {
+    display: grid;
+    align-content: start;
+    gap: var(--tv-space-4);
+    min-width: 0;
+  }
+
+  .tv-tech__story p {
+    margin: 0;
+  }
+
+  .tv-tech__headline {
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .tv-tech__million {
+    max-width: var(--tv-measure);
+  }
+
+  .tv-tech__test .tv-tech__mono {
+    display: block;
+    color: var(--tv-text-muted);
+  }
+
+  @media (min-width: 1100px) {
+    .tv-tech__chapter {
+      grid-template-columns: minmax(0, 5fr) minmax(620px, 7fr);
+    }
+  }
+
   .tv-tech__stamp {
     display: flex;
     flex-wrap: wrap;
@@ -159,12 +211,6 @@
     align-items: baseline;
     gap: var(--tv-space-1) var(--tv-space-4);
     margin: 0 0 var(--tv-space-4);
-  }
-
-  .tv-tech__workload-title .tv-tech__mono {
-    color: var(--tv-text-muted);
-    font-size: var(--tv-size-sm);
-    font-weight: var(--tv-weight-regular);
   }
 
   .tv-tech__scroll {

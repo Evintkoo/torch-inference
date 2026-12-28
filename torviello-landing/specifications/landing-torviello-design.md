@@ -24,8 +24,13 @@ where the design differs.
   MUST show no number.
 - **TD-04** The design's tabs (workload, build, check) MUST follow the ARIA
   tablist pattern. The ONNX tab MUST keep a direct download per platform.
-- **TD-05** `/commercial/` MUST prepare an inquiry text locally, copy it on
-  request and send nothing.
+- **TD-05** `/commercial/` MUST be a terms page: a table of contents that stays in
+  view on a wide screen, then one section per question (who needs a commercial
+  license, what is free, what needs permission, what commercial terms cover,
+  warranty, how the license ends). Each statement MUST repeat `LICENSE` or
+  `COMMERCIAL_LICENSE.md`, name its clause and link to the full text; the page
+  adds no term and says that the license decides. It MUST prepare an inquiry text
+  locally, copy it on request and send nothing. (Revised 2026-12-28, owner direction.)
 - **TD-06** Colours MUST be design tokens; shared nav and footer MUST carry the
   design to the benchmark and docs pages.
 - **TD-07** The API reference and the API contract are pages of this site

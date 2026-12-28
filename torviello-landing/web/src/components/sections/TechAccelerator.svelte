@@ -7,10 +7,10 @@
 </script>
 
 <section class="tv-accel" aria-labelledby="tech-accelerator">
-  <h2 class="tv-section__title" id="tech-accelerator">Neural Engine, version {accelerator.version}</h2>
+  <h2 class="tv-section__title" id="tech-accelerator">Same model, same chip{accelerator.win ? `. ${accelerator.times} times the answers` : ""}</h2>
   <p class="tv-accel__note tv-size-sm">
-    ResNet-18 on one Apple M4 Mac, {accelerator.date}: the {accelerator.version} download with CoreML turned on, three rounds in rotated order,
-    on battery. The figures further down are from the CPU report of an earlier version; the two are not compared.
+    New in {accelerator.version}: the engine runs image classifiers on the Neural Engine. ResNet-18 on one Apple M4 Mac, {accelerator.date}: the {accelerator.version} download with CoreML turned on, three rounds in rotated order,
+    on battery. The figures above are from the CPU report of an earlier version; the two are not compared.
   </p>
   {#each [1, 2] as clients (clients)}
     <ChartBars uid="accel-{clients}" data={acceleratorChart(clients)} />
@@ -30,6 +30,7 @@
   }
 
   .tv-accel__note {
+    max-width: var(--tv-measure);
     color: var(--tv-text-muted);
   }
 </style>

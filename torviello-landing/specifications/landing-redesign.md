@@ -316,7 +316,7 @@ other requirement is unchanged.
 | AC-LP-17d | a report that is all wins, all losses, or has a contender excluded | the story is built | the verdict slide reads "Faster in every test", "Slower in every test" (with what happens next) or names the excluded contender among the runners that sat out; no slide claims "fastest"; the output never contains rps, p50, p95, p99, parity, concurrency, RSS, median, Mann or latency; every body is at most 25 words |
 | AC-LP-17e | the page | read | `LOCAL-ONLY`, date and host in the head; no cross-hardware or production claim |
 | AC-LP-17f | the tablist and the deck | operated by mouse or keyboard | ARIA state and the visible panel stay in step; `#technical` opens the technical view; the deck counter, dots, Previous/Next and the arrow, Page, Home and End keys move slide to slide with focus on the heading, never capture a key at the ends or with a modifier, and "See the proof" opens the Technical view |
-| AC-LP-17g | any width 320…1536 | rendered, both views | 0px page overflow; slides stay readable; wide tables scroll inside a focusable region; the sticky nav does not cover a slide heading after navigation |
+| AC-LP-17g | any width 320…1536 | rendered, both views | 0px page overflow; slides stay readable; wide tables scroll inside a focusable region; the sticky nav does not cover a slide heading after navigation; the page opens at its top, with the heading and the tabs in view |
 | AC-LP-17h | the landing page with data built in | read | the proof band shows the derived headline, three counts, the label and a link to the report |
 | AC-LP-17i | the production build | inspected | `dist/benchmark/index.html` exists with its canonical, assets relative, and `sitemap.xml` lists `/benchmark/` |
 

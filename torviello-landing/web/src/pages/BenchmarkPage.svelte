@@ -88,9 +88,9 @@
       aria-labelledby="view-tab-technical"
       hidden={active !== "technical"}
     >
+      <TechResults {report} />
       <TechAccelerator />
       <TechMethod {report} />
-      <TechResults {report} />
       <TechStats {report} {sha256} />
     </div>
   {/snippet}
@@ -105,6 +105,14 @@
   .tv-benchpage__top {
     display: grid;
     gap: var(--tv-space-6);
+  }
+
+  /* The deck's slides are snap points. Without one here, a tall window opens the
+     page on the first slide and skips the heading and the tabs. The margin is
+     taller than the nav bar, so the snap position is the top of the page. */
+  .tv-benchpage__top:has(+ #view-panel-plain:not([hidden])) {
+    scroll-snap-align: start;
+    scroll-margin-top: calc(var(--tv-space-16) + var(--tv-space-12));
   }
 
   .tv-benchpage__panel {

@@ -30,7 +30,7 @@ test("the plain panel is the story deck; the technical panel holds method, resul
   expect(plain).toContain('aria-label="Benchmark story"');
   expect(plain).not.toContain("The short version");
   expect(plain).toContain(">Method<");
-  expect(plain).toContain(">Results by workload<");
+  expect(plain).toContain(">Same models, same Mac. How many answers?<");
   expect(plain).toContain(">Statistical verdicts<");
 });
 
@@ -48,4 +48,9 @@ test("same-site links climb one level: this page is served from /benchmark/", ()
   expect(hrefs).toContain("../docs/");
   expect(hrefs).toContain("../docs/INSTALL.html");
   expect(hrefs).toContain("../#download");
+});
+
+test("the top of the page is a snap point beside the slides, so the page opens on its heading", async () => {
+  const source = await Bun.file(new URL("./BenchmarkPage.svelte", import.meta.url)).text();
+  expect(source).toMatch(/\.tv-benchpage__top:has\(\+ #view-panel-plain:not\(\[hidden\]\)\) \{\s*scroll-snap-align: start;/);
 });
