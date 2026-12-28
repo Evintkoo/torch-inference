@@ -13,6 +13,10 @@ GlobalRegistrator.register();
 // @ts-expect-error - deep runtime entry without bundled declarations
 import { flushSync, mount, unmount } from "../node_modules/svelte/src/index-client.js";
 
+// @ts-expect-error - deep runtime entry without bundled declarations
+import { proxy } from "../node_modules/svelte/src/internal/client/index.js";
+
+import TaskVisual from "@torviello/design/src/ui/molecules/TaskVisual.svelte";
 import App from "../src/App.svelte";
 
 test("the composed app mounts with landmarks and anchors in place", () => {
@@ -125,3 +129,42 @@ test("Escape closes the open mobile menu and returns focus to its button; a link
   target.remove();
 });
 
+test("a picture waits for the reader, morphs once, and morphs again for another task (TD-09)", async () => {
+  const real = { observer: globalThis.IntersectionObserver, media: globalThis.matchMedia };
+  let see: () => void = () => {};
+  globalThis.IntersectionObserver = class {
+    constructor(callback: (entries: { isIntersecting: boolean }[]) => void) { see = () => callback([{ isIntersecting: true }]); }
+    observe() {}
+    disconnect() {}
+  } as unknown as typeof IntersectionObserver;
+  const reduced = { matches: false };
+  globalThis.matchMedia = (() => reduced) as unknown as typeof matchMedia;
+  const target = document.createElement("div");
+  const props = proxy({ task: "classify" });
+  const app = mount(TaskVisual, { target, props });
+  flushSync();
+  const part = (name: string) => target.querySelector(`[data-part="${name}"]`);
+  const settled = async (name: string) => {
+    for (let i = 0; i < 300 && !part(name); i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+    flushSync();
+  };
+  expect(part("ranks")).toBeNull();
+  see();
+  flushSync();
+  expect(target.querySelectorAll('[data-part="morph"] path')).toHaveLength(4);
+  await settled("ranks");
+  expect(part("morph")).toBeNull();
+  props.task = "stt";
+  flushSync();
+  expect(target.querySelectorAll('[data-part="morph"] path')).toHaveLength(19);
+  await settled("text");
+  expect(part("morph")).toBeNull();
+  reduced.matches = true;
+  props.task = "detect";
+  flushSync();
+  expect(part("morph")).toBeNull();
+  expect(part("boxes")).toBeTruthy();
+  unmount(app);
+  globalThis.IntersectionObserver = real.observer;
+  globalThis.matchMedia = real.media;
+});
