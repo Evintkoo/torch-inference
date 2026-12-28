@@ -10,7 +10,7 @@ where the design differs.
 
 - **TD-01** The home page MUST read: hero, fact strip, engine workloads
   (`#product`), performance on paper (`#performance`), first run (`#install`),
-  operations (`#operations`), commercial (`#commercial`), footer (`#community`).
+  operations (`#operations`), release log (`#releases`), commercial (`#commercial`), footer (`#community`).
   `#download` MUST keep resolving.
 - **TD-02** The hero MUST show one `h1` "Run inference on your own hardware." and
   a lazy 2D-canvas exploded engine of three layers (API, model runtime, host)
@@ -30,3 +30,11 @@ where the design differs.
   design to the benchmark and docs pages.
 - **TD-07** The API reference link points at the OpenAPI contract until a
   rendered reference page exists.
+- **TD-08** The release log MUST show the four newest published releases of the
+  engine with version, date and a link to the notes. It MUST be read from the
+  GitHub releases API when the site is deployed, never typed by hand, and a
+  finished Release run MUST redeploy the site. The title and summary are the
+  first `##` heading and first paragraph of the release notes; without them the
+  row shows up to three `feat`, `fix` or `perf` pull request titles of the
+  engine or serve units, or else the number of merged changes. An invalid answer MUST stop the deploy.
+  (Added 2026-12-28, owner direction.)

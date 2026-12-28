@@ -14,7 +14,7 @@ const between = (from: string, to: string, source = html): string => source.slic
 test("the page reads in the design's order and keeps #download (TD-01)", () => {
   const order = [
     'class="tv-topnav"', 'class="tv-hero', 'id="product"', 'id="performance"', 'id="download"', 'id="install"',
-    'id="operations"', 'id="commercial"', 'id="community"',
+    'id="operations"', 'id="releases"', 'id="commercial"', 'id="community"',
   ].map((marker) => html.indexOf(marker));
   expect(order.every((position) => position > -1)).toBe(true);
   for (let i = 1; i < order.length; i += 1) expect(order[i - 1]).toBeLessThan(order[i]!);

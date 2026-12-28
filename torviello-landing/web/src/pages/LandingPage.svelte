@@ -6,6 +6,7 @@
   import FirstRunSection from "../components/sections/FirstRunSection.svelte";
   import HomeHero from "../components/sections/HomeHero.svelte";
   import OperationsSection from "../components/sections/OperationsSection.svelte";
+  import ReleaseLog from "../components/sections/ReleaseLog.svelte";
   import ResultsSection from "../components/sections/ResultsSection.svelte";
   import WorkloadSection from "../components/sections/WorkloadSection.svelte";
   import LandingTemplate from "@torviello/design/src/layout/LandingTemplate.svelte";
@@ -33,6 +34,7 @@
     <ResultsSection {summary} />
     <FirstRunSection />
     <OperationsSection />
+    <ReleaseLog />
     <CommercialTeaser />
   {/snippet}
 

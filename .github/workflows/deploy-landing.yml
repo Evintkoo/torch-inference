@@ -28,6 +28,14 @@ on:
       # The docs pages are rendered from this unit's Markdown at build time.
       - "torviello-docs/**"
       - ".github/workflows/deploy-landing.yml"
+  # TD-08: the release log on the home page follows the releases. A release that
+  # the Release workflow creates sends no `release` event, so its run is watched.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  # Notes edited by hand later, or a release removed.
+  release:
+    types: [edited, deleted]
 
 # Two thin CI invokers in one file:
 #  - landing-deploy: runs the unit's SSH deploy tooling against the Oracle VM
@@ -79,6 +87,13 @@ jobs:
       - name: Install web dependencies
         run: cd torviello-landing/web && bun install --frozen-lockfile
 
+      - name: Read the published releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          cd torviello-landing/web && bun run scripts/sync-releases.ts < "$RUNNER_TEMP/releases.json"
+
       - name: Write CI deploy key
         env:
           LANDING_DEPLOY_SSH_KEY: ${{ secrets.LANDING_DEPLOY_SSH_KEY }}
@@ -116,9 +131,28 @@ jobs:
         if: always()
         run: rm -f ~/.ssh/landing_deploy_key
 
+  # A release event runs on its tag, and Pages accepts deploys from main only, so
+  # this starts a run on main.
+  refresh-release-log:
+    name: refresh-release-log
+    if: ${{ github.event_name == 'release' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-landing.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_pages=true
+
   publish-pages:
     name: publish-pages
-    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_pages == true) }}
+    # A trial Release run (workflow_dispatch) publishes nothing, so it is skipped.
+    if: >-
+      ${{ github.event_name == 'push'
+      || (github.event_name == 'workflow_dispatch' && inputs.publish_pages == true)
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -138,6 +172,13 @@ jobs:
 
       - name: Install web dependencies
         run: cd torviello-landing/web && bun install --frozen-lockfile
+
+      - name: Read the published releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          cd torviello-landing/web && bun run scripts/sync-releases.ts < "$RUNNER_TEMP/releases.json"
 
       # One build: the landing page, the benchmark report and the docs pages
       # (rendered from torviello-docs/docs by the docs plugin; a dead link in
