@@ -7,7 +7,7 @@ import fixture from "../../tests/fixtures/benchmark-results.fixture.json";
 import { parseReport } from "./benchmark-report";
 import {
   cellsFor, comparisonWords, floorSummary, footprint, isFloor, isServerRival, proofSummary, contenderName, fmtMs, fmtRps, headlineFor, outcomeOf, tally,
-  CEILING_TAG, ENGINE_SIZE_BASIS, barsFor, footprintCharts, latencyChart, throughputChart, toneOf,
+  CEILING_TAG, ENGINE_SIZE_BASIS, barsFor, footprintCharts, latencyChart, throughputRow, toneOf,
 } from "./benchmark-derive";
 
 const report = parseReport(structuredClone(fixture));
@@ -132,33 +132,13 @@ test("tones: engine, no-server ceilings and rivals are told apart, login-on is i
   expect(toneOf(parseReport(raw), "engine-auth")).toBe("auth");
 });
 
-test("the throughput chart plots only report medians, with the ceiling marked and the run range kept", () => {
-  const c = throughputChart(report, "classify-resnet18", 8);
-  const rows = c.groups[0]!.rows;
-  expect(rows.map((r) => r.value).sort()).toEqual(report.cells.filter((x) => x.workload === "classify-resnet18" && x.concurrency === 8).map((x) => x.median.rps).sort());
-  const ceiling = rows.find((r) => r.id === "torch-raw")!;
-  expect(ceiling.tag).toBe(CEILING_TAG);
-  expect(rows.find((r) => r.id === "litserve")!.tag).toBeUndefined();
-  const eng = rows.find((r) => r.id === "torviello")!;
-  expect(eng.lo).toBeLessThanOrEqual(eng.value);
-  expect(eng.hi).toBeGreaterThanOrEqual(eng.value);
-  expect(c.finding).toContain("the model alone, without any server, reaches 220");
-});
-
-test("a parity-rejected contender is not charted and the note says so", () => {
-  const c = throughputChart(report, "detect", 1);
-  expect(c.groups[0]!.rows.map((r) => r.id)).not.toContain("litserve");
-  expect(c.note).toContain("LitServe");
-  expect(throughputChart(report, "tts", 1).note).toBeNull();
-});
-
-test("throughput charts share one log axis whose decades contain every plotted value", () => {
-  const a = throughputChart(report, "tts", 1);
-  const b = throughputChart(report, "classify-resnet18", 8);
-  expect(a.scale.lo).toBe(b.scale.lo);
-  expect(a.scale.hi).toBe(b.scale.hi);
-  for (const v of everyValue(a.groups)) expect(v).toBeGreaterThanOrEqual(a.scale.lo);
-  expect(a.ticks[0]).toBe(a.scale.lo);
+test("a throughput row keeps the report's median and run range, and marks a ceiling", () => {
+  const cells = cellsFor(report, "classify-resnet18", 8);
+  const row = (id: string) => throughputRow(report, cells.find((c) => c.contender === id)!);
+  const engine = cells.find((c) => c.contender === "torviello")!;
+  expect(row("torviello")).toMatchObject({ value: engine.median.rps, lo: engine.min_rps, hi: engine.max_rps, tone: "engine" });
+  expect(row("torch-raw").tag).toBe(CEILING_TAG);
+  expect(row("litserve").tag).toBeUndefined();
 });
 
 test("the latency chart pairs the engine p99 with the fastest rival's, straight from the verdicts", () => {

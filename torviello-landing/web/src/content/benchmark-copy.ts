@@ -16,7 +16,7 @@ export const page = {
 
 export const technical = {
   methodTitle: "Method",
-  resultsTitle: "Results by workload",
+  resultsTitle: "Same models, same Mac. How many answers?",
   resultsNote:
     "Medians over the repeated runs; the spread column is the run minimum to maximum requests per second. Rows with a rejected parity check are shown for transparency and excluded from every verdict.",
   statsTitle: "Statistical verdicts",

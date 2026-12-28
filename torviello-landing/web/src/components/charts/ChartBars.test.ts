@@ -5,13 +5,15 @@ import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 
 import fixture from "../../../tests/fixtures/benchmark-results.fixture.json";
-import { footprintCharts, latencyChart, throughputChart } from "../../content/benchmark-derive";
+import { footprintCharts, latencyChart } from "../../content/benchmark-derive";
+import { chapters } from "../../content/benchmark-chapters";
 import { parseReport } from "../../content/benchmark-report";
 import ChartBars from "./ChartBars.svelte";
 import ChartLegend from "./ChartLegend.svelte";
 
 const report = parseReport(structuredClone(fixture));
-const data = throughputChart(report, "classify-resnet18", 8);
+const chartOf = (id: string) => chapters(report).find((c) => c.id === id)!.chart;
+const data = chartOf("classify-resnet18");
 const html = render(ChartBars, { props: { uid: "t", data } }).html;
 
 test("the chart is an SVG image with an accessible name and a plain-text finding", () => {
@@ -21,20 +23,18 @@ test("the chart is an SVG image with an accessible name and a plain-text finding
   expect(html).toContain(`id="t-finding">${data.finding.replace("'", "&#39;")}`);
 });
 
-test("the axis states its unit and the log scale, with labelled decade ticks", () => {
-  expect(html).toContain("log scale");
+test("the axis states its unit and its scale, with labelled ticks", () => {
+  expect(html).toContain("linear scale from zero");
   expect(html).toContain("answers per second");
-  for (const t of ["10", "100", "1k"]) expect(html).toContain(`>${t}</text>`);
+  for (const t of ["0", "100", "200"]) expect(html).toContain(`>${t}</text>`);
 });
 
-test("every plotted contender has a bar and a direct value label; the ceiling is marked", () => {
+test("every plotted contender has a bar and a direct value label", () => {
   const rows = data.groups[0]!.rows;
   for (const r of rows) {
     expect(html).toContain(`data-row="${r.id}"`);
     expect(html).toContain(`>${r.text}</text>`);
   }
-  expect(html).toContain('data-tone="ceiling"');
-  expect(html).toContain("model only, not a server");
   expect(html).toContain('data-tone="engine"');
 });
 
@@ -45,7 +45,7 @@ test("both layouts are drawn so the narrow screen can stack the labels", () => {
 });
 
 test("a withheld contender is named in text and has no bar", () => {
-  const out = render(ChartBars, { props: { uid: "d", data: throughputChart(report, "detect", 1) } }).html;
+  const out = render(ChartBars, { props: { uid: "d", data: chartOf("detect") } }).html;
   expect(out).toContain("Not charted: LitServe");
   expect(out).not.toContain('data-row="litserve"');
 });
@@ -59,6 +59,9 @@ test("latency and footprint charts render with their own axis words and no zero 
     expect(out).toContain("linear scale from zero");
     expect(out).not.toContain('width="0"');
   }
+  const size = render(ChartBars, { props: { uid: "s", data: footprintCharts(report)[2]! } }).html;
+  expect(size).toContain('data-tone="ceiling"');
+  expect(size).toContain("model only, not a server");
 });
 
 test("the legend names the ceiling as not a rival, and has no list", () => {

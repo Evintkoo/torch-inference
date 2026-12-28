@@ -65,6 +65,13 @@ LP-19 only.
   `torviello-engine/contracts/openapi.yaml` at build time, never by hand. A document of another unit
   gets its page in `web/scripts/docs/repo-pages.ts`; that copied page may still point to documents
   that only GitHub shows, and release notes keep the links their author wrote. (Added 2026-12-28, owner direction.)
+- **LP-25 — Each benchmark tells one story.** In the technical view every test opens with one
+  headline taken from its verdict: a lead, a tie or a deficit, in the same place and size. Its chart
+  shows servers only, on a linear axis from zero, so ten times as fast looks ten times as long.
+  Model-only runs are not servers: they stand apart as the limit, with each server's share of it.
+  Tests with a light model come first and heavy models close the story, with the reason why the lead
+  is smaller there. The time for a million requests is told only for a proven lead of two times or
+  more. No sentence states a result that the report does not hold. (Added 2026-12-28, owner direction.)
 
 ## LP-22 numbers
 
@@ -168,6 +175,8 @@ the pages that state them (Butterick, Material Design, Apple HIG) did not load w
 | AC-LP-24b | the home, benchmark and commercial pages and `content/site.ts` | scanned | no link to a file or folder on GitHub |
 | AC-LP-24c | a documentation page that links to a document without a page | the site is built | the build fails and names the page and the link |
 | AC-LP-24d | the OpenAPI document | the site is built | the reference has every route and the contract page has every data shape |
+| AC-LP-25a | a win, a tie and a loss in the report | the technical view is rendered | each has a headline that says so, and only a proven lead of two times or more has a "times as many" headline |
+| AC-LP-25b | the chart of a test | rendered | it has servers only and a linear axis from zero; the model-only limit is beside it with each share |
 | AC-LP-21a | the benchmark technical view | rendered with the validated report | at least one chart per result family (throughput, latency, memory, start-up, size), each with a text description, axis and unit, and no figure that is not in the report |
 
 ## Verification plan
@@ -178,5 +187,6 @@ the pages that state them (Butterick, Material Design, Apple HIG) did not load w
 | LP-20 | `HeroPanel.test.ts`, `ProofBand.test.ts`, `CapabilityLedger.test.ts`, `Guarantees.test.ts`, `CtaBand.test.ts`, `LandingPage.test.ts` (image census) | automatic |
 | LP-22 | `web/tests/composition.test.ts` (scale, measure, wrapping, section gap, ratios), `no-bullets.test.ts`; review with screenshots at 390, 768, 1024 and 1440 px | automatic + manual review |
 | LP-23 | `web/tests/benchmark-fresh.test.ts`, `benchlib/tests/test_publish_landing.py` | automatic |
+| LP-25 | `benchmark-chapters.test.ts`, `TechResults.test.ts`; review with screenshots at 390, 1024 and 1440 px | automatic + manual review |
 | LP-24 | `web/tests/links.test.ts`, `web/tests/docs-site.test.ts`, the docs build; run by the `landing` job in CI | automatic |
 | LP-21 | the Tech component tests beside `TechResults`, `TechStats`, `TechMethod`; visual check at 375, 768 and 1440 | automatic + manual review |
