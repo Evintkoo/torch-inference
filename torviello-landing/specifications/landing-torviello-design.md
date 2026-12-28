@@ -35,5 +35,6 @@ where the design differs.
   GitHub releases API when the site is deployed, never typed by hand, and a
   finished Release run MUST redeploy the site. The title and summary are the
   first `##` heading and first paragraph of the release notes; without them the
-  row shows the number of merged changes. An invalid answer MUST stop the deploy.
+  row shows up to three `feat`, `fix` or `perf` pull request titles of the
+  engine or serve units, or else the number of merged changes. An invalid answer MUST stop the deploy.
   (Added 2026-12-28, owner direction.)

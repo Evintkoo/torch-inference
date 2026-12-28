@@ -24,3 +24,4 @@ The home page lists the published releases and updates by itself after each rele
 
 - 2026-12-28 — created
 - 2026-12-28 — Built: releases.ts, sync-releases.ts, ReleaseLog.svelte, deploy-landing.yml triggers. Web tests and build pass locally; the triggers need a merge to main to be exercised.
+- 2026-12-28 — Owner: the log is fully automatic. Releases without written notes now show engine pull request titles; no summaries are written by hand.

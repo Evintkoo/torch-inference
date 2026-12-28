@@ -12,6 +12,8 @@ export interface ReleaseEntry {
   /** Empty when the notes hold only GitHub's generated list. */
   title: string;
   summary: string;
+  /** Without a title: up to three engine changes, from the pull request titles. */
+  highlights: string[];
   /** Pull requests in GitHub's generated list. */
   changes: number;
 }
@@ -26,14 +28,24 @@ export const formatDate = (date: string): string =>
 const plain = (markdown: string): string =>
   markdown.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*`]/g, "").replace(/\s+/g, " ").trim();
 
-function describe(body: string): Pick<ReleaseEntry, "title" | "summary" | "changes"> {
+/** The features, fixes and speed-ups of the engine and its deployment, as sentences. */
+function engineChanges(notes: string): string[] {
+  const titles = notes.matchAll(/^\* (?:feat|fix|perf)\((?:engine|serve)\)!?: (.+) by @\S+ in https:\S+$/gm);
+  return [...titles].slice(0, 3).map(([, title]) => {
+    const text = plain(title!.replace(/ \(ticket \d+\)$/, ""));
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  });
+}
+
+function describe(body: string): Omit<ReleaseEntry, "version" | "date"> {
   const text = body.replace(/\r\n/g, "\n");
   const changes = text.match(/^\* .+ in https:\/\/github\.com\/\S+\/pull\/\d+$/gm)?.length ?? 0;
   const written = text.split(/^## What's Changed/m)[0]!;
   const heading = /^## (.+)\n+((?![#|>`*-]).+(?:\n.+)*)?/m.exec(written);
   // A last sentence that ends in a colon introduces a block the log does not show.
   const summary = plain(heading?.[2] ?? "").replace(/(^|(?<=[.!?]) )[^.!?]*:$/, "");
-  return { title: plain(heading?.[1] ?? ""), summary, changes };
+  const title = plain(heading?.[1] ?? "");
+  return { title, summary, highlights: title ? [] : engineChanges(text), changes };
 }
 
 /** Check an answer of the GitHub releases API and keep what the log shows. */

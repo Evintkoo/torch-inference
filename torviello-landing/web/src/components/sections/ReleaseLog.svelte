@@ -29,6 +29,8 @@
             {#if release.title}
               <p class="tv-releases__title">{release.title}</p>
               {#if release.summary}<p class="tv-type-muted">{release.summary}</p>{/if}
+            {:else if release.highlights.length > 0}
+              {#each release.highlights as highlight}<p>{highlight}</p>{/each}
             {:else}
               <p class="tv-type-muted">{release.changes} merged {release.changes === 1 ? "change" : "changes"}</p>
             {/if}

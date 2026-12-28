@@ -10,13 +10,25 @@ const PR = "* fix: a thing by @someone in https://github.com/Evintkoo/torch-infe
 test("written notes give the title and the first paragraph, as plain text", () => {
   const body = "## Faster **images**\r\n\r\nRuns [ONNX](https://example.com) with `coreml`. Turn it on in the config file:\r\n\r\n```toml\nx = 1\n```\n\n## What's Changed\n" + PR;
   const [entry] = parseReleases([{ ...base, tag_name: "v1.3.0", body }]);
-  expect(entry).toEqual({ version: "1.3.0", date: "2026-12-27", title: "Faster images", summary: "Runs ONNX with coreml.", changes: 1 });
+  expect(entry).toEqual({ version: "1.3.0", date: "2026-12-27", title: "Faster images", summary: "Runs ONNX with coreml.", highlights: [], changes: 1 });
 });
 
-test("generated notes give no title, only the number of merged changes", () => {
+test("generated notes give the engine changes a user meets, from the pull request titles", () => {
+  const pr = (title: string) => `* ${title} by @someone in https://github.com/Evintkoo/torch-inference/pull/7`;
+  const body = [
+    "## What's Changed", pr("feat(landing): a new hero"), pr("feat(engine): built-in web UI at /ui (ticket 0082)"),
+    pr("fix(serve): the image starts"), pr("test(engine): repeatable audio"), pr("perf(engine)!: faster by default"),
+    pr("feat(engine): a fourth one"),
+  ].join("\n");
+  const [entry] = parseReleases([{ ...base, tag_name: "v1.2.0", body }]);
+  expect(entry!.highlights).toEqual(["Built-in web UI at /ui", "The image starts", "Faster by default"]);
+  expect(entry!.changes).toBe(6);
+});
+
+test("notes without an engine change give only the number of merged changes", () => {
   const body = `## What's Changed\n${PR}\n${PR}\n\n**Full Changelog**: https://github.com/x`;
   const [entry] = parseReleases([{ ...base, tag_name: "v1.2.0", body }]);
-  expect(entry).toEqual({ version: "1.2.0", date: "2026-12-27", title: "", summary: "", changes: 2 });
+  expect(entry).toEqual({ version: "1.2.0", date: "2026-12-27", title: "", summary: "", highlights: [], changes: 2 });
 });
 
 test("drafts and pre-releases are left out, and the newest version comes first", () => {
