@@ -10,6 +10,7 @@ import { render } from "svelte/server";
 
 import { generatePages, pageHtml, searchIndex, siteData } from "../scripts/docs-plugin";
 import { buildDocsSite } from "../scripts/docs/build-site";
+import { repoPages } from "../scripts/docs/repo-pages";
 import { renderMarkdown } from "../scripts/docs/markdown";
 import { parseSummary } from "../scripts/docs/summary";
 import DocsPage from "../src/pages/DocsPage.svelte";
@@ -74,19 +75,19 @@ test("code is escaped, tables scroll in a wrapper, external links open safely", 
   expect(out.html).toContain('<a href="#here">y</a>');
 });
 
-test("a link to another page becomes that page's URL, a repository file becomes its GitHub URL", () => {
+test("a link to another page becomes that page's URL, a source file becomes its GitHub URL", () => {
   const { docs, repo } = tree({
     "torviello-docs/docs/SUMMARY.md": "# Summary\n\n[Home](README.md)\n\n# Ops\n\n- [Install](INSTALL.md)\n- [One](adr/1.md)\n",
     "torviello-docs/docs/README.md": "# Home\n\n[install](INSTALL.md#run) and [adr](adr/1.md)\n",
-    "torviello-docs/docs/INSTALL.md": "# Install\n\n[engine](../../torviello-engine/README.md#start) [dir](../../torviello-engine/)\n",
+    "torviello-docs/docs/INSTALL.md": "# Install\n\n[engine](../../torviello-engine/main.rs#L1) [dir](../../torviello-engine/)\n",
     "torviello-docs/docs/adr/1.md": "# One\n\n[back](../INSTALL.md) [root](../README.md)\n",
-    "torviello-engine/README.md": "# engine\n",
+    "torviello-engine/main.rs": "// engine\n",
   });
   const pages = Object.fromEntries(buildDocsSite(docs, repo).pages.map((p) => [p.out, p.html]));
   expect(pages["index.html"]).toContain('href="INSTALL.html#run"');
   expect(pages["index.html"]).toContain('href="adr/1.html"');
   expect(pages["INSTALL.html"]).toContain(
-    'href="https://github.com/Evintkoo/torch-inference/blob/main/torviello-engine/README.md#start"',
+    'href="https://github.com/Evintkoo/torch-inference/blob/main/torviello-engine/main.rs#L1"',
   );
   expect(pages["INSTALL.html"]).toContain('href="https://github.com/Evintkoo/torch-inference/tree/main/torviello-engine"');
   expect(pages["adr/1.html"]).toContain('href="../INSTALL.html"');
@@ -101,13 +102,28 @@ test("a link that resolves nowhere fails the build and names the page and the li
   expect(() => buildDocsSite(docs, repo)).toThrow(/README\.md: \.\.\/SECURITY\.md[\s\S]*README\.md: missing\.md/);
 });
 
+test("a document of another unit needs a page: with one the link leads there, without one the build fails (LP-24)", () => {
+  const { docs, repo } = tree({
+    "torviello-docs/docs/SUMMARY.md": "# Summary\n\n[Home](README.md)\n",
+    "torviello-docs/docs/README.md": "# Home\n\n[engine](../../torviello-engine/README.md#start)\n",
+    "torviello-engine/README.md": "# Engine\n\n[home](../torviello-docs/docs/README.md) [notes](notes.md)\n",
+    "torviello-engine/notes.md": "# Notes\n",
+  });
+  expect(() => buildDocsSite(docs, repo)).toThrow(/without a page[\s\S]*README\.md: \.\.\/\.\.\/torviello-engine\/README\.md#start/);
+  const extra = [{ source: "torviello-engine/README.md", out: "engine.html", navTitle: "Engine", section: "Engine" }];
+  const [home, engine] = buildDocsSite(docs, repo, extra).pages;
+  expect(home!.html).toContain('href="engine.html#start"');
+  expect(engine!.html).toContain('href="index.html"');
+  expect(engine!.html).toContain("blob/main/torviello-engine/notes.md");
+});
+
 test("a page listed in SUMMARY.md that does not exist fails the build", () => {
   const { docs, repo } = tree({ "torviello-docs/docs/SUMMARY.md": "# Summary\n\n[Home](README.md)\n" });
   expect(() => buildDocsSite(docs, repo)).toThrow(/lists README\.md, which does not exist/);
 });
 
 test("the real docs build: every SUMMARY.md page, unique outputs, no dead links", () => {
-  const site = buildDocsSite(DOCS, REPO);
+  const site = buildDocsSite(DOCS, REPO, repoPages(REPO));
   expect(site.pages.length).toBeGreaterThanOrEqual(30);
   expect(new Set(site.pages.map((p) => p.out)).size).toBe(site.pages.length);
   expect(site.pages[0]!.out).toBe("index.html");
@@ -118,8 +134,8 @@ test("the real docs build: every SUMMARY.md page, unique outputs, no dead links"
 });
 
 test("generated pages carry the article as static markup, a canonical URL and an escaped title", () => {
-  const site = buildDocsSite(DOCS, REPO);
-  const html = pageHtml({ ...site.pages[1]!, title: 'A <b> "quoted" title' });
+  const site = buildDocsSite(DOCS, REPO, repoPages(REPO));
+  const html = pageHtml({ ...site.pages.find((page) => page.out === "ARCHITECTURE.html")!, title: 'A <b> "quoted" title' });
   expect(html).toContain("<title>A &lt;b&gt; &quot;quoted&quot; title — Torviello docs</title>");
   expect(html).toContain('<article id="docs-article" class="tv-prose">');
   expect(html).toContain('href="%VITE_SITE_URL%/docs/ARCHITECTURE.html"');
@@ -129,7 +145,7 @@ test("generated pages carry the article as static markup, a canonical URL and an
 });
 
 test("each page is written once and returned as a Vite input", () => {
-  const site = buildDocsSite(DOCS, REPO);
+  const site = buildDocsSite(DOCS, REPO, repoPages(REPO));
   const inputs = generatePages(site, join(dir, "docs"));
   expect(Object.keys(inputs)).toContain("docs/adr/0001-local-first-rust-engine");
   expect(Object.keys(inputs)).toContain("docs/index");
@@ -165,7 +181,7 @@ test("same-site links climb to the root from any depth", () => {
 });
 
 test("the page wraps the article in the landing page's nav and footer, with the current page marked", () => {
-  const site = siteData(buildDocsSite(DOCS, REPO));
+  const site = siteData(buildDocsSite(DOCS, REPO, repoPages(REPO)));
   const html = render(DocsPage, {
     props: { site, current: "adr/0003-packaging-automation.html", loadSearch: async () => [] },
   }).html;

@@ -11,16 +11,15 @@
   import { discussion, siteNav } from "../content/home";
   import { footer as footerContent } from "../content/landing";
   import { links } from "../content/site";
-  import { linkAttrs } from "@torviello/design/src/lib/link";
   import { footerFromRoot, fromRoot } from "../lib/site-links";
 
   // Served at /commercial/, one level below the site root.
   const DEPTH = 1;
   const siteFooter = footerFromRoot(footerContent, DEPTH);
   const files = [
-    { label: "Commercial license terms", href: links.commercialLicense },
-    { label: "Source-available license", href: links.license },
-    { label: "How to get in touch", href: links.security },
+    { label: "Commercial license terms", href: fromRoot(links.commercialLicense, DEPTH) },
+    { label: "Source-available license", href: fromRoot(links.license, DEPTH) },
+    { label: "How to get in touch", href: fromRoot(links.security, DEPTH) },
   ];
 </script>
 
@@ -40,7 +39,7 @@
           </p>
           <p class="tv-deal__files">
             {#each files as file (file.href)}
-              <a class="tv-text-link" href={file.href} {...linkAttrs(true)}>{file.label}</a>
+              <a class="tv-text-link" href={file.href}>{file.label}</a>
             {/each}
           </p>
         </div>

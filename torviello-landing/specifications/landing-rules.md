@@ -54,7 +54,17 @@ LP-19 only.
   the newest `*-competitive-cpu/results.json` byte for byte. A new report is published
   with `just bench-publish <results.json>`: it validates the file, puts it on a
   `bench-sync-*` branch cut from `origin/main`, pushes it and opens a pull request. It
-  never merges.
+  never merges. The newest Neural Engine run (`accel-<version>.json`) is shown apart from it, read
+  straight from the bench unit, with its version and date. A win is claimed only when the slowest
+  engine round beats the fastest rival round.
+- **LP-24 — Every link inside the project has its own page.** A link on any page of the site, the
+  documentation included, that leads to a document of this project (API reference, API contract,
+  guide, runbook, license, policy, release notes) opens a page of this site. It never opens a file on
+  GitHub. External links are other sites and what only GitHub offers: the repository, issues, pull
+  requests, releases with their downloads, source code, and configuration files. The API pages are written from
+  `torviello-engine/contracts/openapi.yaml` at build time, never by hand. A document of another unit
+  gets its page in `web/scripts/docs/repo-pages.ts`; that copied page may still point to documents
+  that only GitHub shows, and release notes keep the links their author wrote. (Added 2026-12-28, owner direction.)
 
 ## LP-22 numbers
 
@@ -153,6 +163,11 @@ the pages that state them (Butterick, Material Design, Apple HIG) did not load w
 | AC-LP-20a | the landing page and the benchmark page | rendered with the validated report | no decorative photograph of hardware; each remaining image has a stated subject (audiences, hero fallback) |
 | AC-LP-23a | a competitive report newer than the one on the pages | the landing tests run | `tests/benchmark-fresh.test.ts` fails until the pages are resynced |
 | AC-LP-23b | a results file | `benchlib.publish_landing --dry-run` runs | the plan cuts from `origin/main` in a `.claude/worktrees` worktree, syncs, pushes a `bench-sync-*` branch, opens a PR and never merges (`test_publish_landing.py`) |
+| AC-LP-23c | an accelerator report newer than the one on the pages | the landing tests run | `src/content/accelerator.test.ts` fails until the page reads the new file |
+| AC-LP-24a | every page of the site | its links are followed | each same-site link opens an existing page, and an existing anchor when it names one |
+| AC-LP-24b | the home, benchmark and commercial pages and `content/site.ts` | scanned | no link to a file or folder on GitHub |
+| AC-LP-24c | a documentation page that links to a document without a page | the site is built | the build fails and names the page and the link |
+| AC-LP-24d | the OpenAPI document | the site is built | the reference has every route and the contract page has every data shape |
 | AC-LP-21a | the benchmark technical view | rendered with the validated report | at least one chart per result family (throughput, latency, memory, start-up, size), each with a text description, axis and unit, and no figure that is not in the report |
 
 ## Verification plan
@@ -163,4 +178,5 @@ the pages that state them (Butterick, Material Design, Apple HIG) did not load w
 | LP-20 | `HeroPanel.test.ts`, `ProofBand.test.ts`, `CapabilityLedger.test.ts`, `Guarantees.test.ts`, `CtaBand.test.ts`, `LandingPage.test.ts` (image census) | automatic |
 | LP-22 | `web/tests/composition.test.ts` (scale, measure, wrapping, section gap, ratios), `no-bullets.test.ts`; review with screenshots at 390, 768, 1024 and 1440 px | automatic + manual review |
 | LP-23 | `web/tests/benchmark-fresh.test.ts`, `benchlib/tests/test_publish_landing.py` | automatic |
+| LP-24 | `web/tests/links.test.ts`, `web/tests/docs-site.test.ts`, the docs build; run by the `landing` job in CI | automatic |
 | LP-21 | the Tech component tests beside `TechResults`, `TechStats`, `TechMethod`; visual check at 375, 768 and 1440 | automatic + manual review |

@@ -29,11 +29,11 @@ test("same-site links stay in the tab and external ones open safely", () => {
   }
 });
 
-test("API resolves to the published OpenAPI contract (LP-11)", () => {
+test("API opens the reference page of this site (LP-11, LP-24)", () => {
   const html = render(SiteFooter, { props: { content: footer } }).html;
   const link = html.match(/<a class="tv-footer__link[^>]*>API<\/a>/)?.[0] ?? "";
   expect(link).toContain(
-    'href="https://github.com/Evintkoo/torch-inference/blob/main/torviello-engine/contracts/openapi.yaml"',
+    'href="./docs/api-reference.html"',
   );
 });
 

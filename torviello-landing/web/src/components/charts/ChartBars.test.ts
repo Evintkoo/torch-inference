@@ -34,7 +34,7 @@ test("every plotted contender has a bar and a direct value label; the ceiling is
     expect(html).toContain(`>${r.text}</text>`);
   }
   expect(html).toContain('data-tone="ceiling"');
-  expect(html).toContain("no server: ceiling");
+  expect(html).toContain("model only, not a server");
   expect(html).toContain('data-tone="engine"');
 });
 
@@ -63,7 +63,7 @@ test("latency and footprint charts render with their own axis words and no zero 
 
 test("the legend names the ceiling as not a rival, and has no list", () => {
   const out = render(ChartLegend, { props: { hasAuth: true } }).html;
-  expect(out).toContain("no server: ceiling");
+  expect(out).toContain("model only, not a server");
   expect(out).toContain("login on");
   expect(out).not.toContain("<ul");
 });

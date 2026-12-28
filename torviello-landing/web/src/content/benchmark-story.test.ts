@@ -101,7 +101,7 @@ describe("the verdict slide tells the truth in every outcome", () => {
     expect(verdict(allWins).heading).toBe("Faster in every comparison.");
     // The only entry left is the no-server ceiling, never a rival result.
     const items = (byKind(buildStory(allWins), "list")[0]!.visual as any).items;
-    expect(items.map((i: any) => i.title)).toEqual(["No-server runners"]);
+    expect(items.map((i: any) => i.title)).toEqual(["The model alone"]);
   });
   test("all losses says so, shows zero wins and what happens next", () => {
     expect(verdict(allLosses).heading).toBe("Slower in every comparison.");

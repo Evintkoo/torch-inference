@@ -65,7 +65,7 @@ test("a workload slide shows the duel; a loss, a tie and a win render the same s
 test("the where-it-loses slide lists every non-win and the no-server ceiling, each with an outcome badge", () => {
   const out = html(byType("list"));
   expect(out.match(/tv-slide__list-item"/g)).toHaveLength(5);
-  expect(out).toContain("No-server runners");
+  expect(out).toContain("The model alone");
   expect(out).toContain('data-outcome="loss"');
   expect(out).toContain('data-outcome="tie"');
 });

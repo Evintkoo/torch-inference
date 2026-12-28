@@ -54,22 +54,22 @@ const count = () => document.querySelector(".tv-deck-nav__count")!.textContent;
 const key = (k: string, init: KeyboardEventInit = {}) =>
   document.querySelector(".tv-deck")!.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
 
-test("the deck starts at 1 / 12 and arrow keys move slide to slide with focus on the heading", () => {
+test("the deck starts at 1 / 13 and arrow keys move slide to slide with focus on the heading", () => {
   const { target, app } = open();
-  expect(count()).toBe("1 / 12");
+  expect(count()).toBe("1 / 13");
   key("ArrowRight");
   flushSync();
-  expect(count()).toBe("2 / 12");
+  expect(count()).toBe("2 / 13");
   expect(document.activeElement?.id).toBe("slide-race-title");
   key("ArrowDown");
   flushSync();
-  expect(count()).toBe("3 / 12");
+  expect(count()).toBe("3 / 13");
   key("PageUp");
   flushSync();
-  expect(count()).toBe("2 / 12");
+  expect(count()).toBe("2 / 13");
   key("ArrowLeft");
   flushSync();
-  expect(count()).toBe("1 / 12");
+  expect(count()).toBe("1 / 13");
   unmount(app);
   target.remove();
 });
@@ -78,13 +78,13 @@ test("Home and End jump to the ends and the ends do not hijack the key", () => {
   const { target, app } = open();
   key("End");
   flushSync();
-  expect(count()).toBe("12 / 12");
+  expect(count()).toBe("13 / 13");
   const beyond = new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true });
   document.querySelector(".tv-deck")!.dispatchEvent(beyond);
   expect(beyond.defaultPrevented).toBe(false);
   key("Home");
   flushSync();
-  expect(count()).toBe("1 / 12");
+  expect(count()).toBe("1 / 13");
   const before = new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true });
   document.querySelector(".tv-deck")!.dispatchEvent(before);
   expect(before.defaultPrevented).toBe(false);
@@ -101,7 +101,7 @@ test("modified keys and unrelated keys are left alone", () => {
   flushSync();
   expect(alt.defaultPrevented).toBe(false);
   expect(other.defaultPrevented).toBe(false);
-  expect(count()).toBe("1 / 12");
+  expect(count()).toBe("1 / 13");
   unmount(app);
   target.remove();
 });
@@ -110,12 +110,12 @@ test("the Next button and a dot navigate and mark the current step", () => {
   const { target, app } = open();
   (document.querySelectorAll(".tv-deck-nav__btn")[1] as HTMLElement).click();
   flushSync();
-  expect(count()).toBe("2 / 12");
+  expect(count()).toBe("2 / 13");
   (document.querySelectorAll(".tv-deck-nav__dot")[4] as HTMLElement).click();
   flushSync();
-  expect(count()).toBe("5 / 12");
+  expect(count()).toBe("5 / 13");
   expect(document.querySelectorAll('.tv-deck-nav__dot[aria-current="step"]')).toHaveLength(1);
-  expect(document.querySelector(".tv-deck-nav__live")!.textContent).toContain("Slide 5 of 12");
+  expect(document.querySelector(".tv-deck-nav__live")!.textContent).toContain("Slide 5 of 13");
   unmount(app);
   target.remove();
 });

@@ -65,7 +65,7 @@
 
 <LandingTemplate>
   {#snippet nav()}
-    <NavBar links={siteNav(depth, docsHref)} currentHref={docsHref} installHref={fromRoot(links.install, depth)} />
+    <NavBar links={siteNav(depth, docsHref)} currentHref={current === "api-reference.html" ? fromRoot(links.apiReference, depth) : docsHref} installHref={fromRoot(links.install, depth)} />
   {/snippet}
 
   <div class="tv-docs">

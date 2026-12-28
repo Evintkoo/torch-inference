@@ -1,12 +1,60 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- A decorative input-to-output picture for one workload: what goes in on the
-     left, what comes back on the right. -->
+     left, what comes back on the right. The parts of the input morph into the
+     output when the picture scrolls into view, when the task changes and on
+     hover. At rest, and always under reduced motion, both sides stand still. -->
 <script lang="ts">
-  let { task }: { task: "classify" | "detect" | "stt" | "tts" } = $props();
+  import { untrack } from "svelte";
 
-  const wave = Array.from({ length: 19 }, (_, i) => Math.round(8 + 64 * Math.abs(Math.sin((i + 2) * 0.55) * Math.cos(i * 0.21))));
-  const ranks = [168, 92, 54, 30];
-  const lines = [156, 132, 168, 96];
+  import { morphAt } from "../../lib/morph";
+  import { boxes, lines, MIDDLE, OUT, piecesOf, ranks, wave, type Task } from "../../lib/task-pieces";
+
+  let { task }: { task: Task } = $props();
+
+  const DURATION = 1500;
+
+  let svg: SVGSVGElement;
+  /** Progress of the morph, 0 to 1; null at rest. */
+  let progress = $state<number | null>(null);
+  let seen = $state(false);
+  let frame = 0;
+
+  const pieces = $derived(piecesOf(task));
+  const swing = $derived(Math.sin(Math.PI * (progress ?? 0)));
+
+  const still = (): boolean =>
+    typeof IntersectionObserver === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function play(): void {
+    if (still()) return;
+    cancelAnimationFrame(frame);
+    const start = performance.now();
+    progress = 0;
+    const tick = (now: number): void => {
+      const t = Math.max(0, now - start) / DURATION;
+      progress = t < 1 ? t : null;
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+  }
+
+  $effect(() => {
+    if (still()) return;
+    progress = 0; // the output waits for its first morph
+    const watcher = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      seen = true;
+      watcher.disconnect();
+    }, { threshold: 0.6 });
+    watcher.observe(svg);
+    return () => watcher.disconnect();
+  });
+
+  $effect(() => {
+    void task;
+    if (seen) untrack(play);
+    return () => cancelAnimationFrame(frame);
+  });
 </script>
 
 {#snippet picture(x: number)}
@@ -19,7 +67,7 @@
 
 {#snippet sound(x: number)}
   <g data-part="wave">
-    {#each wave as h, i (i)}<rect class="accent" x={x + i * 9} y={48 - h / 2} width="5" height={h} rx="2" />{/each}
+    {#each wave as h, i (i)}<rect class="accent" x={x + i * 9} y={MIDDLE - h / 2} width="5" height={h} rx="2" />{/each}
   </g>
 {/snippet}
 
@@ -29,27 +77,54 @@
   </g>
 {/snippet}
 
-<svg class="tv-task-visual" viewBox="0 0 420 96" aria-hidden="true" data-task={task}>
+{#snippet input()}
+  {#if task === "stt"}{@render sound(0)}
+  {:else if task === "tts"}{@render text(0)}
+  {:else}{@render picture(0)}{/if}
+{/snippet}
+
+{#snippet output()}
   {#if task === "classify"}
-    {@render picture(0)}
     <g data-part="ranks">
-      {#each ranks as w, i (i)}<rect class={i === 0 ? "accent" : "soft"} x="234" y={16 + i * 19} width={w} height="9" rx="4.5" />{/each}
+      {#each ranks as w, i (i)}<rect class={i === 0 ? "accent" : "soft"} x={OUT} y={16 + i * 19} width={w} height="9" rx="4.5" />{/each}
     </g>
   {:else if task === "detect"}
-    {@render picture(0)}
-    {@render picture(234)}
+    {@render picture(OUT)}
     <g data-part="boxes">
-      <rect class="box" x="254" y="19" width="28" height="28" rx="3" />
-      <rect class="box" x="296" y="34" width="54" height="50" rx="3" />
+      {#each boxes as box (box.x)}<rect class="box" {...box} rx="3" />{/each}
     </g>
-  {:else if task === "stt"}
-    {@render sound(0)}
-    {@render text(234)}
+  {:else if task === "stt"}{@render text(OUT)}
+  {:else}{@render sound(OUT)}{/if}
+{/snippet}
+
+<svg
+  class="tv-task-visual"
+  viewBox="0 0 420 96"
+  aria-hidden="true"
+  data-task={task}
+  bind:this={svg}
+  onpointerenter={() => progress === null && play()}
+>
+  <g opacity={1 - 0.7 * swing}>{@render input()}</g>
+  <path class="arrow" d="M196 38 208 48 196 58" transform="translate({5 * swing} 0)" />
+  {#if progress === null}
+    {@render output()}
   {:else}
-    {@render text(0)}
-    {@render sound(234)}
+    <g data-part="morph">
+      {#each pieces as piece, i (i)}
+        {@const shot = morphAt(piece, progress, i, pieces.length, MIDDLE)}
+        <path
+          class="piece"
+          d={shot.d}
+          opacity={shot.opacity}
+          fill-opacity={shot.paint.fill}
+          stroke-opacity={shot.paint.stroke}
+          stroke-width={shot.paint.width}
+          style:--accent="{100 * shot.paint.accent}%"
+        />
+      {/each}
+    </g>
   {/if}
-  <path class="arrow" d="M196 38 208 48 196 58" />
 </svg>
 
 <style>
@@ -74,6 +149,12 @@
 
   .accent {
     fill: var(--tv-action-primary);
+  }
+
+  .piece {
+    color: color-mix(in srgb, var(--tv-action-primary) var(--accent), currentColor);
+    fill: currentColor;
+    stroke: currentColor;
   }
 
   .box,

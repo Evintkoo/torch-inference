@@ -50,10 +50,12 @@ test("the run's own summary sentence is shown", () => {
 
 test("the latency chart pairs the engine with the fastest rival for every comparison", () => {
   expect(html).toContain("tv-chart__finding");
-  expect(html.match(/class="tv-chart__group[ "]/g)).toHaveLength(12);
+  // The wide layout keeps every heading on one line, so one heading is one comparison.
+  const wide = html.match(/<svg[^>]*data-layout="wide"[\s\S]*?<\/svg>/)![0];
+  expect(wide.match(/class="tv-chart__group[ "]/g)).toHaveLength(6);
   expect(html).toContain("milliseconds");
   expect(html).toContain("log scale");
-  expect(html).not.toContain("no server: ceiling (the model alone");
+  expect(html).not.toContain("model only, not a server");
 });
 
 test("the verdict table is inside a collapsible block", () => {

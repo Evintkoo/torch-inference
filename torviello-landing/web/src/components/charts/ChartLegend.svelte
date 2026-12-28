@@ -14,7 +14,7 @@
   <span class="tv-legend__item"><i class="tv-legend__sw" data-tone="engine"></i>Torviello engine</span>
   {#if hasAuth}<span class="tv-legend__item"><i class="tv-legend__sw" data-tone="auth"></i>Engine with login on</span>{/if}
   <span class="tv-legend__item"><i class="tv-legend__sw" data-tone="rival"></i>Rival server</span>
-  {#if hasCeiling}<span class="tv-legend__item"><i class="tv-legend__sw" data-tone="ceiling"></i>{CEILING_TAG} (the model alone, not a rival)</span>{/if}
+  {#if hasCeiling}<span class="tv-legend__item"><i class="tv-legend__sw" data-tone="ceiling"></i>{CEILING_TAG}: the limit</span>{/if}
   {#if hasWhisker}<span class="tv-legend__item"><i class="tv-legend__sw" data-tone="whisker"></i>whisker: slowest to fastest run</span>{/if}
 </div>
 

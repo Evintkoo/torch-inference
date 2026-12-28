@@ -20,7 +20,11 @@ export interface ReleaseEntry {
 
 export const releaseEntries: readonly ReleaseEntry[] = data;
 
-export const releaseUrl = (version: string): string => `${links.repo}/releases/tag/v${version}`;
+/** The release on GitHub, with its downloads. */
+export const releaseUrl = (version: string): string => `${links.githubReleases}/tag/v${version}`;
+
+/** The notes of one release on the site's own releases page (LP-24). */
+export const notesHref = (version: string): string => `${links.releases}#v${version}`;
 
 export const formatDate = (date: string): string =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(date));

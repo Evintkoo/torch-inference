@@ -15,7 +15,7 @@ export const footer = {
   legal: "Source-available. Commercial use needs a license.",
   links: [
     { label: "Docs", href: links.docs },
-    { label: "API", href: links.contract },
+    { label: "API", href: links.apiReference },
     { label: "Licensing", href: links.commercial },
     { label: "Releases", href: links.releases },
     { label: "GitHub", href: links.repo },

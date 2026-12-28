@@ -32,7 +32,7 @@ test("every plotted throughput figure is a figure in the report", () => {
 });
 
 test("no-server ceilings are marked and never charted as rivals; the log axis is stated", () => {
-  expect(html).toContain("no server: ceiling");
+  expect(html).toContain("model only, not a server");
   expect(html).toContain('data-tone="ceiling"');
   expect(html).toContain("log scale");
   expect(html).toContain("linear scale from zero");
