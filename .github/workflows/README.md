@@ -7,10 +7,12 @@ Continuous integration and release workflows for the repository and its units.
 - `ci.yml` — rules-corpus and repository checks.
 - `release.yml` — release publishing.
 - `triage.yml` — issue triage.
-- `deploy-landing.yml` — two jobs: `publish-pages` publishes the built
+- `deploy-landing.yml` — three jobs: `refresh-release-log`
+  starts a deploy when release notes are edited, `publish-pages` publishes the built
   landing site to GitHub Pages on every push to `main` touching
   `torviello-landing/**` (live at
-  https://evintkoo.github.io/torch-inference/), and `landing-deploy` runs the
+  https://evintkoo.github.io/torch-inference/) and after every published
+  release, so the release log on the home page is current, and `landing-deploy` runs the
   unit's SSH deploy tooling (`torviello-landing/deploy/deploy.ts`) against
   the Oracle VM with repository secrets (`LANDING_DEPLOY_HOST`,
   `LANDING_DEPLOY_SSH_KEY`) once provisioned — manual dispatch supports

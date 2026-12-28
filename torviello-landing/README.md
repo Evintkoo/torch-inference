@@ -69,6 +69,10 @@ story deck (default, a pitch-deck-style sequence of full-viewport slides built b
 `content/benchmark-story.ts`) and the technical report. The home page's proof band links to it and shows a tally strip (one cell per test) and a headline derived
 from the data.
 
+The release log reads the published GitHub releases. The deploy refreshes them
+before each build; `bun run sync:releases` updates the committed copy that local
+builds and tests use.
+
 Data flow: the source of truth is
 `torviello-bench/evaluations/reports/<date>-competitive-cpu/results.json`
 (schema `torviello.bench.compete/1`). From `web/`:
