@@ -90,3 +90,10 @@ def test_resume_skips_groups_measured_by_the_real_run_group(tmp_path: Path, monk
         )  # fmt: skip
     assert len(started) == 6  # 3 rounds x 2 contenders; the second call measures nothing
     assert {len(rows) for rows in state.cells.values()} == {2}
+
+
+def test_f3_loads_every_core_before_it_checks_the_gate() -> None:
+    """F3 read the host early, and its loops waited on a shared lock: it could report `accepted`."""
+    from benchlib import faults
+
+    assert faults.f3() == "refused"

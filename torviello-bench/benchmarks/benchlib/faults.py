@@ -117,9 +117,11 @@ def _parity_fault(mode: str, workload_id: str = "w2-classify-resnet18") -> str:
         server.shutdown()
 
 
-def _spin(stop: Any) -> None:
+def _spin(stop: Any, running: Any) -> None:
+    running.wait()
     while not stop.is_set():
-        pass
+        for _ in range(1_000_000):  # `is_set` takes a shared lock: polled alone, the loops mostly wait
+            pass
 
 
 class _Echo(http.server.BaseHTTPRequestHandler):
@@ -159,13 +161,13 @@ def f2() -> str:
 
 def f3() -> str:
     stop = multiprocessing.Event()
-    workers = [
-        multiprocessing.Process(target=_spin, args=(stop,)) for _ in range(os.cpu_count() or 4)
-    ]
+    count = os.cpu_count() or 4
+    running = multiprocessing.Barrier(count + 1)  # a spawned process needs about 2 s to start
+    workers = [multiprocessing.Process(target=_spin, args=(stop, running)) for _ in range(count)]
     for worker in workers:
         worker.start()
     try:
-        time.sleep(1)
+        running.wait(timeout=60)
         hostgate.check(
             hostgate.HostLimits(max_load1=1000.0, max_cpu_busy_pct=30.0, sample_seconds=2)
         )
