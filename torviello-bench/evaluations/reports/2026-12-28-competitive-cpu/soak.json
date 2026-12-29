@@ -1,0 +1,20 @@
+[
+  {
+    "contender": "engine",
+    "seconds": 60,
+    "rps": 128.01494123257046,
+    "p50_ms": 15.611208,
+    "p99_ms": 18.6905,
+    "errors": 0,
+    "rss_peak_bytes": 204963840
+  },
+  {
+    "contender": "litserve",
+    "seconds": 60,
+    "rps": 105.50136319721793,
+    "p50_ms": 18.8805,
+    "p99_ms": 24.185208,
+    "errors": 0,
+    "rss_peak_bytes": 794509312
+  }
+]
