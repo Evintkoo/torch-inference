@@ -8,6 +8,9 @@ import real from "../content/benchmark-results.json";
 import { parseReport } from "../content/benchmark-report";
 import LandingPage from "./LandingPage.svelte";
 
+const rps = (value: number): string => Math.round(value).toLocaleString("en-US");
+const demo = real.verdicts.find((v) => v.workload.endsWith("classify-demo") && v.concurrency === 2)!;
+
 const html = render(LandingPage, { props: {} }).html;
 const between = (from: string, to: string, source = html): string => source.slice(source.indexOf(from), source.indexOf(to));
 
@@ -58,9 +61,9 @@ test("without benchmark data no performance figure is shown (TD-03)", () => {
 test("the figures and verdicts come from the report (TD-03)", () => {
   const page = render(LandingPage, { props: { benchmark: parseReport(structuredClone(real) as never) } }).html;
   const proof = between('id="performance"', 'id="download"', page);
-  expect(proof).toContain("Torviello 23,543");
-  expect(proof).toContain("FastAPI + torch 2,086");
-  expect(proof).toContain("11.3×");
+  expect(proof).toContain(`Torviello ${rps(demo.engine_rps)}`);
+  expect(proof).toContain(rps(demo.rival_rps));
+  expect(proof).toContain(`${demo.ratio.toFixed(1)}×`);
   expect(proof).toContain("No clear difference");
   expect(proof).toContain("LOCAL-ONLY");
   expect(proof).toContain("TorchScript + libtorch");
@@ -69,7 +72,7 @@ test("the figures and verdicts come from the report (TD-03)", () => {
 
 test("the figures follow other data rather than the copy (TD-03)", () => {
   const page = render(LandingPage, { props: { benchmark: parseReport(structuredClone(fixture)) } }).html;
-  expect(page).not.toContain("23,543");
+  expect(page).not.toContain(rps(demo.engine_rps));
 });
 
 test("outbound links stay in the public repository and the skip link works", () => {
