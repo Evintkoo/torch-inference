@@ -6,7 +6,7 @@
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { expect, test } from "bun:test";
 
-GlobalRegistrator.register();
+if (!("document" in globalThis)) GlobalRegistrator.register();
 
 // The bare "svelte" specifier resolves to the server runtime under Bun's
 // default export conditions, so the client API comes in by file path.
