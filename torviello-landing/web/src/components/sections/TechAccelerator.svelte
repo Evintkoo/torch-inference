@@ -10,7 +10,7 @@
   <h2 class="tv-section__title" id="tech-accelerator">Same model, same chip{accelerator.win ? `. ${accelerator.times} times the answers` : ""}</h2>
   <p class="tv-accel__note tv-size-sm">
     New in {accelerator.version}: the engine runs image classifiers on the Neural Engine. ResNet-18 on one Apple M4 Mac, {accelerator.date}: the {accelerator.version} download with CoreML turned on, three rounds in rotated order,
-    on battery. The figures above are from the CPU report of an earlier version; the two are not compared.
+    on battery. The figures above are from the CPU report, a separate run; the two are not compared.
   </p>
   {#each [1, 2] as clients (clients)}
     <ChartBars uid="accel-{clients}" data={acceleratorChart(clients)} />

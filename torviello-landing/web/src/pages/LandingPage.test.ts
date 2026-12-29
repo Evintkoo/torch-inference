@@ -67,6 +67,8 @@ test("the figures and verdicts come from the report (TD-03)", () => {
   expect(proof).toContain("No clear difference");
   expect(proof).toContain("LOCAL-ONLY");
   expect(proof).toContain("TorchScript + libtorch");
+  const engine = real.contenders.find((c) => c.role === "engine")!;
+  expect(proof).toContain(`source build of version ${engine.version}.`);
   expect(proof).toContain('href="./benchmark/"');
 });
 

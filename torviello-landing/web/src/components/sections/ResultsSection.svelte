@@ -62,7 +62,7 @@
       {/each}
       <p class="tv-proof__meta tv-type-meta">Responses per second · each pair has its own scale</p>
       <p class="tv-proof__note">
-        The CPU tests used the TorchScript source build of an earlier version. The Neural Engine is off until you turn it on, and works with ONNX image classifiers.
+        The CPU tests used the TorchScript source build of version {summary.version}. The Neural Engine is off until you turn it on, and works with ONNX image classifiers.
         {#if summary.ceiling}{summary.ceiling}{/if}
       </p>
     {:else}
