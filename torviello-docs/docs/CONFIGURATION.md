@@ -274,10 +274,14 @@ Deleting a model you added removes its files and its entry. Deleting a model of
 the registry file removes its files only, so it is listed as not downloaded. A
 model that is loaded, loading or downloading is not deleted (409).
 
-At start the engine deletes the `.part` files that an earlier run left in
-`<model_root>/.staging/`: unfinished downloads, and a file it was still checking
-when it stopped. It does not while another engine runs on the same folder
-(`staging_leftover_removed`, `staging_not_claimed`).
+At start the engine deletes the unfinished downloads that an earlier run left in
+`<model_root>/.staging/`. A file it was still checking when it stopped is not
+deleted but moved back to `<model_root>/import/`, under its own name, or as
+`recovered-<id>.<extension>` when that name is taken or too long to have been
+kept. If it cannot be moved it stays in `.staging/` and the next start tries
+again. Nothing is touched while another engine runs on the same folder
+(`staging_leftover_removed`, `staging_import_returned`, `staging_import_kept`,
+`staging_not_claimed`).
 
 `DELETE /models/{modelId}/download` cancels a running download (202, the job as
 `cancelled`; 409 `model.no_download` when none is running). The partial file is

@@ -84,8 +84,9 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         std::path::Path::new(&config.model_root),
         config.max_model_bytes,
     )?);
-    assets.claim_staging();
+    // The folder first: a start may have a file to give back to it.
     assets.prepare_import_dir()?;
+    assets.claim_staging();
     let registry = Arc::new(SharedRegistry::open(
         std::path::Path::new(&config.model_registry),
         assets.root(),

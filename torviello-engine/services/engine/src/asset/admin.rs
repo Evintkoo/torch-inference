@@ -60,16 +60,20 @@ impl Drop for Import {
     }
 }
 
-/// Give a refused file its name back. A rename would replace a newer file that
-/// took the name meanwhile, so that case drops the refused file instead.
-fn put_back(held: &Path, name: &Path) -> io::Result<()> {
-    let linked = match fs::hard_link(held, name) {
-        Ok(()) => return fs::remove_file(held),
+/// Move a file to a name only while nothing has it: a rename would replace.
+fn move_to_free_name(held: &Path, name: &Path) -> io::Result<()> {
+    match fs::hard_link(held, name) {
+        Ok(()) => fs::remove_file(held),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Err(error),
         // This file system has no hard links.
         Err(_) => copy_to_free_name(held, name),
-    };
-    match linked {
+    }
+}
+
+/// Give a refused file its name back. When a newer file took the name meanwhile,
+/// the refused one is dropped instead.
+fn put_back(held: &Path, name: &Path) -> io::Result<()> {
+    match move_to_free_name(held, name) {
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
             tracing::warn!(
                 event = "import_dropped",
@@ -95,6 +99,55 @@ fn copy_to_free_name(held: &Path, name: &Path) -> io::Result<()> {
     fs::remove_file(held)
 }
 
+const HELD_PREFIX: &str = "import-";
+/// The longest file name the common file systems take.
+const MAX_NAME_BYTES: usize = 255;
+
+/// The name a file waits under while it is checked. It carries the name the
+/// file was offered under, where that fits, so a later start can give it back.
+fn held_name(name: &str) -> String {
+    let id = uuid::Uuid::new_v4().simple();
+    let carried = format!("{HELD_PREFIX}{id}~{name}.part");
+    if carried.len() <= MAX_NAME_BYTES {
+        carried
+    } else {
+        format!("{HELD_PREFIX}{id}.part")
+    }
+}
+
+/// Return a file whose check was cut short to the import folder, under its name
+/// or, when that is unknown or taken, `recovered-<id>`. `held` is what follows
+/// the prefix in its staging name. It is the user's file: never deleted here.
+fn give_back(path: &Path, held: &str, import: &Path) {
+    let held = held.strip_suffix(".part").unwrap_or(held);
+    let (id, name) = match held.split_once('~') {
+        Some((id, name)) => (id, Some(name)),
+        None => (held, None),
+    };
+    let extension = name
+        .and_then(|name| Path::new(name).extension()?.to_str())
+        .unwrap_or("bin");
+    let recovered = import.join(format!("recovered-{id}.{extension}"));
+    let moved = match name.map(|name| move_to_free_name(path, &import.join(name))) {
+        Some(Err(error)) if error.kind() == io::ErrorKind::AlreadyExists => {
+            move_to_free_name(path, &recovered)
+        }
+        Some(moved) => moved,
+        None => move_to_free_name(path, &recovered),
+    };
+    match moved {
+        Ok(()) => tracing::info!(
+            event = "staging_import_returned",
+            "a file whose check was cut short is back in the import folder"
+        ),
+        Err(error) => tracing::warn!(
+            event = "staging_import_kept",
+            reason = %error.kind(),
+            "a file whose check was cut short stays in the staging folder"
+        ),
+    }
+}
+
 /// Locked by every engine that runs on the folder.
 const OWNERS_FILE: &str = ".owners";
 
@@ -108,23 +161,28 @@ fn unclaimed(step: &str) {
     );
 }
 
-fn remove_parts(staging: &Path) {
+/// Clear what earlier runs left: an unfinished download is deleted, a file
+/// taken from the import folder goes back there.
+fn clear_parts(staging: &Path, import: &Path) {
     let Ok(entries) = fs::read_dir(staging) else {
         return;
     };
     for path in entries.flatten().map(|entry| entry.path()) {
-        if path
-            .extension()
-            .is_some_and(|extension| extension == "part")
-        {
-            match fs::remove_file(&path) {
-                Ok(()) => tracing::info!(event = "staging_leftover_removed"),
-                Err(error) => tracing::warn!(
-                    event = "staging_leftover_kept",
-                    reason = %error.kind(),
-                    "a file of an earlier run could not be removed"
-                ),
-            }
+        if path.extension().is_none_or(|extension| extension != "part") {
+            continue;
+        }
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if let Some(held) = name.strip_prefix(HELD_PREFIX) {
+            give_back(&path, held, import);
+            continue;
+        }
+        match fs::remove_file(&path) {
+            Ok(()) => tracing::info!(event = "staging_leftover_removed"),
+            Err(error) => tracing::warn!(
+                event = "staging_leftover_kept",
+                reason = %error.kind(),
+                "a file of an earlier run could not be removed"
+            ),
         }
     }
 }
@@ -135,8 +193,8 @@ fn refused(reason: &str) -> AppError {
 
 impl AssetStore {
     /// Take this folder's staging for the life of the store. The first engine on
-    /// the folder also removes the files that earlier runs left there; while
-    /// another one is running, they may be its own and stay.
+    /// the folder also clears what earlier runs left there; while another one is
+    /// running, those files may be its own and stay.
     pub fn claim_staging(&self) {
         let staging = self.root().join(STAGING_DIR);
         let lock = fs::File::options()
@@ -148,7 +206,7 @@ impl AssetStore {
             return unclaimed("open");
         };
         if lock.try_lock().is_ok() {
-            remove_parts(&staging);
+            clear_parts(&staging, &self.root().join(IMPORT_DIR));
             // Nothing of ours is in staging yet, so the gap before the shared
             // lock costs nothing.
             if lock.unlock().is_err() {
@@ -207,7 +265,7 @@ impl AssetStore {
         if offered.len() > self.max_bytes() {
             return Err(AppError::ModelTooLarge);
         }
-        let held = self.staging_path(&format!("import-{}", uuid::Uuid::new_v4().simple()))?;
+        let held = self.root().join(STAGING_DIR).join(held_name(name));
         fs::rename(&source, &held).map_err(|_| AppError::Internal)?;
         // From here on every return drops `import`, which puts the file back.
         let mut import = Import {
