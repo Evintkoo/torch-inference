@@ -100,3 +100,40 @@ fn the_copy_that_stands_in_for_a_hard_link_takes_only_a_free_name() {
     assert_eq!(std::fs::read(&name).expect("untouched"), b"held");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn what_an_earlier_run_left_in_staging_is_removed() {
+    let dir = scratch("staging-left");
+    let staging = dir.join(STAGING_DIR);
+    AssetStore::new(&dir, 64).expect("store");
+    for name in ["task.part", "import-abc.part", "note.txt"] {
+        std::fs::write(staging.join(name), b"left").expect("left");
+    }
+    let store = AssetStore::new(&dir, 64).expect("next start");
+    store.claim_staging();
+    assert!(!staging.join("task.part").exists());
+    assert!(!staging.join("import-abc.part").exists());
+    assert!(staging.join("note.txt").exists(), "not the engine's file");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_second_engine_on_the_folder_leaves_the_first_ones_staging_alone() {
+    let dir = scratch("staging-shared");
+    let first = AssetStore::new(&dir, 64).expect("first");
+    first.claim_staging();
+    let running = first.staging_path("running").expect("path");
+    std::fs::write(&running, b"half").expect("half");
+    let second = AssetStore::new(&dir, 64).expect("second");
+    second.claim_staging();
+    assert!(running.exists());
+    // The second one still counts after the first is gone.
+    drop(first);
+    let third = AssetStore::new(&dir, 64).expect("third");
+    third.claim_staging();
+    assert!(running.exists());
+    drop((second, third));
+    AssetStore::new(&dir, 64).expect("alone").claim_staging();
+    assert!(!running.exists());
+    let _ = std::fs::remove_dir_all(dir);
+}

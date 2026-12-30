@@ -3,10 +3,11 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use super::guard::reject_symlink_components;
-use super::{ASSET_FILE, AssetStore, MANIFEST_FILE, Manifest, digest_asset};
+use super::{ASSET_FILE, AssetStore, MANIFEST_FILE, Manifest, STAGING_DIR, digest_asset};
 use crate::error::{AppError, AppResult};
 
 /// Where a user's files are put to be registered.
@@ -94,11 +95,72 @@ fn copy_to_free_name(held: &Path, name: &Path) -> io::Result<()> {
     fs::remove_file(held)
 }
 
+/// Locked by every engine that runs on the folder.
+const OWNERS_FILE: &str = ".owners";
+
+/// Without the lock nothing was removed, or nothing stops a later start from
+/// removing this engine's files.
+fn unclaimed(step: &str) {
+    tracing::warn!(
+        event = "staging_not_claimed",
+        step,
+        "the staging folder is not locked"
+    );
+}
+
+fn remove_parts(staging: &Path) {
+    let Ok(entries) = fs::read_dir(staging) else {
+        return;
+    };
+    for path in entries.flatten().map(|entry| entry.path()) {
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "part")
+        {
+            match fs::remove_file(&path) {
+                Ok(()) => tracing::info!(event = "staging_leftover_removed"),
+                Err(error) => tracing::warn!(
+                    event = "staging_leftover_kept",
+                    reason = %error.kind(),
+                    "a file of an earlier run could not be removed"
+                ),
+            }
+        }
+    }
+}
+
 fn refused(reason: &str) -> AppError {
     AppError::Refused(reason.to_owned())
 }
 
 impl AssetStore {
+    /// Take this folder's staging for the life of the store. The first engine on
+    /// the folder also removes the files that earlier runs left there; while
+    /// another one is running, they may be its own and stay.
+    pub fn claim_staging(&self) {
+        let staging = self.root().join(STAGING_DIR);
+        let lock = fs::File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(staging.join(OWNERS_FILE));
+        let Ok(lock) = lock else {
+            return unclaimed("open");
+        };
+        if lock.try_lock().is_ok() {
+            remove_parts(&staging);
+            // Nothing of ours is in staging yet, so the gap before the shared
+            // lock costs nothing.
+            if lock.unlock().is_err() {
+                return unclaimed("unlock");
+            }
+        }
+        if lock.lock_shared().is_err() {
+            return unclaimed("lock");
+        }
+        let _ = self.owner.set(Arc::new(lock));
+    }
+
     /// Create the import folder.
     ///
     /// # Errors

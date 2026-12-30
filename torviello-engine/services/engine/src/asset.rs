@@ -145,6 +145,8 @@ pub struct AssetStore {
     revalidate: Duration,
     /// Models removed so far; a read that overlapped a removal is not cached.
     removals: Arc<AtomicU64>,
+    /// The lock of a running engine on the folder, see [`AssetStore::claim_staging`].
+    owner: std::sync::OnceLock<Arc<File>>,
     /// Load digests by asset path, with the stamp they were computed under.
     digests: Arc<RwLock<LoadDigests>>,
     /// Uncached manifest reads (a real counter for the cache tests).
@@ -173,6 +175,7 @@ impl AssetStore {
             cache: Arc::default(),
             revalidate: CATALOG_REVALIDATE,
             removals: Arc::default(),
+            owner: std::sync::OnceLock::new(),
             digests: Arc::default(),
             #[cfg(test)]
             reads: Arc::default(),

@@ -261,7 +261,8 @@ never changed.
 To add a model with its file, put the file in `<model_root>/import/` and name it
 in `import_file`. The engine checks its size against `max_model_bytes` and its
 sha256 against `asset_digest`, then moves it into the model's folder. A refused
-registration leaves the file where it was. Registering the same descriptor again
+registration leaves the file where it was, unless a newer file has taken its name
+by then: the newer one stays and the refused one is deleted. Registering the same descriptor again
 for a model that already has its files changes nothing: `import_file` is ignored
 and the file stays in `import/`. Registering does not load the model:
 load it to see that it works, and delete it if it does not.
@@ -269,6 +270,11 @@ load it to see that it works, and delete it if it does not.
 Deleting a model you added removes its files and its entry. Deleting a model of
 the registry file removes its files only, so it is listed as not downloaded. A
 model that is loaded, loading or downloading is not deleted (409).
+
+At start the engine deletes the `.part` files that an earlier run left in
+`<model_root>/.staging/`: unfinished downloads, and a file it was still checking
+when it stopped. It does not while another engine runs on the same folder
+(`staging_leftover_removed`, `staging_not_claimed`).
 
 The engine does not start when `user-models.toml` cannot be read
 (`registry_unreadable`). If a later registry file defines an id that you had

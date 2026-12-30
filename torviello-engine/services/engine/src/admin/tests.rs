@@ -255,3 +255,15 @@ async fn an_onnx_file_is_imported_loaded_and_deleted() {
     }
     engine.clean();
 }
+
+#[test]
+fn a_start_removes_the_staging_files_of_an_earlier_run() {
+    let engine = Engine::new("start-sweep");
+    let left = engine.root().join(".staging/left.part");
+    std::fs::write(&left, b"half").expect("left");
+    let Engine { dir, state, app } = engine;
+    drop((app, state));
+    let engine = Engine::open(dir);
+    assert!(!left.exists());
+    engine.clean();
+}
