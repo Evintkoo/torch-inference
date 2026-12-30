@@ -17,7 +17,6 @@ use torviello_engine::api::classify::Prepared;
 use torviello_engine::asset::AssetStore;
 use torviello_engine::asset::variant::ModelVariant;
 use torviello_engine::config::Accelerators;
-use torviello_engine::model::ModelRegistry;
 use torviello_engine::runtime::ModelManager;
 use torviello_engine::runtime::batch::Batcher;
 use torviello_engine::runtime::device::{
@@ -274,7 +273,7 @@ fn fallback_policy_names_round_trip() {
 fn manager(config: &torviello_engine::config::Config) -> Result<ModelManager, AppError> {
     let root = std::env::temp_dir().join(format!("torviello-rt-log-{}", uuid::Uuid::new_v4()));
     let assets = Arc::new(AssetStore::new(&root, 1024).expect("store"));
-    ModelManager::new(config, assets, Arc::new(ModelRegistry::default()))
+    ModelManager::new(config, assets, Arc::default())
 }
 
 #[test]

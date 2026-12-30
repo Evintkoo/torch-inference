@@ -15,14 +15,16 @@ use tokio_stream::wrappers::ReceiverStream;
 use crate::asset::AssetStore;
 use crate::config::Config;
 use crate::error::{AppError, AppResult};
-use crate::model::ModelRegistry;
+use crate::registration::SharedRegistry;
 
 const PROGRESS_INTERVAL_MS: u64 = 200;
 const PROGRESS_CHANNEL_DEPTH: usize = 16;
 
+mod claim;
 mod history;
 mod source;
 mod types;
+pub use claim::JobClaim;
 pub use history::History;
 #[cfg(test)]
 use source::redirect_target_allowed;
@@ -36,7 +38,7 @@ type JobRef = Arc<RwLock<DownloadJob>>;
 
 pub struct Acquisition {
     store: Arc<AssetStore>,
-    registry: Arc<ModelRegistry>,
+    registry: Arc<SharedRegistry>,
     jobs: Mutex<HashMap<String, JobRef>>,
     permits: Arc<Semaphore>,
     max_jobs: usize,
@@ -50,7 +52,7 @@ impl Acquisition {
     pub fn new(
         config: &Config,
         store: Arc<AssetStore>,
-        registry: Arc<ModelRegistry>,
+        registry: Arc<SharedRegistry>,
     ) -> AppResult<Self> {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_millis(config.download_timeout_ms))
@@ -80,15 +82,17 @@ impl Acquisition {
     }
 
     pub async fn start(&self, model_id: &str, request: DownloadRequest) -> AppResult<DownloadJob> {
-        let record = self
-            .registry
-            .find(model_id)
-            .ok_or(AppError::ModelNotFound)?
-            .clone();
+        // Looked up under the jobs lock, which a deletion holds: the entry
+        // cannot go away between here and the new job.
+        let mut jobs = self.jobs.lock().await;
+        let registry = self.registry.snapshot();
+        let record = registry.find(model_id).ok_or(AppError::ModelNotFound)?;
+        if record.source_url.is_empty() {
+            return Err(AppError::InvalidSource);
+        }
         let expected = expected_digest(&record.content_hash, request.expected_digest.as_ref())?;
         let source = self.validate_source(&request.source)?;
 
-        let mut jobs = self.jobs.lock().await;
         if let Some(existing) = jobs.get(model_id) {
             let current = existing.read().await.clone();
             if !current.state.is_terminal() {

@@ -62,6 +62,11 @@ pub enum AppError {
     SourceUnavailable,
     #[error("model artifact too large")]
     ModelTooLarge,
+    /// Invalid input with the plain reason, shown as the problem's `detail`.
+    #[error("{0}")]
+    Refused(String),
+    #[error("a model with this id is registered with another descriptor")]
+    ModelExists,
 }
 
 #[derive(Debug, Serialize)]
@@ -85,6 +90,7 @@ impl AppError {
     pub fn status(&self) -> u16 {
         match self {
             Self::InvalidInput
+            | Self::Refused(_)
             | Self::InvalidModelName
             | Self::InvalidSource
             | Self::PathOutsideRoot => 400,
@@ -105,14 +111,16 @@ impl AppError {
             | Self::TaskMismatch
             | Self::ModelBusy
             | Self::CapacityExceeded
-            | Self::DownloadInProgress => 409,
+            | Self::DownloadInProgress
+            | Self::ModelExists => 409,
         }
     }
 
     #[must_use]
     pub fn code(&self) -> &'static str {
         match self {
-            Self::InvalidInput => "invalid_input",
+            Self::InvalidInput | Self::Refused(_) => "invalid_input",
+            Self::ModelExists => "model.exists",
             Self::Unauthorized => "unauthorized",
             Self::Forbidden => "forbidden",
             Self::NotFound => "not_found",
@@ -143,7 +151,8 @@ impl AppError {
     #[must_use]
     pub fn title(&self) -> &'static str {
         match self {
-            Self::InvalidInput => "Invalid input",
+            Self::InvalidInput | Self::Refused(_) => "Invalid input",
+            Self::ModelExists => "Model already registered",
             Self::Unauthorized => "Authentication required",
             Self::Forbidden => "Insufficient role",
             Self::NotFound => "Resource not found",
@@ -175,6 +184,7 @@ impl AppError {
     pub fn category(&self) -> &'static str {
         match self {
             Self::InvalidInput
+            | Self::Refused(_)
             | Self::PayloadTooLarge
             | Self::InvalidModelName
             | Self::InvalidSource
@@ -196,14 +206,18 @@ impl AppError {
             | Self::TaskMismatch
             | Self::ModelBusy
             | Self::CapacityExceeded
-            | Self::DownloadInProgress => "conflict",
+            | Self::DownloadInProgress
+            | Self::ModelExists => "conflict",
         }
     }
 
     #[must_use]
     pub fn type_uri(&self) -> &'static str {
         match self {
-            Self::InvalidInput => "https://torviello.local/problems/invalid-input",
+            Self::InvalidInput | Self::Refused(_) => {
+                "https://torviello.local/problems/invalid-input"
+            }
+            Self::ModelExists => "https://torviello.local/problems/model-exists",
             Self::Unauthorized => "https://torviello.local/problems/unauthorized",
             Self::Forbidden => "https://torviello.local/problems/forbidden",
             Self::NotFound => "https://torviello.local/problems/not-found",
@@ -336,6 +350,8 @@ mod tests {
             AppError::BackendUnavailable,
             AppError::SourceUnavailable,
             AppError::ModelTooLarge,
+            AppError::Refused("task must be named".to_owned()),
+            AppError::ModelExists,
         ];
         for error in errors {
             let envelope = error.envelope("request-1");

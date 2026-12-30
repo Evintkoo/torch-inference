@@ -56,8 +56,9 @@ plain HTTP is accepted for exact loopback hosts during testing.
 
 Tokens may carry `roles` and a space-delimited `scope`. Inference routes accept
 role `inference` or scope `engine.inference`; lifecycle mutations require
-`operator` or `engine.models.write`; `/system` requires `admin` or
-`engine.admin`. `admin` and `engine.admin` pass every check.
+`operator` or `engine.models.write`; `/system`, `POST /api/v1/models` and
+`DELETE /api/v1/models/{modelId}` require `admin` or `engine.admin`. `admin`
+and `engine.admin` pass every check.
 
 ## Local persistence
 
@@ -244,6 +245,30 @@ Events: `stage_config` (info, once at startup), `batch_formed` (debug: `size`,
 `wait_us`, `reason` full or timeout) and `batch_shed` (warn, at most once a
 second, field `queue_len`); the `batch_size` histogram counts rows per
 forward. A rising `batch_shed` means raising `inference_batch_queue`.
+
+## Models added while the engine runs
+
+`POST /api/v1/models` adds a model and `DELETE /api/v1/models/{modelId}` removes
+one. Both take effect at once and need no restart. Added models are kept in
+`<model_root>/user-models.toml`, which the engine writes; the registry file is
+never changed.
+
+To add a model with its file, put the file in `<model_root>/import/` and name it
+in `import_file`. The engine checks its size against `max_model_bytes` and its
+sha256 against `asset_digest`, then moves it into the model's folder. A refused
+registration leaves the file where it was. Registering does not load the model:
+load it to see that it works, and delete it if it does not.
+
+Deleting a model you added removes its files and its entry. Deleting a model of
+the registry file removes its files only, so it is listed as not downloaded. A
+model that is loaded, loading or downloading is not deleted (409).
+
+The engine does not start when `user-models.toml` cannot be read
+(`registry_unreadable`). If a later registry file defines an id that you had
+added, the registry file's entry is served (`registry_entry_shadowed`, warn).
+The other events are `model.registered`, `model.registration_denied` and
+`model_deleted`; a save or removal that fails is `user_registry_unwritable` or
+`model_files_not_removed`.
 
 ## Image preparation per model
 

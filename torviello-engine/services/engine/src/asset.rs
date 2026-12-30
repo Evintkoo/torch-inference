@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -11,10 +12,12 @@ use serde::{Deserialize, Serialize};
 use crate::error::{AppError, AppResult};
 use crate::model::validate_model_id;
 
+mod admin;
 mod digest;
 mod guard;
 pub mod variant;
 
+pub use admin::{IMPORT_DIR, Import};
 pub(crate) use digest::hex_digest;
 pub use digest::{announce_digest, digest_asset, digest_backend, digest_file};
 use guard::{
@@ -140,6 +143,8 @@ pub struct AssetStore {
     cache: Arc<RwLock<HashMap<String, Cached>>>,
     /// A cached entry checked less than this long ago is served without a stat call.
     revalidate: Duration,
+    /// Models removed so far; a read that overlapped a removal is not cached.
+    removals: Arc<AtomicU64>,
     /// Load digests by asset path, with the stamp they were computed under.
     digests: Arc<RwLock<LoadDigests>>,
     /// Uncached manifest reads (a real counter for the cache tests).
@@ -167,6 +172,7 @@ impl AssetStore {
             max_bytes,
             cache: Arc::default(),
             revalidate: CATALOG_REVALIDATE,
+            removals: Arc::default(),
             digests: Arc::default(),
             #[cfg(test)]
             reads: Arc::default(),
@@ -214,8 +220,7 @@ impl AssetStore {
             return Ok((digest.clone(), *bytes));
         }
         #[cfg(test)]
-        self.hashes
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.hashes.fetch_add(1, Ordering::SeqCst);
         let (digest, bytes) = digest_asset(path, model_id, "load")?;
         // Stamp taken before hashing: a write during the hash leaves a stale stamp, never a stale digest.
         if let Some(stamp) = stamp
@@ -270,7 +275,8 @@ impl AssetStore {
             return Some(hit.manifest.clone());
         }
         #[cfg(test)]
-        self.stats.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.stats.fetch_add(1, Ordering::SeqCst);
+        let removals = self.removals.load(Ordering::SeqCst);
         let Some(stamp) = Stamp::of(&directory) else {
             self.forget(model_id);
             return None;
@@ -283,10 +289,12 @@ impl AssetStore {
         }
         let manifest = Self::read_manifest(&directory, model_id);
         #[cfg(test)]
-        self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.reads.fetch_add(1, Ordering::SeqCst);
         match &manifest {
             Some(found) if stamp.settled() => {
-                if let Ok(mut cache) = self.cache.write() {
+                if let Ok(mut cache) = self.cache.write()
+                    && self.removals.load(Ordering::SeqCst) == removals
+                {
                     cache.insert(
                         model_id.to_owned(),
                         Cached {
@@ -386,6 +394,17 @@ impl AssetStore {
         if digest != expected_digest {
             return Err(AppError::DigestMismatch);
         }
+        self.activate(staging, model_id, digest, size_bytes)
+    }
+
+    /// Put a verified file in the model's folder and write its manifest.
+    fn activate(
+        &self,
+        from: &Path,
+        model_id: &str,
+        digest: String,
+        size_bytes: u64,
+    ) -> AppResult<Manifest> {
         let directory = self.model_dir(model_id)?;
         fs::create_dir_all(&directory).map_err(|_| AppError::Internal)?;
         let asset = directory.join(ASSET_FILE);
@@ -394,7 +413,7 @@ impl AssetStore {
         }
         let temporary = directory.join("asset.bin.tmp");
         let _ = fs::remove_file(&temporary);
-        fs::rename(staging, &temporary).map_err(|_| AppError::Internal)?;
+        fs::rename(from, &temporary).map_err(|_| AppError::Internal)?;
         replace_file(&temporary, &asset)?;
         let manifest = Manifest {
             model_id: model_id.to_owned(),

@@ -10,8 +10,18 @@ use crate::error::{AppError, AppResult};
 use crate::runtime::{DetectorOutput, ONNX_FORMAT, TASK_DETECTION};
 
 const MAX_MODEL_ID_BYTES: usize = 128;
+/// Names the engine keeps for itself in the model folder, so never a user's model id.
+const RESERVED_IDS: [&str; 3] = ["import", "user-models.toml", "user-models.toml.tmp"];
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Who wrote an entry: the registry file shipped with the engine names where to
+/// download from; a model added over the API has no source address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Origin {
+    Shipped,
+    User,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModelRecord {
     pub id: String,
     pub version: String,
@@ -81,7 +91,18 @@ pub struct AuditEvent {
 
 impl ModelRegistry {
     pub fn from_path(path: &Path) -> AppResult<Self> {
-        let text = std::fs::read_to_string(path).map_err(|_| AppError::InvalidInput)?;
+        Self::read(path, Origin::Shipped)
+    }
+
+    pub(crate) fn read(path: &Path, origin: Origin) -> AppResult<Self> {
+        let text = std::fs::read_to_string(path).map_err(|error| {
+            tracing::error!(
+                event = "registry_unreadable",
+                reason = %error.kind(),
+                "model registry could not be read"
+            );
+            AppError::InvalidInput
+        })?;
         let file: RegistryFile = toml::from_str(&text).map_err(|error| {
             // The message and line only: the source snippet would copy the file.
             let line = error
@@ -98,7 +119,7 @@ impl ModelRegistry {
         })?;
         let mut registry = Self::default();
         for record in file.models {
-            Self::validate(&record)?;
+            Self::check(&record, origin)?;
             if registry.find(&record.id).is_some() {
                 return Err(AppError::InvalidInput);
             }
@@ -165,42 +186,68 @@ impl ModelRegistry {
         self.models.is_empty()
     }
 
+    pub(crate) fn from_records(models: Vec<ModelRecord>) -> Self {
+        Self { models }
+    }
+
     fn validate(record: &ModelRecord) -> AppResult<()> {
-        if !valid_model_id(&record.id)
-            || record.version.is_empty()
-            || record.task.is_empty()
-            || record.format.is_empty()
-            || !valid_sha256(&record.content_hash)
-            || !record.source_url.starts_with("https://")
-            || !(1..=4).contains(&record.input_channels)
-            || !(1..=4096).contains(&record.input_height)
-            || !(1..=4096).contains(&record.input_width)
-            || !(8_000..=96_000).contains(&record.sample_rate)
-            || record.labels.len() > 1024
-            || record.labels.iter().any(String::is_empty)
-        {
-            return Err(AppError::InvalidInput);
-        }
-        if record
-            .labels
+        Self::check(record, Origin::Shipped)
+    }
+
+    fn check(record: &ModelRecord, origin: Origin) -> AppResult<()> {
+        let Some(reason) = refusal(record, origin) else {
+            return Ok(());
+        };
+        tracing::error!(
+            event = "registry_entry_refused",
+            model_id = %record.id,
+            reason,
+            "model registry entry refused"
+        );
+        Err(AppError::InvalidInput)
+    }
+}
+
+/// Why `record` cannot be registered, naming the key.
+pub(crate) fn refusal(record: &ModelRecord, origin: Origin) -> Option<&'static str> {
+    let side = 1..=4096;
+    let labels: std::collections::BTreeSet<_> = record.labels.iter().collect();
+    if !valid_model_id(&record.id) {
+        Some(
+            "id must be 1 to 128 letters, digits, '.', '_' or '-', starting with a letter or digit",
+        )
+    } else if origin == Origin::User
+        && RESERVED_IDS
             .iter()
-            .collect::<std::collections::BTreeSet<_>>()
-            .len()
-            != record.labels.len()
-        {
-            return Err(AppError::InvalidInput);
-        }
-        if let Some(reason) = image_prep_refusal(record).or_else(|| detector_output_refusal(record))
-        {
-            tracing::error!(
-                event = "registry_entry_refused",
-                model_id = %record.id,
-                reason,
-                "model registry entry refused"
-            );
-            return Err(AppError::InvalidInput);
-        }
-        Ok(())
+            .any(|name| name.eq_ignore_ascii_case(&record.id))
+    {
+        Some("id is a name the engine keeps for itself")
+    } else if record.version.is_empty() {
+        Some("version must not be empty")
+    } else if record.task.is_empty() {
+        Some("task must not be empty")
+    } else if record.format.is_empty() {
+        Some("format must not be empty")
+    } else if !valid_sha256(&record.content_hash) {
+        Some("content_hash must be \"sha256:\" and 64 hex digits")
+    } else if origin == Origin::Shipped && !record.source_url.starts_with("https://") {
+        Some("source_url must start with https://")
+    } else if origin == Origin::User && !record.source_url.is_empty() {
+        Some("source_url must be empty for a model added over the API")
+    } else if !(1..=4).contains(&record.input_channels) {
+        Some("input_channels must be from 1 to 4")
+    } else if !side.contains(&record.input_height) {
+        Some("input_height must be from 1 to 4096")
+    } else if !side.contains(&record.input_width) {
+        Some("input_width must be from 1 to 4096")
+    } else if !(8_000..=96_000).contains(&record.sample_rate) {
+        Some("sample_rate must be from 8000 to 96000")
+    } else if record.labels.len() > 1024 || record.labels.iter().any(String::is_empty) {
+        Some("labels must be at most 1024 names, none empty")
+    } else if labels.len() != record.labels.len() {
+        Some("labels must not repeat")
+    } else {
+        image_prep_refusal(record).or_else(|| detector_output_refusal(record))
     }
 }
 
@@ -255,19 +302,19 @@ fn default_format() -> String {
     "torchscript".to_owned()
 }
 
-fn default_input_channels() -> u32 {
+pub(crate) fn default_input_channels() -> u32 {
     3
 }
 
-fn default_input_height() -> u32 {
+pub(crate) fn default_input_height() -> u32 {
     32
 }
 
-fn default_input_width() -> u32 {
+pub(crate) fn default_input_width() -> u32 {
     32
 }
 
-fn default_sample_rate() -> u32 {
+pub(crate) fn default_sample_rate() -> u32 {
     16_000
 }
 

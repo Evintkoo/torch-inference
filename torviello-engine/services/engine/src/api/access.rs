@@ -7,13 +7,21 @@ use axum::http::header::{
     ACCESS_CONTROL_REQUEST_METHOD, CACHE_CONTROL, ORIGIN, VARY,
 };
 use axum::http::{HeaderValue, Method, StatusCode};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
 use crate::api::AppState;
+use crate::auth::Principal;
 use crate::error::{AppError, AppResult};
 
 pub(super) fn required_access(method: &Method, path: &str) -> (&'static str, &'static str) {
     if path.starts_with("/system") {
+        return ("admin", "engine.admin");
+    }
+    // Changing the registry is administrative (ENG-025).
+    if (method == Method::POST && path == "/api/v1/models")
+        || method == Method::DELETE && path == "/api/v1/models/{modelId}"
+    {
         return ("admin", "engine.admin");
     }
     if method == Method::POST
@@ -22,6 +30,13 @@ pub(super) fn required_access(method: &Method, path: &str) -> (&'static str, &'s
         return ("operator", "engine.models.write");
     }
     ("inference", "engine.inference")
+}
+
+/// A refused registration has its own contract event.
+pub(super) fn log_denial(method: &Method, path: &str, principal: &Principal, error: &AppError) {
+    if method == Method::POST && path == "/api/v1/models" {
+        super::admin::denied(&principal.actor, None, error);
+    }
 }
 
 pub(super) fn cors_headers(response: &mut Response, cors_origin: &str) {
@@ -41,6 +56,27 @@ pub(super) fn cors_headers(response: &mut Response, cors_origin: &str) {
     response
         .headers_mut()
         .append(VARY, HeaderValue::from_static("Origin"));
+}
+
+pub(super) async fn apply_cors(cors_origin: &str, request: Request, next: Next) -> Response {
+    let origin = request
+        .headers()
+        .get(ORIGIN)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let preflight = request.method() == Method::OPTIONS
+        && request
+            .headers()
+            .contains_key(ACCESS_CONTROL_REQUEST_METHOD);
+    let mut response = if preflight {
+        StatusCode::NO_CONTENT.into_response()
+    } else {
+        next.run(request).await
+    };
+    if origin.as_deref() == Some(cors_origin) {
+        cors_headers(&mut response, cors_origin);
+    }
+    response
 }
 
 /// The 204 for a CORS preflight (OPTIONS with Access-Control-Request-Method)
@@ -116,6 +152,16 @@ mod tests {
         );
         assert_eq!(
             required_access(&Method::GET, "/models"),
+            ("inference", "engine.inference")
+        );
+        for (method, path) in [
+            (Method::POST, "/api/v1/models"),
+            (Method::DELETE, "/api/v1/models/{modelId}"),
+        ] {
+            assert_eq!(required_access(&method, path), ("admin", "engine.admin"));
+        }
+        assert_eq!(
+            required_access(&Method::GET, "/api/v1/models"),
             ("inference", "engine.inference")
         );
     }

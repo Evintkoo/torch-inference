@@ -9,6 +9,7 @@
     "format",
     "asset_digest"
   ],
+  "additionalProperties": false,
   "properties": {
     "model_id": {
       "type": "string",
@@ -62,14 +63,88 @@
     },
     "provenance": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "source_scheme": {
-          "type": "string"
+          "type": "string",
+          "description": "Ignored: a model added over the API reports local."
         },
         "license": {
           "type": "string"
         }
       }
+    },
+    "import_file": {
+      "type": "string",
+      "description": "A plain file name (no separator, not hidden, not a symbolic link) in the import folder under the model root."
+    },
+    "labels": {
+      "type": "array",
+      "maxItems": 1024,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Class names; classification and detection models do not load without them."
+    },
+    "input_channels": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "input_height": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4096
+    },
+    "input_width": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4096
+    },
+    "resize_shorter": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4096,
+      "description": "Shorter side before the centre crop; 0 stretches. Must be 0 for detection."
+    },
+    "resize_filter": {
+      "type": "string",
+      "enum": [
+        "triangle",
+        "bicubic"
+      ]
+    },
+    "image_mean": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "One value per input channel, together with image_std."
+    },
+    "image_std": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
+    },
+    "detector_output": {
+      "type": "string",
+      "enum": [
+        "rows",
+        "detr"
+      ],
+      "description": "Detection models only; detr needs format onnx."
+    },
+    "sample_rate": {
+      "type": "integer",
+      "minimum": 8000,
+      "maximum": 96000
+    },
+    "language": {
+      "type": "string"
     }
   }
 }

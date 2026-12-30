@@ -130,7 +130,7 @@ impl Fixture {
         Self {
             root,
             acquisition: Arc::new(
-                Acquisition::new(&config, store, Arc::new(registry)).expect("acq"),
+                Acquisition::new(&config, store, Arc::new(registry.into())).expect("acq"),
             ),
         }
     }

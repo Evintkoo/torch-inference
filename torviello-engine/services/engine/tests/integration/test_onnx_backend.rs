@@ -154,7 +154,8 @@ fn fixture(corrupt: bool) -> Fixture {
     config.model_root = root.display().to_string();
     config.inference_intra_threads = 2;
     let assets = Arc::new(AssetStore::new(&root, config.max_model_bytes).expect("asset store"));
-    let registry = Arc::new(ModelRegistry::from_path(&registry_path).expect("registry"));
+    let registry = ModelRegistry::from_path(&registry_path).expect("registry");
+    let registry = Arc::new(registry.into());
     let manager = ModelManager::new(&config, assets, registry).expect("manager");
     Fixture {
         manager,

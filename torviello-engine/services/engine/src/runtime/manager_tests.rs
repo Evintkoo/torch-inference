@@ -90,7 +90,7 @@ fn a_refused_accelerator_stops_startup_and_logs_it() {
     refused.accelerator_fallback = "fail".to_owned();
     let dir = super::test_support::scratch("refused");
     let store = std::sync::Arc::new(crate::asset::AssetStore::new(&dir, 1024).expect("store"));
-    let registry = std::sync::Arc::new(crate::model::ModelRegistry::default());
+    let registry = std::sync::Arc::default();
     let (result, events) = capture(|| ModelManager::new(&refused, store, registry));
     assert!(matches!(result, Err(AppError::BackendUnavailable)));
     let event = events

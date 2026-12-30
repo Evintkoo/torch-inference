@@ -29,6 +29,14 @@ mod durable {
             }
         }
 
+        /// Drop every job of a model. A failing store must not stop a deletion.
+        pub async fn forget(&self, model_id: &str) {
+            let Some(store) = &self.store else { return };
+            if let Err(error) = store.delete_jobs(model_id).await {
+                tracing::warn!(%error, event = "job_history_failed", "job history not removed");
+            }
+        }
+
         /// Last known job for a model, from before this process started.
         pub async fn latest(&self, model_id: &str) -> Option<DownloadJob> {
             let store = self.store.as_ref()?;
@@ -102,6 +110,9 @@ mod durable {
 impl History {
     #[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
     pub async fn save(&self, _job: &DownloadJob) {}
+
+    #[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
+    pub async fn forget(&self, _model_id: &str) {}
 
     #[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
     pub async fn latest(&self, _model_id: &str) -> Option<DownloadJob> {

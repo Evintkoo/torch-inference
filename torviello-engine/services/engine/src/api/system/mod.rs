@@ -28,14 +28,14 @@ pub async fn info(
     State(state): State<AppState>,
     Extension(_context): Extension<RequestContext>,
 ) -> AppResult<Json<SystemInfo>> {
-    let mut models = Vec::with_capacity(state.registry.all().len());
-    for record in state.registry.all() {
+    let registry = state.registry.snapshot();
+    let mut models = Vec::with_capacity(registry.all().len());
+    for record in registry.all() {
         models.push(summary(&state, record).await);
     }
     // Report what a loaded runtime actually uses; fall back to the device
     // chosen at startup so an idle engine still answers truthfully.
-    let loaded = state
-        .registry
+    let loaded = registry
         .all()
         .iter()
         .filter_map(|record| state.models.slot_state(&record.id).ok())

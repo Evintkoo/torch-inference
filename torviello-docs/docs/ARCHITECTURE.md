@@ -24,9 +24,9 @@ acquisition, `/detect`, `/stt`, `/tts`, `/infer`, the `torviello.v1` WebSocket
 sessions, the optional SQLite store, and OTLP export are implemented.
 ONNX models run when the `onnx`
 feature is built, as it is in the release bundle. The engine also serves a
-built-in web UI at `/ui`. Managed-asset deletion, the diagnostic log API, and
-the assistant proxy are not implemented yet. The canonical contract has 39
-paths and 41 operations: 36 are implemented and 5 are reserved. The React
+built-in web UI at `/ui`. The diagnostic log API and the assistant proxy are not
+implemented yet. The canonical contract has 39
+paths and 41 operations: 38 are implemented and 3 are reserved. The React
 console is a shell. Boxes that are not implemented are
 plans, so don't treat them as evidence of conformance.
 
