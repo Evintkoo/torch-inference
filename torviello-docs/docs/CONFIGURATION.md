@@ -293,7 +293,8 @@ A `detr` model needs `format = "onnx"`. A class score is the sigmoid of its
 logit, and each box takes its best class; `confidence_threshold` and
 `max_detections` apply as usual. A request that names `iou_threshold` for it is
 answered, with a warning that the value was ignored (`meta.warnings`, or
-`warnings` on the WebSocket). A model without both outputs fails to load. The
+`warnings` on the WebSocket). A model without both outputs fails to load, with
+`detector_output_missing` (error: `model_id`, `output`). The
 engine does not start when the key is set on a model that is not a detector, or
 `"detr"` on a format other than ONNX (`registry_entry_refused`), or when the
 value is neither of the two (`registry_unreadable`).

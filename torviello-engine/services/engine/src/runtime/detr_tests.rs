@@ -8,7 +8,7 @@ use crate::config::OnnxSessions;
 use crate::error::{AppError, AppResult};
 use crate::model::ModelRecord;
 use crate::runtime::onnx::load_on;
-use crate::runtime::test_support::record;
+use crate::runtime::test_support::{capture, record, scratch};
 use crate::runtime::{DetectorOutput, ImageSpec, ONNX_FORMAT, Runtime, TensorInput};
 
 const SPEC: ImageSpec = ImageSpec {
@@ -71,6 +71,35 @@ fn the_two_shapes_must_name_the_same_batch_queries_and_classes() {
     }
 }
 
+#[test]
+fn a_box_keeps_its_order_when_no_two_numbers_are_alike() {
+    let tall = ImageSpec { width: 100, ..SPEC };
+    let found = fuse(&[0.0], &[0.3, 0.7, 0.2, 0.4], 1, tall).expect("fuse");
+    for (value, expected) in found.iter().zip([30.0, 448.0, 20.0, 256.0, 1.0, 0.5]) {
+        assert!((value - expected).abs() < 1e-4, "{found:?}");
+    }
+}
+
+#[test]
+fn each_image_of_a_batch_keeps_its_own_rows() {
+    let spec = ImageSpec {
+        height: 10,
+        width: 10,
+        ..SPEC
+    };
+    let logits = [0.0, 2.0];
+    let boxes = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
+    let (data, shape) = rows((&[2, 1, 1], &logits), (&[2, 1, 4], &boxes), 1, spec).expect("rows");
+    assert_eq!(shape, [2, 1, 6]);
+    let expected = [
+        1.0, 2.0, 3.0, 4.0, 1.0, 0.5, 5.0, 6.0, 7.0, 8.0, 1.0, 0.880_797,
+    ];
+    for (value, expected) in data.iter().zip(expected) {
+        assert!((value - expected).abs() < 1e-5, "{data:?}");
+    }
+    assert_eq!(data.len(), expected.len());
+}
+
 fn engine_dir() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
@@ -103,6 +132,34 @@ fn a_model_without_the_named_outputs_is_refused() {
     ));
     model.detector_output = None;
     assert!(load(&model, &one_output).is_ok(), "the same file as rows");
+}
+
+#[test]
+fn a_missing_output_is_named_once_at_load() {
+    // The fixture with one output renamed: same length, so the file stays valid.
+    let mut bytes = std::fs::read(fixture()).expect("fixture");
+    let found: Vec<usize> = (0..bytes.len() - 10)
+        .filter(|&at| &bytes[at..at + 10] == b"pred_boxes")
+        .collect();
+    assert!(!found.is_empty());
+    for at in found {
+        bytes[at + 9] = b'z';
+    }
+    let dir = scratch("detr-missing");
+    let renamed = dir.join("renamed.onnx");
+    std::fs::write(&renamed, bytes).expect("model");
+    let (answer, events) = capture(|| load(&detr(&["cat", "dog"]), &renamed));
+    assert!(matches!(answer, Err(AppError::BackendUnavailable)));
+    let errors: Vec<_> = events
+        .iter()
+        .filter(|line| line["level"] == "ERROR")
+        .collect();
+    assert_eq!(errors.len(), 1, "{events:?}");
+    let fields = &errors[0]["fields"];
+    assert_eq!(fields["event"], "detector_output_missing");
+    assert_eq!(fields["model_id"], "tiny-detr");
+    assert_eq!(fields["output"], "pred_boxes");
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
