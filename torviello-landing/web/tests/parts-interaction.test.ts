@@ -13,6 +13,8 @@ import { proxy } from "../node_modules/svelte/src/internal/client/index.js";
 
 import DataTable from "@torviello/design/src/ui/molecules/DataTable.svelte";
 import FileDrop from "@torviello/design/src/ui/molecules/FileDrop.svelte";
+import PictureBoxes from "@torviello/design/src/ui/molecules/PictureBoxes.svelte";
+import SelectField from "@torviello/design/src/ui/molecules/SelectField.svelte";
 import StatusPill from "@torviello/design/src/ui/molecules/StatusPill.svelte";
 import TextField from "@torviello/design/src/ui/molecules/TextField.svelte";
 
@@ -175,5 +177,38 @@ test("rows with a repeated or missing key are all shown, also after an update", 
   props.rows = [{ name: "five" }, ...rows];
   flushSync();
   expect(names()).toEqual(["five", "one", "two", "three", "four"]);
+  close();
+});
+
+test("choosing in a select gives the value of the choice", () => {
+  const chosen: string[] = [];
+  const options = [{ value: "a", label: "First" }, { value: "b", label: "Second" }];
+  const { target, close } = show(SelectField, { id: "s", label: "Model", options, value: "a", onchange: (v: string) => chosen.push(v) });
+  const select = target.querySelector("select")!;
+  select.options[1]!.selected = true;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  flushSync();
+  expect(chosen).toEqual(["b"]);
+  close();
+});
+
+test("boxes are placed in shares of the picture, whatever size it is shown at", () => {
+  const boxes = [{ x: 100, y: 50, width: 200, height: 100, label: "<i>dog</i> 90%" }];
+  const props = proxy({ src: "blob:one", alt: "photo", boxes });
+  const { target, close } = show(PictureBoxes, props);
+  const image = target.querySelector("img")!;
+  expect(target.querySelector(".tv-picture__box")).toBeNull();
+  Object.defineProperty(image, "naturalWidth", { value: 800, configurable: true });
+  Object.defineProperty(image, "naturalHeight", { value: 400, configurable: true });
+  image.dispatchEvent(new Event("load"));
+  flushSync();
+  const box = target.querySelector<HTMLElement>(".tv-picture__box")!;
+  expect([box.style.left, box.style.top, box.style.width, box.style.height]).toEqual(["12.5%", "12.5%", "25%", "25%"]);
+  expect(box.textContent!.trim()).toBe("<i>dog</i> 90%");
+  expect(box.querySelector("i")).toBeNull();
+  // another picture: the old boxes wait for the new size
+  props.src = "blob:two";
+  flushSync();
+  expect(target.querySelector(".tv-picture__box")).toBeNull();
   close();
 });

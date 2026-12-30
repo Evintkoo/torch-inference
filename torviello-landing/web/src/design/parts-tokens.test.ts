@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const DESIGN = join(import.meta.dir, "..", "..", "..", "..", "torviello-design", "src");
-const PARTS = ["DataTable", "FileDrop", "StatusPill", "TextField", "LineChart"];
+const PARTS = ["DataTable", "FileDrop", "StatusPill", "TextField", "LineChart", "Progress", "PictureBoxes", "SelectField"];
 const COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(|:\s*[^;{}]*\b(?:white|black|red|green|blue|gray|grey|orange|yellow|teal)\b/i;
 
 describe.each(PARTS)("%s", (part) => {

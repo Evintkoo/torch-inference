@@ -1,0 +1,37 @@
+# torviello-serve/web
+
+The page of Torviello Serve: try image models on your own computer. A Svelte 5 app built with Vite and Bun, with the
+design unit's parts and tokens. It is static files; the Serve program sends them and answers the calls in
+[`../contracts/serve-api.md`](../contracts/serve-api.md). That program does not exist yet.
+
+## Screens
+
+Playground (with the first start) and Models. Each has its own address (`#/playground`, `#/models`). Activity, Logs, API
+and Settings are not built yet and their tabs are not shown.
+
+## Commands
+
+Run them in this folder, after `bun install --frozen-lockfile`.
+
+| Command | Does |
+| --- | --- |
+| `bun run dev` | Vite's development server (the calls have no server there) |
+| `bun run typecheck` | `tsc --noEmit` |
+| `bun run test` | logic, and the copied command run by a real shell |
+| `bun run test:interaction` | the whole app in a DOM, against a real HTTP server on localhost |
+| `bun run test:browser` | the built app in Chrome (installed): pictures, policy, widths, keyboard |
+| `bun run build` | static files in `dist/`, with relative asset paths |
+
+The test server is `tests/server.ts`. It answers with the documented shapes; it is not the engine.
+
+## What the server must do
+
+- Send the files of `dist/` so that the page is at `/`. The policy it is tested under is
+  `default-src 'self'; img-src 'self' blob:` (previews are `blob:` addresses).
+- Fill in the body of `POST /engine/models/{id}/download`: the page sends none, because the contract gives it no source
+  address.
+
+## Known limits
+
+The engine does not apply a picture's rotation tag, so the page turns such a picture before sending it. A transparent PNG
+and a picture with a colour profile are sent as they are, so the preview can differ from the pixels the engine reads.

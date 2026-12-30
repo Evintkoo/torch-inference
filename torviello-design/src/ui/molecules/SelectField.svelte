@@ -4,17 +4,23 @@
   interface Props {
     id: string;
     label: string;
-    options: readonly string[];
+    /** A plain string is both what is shown and what is chosen. */
+    options: readonly (string | { value: string; label: string })[];
     value: string;
+    disabled?: boolean;
+    /** Told only when the person chooses. */
+    onchange?: (value: string) => void;
   }
 
-  let { id, label, options, value = $bindable() }: Props = $props();
+  let { id, label, options, value = $bindable(), disabled = false, onchange }: Props = $props();
+
+  const choices = $derived(options.map((o) => (typeof o === "string" ? { value: o, label: o } : o)));
 </script>
 
 <label class="tv-type-meta" for={id}>{label}</label>
 <div class="tv-select">
-  <select {id} bind:value>
-    {#each options as option (option)}<option>{option}</option>{/each}
+  <select {id} bind:value {disabled} onchange={(event) => onchange?.(event.currentTarget.value)}>
+    {#each choices as choice (choice.value)}<option value={choice.value}>{choice.label}</option>{/each}
   </select>
   <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" /></svg>
 </div>
@@ -43,7 +49,13 @@
     cursor: pointer;
   }
 
-  select:hover {
+  select:disabled {
+    border-style: dashed;
+    color: var(--tv-text-muted);
+    cursor: default;
+  }
+
+  select:hover:not(:disabled) {
     background: var(--tv-surface-raised);
   }
 

@@ -1,0 +1,81 @@
+// Copyright (c) 2026 Torviello.
+// Makes the file that is sent the file that is shown. The engine reads JPEG and
+// PNG as stored and ignores the orientation tag, so a turned picture is redrawn
+// upright, and a format it cannot read is redrawn as PNG. Everything else goes
+// byte for byte.
+
+export interface Prepared {
+  /** Exactly what is sent and previewed. */
+  file: File;
+  /** Why it differs from the chosen file; empty when it does not. */
+  note: string;
+}
+
+export const REFUSED = "This file is not a picture the app can read. Use a JPEG or PNG.";
+
+export function kindOf(data: Uint8Array): "jpeg" | "png" | "other" {
+  if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "jpeg";
+  if ([0x89, 0x50, 0x4e, 0x47].every((byte, i) => data[i] === byte)) return "png";
+  return "other";
+}
+
+/** The Exif orientation, 1 to 8; 1 (upright) when there is none to read. */
+export function orientation(data: Uint8Array): number {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const tag = (at: number, length: number) => String.fromCharCode(...data.subarray(at, at + length));
+  try {
+    if (kindOf(data) === "jpeg") {
+      for (let at = 2; view.getUint8(at) === 0xff && view.getUint8(at + 1) !== 0xda; at += 2 + view.getUint16(at + 2)) {
+        if (view.getUint8(at + 1) === 0xe1 && tag(at + 4, 6) === "Exif\0\0") return fromTiff(view, at + 10);
+      }
+    } else if (kindOf(data) === "png") {
+      for (let at = 8; at < data.length; at += 12 + view.getUint32(at)) {
+        if (tag(at + 4, 4) === "eXIf") return fromTiff(view, at + 8);
+      }
+    }
+  } catch {
+    // a length that points past the end: nothing to read
+  }
+  return 1;
+}
+
+function fromTiff(view: DataView, start: number): number {
+  const little = view.getUint16(start) === 0x4949;
+  const list = start + view.getUint32(start + 4, little);
+  for (let i = 0; i < view.getUint16(list, little); i++) {
+    const entry = list + 2 + i * 12;
+    if (view.getUint16(entry, little) !== 0x0112) continue;
+    const value = view.getUint16(entry + 8, little);
+    return value >= 1 && value <= 8 ? value : 1;
+  }
+  return 1;
+}
+
+async function redraw(source: File, type: "image/jpeg" | "image/png", how: string): Promise<File | null> {
+  try {
+    // colours are left as stored, as the engine leaves them
+    const bitmap = await createImageBitmap(source, {
+      imageOrientation: "from-image", colorSpaceConversion: "none", premultiplyAlpha: "none",
+    });
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [bitmap.width, bitmap.height];
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.95));
+    const stem = source.name.replace(/\.[^.]*$/, "");
+    return blob && new File([blob], `${stem}-${how}.${type === "image/png" ? "png" : "jpg"}`, { type });
+  } catch {
+    return null;
+  }
+}
+
+export async function prepare(source: File): Promise<Prepared> {
+  const data = new Uint8Array(await source.arrayBuffer());
+  const kind = kindOf(data);
+  if (kind !== "other" && orientation(data) === 1) return { file: source, note: "" };
+  const file = await redraw(source, kind === "jpeg" ? "image/jpeg" : "image/png", kind === "other" ? "converted" : "upright");
+  if (!file) throw new Error(REFUSED);
+  const why = kind === "other" ? "This picture is not a JPEG or PNG, so it was converted before sending."
+    : "This picture was stored turned, so it was turned upright before sending.";
+  return { file, note: why };
+}

@@ -16,7 +16,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser.close();
-});
+}, 60_000);
 
 /** The part rendered with its own styles, which the test preload drops. */
 async function styled(part: string, props: Record<string, unknown>): Promise<string> {

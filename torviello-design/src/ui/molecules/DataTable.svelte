@@ -113,6 +113,12 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* a figure and its unit are one thing */
+  td[data-numeric="true"],
+  tbody th[data-numeric="true"] {
+    white-space: nowrap;
+  }
+
   .tv-table__name {
     display: none;
   }

@@ -9,7 +9,7 @@ Part of **torviello-design** — Brand identity, design tokens, UI components, a
 | Tokens | `styles/tokens.css` | colour, spacing, radius, type scale (`base.css` holds page layout) |
 | Typography | `typography/` | `fonts.ts`, `type.css` (text roles), `Heading`, `prose.css` |
 | Atoms | `ui/atoms/` | `Button`, `TextButton`, `Icon`, `Logo`, `NavLink`, `OutcomeBadge`, `StoryIcon` |
-| Molecules | `ui/molecules/` | `ViewTabs`, `DeckNav`, `SelectField`, `Disclosures`, `TaskVisual`, `PageToc`, `ShareMeter`, `DataTable`, `FileDrop`, `StatusPill`, `TextField`, `LineChart` |
+| Molecules | `ui/molecules/` | `ViewTabs`, `DeckNav`, `SelectField`, `Disclosures`, `TaskVisual`, `PageToc`, `ShareMeter`, `DataTable`, `FileDrop`, `StatusPill`, `TextField`, `LineChart`, `Progress`, `PictureBoxes` |
 | Organisms | `ui/organisms/` | `NavBar`, `SiteFooter` |
 | Templates | `layout/` | `LandingTemplate` |
 

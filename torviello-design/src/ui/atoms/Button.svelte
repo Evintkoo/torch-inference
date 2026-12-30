@@ -21,9 +21,12 @@
     /** The link leaves the site: new tab, no opener. */
     external?: boolean;
     onclick?: () => void;
+    disabled?: boolean;
+    /** "submit" sends the form the button stands in. */
+    type?: "button" | "submit";
   }
 
-  let { label, variant = "primary", state = "idle", icon, href, external, onclick }: Props = $props();
+  let { label, variant = "primary", state = "idle", icon, href, external, onclick, disabled = false, type = "button" }: Props = $props();
 </script>
 
 {#if href}
@@ -32,7 +35,8 @@
   </a>
 {:else}
   <button
-    type="button"
+    {type}
+    {disabled}
     class="tv-button tv-button--{variant}"
     aria-busy={state === "loading"}
     aria-disabled={state === "loading" ? "true" : "false"}
@@ -88,7 +92,7 @@
     text-indent: 4px;
   }
 
-  .tv-button:active:not([aria-disabled="true"]) {
+  .tv-button:active:not([aria-disabled="true"], :disabled) {
     transform: scale(0.98);
   }
 
@@ -123,7 +127,8 @@
     }
   }
 
-  .tv-button[aria-disabled="true"] {
+  .tv-button[aria-disabled="true"],
+  .tv-button:disabled {
     cursor: default;
   }
 
@@ -163,6 +168,8 @@
   }
 
   .tv-button[aria-disabled="true"],
+  .tv-button:disabled,
+  .tv-button:disabled:hover,
   .tv-button[data-state="loading"] {
     background: var(--tv-surface-raised);
     border-color: var(--tv-border-glass);

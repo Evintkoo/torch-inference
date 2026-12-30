@@ -14,6 +14,7 @@ root-hygiene section and root `AGENTS.md`.
 - `contracts/` — machine-readable interfaces and event schemas.
 - `src/` — production implementation.
 - `tests/` — unit, contract, and integration tests.
+- `web/` — the page of the local app, Torviello Serve ([web/README.md](web/README.md)).
 - `evaluations/` — plans, datasets, reports, and release decisions.
 
 ## Packaging
@@ -39,6 +40,6 @@ manifests exist and the manifest tests pass. The image was built and run
 locally on arm64 (ticket 0083). Nothing has been deployed to a cloud VM or a
 Kubernetes cluster, the amd64 image was not built, no image is published, and
 no release evidence is recorded. CI runs the manifest tests in `rules-check`. The other layout
-directories are still shape only.
+directories are still shape only, apart from `web/` (the page; its server is not built) and `contracts/serve-api.md`.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.
