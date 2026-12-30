@@ -65,3 +65,35 @@ def test_resume_skips_finished_rounds(tmp_path: Path) -> None:
     drive(tmp_path, [])
     again = drive(tmp_path, [9.0] * 100)  # would void forever if it re-measured
     assert len(again.hosts) == 2 and again.voided == []
+
+
+def test_resume_skips_groups_measured_by_the_real_run_group(tmp_path: Path, monkeypatch) -> None:
+    """The fake group above marks itself done; the real one must do so under the same key."""
+    monkeypatch.setattr(campaign, "idle_rss", lambda handle: 1)
+    monkeypatch.setattr(campaign, "parity_gate", lambda *_: SimpleNamespace(verdict="pass"))
+    monkeypatch.setattr(campaign, "measure_cell", lambda *_: {"rps": 1.0})
+    started = []
+
+    def contender(cid: str) -> SimpleNamespace:
+        def start(*_: object) -> SimpleNamespace:
+            started.append(cid)
+            return SimpleNamespace(ready_ms=1.0)
+
+        return SimpleNamespace(id=cid, start=start, stop=lambda handle: None)
+
+    contenders = {cid: contender(cid) for cid in CONTENDERS}
+    tuned = {cid: {WORKLOAD.id: SimpleNamespace(workers=2)} for cid in CONTENDERS}
+    for _ in range(2):
+        state = campaign.run_campaign(
+            contenders, tuned, [WORKLOAD], [], campaign.Protocol(runs=2, burn_in=1), None,
+            tmp_path / "state.json", LIMITS, wait=quiet, load_probe=lambda: 1.0,
+        )  # fmt: skip
+    assert len(started) == 6  # 3 rounds x 2 contenders; the second call measures nothing
+    assert {len(rows) for rows in state.cells.values()} == {2}
+
+
+def test_f3_loads_every_core_before_it_checks_the_gate() -> None:
+    """F3 read the host early, and its loops waited on a shared lock: it could report `accepted`."""
+    from benchlib import faults
+
+    assert faults.f3() == "refused"

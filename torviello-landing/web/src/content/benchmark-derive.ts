@@ -197,6 +197,8 @@ export interface ProofSummary {
   headline: string;
   /** How many requests arrive at once in the bars below. */
   barsConcurrency: number;
+  /** The engine version the report measured. */
+  version: string;
   bars: readonly ProofBar[];
   /** Plain note about the no-server runners that out-ran the engine, or null when none did. */
   ceiling: string | null;
@@ -234,6 +236,7 @@ export function proofSummary(r: BenchmarkReport): ProofSummary {
   const floors = floorSummary(r);
   return {
     headline: headlineFor(r.verdicts),
+    version: r.contenders.find((c) => c.id === ENGINE_ID)!.version,
     barsConcurrency: r.protocol.concurrencies.length > 0 ? Math.max(...r.protocol.concurrencies) : 1,
     bars,
     ceiling:

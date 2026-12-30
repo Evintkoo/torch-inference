@@ -128,9 +128,9 @@ def run_group(
                     protocol.warmup_s,
                     protocol.measure_s,
                 )
-                key = cell_key(workload.id, contender.id, concurrency)
+                cell = cell_key(workload.id, contender.id, concurrency)
                 target = state.cells if record else state.burn_in
-                target.setdefault(key, []).append(row)
+                target.setdefault(cell, []).append(row)
         except (ContenderFailed, TimeoutError, OSError, RuntimeError) as error:
             state.failures.append(
                 {
