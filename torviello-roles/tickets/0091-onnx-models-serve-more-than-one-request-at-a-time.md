@@ -24,3 +24,4 @@ Not recorded yet.
 - 2026-12-30 — created
 - 2026-12-30 — started
 - 2026-12-30 — 2026-12-30 spikes: one ONNX session per model runs one request at a time. CPU on 2 cores: 84 against 51 images/s with two sessions; Neural Engine gain did not repeat. Plan 2026-12-30-engine-iteration-7-onnx-sessions.md waits for owner approval.
+- 2026-12-30 — 2026-12-30 owner approved the plan. Built and tested (268 unit tests, contract and integration tests, clippy); H4 and H5 hold: 1536 of 1536 answers equal, a second session adds 45 MB on the CPU and 0 on CoreML. Old binary c20c96a3, new c5414535. H1 to H3 wait for a quiet host.
