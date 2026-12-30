@@ -25,7 +25,8 @@
       "type": "number",
       "minimum": 0,
       "maximum": 1,
-      "default": 0.45
+      "default": 0.45,
+      "description": "Ignored, with a warning, by a model whose detector_output is detr."
     },
     "max_detections": {
       "type": "integer",

@@ -6,6 +6,7 @@ use super::{
 use crate::api::classify::prep::ResizeFilter;
 use crate::auth::Principal;
 use crate::error::AppError;
+use crate::runtime::DetectorOutput;
 use crate::runtime::test_support::capture;
 use std::path::Path;
 
@@ -43,6 +44,7 @@ fn record(id: &str) -> ModelRecord {
         resize_filter: ResizeFilter::Triangle,
         image_mean: Vec::new(),
         image_std: Vec::new(),
+        detector_output: None,
     }
 }
 
@@ -370,6 +372,38 @@ fn an_image_preparation_that_cannot_be_applied_is_refused_with_its_reason() {
     }
 }
 
+#[test]
+fn detector_output_is_read_and_refused_where_it_cannot_apply() {
+    const TASK: &str = "detector_output must be left out unless task is \"detection\"";
+    const FORMAT: &str = "detector_output = \"detr\" needs format = \"onnx\"";
+    const ONNX: &str = "task = \"detection\"\nformat = \"onnx\"\n";
+    for (keys, output) in [
+        ("task = \"detection\"".to_owned(), None),
+        (
+            "task = \"detection\"\ndetector_output = \"rows\"".to_owned(),
+            Some(DetectorOutput::Rows),
+        ),
+        (
+            format!("{ONNX}detector_output = \"detr\""),
+            Some(DetectorOutput::Detr),
+        ),
+    ] {
+        let loaded = load_entry(&keys).expect("loads");
+        assert_eq!(loaded.find("demo").expect("model").detector_output, output);
+    }
+    for (keys, reason) in [
+        ("detector_output = \"rows\"", TASK),
+        ("format = \"onnx\"\ndetector_output = \"detr\"", TASK),
+        ("task = \"detection\"\ndetector_output = \"detr\"", FORMAT),
+        (
+            "task = \"detection\"\nformat = \"torchscript\"\ndetector_output = \"detr\"",
+            FORMAT,
+        ),
+    ] {
+        assert_refused(224, 224, keys, reason);
+    }
+}
+
 /// A value that does not parse has no entry to name, so the event gives the line.
 #[test]
 fn a_registry_that_cannot_be_parsed_says_why_and_where() {
@@ -377,6 +411,10 @@ fn a_registry_that_cannot_be_parsed_says_why_and_where() {
         (
             "resize_filter = \"lanczos\"",
             "unknown variant `lanczos`, expected `triangle` or `bicubic`",
+        ),
+        (
+            "detector_output = \"boxes\"",
+            "unknown variant `boxes`, expected `rows` or `detr`",
         ),
         (
             "resize_shorter = -1",

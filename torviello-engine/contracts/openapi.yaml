@@ -1188,7 +1188,7 @@ components:
             data: { type: string, contentEncoding: base64 }
             top_k: { type: integer, minimum: 1, maximum: 1000, description: "/ws/classify only." }
             confidence_threshold: { type: number, minimum: 0, maximum: 1, description: "/ws/detect only." }
-            iou_threshold: { type: number, minimum: 0, maximum: 1, description: "/ws/detect only." }
+            iou_threshold: { type: number, minimum: 0, maximum: 1, description: "/ws/detect only. Ignored, with a warning, by a model whose detector_output is detr." }
             max_detections: { type: integer, minimum: 1, maximum: 1000, description: "/ws/detect only." }
         - type: object
           required: [v, type]
@@ -1210,6 +1210,10 @@ components:
         text: { type: string, description: transcript only. }
         language: { type: string, description: transcript only. }
         duration_ms: { type: integer, minimum: 0, description: transcript only. }
+        warnings:
+          type: array
+          description: detections only; present when an option of the frame was ignored.
+          items: { type: string }
         predictions:
           type: array
           description: classification only.
@@ -1233,7 +1237,7 @@ components:
         image: { type: string, format: binary }
         model_id: { type: string }
         confidence_threshold: { type: number, minimum: 0, maximum: 1, default: 0.25 }
-        iou_threshold: { type: number, minimum: 0, maximum: 1, default: 0.45 }
+        iou_threshold: { type: number, minimum: 0, maximum: 1, default: 0.45, description: "Ignored, with a warning, by a model whose detector_output is detr." }
         max_detections: { type: integer, minimum: 1, maximum: 1000, default: 300 }
     DetectionResult:
       type: object

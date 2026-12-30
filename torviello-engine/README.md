@@ -83,7 +83,8 @@ Detection: install a model with `task = "detection"` whose traced module returns
 `[1, N, 5 + classes]` rows (`cx, cy, w, h, objectness, class probabilities` in
 model-input pixels). `models/engine-demo-detector` is a planted-box fixture of
 that shape; `POST /detect` takes `image`, `model_id`, `confidence_threshold`,
-`iou_threshold`, and `max_detections`.
+`iou_threshold`, and `max_detections`. An ONNX model that answers with `logits`
+and `pred_boxes` (D-FINE, RT-DETR) takes the registry key `detector_output = "detr"`.
 
 Speech to text: `python3 -m torviello_engine.model_export stt --out $WORK/models/wav2vec2-base-960h > $WORK/registry.toml`
 exports Hugging Face `facebook/wav2vec2-base-960h` (Apache-2.0, about 378 MB, needs `torch` and

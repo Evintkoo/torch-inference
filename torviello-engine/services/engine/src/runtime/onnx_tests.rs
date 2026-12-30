@@ -270,6 +270,7 @@ fn running_images_one_at_a_time_gives_the_rows_of_a_batch() {
         },
         coreml: true,
         prep: ImagePrep::default(),
+        detr: false,
     };
     assert_eq!(
         (one_by_one.backend(), one_by_one.device()),

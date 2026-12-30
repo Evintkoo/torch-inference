@@ -280,6 +280,24 @@ the two above or a negative `resize_shorter`, also stops the engine and logs
 so long and thin that the resize would pass the 256 MiB decode limit is refused
 as invalid input.
 
+## Detector output per model
+
+The registry key `detector_output` says what a detection model answers with.
+
+| Value | The model answers with | Overlapping boxes |
+| --- | --- | --- |
+| `"rows"` (default) | One `[1, N, 5 + classes]` tensor of `cx, cy, w, h, objectness, class probabilities`, boxes in input pixels. | Removed above `iou_threshold`. |
+| `"detr"` | Two outputs, `logits` `[1, N, classes]` and `pred_boxes` `[1, N, 4]` (centre and size, 0 to 1), as D-FINE and RT-DETR do. | All kept. |
+
+A `detr` model needs `format = "onnx"`. A class score is the sigmoid of its
+logit, and each box takes its best class; `confidence_threshold` and
+`max_detections` apply as usual. A request that names `iou_threshold` for it is
+answered, with a warning that the value was ignored (`meta.warnings`, or
+`warnings` on the WebSocket). A model without both outputs fails to load. The
+engine does not start when the key is set on a model that is not a detector, or
+`"detr"` on a format other than ONNX (`registry_entry_refused`), or when the
+value is neither of the two (`registry_unreadable`).
+
 ## Asset variants and input layout (opt-in)
 
 Both are off by default (ticket 0065, C1 and C6), and neither claims a speedup.

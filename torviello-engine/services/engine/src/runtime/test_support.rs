@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use crate::asset::{AssetStore, digest_file};
 use crate::config::{Accelerators, AccessControl, AuthMode, Config};
 use crate::model::{ModelRecord, ModelRegistry};
-use crate::runtime::ModelManager;
+use crate::runtime::{DetectorOutput, ModelManager};
 
 pub(crate) fn config() -> Config {
     Config {
@@ -115,13 +115,17 @@ pub(crate) fn manager(
 }
 
 fn registry_entry(record: &ModelRecord) -> String {
+    let output = match record.detector_output {
+        Some(DetectorOutput::Detr) => "detector_output = \"detr\"\n",
+        _ => "",
+    };
     let labels: Vec<String> = record
         .labels
         .iter()
         .map(|label| format!("{label:?}"))
         .collect();
     format!(
-        "[[models]]\nid = {:?}\nversion = \"1.0.0\"\ncontent_hash = {:?}\nsource_url = {:?}\ntask = {:?}\nformat = {:?}\nlabels = [{}]\ninput_channels = {}\ninput_height = {}\ninput_width = {}\nsample_rate = {}\n",
+        "[[models]]\nid = {:?}\nversion = \"1.0.0\"\ncontent_hash = {:?}\nsource_url = {:?}\ntask = {:?}\nformat = {:?}\nlabels = [{}]\ninput_channels = {}\ninput_height = {}\ninput_width = {}\nsample_rate = {}\n{output}",
         record.id,
         record.content_hash,
         record.source_url,

@@ -13,11 +13,12 @@ use ort::session::Session;
 use ort::value::TensorRef;
 
 use super::coreml;
+use super::detr;
 use super::head::Head;
 use super::sessions::Pool;
 use super::{
-    AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, ONNX_FORMAT, Runtime, TensorInput,
-    TensorOutput,
+    AppError, AppResult, DetectorOutput, ImageSpec, MAX_CLASSES, ModelRecord, ONNX_FORMAT, Runtime,
+    TensorInput, TensorOutput,
 };
 use crate::api::classify::prep::ImagePrep;
 use crate::config::OnnxSessions;
@@ -32,6 +33,8 @@ struct OnnxModel {
     labels: Vec<String>,
     image_spec: ImageSpec,
     prep: ImagePrep,
+    /// A detector that answers with `logits` and `pred_boxes`.
+    detr: bool,
     /// The session runs on `CoreML`, whose graph is fixed to one image.
     coreml: bool,
 }
@@ -122,6 +125,15 @@ pub(super) fn load_on(
         .and_then(|session| session.inputs().first())
         .map(|input| input.name().to_owned())
         .ok_or(AppError::BackendUnavailable)?;
+    let detr = record.detector_output == Some(DetectorOutput::Detr);
+    let named = |name| {
+        built
+            .iter()
+            .all(|session| session.outputs().iter().any(|output| output.name() == name))
+    };
+    if detr && !(named(detr::LOGITS) && named(detr::BOXES)) {
+        return Err(AppError::BackendUnavailable);
+    }
     tracing::info!(
         event = "onnx_sessions_ready",
         model_id = %record.id,
@@ -137,6 +149,7 @@ pub(super) fn load_on(
         labels: record.labels.clone(),
         image_spec,
         prep: ImagePrep::of(record),
+        detr,
         coreml,
     }))
 }
@@ -154,7 +167,8 @@ fn cpu_session(environment: &Environment, path: &Path, intra_threads: usize) -> 
 }
 
 impl OnnxModel {
-    /// One session run; returns the first output's values and shape.
+    /// One session run; returns the first output's values and shape, or for a
+    /// `detr` model the rows made from its two outputs.
     fn forward(&self, data: &[f32], shape: &[i64]) -> AppResult<(Vec<f32>, Vec<i64>)> {
         let tensor =
             TensorRef::from_array_view((shape.to_vec(), data)).map_err(|_| AppError::Internal)?;
@@ -162,10 +176,25 @@ impl OnnxModel {
         let outputs = session
             .run(ort::inputs![self.input_name.as_str() => tensor])
             .map_err(|_| AppError::Internal)?;
-        let (shape, values) = outputs[0]
-            .try_extract_tensor::<f32>()
-            .map_err(|_| AppError::Internal)?;
-        Ok((values.to_vec(), shape.iter().copied().collect()))
+        let extract = |value: &ort::value::DynValue| {
+            let (shape, values) = value
+                .try_extract_tensor::<f32>()
+                .map_err(|_| AppError::Internal)?;
+            Ok::<_, AppError>((shape.iter().copied().collect::<Vec<i64>>(), values.to_vec()))
+        };
+        if self.detr {
+            let named = |name| extract(outputs.get(name).ok_or(AppError::Internal)?);
+            let (logit_shape, logits) = named(detr::LOGITS)?;
+            let (box_shape, boxes) = named(detr::BOXES)?;
+            return detr::rows(
+                (&logit_shape, &logits),
+                (&box_shape, &boxes),
+                self.labels.len(),
+                self.image_spec,
+            );
+        }
+        let (shape, values) = extract(&outputs[0])?;
+        Ok((values, shape))
     }
 
     /// One run per image, joined into the rows a batch run would give.
@@ -210,6 +239,10 @@ impl Runtime for OnnxModel {
 
     fn image_prep(&self) -> &ImagePrep {
         &self.prep
+    }
+
+    fn suppresses_overlaps(&self) -> bool {
+        !self.detr
     }
 
     fn sample_rate(&self) -> Option<u32> {

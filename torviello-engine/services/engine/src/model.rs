@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 use crate::api::classify::prep::ResizeFilter;
 use crate::auth::Principal;
 use crate::error::{AppError, AppResult};
-use crate::runtime::TASK_DETECTION;
+use crate::runtime::{DetectorOutput, ONNX_FORMAT, TASK_DETECTION};
 
 const MAX_MODEL_ID_BYTES: usize = 128;
 
@@ -50,6 +50,9 @@ pub struct ModelRecord {
     /// Per channel divisor that goes with `image_mean`.
     #[serde(default)]
     pub image_std: Vec<f32>,
+    /// What a detection model answers with; left out means rows.
+    #[serde(default)]
+    pub detector_output: Option<DetectorOutput>,
     /// Sample rate in Hz the audio models expect; audio is resampled to it.
     #[serde(default = "default_sample_rate")]
     pub sample_rate: u32,
@@ -187,7 +190,8 @@ impl ModelRegistry {
         {
             return Err(AppError::InvalidInput);
         }
-        if let Some(reason) = image_prep_refusal(record) {
+        if let Some(reason) = image_prep_refusal(record).or_else(|| detector_output_refusal(record))
+        {
             tracing::error!(
                 event = "registry_entry_refused",
                 model_id = %record.id,
@@ -225,6 +229,19 @@ pub fn image_prep_refusal(record: &ModelRecord) -> Option<&'static str> {
         Some("image_mean must be finite")
     } else if !std.iter().all(|value| value.is_finite() && *value > 0.0) {
         Some("image_std must be greater than zero")
+    } else {
+        None
+    }
+}
+
+/// Why `detector_output` cannot be applied: only a detector has one, and only the
+/// ONNX adapter can find a graph's outputs by name.
+fn detector_output_refusal(record: &ModelRecord) -> Option<&'static str> {
+    let output = record.detector_output?;
+    if record.task != TASK_DETECTION {
+        Some("detector_output must be left out unless task is \"detection\"")
+    } else if output == DetectorOutput::Detr && record.format != ONNX_FORMAT {
+        Some("detector_output = \"detr\" needs format = \"onnx\"")
     } else {
         None
     }

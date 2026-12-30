@@ -342,10 +342,12 @@ fn compute(
                     .map_or(defaults.max_detections, |value| value as usize),
             };
             let found = detect::run(guard, &data, spec, limits)?;
-            Ok((
-                "detections",
-                json!({"detection_count": found.len(), "detections": found}),
-            ))
+            let mut body = json!({"detection_count": found.len(), "detections": found});
+            let warnings = detect::overlap_warnings(guard, options.iou);
+            if !warnings.is_empty() {
+                body["warnings"] = json!(warnings);
+            }
+            Ok(("detections", body))
         }
     }
 }
@@ -366,6 +368,9 @@ fn parse_interval(raw: Option<&str>) -> Duration {
         .filter(|millis| (100..=300_000).contains(millis))
         .map_or(DEFAULT_PING_INTERVAL, Duration::from_millis)
 }
+
+#[cfg(all(test, feature = "onnx"))]
+mod detr_tests;
 
 #[cfg(test)]
 mod tests {

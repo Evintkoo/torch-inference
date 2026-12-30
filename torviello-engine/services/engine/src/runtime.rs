@@ -18,6 +18,8 @@ pub use plan::{log_refusal, plan_device};
 pub mod batch;
 #[cfg(feature = "onnx")]
 mod coreml;
+#[cfg(feature = "onnx")]
+mod detr;
 pub mod device;
 mod freeze;
 #[cfg(feature = "onnx")]
@@ -42,9 +44,9 @@ mod variant;
 
 pub use state::LoadState;
 pub use types::{
-    ImageSpec, ModelSlot, ONNX_FORMAT, REFERENCE_FORMAT, Runtime, TASK_CLASSIFICATION,
-    TASK_DETECTION, TASK_SYNTHESIS, TASK_TENSOR, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT,
-    TensorInput, TensorOutput,
+    DetectorOutput, ImageSpec, ModelSlot, ONNX_FORMAT, REFERENCE_FORMAT, Runtime,
+    TASK_CLASSIFICATION, TASK_DETECTION, TASK_SYNTHESIS, TASK_TENSOR, TASK_TRANSCRIPTION,
+    TORCHSCRIPT_FORMAT, TensorInput, TensorOutput,
 };
 
 const MAX_INPUT_DIM: usize = 4_096;
@@ -158,6 +160,11 @@ impl ModelGuard {
     #[must_use]
     pub fn image_prep(&self) -> &ImagePrep {
         self.runtime.image_prep()
+    }
+
+    #[must_use]
+    pub fn suppresses_overlaps(&self) -> bool {
+        self.runtime.suppresses_overlaps()
     }
 
     #[must_use]

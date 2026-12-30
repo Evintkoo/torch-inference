@@ -5,7 +5,8 @@
 //! `[0, 1]` and returns `[1, N, 5 + K]` rows of `cx, cy, w, h, objectness,
 //! class scores` with box values in input-tensor pixels and scores already
 //! probabilities. Decoding, thresholds, and non-maximum suppression are pure
-//! functions here so they are testable without a model.
+//! functions here so they are testable without a model. A `detr` model's boxes
+//! are not filtered for overlap; its adapter already answers in the rows above.
 use std::time::Instant;
 
 use axum::Json;
@@ -296,8 +297,23 @@ fn unit_interval(text: Result<String, axum::extract::multipart::MultipartError>)
     )
 }
 
+/// What to tell a client that named an overlap threshold the model has no use for.
+pub(crate) fn overlap_warnings(
+    guard: &crate::runtime::ModelGuard,
+    named: Option<f32>,
+) -> Vec<String> {
+    let ignored = "iou_threshold is ignored: this model's boxes are not filtered for overlap";
+    named
+        .filter(|_| !guard.suppresses_overlaps())
+        .map(|_| ignored.to_owned())
+        .into_iter()
+        .collect()
+}
+
 /// The one validation both wires share; `None` fields take their defaults.
-fn validate_form(form: DetectForm) -> AppResult<(String, axum::body::Bytes, Thresholds)> {
+fn validate_form(
+    form: DetectForm,
+) -> AppResult<(String, axum::body::Bytes, Thresholds, Option<f32>)> {
     let model_id = form.model_id.ok_or(AppError::InvalidInput)?;
     crate::model::validate_model_id(&model_id)?;
     let bytes = form.image.ok_or(AppError::InvalidInput)?;
@@ -306,7 +322,7 @@ fn validate_form(form: DetectForm) -> AppResult<(String, axum::body::Bytes, Thre
         iou: form.iou.unwrap_or(DEFAULT_IOU),
         max_detections: form.max_detections.unwrap_or(DEFAULT_MAX_DETECTIONS) as usize,
     };
-    Ok((model_id, bytes, limits))
+    Ok((model_id, bytes, limits, form.iou))
 }
 
 pub async fn detect(
@@ -319,12 +335,13 @@ pub async fn detect(
     let (encoding, form) = read_input(request).await;
     let input = form.and_then(validate_form);
     wire::record("detect", encoding, &input);
-    let (model_id, bytes, limits) = input?;
+    let (model_id, bytes, limits, named_iou) = input?;
 
     let guard = state.models.acquire(&model_id)?;
     guard.require_task(TASK_DETECTION)?;
     let spec = guard.image_spec().ok_or(AppError::BackendUnavailable)?;
     let backend = crate::api::backend_of(&guard);
+    let warnings = overlap_warnings(&guard, named_iou);
     let admission = state.pool.admit_wait("detect").await?;
     let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;
     let result = admission
@@ -340,7 +357,7 @@ pub async fn detect(
         },
         &model_id,
         &backend,
-        Vec::new(),
+        warnings,
     );
     response.meta.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     response.meta.request_id.clone_from(&context.request_id);
@@ -396,8 +413,15 @@ pub(crate) fn run(
         image_width: image_width as f32,
         image_height: image_height as f32,
     };
+    let mut limits = limits;
+    if !guard.suppresses_overlaps() {
+        // No two boxes overlap by more than this.
+        limits.iou = f32::INFINITY;
+    }
     Ok(decode(&output.data, labels, scale, limits))
 }
 
+#[cfg(all(test, feature = "onnx"))]
+mod detr_tests;
 #[cfg(test)]
 mod tests;
