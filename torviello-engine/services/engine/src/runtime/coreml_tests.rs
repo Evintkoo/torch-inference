@@ -5,10 +5,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::Request;
+use crate::config::OnnxSessions;
 use crate::error::{AppError, AppResult};
 use crate::runtime::onnx::load_on;
 use crate::runtime::test_support::{capture, record};
 use crate::runtime::{ModelRecord, ONNX_FORMAT, Runtime};
+
+const THREADS: (usize, OnnxSessions) = (1, OnnxSessions { cpu: 1, coreml: 2 });
 
 struct Dir(PathBuf);
 
@@ -44,7 +47,7 @@ fn spec() -> ModelRecord {
 
 fn load(path: &Path, digest: &str, required: bool) -> AppResult<Arc<dyn Runtime>> {
     let request = Request::new(path, digest, required);
-    load_on(&spec(), path, 1 << 20, 1, Some(&request))
+    load_on(&spec(), path, 1 << 20, THREADS, Some(&request))
 }
 
 #[test]
@@ -108,7 +111,7 @@ fn the_loader_asks_for_coreml_only_when_it_was_selected() {
             &path,
             1 << 20,
             decision,
-            (1, InputLayout::Nchw),
+            (THREADS, InputLayout::Nchw),
             "sha256:a",
         )
         .expect("load")
@@ -163,7 +166,7 @@ mod on_a_mac {
         let path = dir.model("tiny-conv-a");
         let coreml = load(&path, "sha256:a", true).expect("coreml");
         assert_eq!((coreml.backend(), coreml.device()), ("coreml", "coreml"));
-        let cpu = load_on(&spec(), &path, 1 << 20, 1, None).expect("cpu");
+        let cpu = load_on(&spec(), &path, 1 << 20, THREADS, None).expect("cpu");
         assert_eq!(cpu.backend(), "cpu");
         let data = images(8);
         let batch = scores(&coreml, &data);
@@ -196,7 +199,7 @@ mod on_a_mac {
         // Same model id and path, new weights: the old compiled model must not answer.
         let path = dir.model("tiny-conv-b");
         let second = load(&path, "sha256:b", true).expect("b");
-        let cpu = load_on(&spec(), &path, 1 << 20, 1, None).expect("cpu b");
+        let cpu = load_on(&spec(), &path, 1 << 20, THREADS, None).expect("cpu b");
         assert!(close(&scores(&second, &data), &scores(&cpu, &data), 1e-2));
         assert!(!close(
             &scores(&first, &data),

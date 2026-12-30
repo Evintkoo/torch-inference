@@ -6,6 +6,7 @@
 //! the logits of a classifier are softmaxed in the shared output path.
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
 
 use ort::environment::Environment;
 use ort::session::Session;
@@ -13,16 +14,18 @@ use ort::value::TensorRef;
 
 use super::coreml;
 use super::head::Head;
+use super::sessions::Pool;
 use super::{
     AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, ONNX_FORMAT, Runtime, TensorInput,
     TensorOutput,
 };
+use crate::config::OnnxSessions;
 
 const MAX_IMAGE_DIM: u32 = 4_096;
 
 struct OnnxModel {
-    // `Session::run` needs `&mut`, so one model serves one forward at a time.
-    session: Mutex<Session>,
+    /// `Session::run` needs `&mut`: one forward at a time per session.
+    sessions: Pool<Session>,
     input_name: String,
     head: Head,
     labels: Vec<String>,
@@ -54,17 +57,18 @@ fn load(
     max_bytes: u64,
     intra_threads: usize,
 ) -> AppResult<Arc<dyn Runtime>> {
-    load_on(record, path, max_bytes, intra_threads, None)
+    let sessions = OnnxSessions { cpu: 1, coreml: 1 };
+    load_on(record, path, max_bytes, (intra_threads, sessions), None)
 }
 
 /// Load a model. `intra_threads` is `inference_intra_threads`; 0 keeps
-/// ONNX Runtime's own default. A classifier runs on `CoreML` when `request` asks for
+/// ONNX Runtime's own default, for each session. A classifier runs on `CoreML` when `request` asks for
 /// it and `CoreML` takes the whole graph; other tasks stay on the CPU.
 pub(super) fn load_on(
     record: &ModelRecord,
     path: &Path,
     max_bytes: u64,
-    intra_threads: usize,
+    (intra_threads, sessions): (usize, OnnxSessions),
     request: Option<&coreml::Request>,
 ) -> AppResult<Arc<dyn Runtime>> {
     let image_spec = ImageSpec {
@@ -91,27 +95,41 @@ pub(super) fn load_on(
     {
         return Err(AppError::BackendUnavailable);
     }
+    let started = Instant::now();
     let environment = environment()?;
     let accelerated = match request.filter(|_| head == Head::Classifier) {
-        Some(request) => match coreml::session(&environment, &record.id, path, request) {
-            Ok(session) => Some(session),
+        Some(request) => match (0..sessions.coreml)
+            .map(|_| coreml::session(&environment, &record.id, path, request))
+            .collect::<Result<Vec<_>, _>>()
+        {
+            Ok(built) => Some(built),
             Err(_) if request.required => return Err(AppError::BackendUnavailable),
             Err(_) => None,
         },
         None => None,
     };
     let coreml = accelerated.is_some();
-    let session = match accelerated {
-        Some(session) => session,
-        None => cpu_session(&environment, path, intra_threads)?,
+    let built = match accelerated {
+        Some(built) => built,
+        None => (0..sessions.cpu)
+            .map(|_| cpu_session(&environment, path, intra_threads))
+            .collect::<AppResult<Vec<_>>>()?,
     };
-    let input_name = session
-        .inputs()
+    let input_name = built
         .first()
+        .and_then(|session| session.inputs().first())
         .map(|input| input.name().to_owned())
         .ok_or(AppError::BackendUnavailable)?;
+    tracing::info!(
+        event = "onnx_sessions_ready",
+        model_id = %record.id,
+        backend = if coreml { "coreml" } else { "cpu" },
+        sessions = built.len(),
+        load_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        "ONNX sessions ready"
+    );
     Ok(Arc::new(OnnxModel {
-        session: Mutex::new(session),
+        sessions: Pool::new(built),
         input_name,
         head,
         labels: record.labels.clone(),
@@ -137,7 +155,7 @@ impl OnnxModel {
     fn forward(&self, data: &[f32], shape: &[i64]) -> AppResult<(Vec<f32>, Vec<i64>)> {
         let tensor =
             TensorRef::from_array_view((shape.to_vec(), data)).map_err(|_| AppError::Internal)?;
-        let mut session = self.session.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut session = self.sessions.take();
         let outputs = session
             .run(ort::inputs![self.input_name.as_str() => tensor])
             .map_err(|_| AppError::Internal)?;

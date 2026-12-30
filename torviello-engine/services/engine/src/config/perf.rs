@@ -8,6 +8,7 @@ use crate::error::AppResult;
 const MAX_INFERENCE_PERMITS: usize = 1_024;
 const MAX_QUEUE_WAIT_MS: u64 = 10_000;
 const MAX_INTRA_THREADS: usize = 1_024;
+const MAX_ONNX_SESSIONS: usize = 16;
 const MAX_BATCH_ROWS: usize = 64;
 const MAX_BATCH_WAIT_US: u64 = 50_000;
 const MAX_BATCH_QUEUE: usize = 4_096;
@@ -23,6 +24,7 @@ pub(super) struct FilePerf {
     pub(super) batch_queue: Option<usize>,
     pub(super) intra_threads: Option<usize>,
     pub(super) adaptive_threads: Option<bool>,
+    pub(super) onnx_sessions: Option<usize>,
 }
 
 impl From<&FileConfig> for FilePerf {
@@ -36,6 +38,7 @@ impl From<&FileConfig> for FilePerf {
             batch_queue: file.inference_batch_queue,
             intra_threads: file.inference_intra_threads,
             adaptive_threads: file.inference_adaptive_threads,
+            onnx_sessions: file.inference_onnx_sessions,
         }
     }
 }
@@ -51,6 +54,14 @@ pub struct PerfConfig {
     pub batch_queue: usize,
     pub intra_threads: usize,
     pub adaptive_threads: bool,
+    pub onnx_sessions: usize,
+}
+
+/// ONNX Runtime sessions one model gets, by the backend it ends up on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OnnxSessions {
+    pub cpu: usize,
+    pub coreml: usize,
 }
 
 impl PerfConfig {
@@ -66,10 +77,29 @@ impl PerfConfig {
             && (self.batch_max <= 1 || self.prepare_slots > 0)
             && self.intra_threads <= MAX_INTRA_THREADS
             && (!self.adaptive_threads || self.intra_threads > 0)
+            && self.onnx_sessions <= MAX_ONNX_SESSIONS
     }
 }
 
 impl Config {
+    /// `inference_onnx_sessions`; 0 means two on `CoreML` and one on the CPU, where a
+    /// second one costs memory and gains nothing at the default thread count. Never
+    /// more than the permits, because the rest could never run.
+    #[must_use]
+    pub fn onnx_sessions(&self) -> OnnxSessions {
+        let count = |default| {
+            let asked = match self.inference_onnx_sessions {
+                0 => default,
+                asked => asked,
+            };
+            asked.min(self.inference_permits).max(1)
+        };
+        OnnxSessions {
+            cpu: count(1),
+            coreml: count(2),
+        }
+    }
+
     pub(super) fn perf(&self) -> PerfConfig {
         PerfConfig {
             permits: self.inference_permits,
@@ -80,6 +110,7 @@ impl Config {
             batch_queue: self.inference_batch_queue,
             intra_threads: self.inference_intra_threads,
             adaptive_threads: self.inference_adaptive_threads,
+            onnx_sessions: self.inference_onnx_sessions,
         }
     }
 }
@@ -113,6 +144,9 @@ pub(super) fn load(file: &FilePerf) -> AppResult<PerfConfig> {
         adaptive_threads: env_bool("TORCH_ADAPTIVE_THREADS")?
             .or(file.adaptive_threads)
             .unwrap_or(false),
+        onnx_sessions: env_parse("TORCH_ONNX_SESSIONS")?
+            .or(file.onnx_sessions)
+            .unwrap_or(0),
     })
 }
 

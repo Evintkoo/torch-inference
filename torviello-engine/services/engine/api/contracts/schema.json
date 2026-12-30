@@ -111,6 +111,11 @@
     "inference_scaled_jpeg": {
       "type": "boolean"
     },
+    "inference_onnx_sessions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16
+    },
     "inference_intra_threads": {
       "type": "integer",
       "minimum": 0,

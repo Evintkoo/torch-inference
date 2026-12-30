@@ -280,6 +280,20 @@ with channels-last weights skips a transposing copy; no `unsafe` is needed. It
 applies to `TorchScript` classifiers only. Scores agree with the default within
 a relative 5e-5, and `nchw` is the original code path, bit for bit.
 
+## Several requests at once on an ONNX model
+
+`inference_onnx_sessions` (`TORCH_ONNX_SESSIONS`, default `0`, at most 16) is the
+number of ONNX Runtime sessions one model keeps, which is how many requests that
+model can run at the same time. `0` means two on CoreML and one on the CPU. It is
+never higher than `inference_permits`.
+
+On the CPU, raise it together with `inference_intra_threads`: divide the cores by
+the sessions (4 cores: 2 sessions of 2 threads). It helps only when several
+clients share few cores: with 2 clients on 2 cores, ResNet-18 answered 1.19 times
+as many requests. A lone request then uses fewer cores and takes longer, and every session keeps its own copy of the model in
+memory. The `onnx_sessions_ready` log line shows the count in use. `1` restores
+one request at a time. TorchScript models ignore this setting.
+
 ## Large photos at a reduced size (opt-in)
 
 `inference_scaled_jpeg` (`TORCH_SCALED_JPEG`, default `false`) makes `/classify`
@@ -350,7 +364,7 @@ load exactly as for `torchscript` and a mismatch is refused with
 tensor, softmaxed in the shared output path. Scores agree with `torchscript`
 within a relative 5e-5 (parity test `T-ONNX-1`). `inference_intra_threads`
 (`TORCH_INTRA_THREADS`) sets the ONNX Runtime intra-op threads; 0 keeps its
-default. One loaded ONNX model runs one forward at a time. Each successful load
+default. Each ONNX session runs one forward at a time (see `inference_onnx_sessions`). Each successful load
 logs `backend_selected` (info: `model_id`, `backend` `torchscript` or `onnx`).
 A binary built without the feature answers an `onnx` load with
 `model.backend_unavailable`. The dependency is `ort` 2.0.0-rc.15 (no stable 2.x

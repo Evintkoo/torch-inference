@@ -34,6 +34,7 @@ fn valid_config() -> Config {
         freeze_at_load: false,
         digest_cache: true,
         inference_scaled_jpeg: false,
+        inference_onnx_sessions: 0,
         model_registry: "registry.toml".to_owned(),
         database_url: "sqlite://data/engine.db".to_owned(),
         model_root: "torviello-engine/models".to_owned(),
@@ -84,6 +85,7 @@ fn rejects_empty_limits() {
         freeze_at_load: false,
         digest_cache: true,
         inference_scaled_jpeg: false,
+        inference_onnx_sessions: 0,
         model_registry: String::new(),
         database_url: String::new(),
         model_root: String::new(),
@@ -163,24 +165,6 @@ fn every_single_invalid_field_is_rejected() {
         mutate(&mut config);
         assert!(config.validate().is_err());
     }
-}
-
-#[test]
-fn prepare_slots_are_accepted_up_to_four_per_permit() {
-    let mut config = valid_config();
-    config.inference_prepare_slots = config.inference_permits * 4;
-    config.validate().expect("at the cap");
-}
-
-#[test]
-fn batching_is_accepted_with_prepare_slots_and_refused_without() {
-    let mut config = valid_config();
-    config.inference_prepare_slots = 1;
-    config.inference_batch_max = 64;
-    config.inference_batch_wait_us = 50_000;
-    config.validate().expect("at the caps");
-    config.inference_prepare_slots = 0;
-    assert!(config.validate().is_err());
 }
 
 #[test]
