@@ -6,7 +6,7 @@ import type { Browser, Page } from "playwright-core";
 
 import { jpegWith } from "../exif";
 import { detector, model, serve } from "../server";
-import { build, launch, watched } from "./built";
+import { addPhoto, build, launch, picture, watched } from "./built";
 
 const SLOW = 120_000;
 let built: Awaited<ReturnType<typeof build>>;
@@ -21,22 +21,6 @@ afterAll(async () => {
   await browser.close();
   built.remove();
 }, SLOW);
-
-/** A 64x32 picture, red on the left and blue on the right, encoded by the browser. */
-async function picture(page: Page, type: string, width = 64, height = 32): Promise<Uint8Array<ArrayBuffer>> {
-  const encoded = await page.evaluate(async ([type, width, height]) => {
-    const canvas = document.createElement("canvas");
-    [canvas.width, canvas.height] = [width as number, height as number];
-    const draw = canvas.getContext("2d")!;
-    draw.fillStyle = "#ff0000";
-    draw.fillRect(0, 0, canvas.width / 2, canvas.height);
-    draw.fillStyle = "#0000ff";
-    draw.fillRect(canvas.width / 2, 0, canvas.width / 2, canvas.height);
-    const blob = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), type as string, 1));
-    return [...new Uint8Array(await blob.arrayBuffer())];
-  }, [type, width, height] as const);
-  return new Uint8Array(encoded);
-}
 
 /** Size and two pixels of a picture's stored pixels, with no turning. */
 const look = (page: Page, source: number[] | null) =>
@@ -60,8 +44,8 @@ async function send(files: { name: string; mimeType: string; make: (page: Page) 
   const { page, wrong } = await watched(browser, server.url);
   await page.goto(server.url);
   const bytes = await files.make(page);
-  await page.setInputFiles('input[type="file"]', { name: files.name, mimeType: files.mimeType, buffer: Buffer.from(bytes) });
-  await page.getByText("tabby cat").waitFor();
+  await addPhoto(page, files.name, bytes, files.mimeType);
+  await page.locator(".tv-share__row").first().waitFor();
   const sent = server.sent("POST /engine/classify")[0]!.form.images as { name: string; bytes: Uint8Array };
   const done = async () => {
     await page.close();
@@ -118,8 +102,8 @@ test("no screen scrolls sideways, long names and a tall photo included", async (
     const { page, wrong } = await watched(browser, server.url, width);
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     await page.goto(server.url);
-    await page.setInputFiles('input[type="file"]', { name: `${long}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from(await picture(page, "image/jpeg", 100, 1000)) });
-    await page.getByText("Copy as curl").waitFor();
+    await addPhoto(page, `${long}.jpg`, await picture(page, "image/jpeg", 100, 1000));
+    await page.locator(".tv-share__row").first().waitFor();
     expect({ width, overflow: await overflow() }).toEqual({ width, overflow: 0 });
     await page.goto(`${server.url}/#/models`);
     await page.getByRole("table").waitFor();
@@ -138,10 +122,13 @@ test("boxes stay on a tall photo at the size it is shown", async () => {
   }, built.folder);
   const { page, wrong } = await watched(browser, server.url);
   await page.goto(server.url);
-  await page.setInputFiles('input[type="file"]', { name: "tall.jpg", mimeType: "image/jpeg", buffer: Buffer.from(await picture(page, "image/jpeg", 100, 1000)) });
+  await addPhoto(page, "tall.jpg", await picture(page, "image/jpeg", 100, 1000));
   await page.locator(".tv-picture__box").waitFor();
   const [image, box] = await Promise.all([page.locator("img").boundingBox(), page.locator(".tv-picture__box").boundingBox()]);
-  expect(image!.height).toBeLessThanOrEqual(900 * 0.7 + 1);
+  // as large as the space allows, its proportions kept
+  const stage = (await page.locator(".stage__picture").boundingBox())!;
+  expect(image!.height).toBeCloseTo(stage.height, 0);
+  expect(image!.width / image!.height).toBeCloseTo(0.1, 2);
   expect((box!.x - image!.x) / image!.width).toBeCloseTo(0.25, 1);
   expect((box!.y - image!.y) / image!.height).toBeCloseTo(0.5, 2);
   expect(box!.height / image!.height).toBeCloseTo(0.25, 2);
@@ -173,12 +160,12 @@ test("first start to an answer by keyboard alone", async () => {
   server.set("mobilenet", { state: "ready", downloaded_bytes: null });
   while (server.sent("POST /engine/models/mobilenet/load").length === 0) await Bun.sleep(50);
   server.set("mobilenet", { state: "loaded" });
-  await page.locator('input[type="file"]').waitFor({ state: "attached" });
+  await page.locator("input[data-add]:not([disabled])").waitFor({ state: "attached" });
   await tabTo("Add a photo");
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Enter");
   await (await chooser).setFiles({ name: "cat.jpg", mimeType: "image/jpeg", buffer: Buffer.from(await picture(page, "image/jpeg")) });
-  await page.getByText("tabby cat").waitFor();
+  await page.locator(".tv-share__row").first().waitFor();
   expect(wrong).toEqual([]);
   await page.close();
   server.stop();

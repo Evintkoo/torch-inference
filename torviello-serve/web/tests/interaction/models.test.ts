@@ -26,26 +26,57 @@ const row = (name: string) =>
   until(() => [...page.target.querySelectorAll("tbody tr")].find((tr) => tr.textContent!.includes(name)), name);
 const labels = (within: Element) => [...within.querySelectorAll("button")].map((b) => b.textContent!.trim());
 
-test("T-WEB-4: each row offers only what its state allows", async () => {
+const details = () => page.target.querySelector<HTMLElement>('[aria-label="Models"].tv-screen .tv-screen__details')!;
+const actions = () => labels(details().querySelector(".actions")!);
+/** Selects a model, as its link does. */
+const select = async (id: string, name: string) => {
+  page.go(`#/models/${id}`);
+  await until(() => details().querySelector("h2")?.textContent === name, `${name} selected`);
+};
+
+test("T-WEB-4: each model offers only what its state allows", async () => {
   start({ models: all() });
+  await row("Model absent");
   const seen: Record<string, string[]> = {};
-  for (const state of states) seen[state] = labels(await row(`Model ${state}`));
+  for (const state of states) {
+    await select(state, `Model ${state}`);
+    seen[state] = actions();
+  }
   expect(seen).toEqual({
-    absent: ["Download"], downloading: ["Cancel"], ready: ["Load", "Delete"], loading: [],
+    absent: ["Download 15 MB"], downloading: ["Cancel"], ready: ["Load", "Delete"], loading: [],
     loaded: ["Try it", "Unload"], failed: ["Download again"],
   });
+  // progress shows in the row as well as beside the list
   expect((await row("Model downloading")).querySelector("progress")!.value).toBe(1_000_000);
-  expect((await row("Model failed")).textContent).toContain("No space left.");
+  expect((await row("Model failed")).textContent).toContain("Failed");
+  await select("failed", "Model failed");
+  expect(details().textContent).toContain("No space left. Download it again.");
   expect((await row("Model absent")).textContent).toContain("90 MB");
   expect(page.text()).toContain("20 GB free");
 });
 
 test("an unknown size or licence is said, and a user's model is marked", async () => {
   start({ models: [model({ source: "user", licence: null, memory_bytes: null, size_bytes: 5, state: "ready" })] });
-  const text = (await row("MobileNetV4")).textContent!;
-  expect(text).toContain("not known");
-  expect(text).toContain("Yours");
-  expect(text).not.toContain("0 MB");
+  expect((await row("MobileNetV4")).textContent).toContain("Yours");
+  const said = details().textContent!;
+  expect(said).toContain("not known");
+  expect(said).not.toContain("0 MB");
+});
+
+test("rows are links with their own addresses, and pressing a row selects it", async () => {
+  start({ models: [model({ state: "loaded" }), detector()] });
+  const tr = await row("D-FINE");
+  expect(tr.querySelector("a")!.getAttribute("href")).toBe("#/models/dfine");
+  expect(details().querySelector("h2")!.textContent).toBe("MobileNetV4 small");
+  tr.querySelector("td")!.click();
+  await until(() => details().querySelector("h2")!.textContent === "D-FINE small", "D-FINE selected");
+  expect(tr.getAttribute("aria-selected")).toBe("true");
+  expect(location.hash).toBe("#/models/dfine");
+});
+
+test("a model that needs more memory than is left is warned about before loading", async () => {
+  start({ models: [model({ state: "ready", memory_bytes: 3_000_000_000 })], computerMemory: 4_000_000_000 });
+  await page.shows("This model needs 3 GB of memory and about 2.8 GB is left.");
 });
 
 test("load, unload and Try it", async () => {
@@ -60,39 +91,44 @@ test("load, unload and Try it", async () => {
   await until(() => location.hash === "#/playground/mobilenet", "the Playground");
 });
 
-test("Delete asks once, in the page, and Keep keeps", async () => {
+test("UI-23: Delete asks once, names what is lost, and Keep it keeps", async () => {
   start({ models: [model({ state: "ready" })] });
   await page.press("Delete");
-  await page.shows("Delete MobileNetV4 small?");
-  expect(document.activeElement!.textContent!.trim()).toBe("Keep");
-  await page.press("Keep");
+  await page.shows("Delete MobileNetV4 small? Its files (15 MB) are removed from this computer.");
+  await until(() => document.activeElement!.textContent!.trim() === "Keep it", "focus on Keep it");
+  await page.press("Keep it");
   await until(() => document.activeElement!.textContent!.trim() === "Delete", "focus back");
   expect(server.sent("DELETE /engine/api/v1/models/mobilenet")).toHaveLength(0);
   await page.press("Delete");
-  await page.press("Delete");
+  await page.press("Delete MobileNetV4 small");
   await until(() => server.sent("DELETE /engine/api/v1/models/mobilenet").length, "a delete");
-  await until(() => labels(page.target).includes("Download"), "the row again");
+  await until(() => actions().includes("Download 15 MB"), "the model again");
 });
 
-test("a refused action says why in its row", async () => {
+test("a refused action says why beside the model", async () => {
   start({ models: [model({ state: "ready" })] });
   server.state.refuse["POST /engine/models/mobilenet/load"] = { status: 409, detail: "Unload another model first." };
   await page.press("Load");
-  const tr = await row("MobileNetV4");
-  await until(() => tr.querySelector('[role="alert"]')?.textContent!.includes("Unload another model first."), "why");
+  await until(() => details().querySelector('[role="alert"]')?.textContent!.includes("Unload another model first."), "why");
 });
 
 test("with the engine stopped nothing that needs it can be pressed", async () => {
   start({ engine: engine({ state: "stopped", reason: "Gone." }), models: all() });
   await page.shows("The engine is stopped. Gone.");
   await row("Model ready");
-  const enabled = [...page.target.querySelectorAll("main button")].filter((b) => !(b as HTMLButtonElement).disabled);
-  expect(enabled.map((b) => b.textContent!.trim())).toEqual(["Start the engine again"]);
+  for (const state of states.filter((s) => s !== "loading")) {
+    await select(state, `Model ${state}`);
+    const open = [...details().querySelectorAll<HTMLButtonElement>(".actions button")].filter((b) => !b.disabled);
+    expect({ state, open: open.length }).toEqual({ state, open: 0 });
+  }
 });
 
 test("adding your own model sends every answer, and a refusal keeps the form", async () => {
   start({ models: [model({ state: "ready" })] });
   await row("MobileNetV4");
+  await page.press("Add your own");
+  // no model is shown as selected while one is being added
+  expect(page.target.querySelector('tbody tr[aria-selected="true"]')).toBeNull();
   const form = () => page.target.querySelector("form")!;
   const field = (label: string) => {
     const found = [...form().querySelectorAll("label")].find((l) => l.textContent!.trim() === label)!;
@@ -146,7 +182,7 @@ test("the tabs are links with their own addresses", async () => {
   start({ models: [detector({ state: "loaded" })] });
   const links = () => [...page.target.querySelectorAll("nav a")].map((a) => [a.textContent!.trim(), a.getAttribute("href"), a.getAttribute("aria-current")]);
   await row("D-FINE");
-  expect(links()).toEqual([["Playground", "#/playground", null], ["Models", "#/models", "true"]]);
+  expect(links()).toEqual([["Playground", "#/playground", null], ["Models", "#/models", "page"]]);
   page.go("#/playground");
-  expect(links()[0]![2]).toBe("true");
+  expect(links()[0]![2]).toBe("page");
 });

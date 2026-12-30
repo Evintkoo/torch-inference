@@ -1,40 +1,48 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- Every model, catalog and own, with only what can be done to it now. -->
+<!-- Every model, catalog and own: what uses the memory, a row each, and the
+     selected one beside the list. -->
 <script lang="ts">
   import { tick } from "svelte";
 
-  import Heading from "@torviello/design/src/typography/Heading.svelte";
-  import TextButton from "@torviello/design/src/ui/atoms/TextButton.svelte";
+  import AppScreen from "@torviello/design/src/layout/AppScreen.svelte";
+  import Button from "@torviello/design/src/ui/atoms/Button.svelte";
   import DataTable from "@torviello/design/src/ui/molecules/DataTable.svelte";
+  import MemoryBar from "@torviello/design/src/ui/molecules/MemoryBar.svelte";
   import StatusPill from "@torviello/design/src/ui/molecules/StatusPill.svelte";
 
   import AddModel from "./AddModel.svelte";
   import type { Api, Model, ModelState } from "./api";
-  import type { Controls, ModelCall } from "./controls";
+  import type { Controls } from "./controls";
   import Downloading from "./Downloading.svelte";
   import { bytes } from "./format";
-  import Licence from "./Licence.svelte";
-  import { actionsFor, type Action } from "./models";
+  import { memoryParts, memoryLeft } from "./memory";
+  import ModelDetails from "./ModelDetails.svelte";
   import { address } from "./route";
+  import SearchButton from "./SearchButton.svelte";
 
   interface Props {
     api: Api;
     models: readonly Model[] | null;
     controls: Controls;
     diskFree: number | null;
-    onadded: () => void;
+    computerMemory: number | null;
+    engineMemory: number | null;
+    /** The model named by the address, if any. */
+    wanted: string;
+    /** The form for a model of one's own is open. */
+    adding?: boolean;
+    onsearch: () => void;
+    onadded: () => Promise<void>;
   }
 
-  let { api, models, controls, diskFree, onadded }: Props = $props();
+  let { api, models, controls, diskFree, computerMemory, engineMemory, wanted, adding = $bindable(false), onsearch, onadded }: Props = $props();
 
   const columns = [
     { key: "name", label: "Model" },
-    { key: "task", label: "Task" },
-    { key: "size", label: "Size", numeric: true },
-    { key: "memory", label: "Memory", numeric: true },
-    { key: "licence", label: "Licence" },
+    { key: "task", label: "Task", minor: true },
+    { key: "size", label: "Size", numeric: true, minor: true },
+    { key: "memory", label: "Memory", numeric: true, minor: true },
     { key: "state", label: "State" },
-    { key: "actions", label: "Actions" },
   ];
   const STATES: Record<ModelState, ["ok" | "busy" | "bad" | "off", string]> = {
     absent: ["off", "Not downloaded"],
@@ -44,148 +52,114 @@
     loaded: ["ok", "Loaded"],
     failed: ["bad", "Failed"],
   };
-  const BUTTONS: Record<Action, [string, ModelCall | null]> = {
-    download: ["Download", "download"],
-    retry: ["Download again", "download"],
-    cancel: ["Cancel", "cancelDownload"],
-    load: ["Load", "load"],
-    unload: ["Unload", "unload"],
-    delete: ["Delete", null],
-    try: ["Try it", null],
-  };
 
-  let confirming = $state("");
-  let list: HTMLElement;
+  let side = $state<HTMLElement>();
 
   const rows = $derived((models ?? []).map((model) => ({ id: model.id, model })));
+  const selected = $derived(
+    adding ? null : (models?.find((m) => m.id === wanted) ?? models?.find((m) => m.state === "loaded") ?? models?.[0] ?? null),
+  );
+  const parts = $derived(memoryParts(models ?? [], engineMemory, selected));
+  const left = $derived(memoryLeft(computerMemory, engineMemory));
 
-  const actions = (id: string) =>
-    [...list.querySelectorAll<HTMLElement>("[data-actions]")].find((e) => e.dataset.actions === id);
-
-  /** The pressed button is often gone afterwards; focus stays in its row. */
-  async function keepFocus(id: string, selector = "button:not(:disabled)"): Promise<void> {
+  /** On a phone the details are below the list, so they are brought into view. */
+  async function bring(): Promise<void> {
     await tick();
-    const row = actions(id);
-    (row?.querySelector<HTMLElement>(selector) ?? row)?.focus();
+    if (window.matchMedia?.("(max-width: 820px)").matches) side?.scrollIntoView({ block: "nearest" });
   }
 
-  function press(model: Model, action: Action): void {
-    const call = BUTTONS[action][1];
-    if (action === "try") location.hash = address("playground", model.id);
-    else if (action === "delete") {
-      confirming = model.id;
-      void keepFocus(model.id, "[data-keep]");
-    } else if (call) {
-      controls.run(model.id, call);
-      void keepFocus(model.id);
-    }
-  }
-
-  function keep(id: string): void {
-    confirming = "";
-    void keepFocus(id, "[data-delete]");
-  }
-
-  function remove(id: string): void {
-    confirming = "";
-    controls.run(id, "remove");
-    void keepFocus(id);
+  function pick(id: string): void {
+    adding = false;
+    location.hash = address("models", id);
+    void bring();
   }
 </script>
 
-<Heading lines={["Models"]} variant="page" />
-<div class="list" bind:this={list}>
-  {#if diskFree !== null}
-    <p class="tv-type-meta">{bytes(diskFree)} free on this computer's disk.</p>
-  {/if}
-  {#snippet cell(row: Record<string, unknown>, column: { key: string })}
-    {@const model = row.model as Model}
-    {@const off = !controls.up || !!controls.pending[model.id]}
-    {#if column.key === "name"}
-      <span class="name">{model.name}</span>
-      <span class="tv-type-meta note">{model.description}</span>
-      {#if model.source === "user"}<span class="tv-type-meta note">Yours</span>{/if}
-      {#if model.recommended}<span class="tv-type-meta note">Recommended</span>{/if}
-    {:else if column.key === "task"}
-      <span class="whole">{model.task === "detection" ? "Detect" : "Classify"}</span>
-    {:else if column.key === "size"}
-      {bytes(model.size_bytes)}
-    {:else if column.key === "memory"}
-      {bytes(model.memory_bytes)}
-    {:else if column.key === "licence"}
-      <span class="whole"><Licence licence={model.licence} /></span>
-    {:else if column.key === "state"}
-      <StatusPill state={STATES[model.state][0]} label={STATES[model.state][1]} />
-      {#if model.state === "downloading"}<Downloading {model} />{/if}
-      {#if model.state === "failed" && model.error}<span class="tv-size-sm why">{model.error}</span>{/if}
-    {:else}
-      <div class="actions" data-actions={model.id} tabindex="-1">
-        {#if confirming === model.id}
-          <span class="tv-size-sm">Delete {model.name}? Its files are removed from this computer.</span>
-          <TextButton disabled={off} onclick={() => remove(model.id)}>Delete</TextButton>
-          <TextButton tone="plain" data-keep onclick={() => keep(model.id)}>Keep</TextButton>
-        {:else}
-          {#each actionsFor(model.state) as action (action)}
-            <TextButton
-              tone={action === "delete" || action === "cancel" || action === "unload" ? "plain" : "accent"}
-              data-delete={action === "delete" || undefined}
-              aria-label="{BUTTONS[action][0]} {model.name}"
-              disabled={off}
-              onclick={() => press(model, action)}
-            >{BUTTONS[action][0]}</TextButton>
-          {/each}
-        {/if}
-      </div>
-      <span class="tv-size-sm why" role="alert">{controls.errors[model.id] ?? ""}</span>
-    {/if}
-  {/snippet}
-  <DataTable caption="Catalog and your own models" {columns} {rows} rowKey="id" {cell} empty={models ? "There are no models yet." : "Looking for models…"} />
-</div>
+{#snippet bar()}
+  <h1>Models</h1>
+  <span class="space"></span>
+  <SearchButton onclick={onsearch} />
+  <Button label="Add your own" variant="quiet" size="compact" onclick={() => ((adding = true), void bring())} />
+{/snippet}
 
-<AddModel {api} up={controls.up} {onadded} />
+{#snippet cell(row: Record<string, unknown>, column: { key: string })}
+  {@const model = row.model as Model}
+  {#if column.key === "name"}
+    <a class="name" href={address("models", model.id)} aria-current={selected?.id === model.id ? "true" : undefined} onclick={() => (adding = false)}>{model.name}</a>
+    {#if model.source === "user"}<span class="yours tv-type-muted">Yours</span>{/if}
+  {:else if column.key === "task"}
+    <span class="tv-type-muted">{model.task === "detection" ? "Detect" : "Classify"}</span>
+  {:else if column.key === "size"}
+    <span class="whole">{bytes(model.size_bytes)}</span>
+  {:else if column.key === "memory"}
+    <span class="whole">{bytes(model.memory_bytes)}</span>
+  {:else if model.state === "downloading"}
+    <Downloading {model} short />
+  {:else}
+    <StatusPill state={STATES[model.state][0]} label={STATES[model.state][1]} bare />
+  {/if}
+{/snippet}
+
+{#snippet details()}
+  <div bind:this={side}>
+    {#if adding}
+      <AddModel {api} up={controls.up} {onadded} onclose={() => (adding = false)} />
+    {:else if selected}
+      {#key selected.id}<ModelDetails model={selected} {controls} {left} />{/key}
+    {:else}
+      <p class="none tv-type-muted">{models ? "Select a model to see it here." : ""}</p>
+    {/if}
+  </div>
+{/snippet}
+
+<AppScreen label="Models" {bar} {details}>
+  <div class="list">
+    <MemoryBar total={computerMemory} {parts} format={bytes} />
+    <DataTable caption="Catalog and your own models" {columns} {rows} rowKey="id" {cell} compact selected={selected?.id}
+      onrow={(row) => pick(row.id as string)} empty={models ? "There are no models yet. Add your own." : "Looking for models…"} />
+    {#if diskFree !== null}<p class="tv-type-muted">{bytes(diskFree)} free on this computer's disk.</p>{/if}
+  </div>
+</AppScreen>
 
 <style>
+  h1 {
+    margin: 0;
+    font-size: var(--tv-size-base);
+  }
+
+  .space {
+    margin-left: auto;
+  }
+
   .list {
-    margin-bottom: var(--tv-space-16);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--tv-space-6);
+    padding: var(--tv-space-4);
   }
 
-  .name,
-  .note,
-  .why {
-    display: block;
+  p {
+    margin: 0;
   }
 
-  /* short words the table must not break apart to make room for names */
-  .whole,
-  .actions :global(button) {
-    white-space: nowrap;
+  .none {
+    padding: var(--tv-space-4);
   }
 
-  .note {
+  .name {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--tv-text-primary);
+    font-weight: var(--tv-weight-medium);
+    text-decoration: none;
+  }
+
+  .yours {
     font-weight: var(--tv-weight-regular);
   }
 
-  .why {
-    color: var(--tv-accent-orange-light);
-  }
-
-  .why:empty {
-    display: none;
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 var(--tv-space-4);
-  }
-
-  /* the plain buttons pad themselves; the first one lines up with the column */
-  .actions :global(.tv-text-button--plain) {
-    padding: 0;
-  }
-
-  .list :global(.tv-text-link) {
-    min-height: 0;
+  .whole {
+    white-space: nowrap;
   }
 </style>

@@ -25,7 +25,7 @@ test("T-WEB-1: with no model on disk, one model is offered with its size and lic
   const link = page.target.querySelector<HTMLAnchorElement>('a[href^="https://www.apache.org"]')!;
   expect([link.textContent!.trim(), link.target, link.rel]).toEqual(["Apache-2.0", "_blank", "noopener noreferrer"]);
   expect(page.text()).not.toContain("D-FINE");
-  expect(page.target.querySelectorAll('input[type="file"]')).toHaveLength(0);
+  expect(page.target.querySelectorAll('input[type="file"]:not(:disabled)')).toHaveLength(0);
 });
 
 test("first start: download, progress, cancel, download, then it loads and the Playground opens", async () => {
@@ -57,18 +57,18 @@ test("T-WEB-2: a chosen photo is sent byte for byte and shows labels, shares and
   start({ models: [model({ state: "loaded" })] });
   await page.choose(jpeg());
   await page.shows("tabby cat");
-  expect(page.text()).toContain("82%");
-  expect(page.text()).toContain("11.4%");
+  expect(page.results()).toEqual(["tabby cat 82%", "tiger cat 11%"]);
+  expect(page.text()).toContain("The percent is the model's own estimate.");
   expect(page.text()).toContain("9 ms");
   const [sent] = server.sent("POST /engine/classify");
   expect(sent!.form.images).toEqual({ name: "cat.jpg", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) });
   expect(page.target.querySelector("img")!.src).toStartWith("blob:");
-  expect(page.text()).toContain(`curl -F 'images=@"cat.jpg"' -F model_id=mobilenet ${server.url}/engine/classify`);
+  expect(page.code()).toBe(`curl -F 'images=@"cat.jpg"' \\\n  -F model_id=mobilenet \\\n  ${server.url}/engine/classify`);
 });
 
 test("a pasted photo is used like a chosen one", async () => {
   start({ models: [model({ state: "loaded" })] });
-  await until(() => page.target.querySelector('input[type="file"]'), "the Playground");
+  await until(() => page.target.querySelector('input[data-add]:not(:disabled)'), "the Playground");
   const event = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(event, "clipboardData", { value: { files: [jpeg("image.png")] } });
   window.dispatchEvent(event);
@@ -96,10 +96,7 @@ test("choosing a model that is not loaded loads it and then reads the photo agai
   start({ models: [model({ state: "loaded" }), detector({ state: "ready" })] });
   await page.choose(jpeg());
   await page.shows("tabby cat");
-  const select = page.target.querySelector("select")!;
-  expect([...select.options].map((o) => o.textContent)).toEqual(["MobileNetV4 small (classify)", "D-FINE small (detect)"]);
-  select.options[1]!.selected = true;
-  select.dispatchEvent(new Event("change", { bubbles: true }));
+  await page.pick("D-FINE small");
   await until(() => server.sent("POST /engine/models/dfine/load").length, "a load");
   await page.shows("Loading");
   server.set("dfine", { state: "loaded" });

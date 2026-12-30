@@ -1,0 +1,90 @@
+<!-- Copyright (c) 2026 Torviello. -->
+<!-- One screen of the local app: a top bar, the work, and the details of what is
+     selected. On a phone the details follow the work and the screen scrolls. -->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+
+  interface Props {
+    /** Names the screen for screen readers. */
+    label: string;
+    bar: Snippet;
+    children: Snippet;
+    details?: Snippet;
+  }
+
+  let { label, bar, children, details }: Props = $props();
+</script>
+
+<section class="tv-screen" aria-label={label} data-details={!!details}>
+  <div class="tv-screen__bar">{@render bar()}</div>
+  <div class="tv-screen__work">{@render children()}</div>
+  {#if details}<div class="tv-screen__details">{@render details()}</div>{/if}
+</section>
+
+<style>
+  .tv-screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+  }
+
+  .tv-screen[data-details="true"] {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  .tv-screen__bar {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: var(--tv-space-3);
+    min-width: 0;
+    min-height: 56px;
+    padding: 0 var(--tv-space-4);
+    border-bottom: 1px solid var(--tv-border-glass);
+  }
+
+  .tv-screen__work {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .tv-screen__details {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    border-left: 1px solid var(--tv-border-glass);
+  }
+
+  @media (max-width: 820px) {
+    .tv-screen,
+    .tv-screen[data-details="true"] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
+      grid-auto-rows: max-content;
+      align-content: start;
+      overflow-y: auto;
+    }
+
+    .tv-screen__bar {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      padding: 0 var(--tv-space-3);
+      background: var(--tv-surface-base);
+    }
+
+    .tv-screen__work {
+      overflow: visible;
+    }
+
+    .tv-screen__details {
+      overflow: visible;
+      border-left: 0;
+      border-top: 1px solid var(--tv-border-glass);
+    }
+  }
+</style>

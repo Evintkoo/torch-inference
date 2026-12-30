@@ -1,65 +1,132 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- The shell: header, engine notice, one screen at a time. It keeps what the
-     server last said, and it is the one place that acts on models. -->
+<!-- The app: the frame, what the server last said, and the one place that acts
+     on models. -->
 <script lang="ts">
   import { onMount } from "svelte";
 
+  import AppFrame from "@torviello/design/src/layout/AppFrame.svelte";
   import Button from "@torviello/design/src/ui/atoms/Button.svelte";
+  import RequestStrip from "@torviello/design/src/ui/molecules/RequestStrip.svelte";
+  import SearchDialog from "@torviello/design/src/ui/molecules/SearchDialog.svelte";
 
-  import { createApi, type Model, type Status } from "./api";
-  import Header from "./Header.svelte";
-  import { firstOffer, isBusy } from "./models";
+  import { createApi, type Model, type RequestEntry, type Status } from "./api";
+  import type { Controls, ModelCall } from "./controls";
+  import EngineFoot from "./EngineFoot.svelte";
+  import { createHistory } from "./history";
+  import { firstOffer, isBusy, onDisk } from "./models";
   import Models from "./Models.svelte";
-  import Playground from "./Playground.svelte";
+  import Playground, { type Entry, type Photo } from "./Playground.svelte";
   import { poll } from "./poll";
   import { address, parse, TABS } from "./route";
-  import type { Controls, ModelCall } from "./controls";
+  import { searchItems } from "./search";
 
   interface Props {
     /** Where Serve answers; empty for the server that sent the page. */
     base?: string;
     /** Milliseconds between questions; the contract's by default. */
     pace?: { busy: number; idle: number };
+    /** The address of the sample photo. */
+    sample?: string;
   }
 
-  let { base = "", pace = { busy: 1000, idle: 5000 } }: Props = $props();
+  let { base = "", pace = { busy: 1000, idle: 5000 }, sample = "" }: Props = $props();
 
   // one server for the life of the page
   // svelte-ignore state_referenced_locally
   const api = createApi(base);
+  const history = createHistory<Photo, Entry>();
+  const own = new Set<string>();
 
   let route = $state(parse(location.hash));
   let chosen = $state(parse(location.hash).model);
   let status = $state<Status | null>(null);
   let models = $state<Model[] | null>(null);
   let diskFree = $state<number | null>(null);
+  let computerMemory = $state<number | null>(null);
+  let requests = $state.raw<RequestEntry[]>([]);
+  let kept = $state(0);
+  let viewing = $state("");
+  let searching = $state(false);
+  let adding = $state(false);
   let unreachable = $state(false);
   let listError = $state("");
   const errors = $state<Record<string, string>>({});
   const pending = $state<Record<string, boolean>>({});
+  let playground = $state<ReturnType<typeof Playground>>();
 
   const up = $derived(!unreachable && status?.engine.state === "running");
   const offer = $derived(models ? firstOffer(models) : null);
+  const screens = $derived(TABS.map((t) => ({ ...t, href: address(t.id), current: route.tab === t.id })));
+  const bars = $derived.by(() => {
+    void kept;
+    const usable = onDisk(models ?? []);
+    return requests.map((r) => {
+      const entry = history.get(r.request_id);
+      return {
+        id: r.request_id,
+        name: models?.find((m) => m.id === r.model)?.name ?? r.model,
+        ms: r.ms,
+        error: r.error,
+        own: own.has(r.request_id),
+        openable: !!entry && usable.some((m) => m.id === entry.model),
+      };
+    });
+  });
+  const items = $derived(
+    searchItems(models ?? [], {
+      use(model) {
+        if (!onDisk(models ?? []).includes(model)) return void (location.hash = address("models", model.id));
+        choose(model.id);
+        if (model.state === "ready" && up) void run(model.id, "load");
+      },
+      addPhoto() {
+        location.hash = address("playground", chosen);
+        playground?.add();
+      },
+      trySample() {
+        location.hash = address("playground", chosen);
+        void playground?.trySample();
+      },
+      addModel() {
+        location.hash = address("models");
+        adding = true;
+      },
+    }),
+  );
 
   /** First start: the model to load as soon as its download ends. */
   let wanted = "";
+  let after: number | null = null;
   let poller: ReturnType<typeof poll> | undefined;
 
+  async function askRequests(): Promise<void> {
+    const got = await api.requests(after).catch(() => null);
+    if (!got) return;
+    // numbers that go back mean that Serve was started again
+    if (after !== null && got.next < after) {
+      [after, requests] = [null, []];
+      return;
+    }
+    after = got.next;
+    if (got.requests.length) requests = [...requests, ...got.requests].slice(-200);
+  }
+
   async function ask(): Promise<void> {
-    const [health, list] = await Promise.allSettled([api.status(), api.models()]);
+    const [health, list] = await Promise.allSettled([api.status(), api.models(), askRequests()]);
     unreachable = health.status === "rejected";
     if (health.status === "fulfilled") status = health.value;
     listError = list.status === "rejected" ? (list.reason as Error).message : "";
     if (list.status === "rejected") return;
     models = list.value.models;
     diskFree = list.value.disk_free_bytes;
+    computerMemory = list.value.computer_memory_bytes;
 
     const first = firstOffer(models);
     if (first?.state === "downloading") wanted = first.id;
     if (wanted && models.some((m) => m.id === wanted && m.state === "ready")) {
       const id = wanted;
       wanted = "";
-      if (route.tab === "playground") location.hash = address("playground", id);
+      if (route.tab === "playground") choose(id);
       void run(id, "load");
     }
   }
@@ -96,9 +163,32 @@
     run: (id, call) => void run(id, call),
   };
 
+  function choose(model: string): void {
+    chosen = model;
+    location.hash = address("playground", model);
+  }
+
+  function answered(id: string | null, entry: Entry | null): void {
+    if (id) own.add(id);
+    if (id && entry) history.add(id, entry);
+    kept++;
+    void poller?.now();
+  }
+
+  function open(id: string): void {
+    const entry = history.get(id);
+    if (entry) playground?.recall(id, entry);
+  }
+
   function onhashchange(): void {
     route = parse(location.hash);
     if (route.tab === "playground" && route.model) chosen = route.model;
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+    event.preventDefault();
+    searching = true;
   }
 
   $effect(() => {
@@ -111,59 +201,49 @@
   });
 </script>
 
-<svelte:window {onhashchange} />
+<svelte:window {onhashchange} {onkeydown} />
 
-<Header tab={route.tab} engine={status?.engine ?? null} {unreachable} />
+{#snippet foot()}
+  <EngineFoot engine={status?.engine ?? null} {unreachable} />
+{/snippet}
 
-<main class="tv-wrap app">
-  <div class="app__notice" role="status">
-    {#if unreachable}
-      <p>Torviello Serve is not answering. Start it again; this page reconnects by itself.</p>
-    {:else if status && status.engine.state !== "running"}
-      <p>
-        {#if status.engine.state === "stopped"}The engine is stopped. {status.engine.reason ?? ""}
-        {:else if status.engine.state === "starting"}The engine is starting.
-        {:else}The engine stopped and is starting again.{/if}
-      </p>
-      {#if status.engine.state === "stopped"}
-        <Button label="Start the engine again" variant="ghost" onclick={restart} />
-      {/if}
-    {:else if listError}
-      <p>{listError}</p>
+{#snippet notice()}
+  {#if unreachable}
+    <p>Torviello Serve is not answering. Start it again; this page reconnects by itself.</p>
+  {:else if status && status.engine.state !== "running"}
+    <p>
+      {#if status.engine.state === "stopped"}The engine is stopped. {status.engine.reason ?? ""}
+      {:else if status.engine.state === "starting"}The engine is starting.
+      {:else}The engine stopped and is starting again.{/if}
+    </p>
+    {#if status.engine.state === "stopped"}
+      <Button label="Start the engine again" variant="quiet" size="compact" onclick={restart} />
     {/if}
-  </div>
+  {:else if listError}
+    <p>{listError}</p>
+  {/if}
+{/snippet}
 
-  <div hidden={route.tab !== "playground"}>
-    <Playground {api} {models} {controls} {chosen} active={route.tab === "playground"} origin={base || location.origin} />
+{#snippet strip()}
+  <RequestStrip requests={bars} current={viewing} onopen={open} />
+{/snippet}
+
+<AppFrame name="Serve" {screens} {foot} {notice} {strip}>
+  <div class="slot" hidden={route.tab !== "playground"}>
+    <Playground bind:this={playground} {api} {models} {controls} {chosen} {sample} active={route.tab === "playground"}
+      origin={base || location.origin} onchoose={choose} onsearch={() => (searching = true)} onphoto={history.show}
+      onrequest={answered} onview={(id) => (viewing = id)} />
   </div>
   {#if route.tab === "models"}
-    <Models {api} {models} {controls} {diskFree} onadded={() => poller?.now()} />
+    <Models {api} {models} {controls} {diskFree} {computerMemory} engineMemory={status?.engine.memory_bytes ?? null}
+      wanted={route.model} bind:adding onsearch={() => (searching = true)} onadded={async () => void (await poller?.now())} />
   {/if}
-</main>
+</AppFrame>
+
+<SearchDialog bind:open={searching} {items} />
 
 <style>
-  .app {
-    padding-block: var(--tv-space-8) var(--tv-space-16);
-  }
-
-  .app__notice:not(:has(p)) {
-    display: none;
-  }
-
-  .app__notice {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--tv-space-3);
-    margin-bottom: var(--tv-space-8);
-    padding: var(--tv-space-4) var(--tv-space-6);
-    border: 1px solid var(--tv-accent-orange-light);
-    border-radius: var(--tv-radius-panel);
-  }
-
-  .app__notice p {
-    margin: 0;
-    overflow-wrap: anywhere;
+  .slot {
+    height: 100%;
   }
 </style>

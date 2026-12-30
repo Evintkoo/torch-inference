@@ -11,7 +11,8 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "paths": {
-      "@torviello/design/*": ["../../torviello-design/*"]
+      "@torviello/design/*": ["../../torviello-design/*"],
+      "@torviello/media/*": ["../../torviello-media/*"]
     }
   },
   "include": ["src/**/*.ts", "tests/**/*.ts", "vite.config.ts"]

@@ -2,7 +2,6 @@
 <!-- One model offered for download, with what it costs and under which licence. -->
 <script lang="ts">
   import Button from "@torviello/design/src/ui/atoms/Button.svelte";
-  import TextButton from "@torviello/design/src/ui/atoms/TextButton.svelte";
   import StatusPill from "@torviello/design/src/ui/molecules/StatusPill.svelte";
 
   import type { Model } from "./api";
@@ -14,79 +13,85 @@
   let { title, model, controls }: { title: string; model: Model; controls: Controls } = $props();
 
   const off = $derived(!controls.up || !!controls.pending[model.id]);
-  const why = $derived(controls.errors[model.id] || (model.state === "failed" ? model.error : ""));
+  const why = $derived(controls.errors[model.id] || (model.state === "failed" && model.error ? `${model.error} Download it again.` : ""));
 </script>
 
-<section class="offer tv-panel" aria-label={title}>
-  <h2 class="tv-type-title-sm">{title}</h2>
-  <p class="offer__name tv-semibold">{model.name}</p>
+<section class="offer" aria-label={title}>
+  <h3 class="tv-semibold">{title}</h3>
+  <p class="name tv-semibold">{model.name}</p>
   <p class="tv-type-muted">{model.description}</p>
-  <dl class="offer__facts tv-size-sm">
-    <div><dt>Download</dt><dd class="tv-mono">{bytes(model.size_bytes)}</dd></div>
-    <div><dt>Memory when loaded</dt><dd class="tv-mono">{bytes(model.memory_bytes)}</dd></div>
-    <div><dt>Licence</dt><dd><Licence licence={model.licence} /></dd></div>
+  <dl>
+    <div><dt class="tv-type-muted">Download</dt><dd class="tv-mono">{bytes(model.size_bytes)}</dd></div>
+    <div><dt class="tv-type-muted">Memory when loaded</dt><dd class="tv-mono">{bytes(model.memory_bytes)}</dd></div>
+    <div><dt class="tv-type-muted">Licence</dt><dd><Licence licence={model.licence} /></dd></div>
   </dl>
-  {#if model.licence?.note}<p class="tv-type-meta">{model.licence.note}</p>{/if}
-  <p class="offer__why tv-size-sm" role="alert">{why}</p>
-  <div class="offer__act">
+  {#if model.licence?.note}<p class="tv-type-muted">{model.licence.note}</p>{/if}
+  <p class="why" role="alert">{why}</p>
+  <div class="act">
     {#if model.state === "absent"}
-      <Button label="Download" disabled={off} onclick={() => controls.run(model.id, "download")} />
+      <Button label="Download" size="compact" disabled={off} onclick={() => controls.run(model.id, "download")} />
     {:else if model.state === "failed"}
-      <Button label="Download again" disabled={off} onclick={() => controls.run(model.id, "download")} />
+      <Button label="Download again" size="compact" disabled={off} onclick={() => controls.run(model.id, "download")} />
     {:else if model.state === "downloading"}
-      <div class="offer__progress"><Downloading {model} /></div>
-      <TextButton disabled={off} onclick={() => controls.run(model.id, "cancelDownload")}>Cancel</TextButton>
+      <div class="progress"><Downloading {model} /></div>
+      <Button label="Cancel" variant="quiet" size="compact" disabled={off} onclick={() => controls.run(model.id, "cancelDownload")} />
     {:else}
-      <StatusPill state="busy" label={model.state === "loading" ? "Loading" : "Downloaded"} />
+      <StatusPill state="busy" label={model.state === "loading" ? "Loading" : "Downloaded"} bare />
     {/if}
   </div>
 </section>
 
 <style>
   .offer {
+    display: grid;
+    gap: var(--tv-space-2);
     overflow-wrap: anywhere;
   }
 
-  h2,
+  h3,
   p {
-    margin: 0 0 var(--tv-space-3);
+    margin: 0;
+    font-size: var(--tv-size-sm);
   }
 
-  .offer__facts {
+  .name {
+    font-size: var(--tv-size-base);
+  }
+
+  dl {
+    display: grid;
+    gap: var(--tv-space-1);
+    margin: 0;
+  }
+
+  dl div {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--tv-space-3) var(--tv-space-8);
-    margin: var(--tv-space-4) 0;
-  }
-
-  dt {
-    color: var(--tv-text-muted);
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--tv-space-3);
   }
 
   dd {
     margin: 0;
+    text-align: right;
   }
 
-  .offer__facts :global(a) {
-    min-height: 0;
-  }
-
-  .offer__why {
+  .why {
     color: var(--tv-accent-orange-light);
   }
 
-  .offer__why:empty {
-    margin: 0;
+  .why:empty {
+    display: none;
   }
 
-  .offer__act {
+  .act {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--tv-space-4);
+    gap: var(--tv-space-3);
   }
 
-  .offer__progress {
-    flex: 1 1 16rem;
+  .progress {
+    flex: 1 1 100%;
   }
 </style>

@@ -3,7 +3,7 @@
 // ../../contracts/serve-api.md. Tests change `state` and read `requests`.
 import { join } from "node:path";
 
-import type { Detection, Model, Prediction, Status } from "../src/api";
+import type { Detection, Model, Prediction, RequestEntry, Status } from "../src/api";
 
 export const CSP = "default-src 'self'; img-src 'self' blob:";
 
@@ -36,6 +36,9 @@ export interface State {
   models: Model[];
   predictions: Prediction[];
   detections: Detection[];
+  /** What Serve has answered, from any program; the engine routes add to it. */
+  requests: RequestEntry[];
+  computerMemory: number | null;
   /** Answer the next call to this "METHOD /path" with a problem. */
   refuse: Record<string, { status: number; detail: string }>;
 }
@@ -44,12 +47,12 @@ const problem = (status: number, detail: string) =>
   new Response(JSON.stringify({ title: "Refused", status, code: "test.refused", detail }),
     { status, headers: { "content-type": "application/problem+json" } });
 
-const envelope = (data: unknown, id: string) =>
-  Response.json({ data, meta: { latency_ms: 9, model_id: id, postprocessing_applied: true, version: "1", request_id: "r" } });
+const envelope = (data: unknown, id: string, request: string) =>
+  Response.json({ data, meta: { latency_ms: 9, model_id: id, postprocessing_applied: true, version: "1", request_id: request } });
 
 export function serve(start: Partial<State> = {}, files?: string) {
   const state: State = {
-    engine: engine(), models: [model()], refuse: {},
+    engine: engine(), models: [model()], refuse: {}, requests: [], computerMemory: 16_000_000_000,
     predictions: [{ label: "tabby cat", score: 0.82 }, { label: "tiger cat", score: 0.114 }],
     detections: [{ class_id: 16, label: "dog", confidence: 0.91, box: { x: 2, y: 4, width: 8, height: 6 } }],
     ...start,
@@ -57,6 +60,14 @@ export function serve(start: Partial<State> = {}, files?: string) {
   const requests: Sent[] = [];
   const set = (id: string, over: Partial<Model>) => {
     state.models = state.models.map((m) => (m.id === id ? { ...m, ...over } : m));
+  };
+
+  /** Adds one answered request, as Serve would, and gives its id. */
+  const note = (id: string, task: Model["task"], over: Partial<RequestEntry> = {}): string => {
+    const seq = (state.requests.at(-1)?.seq ?? 0) + 1;
+    const request_id = `req-${seq}`;
+    state.requests.push({ seq, at: 1_798_600_000_000 + seq, request_id, model: id, task, ms: 9, error: null, ...over });
+    return request_id;
   };
 
   async function record(request: Request, path: string): Promise<Sent> {
@@ -69,7 +80,7 @@ export function serve(start: Partial<State> = {}, files?: string) {
     return sent;
   }
 
-  function answer(method: string, path: string, sent: Sent): Response {
+  function answer(method: string, path: string, sent: Sent, query: URLSearchParams): Response {
     const call = `${method} ${path}`;
     const refusal = state.refuse[call];
     if (refusal) {
@@ -77,7 +88,12 @@ export function serve(start: Partial<State> = {}, files?: string) {
       return problem(refusal.status, refusal.detail);
     }
     if (call === "GET /api/status") return Response.json({ serve_version: "1.4.0", port: server.port, engine: state.engine });
-    if (call === "GET /api/models") return Response.json({ models: state.models, disk_free_bytes: 20_000_000_000 });
+    if (call === "GET /api/models") return Response.json({ models: state.models, disk_free_bytes: 20_000_000_000, computer_memory_bytes: state.computerMemory });
+    if (call === "GET /api/requests") {
+      const after = Number(query.get("after") ?? 0);
+      const newer = state.requests.filter((r) => r.seq > after).slice(-Number(query.get("limit") ?? 200));
+      return Response.json({ requests: newer, next: state.requests.at(-1)?.seq ?? 0 });
+    }
     if (call === "POST /api/engine/restart") {
       state.engine = engine({ state: "starting" });
       return new Response(null, { status: 202 });
@@ -87,9 +103,13 @@ export function serve(start: Partial<State> = {}, files?: string) {
       state.models = [...state.models, added];
       return Response.json(added, { status: 201 });
     }
-    if (call === "POST /engine/classify") return envelope([{ index: 0, predictions: state.predictions }], String(sent.form.model_id));
+    if (call === "POST /engine/classify") {
+      const id = String(sent.form.model_id);
+      return envelope([{ index: 0, predictions: state.predictions }], id, note(id, "classification"));
+    }
     if (call === "POST /engine/detect") {
-      return envelope({ detection_count: state.detections.length, detections: state.detections }, String(sent.form.model_id));
+      const id = String(sent.form.model_id);
+      return envelope({ detection_count: state.detections.length, detections: state.detections }, id, note(id, "detection"));
     }
     const route = /^\/engine\/(?:api\/v1\/)?models\/([^/]+)(?:\/(download|load|unload))?$/.exec(path);
     if (route) {
@@ -114,11 +134,11 @@ export function serve(start: Partial<State> = {}, files?: string) {
     port: 0,
     hostname: "127.0.0.1",
     async fetch(request) {
-      const path = new URL(request.url).pathname;
+      const { pathname: path, searchParams } = new URL(request.url);
       if (path.startsWith("/api/") || path.startsWith("/engine/")) {
         const sent = await record(request, path);
         requests.push(sent);
-        return answer(request.method, path, sent);
+        return answer(request.method, path, sent, searchParams);
       }
       const file = files ? Bun.file(join(files, path === "/" ? "index.html" : path)) : null;
       if (!file || !(await file.exists())) return new Response("Not found", { status: 404 });
@@ -131,6 +151,7 @@ export function serve(start: Partial<State> = {}, files?: string) {
     state,
     requests,
     set,
+    note,
     sent: (call: string) => requests.filter((r) => `${r.method} ${r.path}` === call),
     stop: () => server.stop(true),
   };

@@ -4,10 +4,20 @@ The page of Torviello Serve: try image models on your own computer. A Svelte 5 a
 design unit's parts and tokens. It is static files; the Serve program sends them and answers the calls in
 [`../contracts/serve-api.md`](../contracts/serve-api.md). That program does not exist yet.
 
+## The frame
+
+The window does not scroll as a whole: screens in a rail with the engine's state, the work with its top bar, the details of
+what is selected, and a strip with one bar per request. On a phone the screens are a bottom bar and the details follow the
+work. Search opens with ⌘K or Ctrl K. The rules it follows are in
+[`../specifications/ui-guidelines.md`](../specifications/ui-guidelines.md).
+
 ## Screens
 
-Playground (with the first start) and Models. Each has its own address (`#/playground`, `#/models`). Activity, Logs, API
-and Settings are not built yet and their tabs are not shown.
+Playground (with the first start) and Models. Each has its own address (`#/playground`, `#/models`), and so has a
+selected model (`#/models/<id>`). Activity, Logs, API and Settings are not built yet; each is one more entry in
+`src/route.ts`.
+
+Photos and answers of the page's own requests are kept in memory only, the newest 50.
 
 ## Commands
 
@@ -17,9 +27,9 @@ Run them in this folder, after `bun install --frozen-lockfile`.
 | --- | --- |
 | `bun run dev` | Vite's development server (the calls have no server there) |
 | `bun run typecheck` | `tsc --noEmit` |
-| `bun run test` | logic, and the copied command run by a real shell |
+| `bun run test` | logic, and the shown calls run by a real shell, Bun and Python |
 | `bun run test:interaction` | the whole app in a DOM, against a real HTTP server on localhost |
-| `bun run test:browser` | the built app in Chrome (installed): pictures, policy, widths, keyboard |
+| `bun run test:browser` | the built app in Chrome (installed): pictures, policy, frame, strip, search, target sizes, contrast |
 | `bun run build` | static files in `dist/`, with relative asset paths |
 
 The test server is `tests/server.ts`. It answers with the documented shapes; it is not the engine.

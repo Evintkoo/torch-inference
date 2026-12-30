@@ -38,6 +38,7 @@ export interface Status {
 export interface ModelList {
   models: Model[];
   disk_free_bytes: number | null;
+  computer_memory_bytes: number | null;
 }
 
 export interface Prediction {
@@ -52,8 +53,23 @@ export interface Detection {
   box: { x: number; y: number; width: number; height: number };
 }
 
+/** One answered classify or detect, from any program. Never its content. */
+export interface RequestEntry {
+  seq: number;
+  at: number;
+  request_id: string;
+  model: string;
+  task: Task;
+  ms: number | null;
+  error: string | null;
+}
+
 /** A refusal whose message is meant to be shown as text. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(message: string, readonly requestId: string | null = null) {
+    super(message);
+  }
+}
 
 export type Api = ReturnType<typeof createApi>;
 
@@ -63,8 +79,8 @@ export function createApi(base = "") {
       throw new ApiError("Torviello Serve is not answering.");
     });
     if (response.ok) return response;
-    const problem = (await response.json().catch(() => null)) as { detail?: string; title?: string } | null;
-    throw new ApiError(problem?.detail || problem?.title || `The request failed with status ${response.status}.`);
+    const problem = (await response.json().catch(() => null)) as { detail?: string; title?: string; request_id?: string } | null;
+    throw new ApiError(problem?.detail || problem?.title || `The request failed with status ${response.status}.`, problem?.request_id ?? null);
   }
   const read = async <T>(path: string): Promise<T> => (await call(path)).json() as Promise<T>;
   const send = async (path: string, method = "POST"): Promise<void> => void (await call(path, method));
@@ -75,12 +91,14 @@ export function createApi(base = "") {
     form.set(field, picture, picture.name);
     form.set("model_id", model);
     const response = await call(route, "POST", form);
-    return (await response.json()) as { data: T; meta: { latency_ms: number } };
+    return (await response.json()) as { data: T; meta: { latency_ms: number; request_id: string } };
   }
 
   return {
     status: () => read<Status>("/api/status"),
     models: () => read<ModelList>("/api/models"),
+    requests: (after: number | null) =>
+      read<{ requests: RequestEntry[]; next: number }>(`/api/requests?limit=200${after === null ? "" : `&after=${after}`}`),
     restartEngine: () => send("/api/engine/restart"),
     // No body: the page does not know where a catalog file comes from.
     download: (id: string) => send(onModel(id, "download")),
@@ -91,11 +109,11 @@ export function createApi(base = "") {
     importModel: async (form: FormData) => (await (await call("/api/models/import", "POST", form)).json()) as Model,
     async classify(model: string, picture: File) {
       const { data, meta } = await infer<{ predictions: Prediction[] }[]>("/engine/classify", "images", model, picture);
-      return { predictions: data[0]?.predictions ?? [], latency_ms: meta.latency_ms };
+      return { predictions: data[0]?.predictions ?? [], latency_ms: meta.latency_ms, request_id: meta.request_id };
     },
     async detect(model: string, picture: File) {
       const { data, meta } = await infer<{ detections: Detection[] }>("/engine/detect", "image", model, picture);
-      return { detections: data.detections, latency_ms: meta.latency_ms };
+      return { detections: data.detections, latency_ms: meta.latency_ms, request_id: meta.request_id };
     },
   };
 }

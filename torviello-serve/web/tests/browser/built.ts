@@ -36,3 +36,25 @@ export async function watched(browser: Browser, url: string, width = 1440) {
   });
   return { page, wrong };
 }
+
+/** A 64x32 picture, red on the left and blue on the right, encoded by the browser. */
+export async function picture(page: Page, type: string, width = 64, height = 32): Promise<Uint8Array<ArrayBuffer>> {
+  const encoded = await page.evaluate(async ([type, width, height]) => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [width as number, height as number];
+    const draw = canvas.getContext("2d")!;
+    draw.fillStyle = "#ff0000";
+    draw.fillRect(0, 0, canvas.width / 2, canvas.height);
+    draw.fillStyle = "#0000ff";
+    draw.fillRect(canvas.width / 2, 0, canvas.width / 2, canvas.height);
+    const blob = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), type as string, 1));
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  }, [type, width, height] as const);
+  return new Uint8Array(encoded);
+}
+
+/** Adds a photo through the bar's file input, once it can be used. */
+export async function addPhoto(page: Page, name: string, bytes: Uint8Array, mimeType = "image/jpeg"): Promise<void> {
+  await page.locator("input[data-add]:not([disabled])").waitFor({ state: "attached" });
+  await page.setInputFiles("input[data-add]", { name, mimeType, buffer: Buffer.from(bytes) });
+}

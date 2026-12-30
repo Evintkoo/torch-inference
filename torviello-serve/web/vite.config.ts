@@ -18,6 +18,8 @@ export default defineConfig(async () => {
       alias: {
         // GOV-12.07: design assets are imported from the owning unit.
         "@torviello/design": fileURLToPath(new URL("../../torviello-design", import.meta.url)),
+        // the sample photo belongs to the media unit
+        "@torviello/media": fileURLToPath(new URL("../../torviello-media", import.meta.url)),
       },
     },
   };

@@ -9,7 +9,7 @@
   import type { Api } from "./api";
   import { preparation, PRESETS } from "./models";
 
-  let { api, up, onadded }: { api: Api; up: boolean; onadded: () => void } = $props();
+  let { api, up, onadded, onclose }: { api: Api; up: boolean; onadded: () => void; onclose: () => void } = $props();
 
   const TASKS = [
     { value: "classification", label: "Classify: name what is in a photo" },
@@ -70,8 +70,11 @@
 </script>
 
 <section class="add">
-  <h2 class="tv-type-title-sm">Add your own</h2>
-  <form class="add__form tv-panel" novalidate {onsubmit}>
+  <div class="add__top">
+    <h2>Add your own</h2>
+    <Button label="Close" variant="quiet" size="compact" onclick={onclose} />
+  </div>
+  <form class="add__form" novalidate {onsubmit}>
     <div class="add__file">
       <FileDrop label="Choose an ONNX file" hint="One .onnx file. It is copied into the model folder and checked by loading it." accept=".onnx" disabled={!up || sending} onfile={take} />
       <p class="tv-size-sm" role="status">{file ? `Chosen: ${file.name}` : ""}</p>
@@ -95,7 +98,7 @@
     <div class="add__wide">
       <p class="why tv-size-sm" role="alert">{refusal}</p>
       <div class="add__act">
-        <Button label="Add model" type="submit" disabled={!up || sending} />
+        <Button label="Add model" size="compact" type="submit" disabled={!up || sending} />
         <span class="tv-type-meta" role="status">{sending ? "Adding and checking the model…" : added}</span>
       </div>
     </div>
@@ -103,20 +106,25 @@
 </section>
 
 <style>
-  .add__form {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-    column-gap: var(--tv-space-8);
-    align-items: start;
+  .add {
+    padding: var(--tv-space-4);
+  }
+
+  .add__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--tv-space-3);
+    margin-bottom: var(--tv-space-4);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: var(--tv-size-base);
   }
 
   .add__form > div {
     min-width: 0;
-  }
-
-  .add__file,
-  .add__wide {
-    grid-column: 1 / -1;
   }
 
   p {
@@ -141,5 +149,18 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--tv-space-4);
+  }
+
+  /* a phone zooms into a field with smaller text; the select's border is read */
+  .add :global(select) {
+    border-color: var(--tv-text-muted);
+  }
+
+  @media (max-width: 820px) {
+    .add :global(input),
+    .add :global(textarea),
+    .add :global(select) {
+      font-size: var(--tv-size-base);
+    }
   }
 </style>

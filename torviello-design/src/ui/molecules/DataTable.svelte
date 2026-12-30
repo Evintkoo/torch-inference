@@ -17,9 +17,15 @@
     empty: string;
     /** Draws one value; without it the value is shown as text. */
     cell?: Snippet<[Record<string, unknown>, TableColumn]>;
+    /** Stays a table however narrow and leaves out the minor columns there; the caption is for screen readers. */
+    compact?: boolean;
+    /** The key of the selected row. */
+    selected?: unknown;
+    /** A press anywhere in a row; a control in the row gives it to the keyboard. */
+    onrow?: (row: Record<string, unknown>) => void;
   }
 
-  let { caption, columns, rows, rowKey, empty, cell }: Props = $props();
+  let { caption, columns, rows, rowKey, empty, cell, compact = false, selected, onrow }: Props = $props();
 
   // Rows with a repeated or missing key are told apart by their place among
   // those, which keeps the list from failing on them.
@@ -34,7 +40,7 @@
   });
 </script>
 
-<div class="tv-table">
+<div class="tv-table" class:stacks={!compact} data-compact={compact || undefined}>
   <!-- The roles look redundant, but a browser may drop a table's meaning once
        CSS displays its parts as blocks. -->
   <!-- svelte-ignore a11y_no_redundant_roles -->
@@ -43,16 +49,17 @@
     <thead role="rowgroup">
       <tr role="row">
         {#each columns as column (column.key)}
-          <th role="columnheader" scope="col" class="tv-type-meta" data-numeric={column.numeric}>{column.label}</th>
+          <th role="columnheader" scope="col" class="tv-type-meta" data-numeric={column.numeric} data-minor={column.minor}>{column.label}</th>
         {/each}
       </tr>
     </thead>
     <tbody role="rowgroup">
       {#each rows as row, n (keys[n])}
-        <tr role="row">
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <tr role="row" aria-selected={onrow ? row[rowKey] === selected : undefined} onclick={onrow && (() => onrow(row))}>
           {#each columns as column, i (column.key)}
             <svelte:element this={i === 0 ? "th" : "td"} role={i === 0 ? "rowheader" : "cell"} scope={i === 0 ? "row" : undefined}
-              class={column.numeric ? "tv-mono" : undefined} data-numeric={column.numeric}>
+              class={column.numeric ? "tv-mono" : undefined} data-numeric={column.numeric} data-minor={column.minor}>
               <span class="tv-table__name" aria-hidden="true">{column.label}</span>
               <span class="tv-table__value">{#if cell}{@render cell(row, column)}{:else}{row[column.key] ?? ""}{/if}</span>
             </svelte:element>
@@ -123,16 +130,62 @@
     display: none;
   }
 
+  tbody tr[aria-selected] {
+    cursor: pointer;
+  }
+
+  tbody tr[aria-selected]:hover {
+    background: var(--tv-surface-glass);
+  }
+
+  tbody tr[aria-selected="true"] {
+    background: var(--tv-surface-raised);
+  }
+
+  tr[aria-selected="true"] th:first-child {
+    box-shadow: inset 3px 0 var(--tv-action-primary);
+  }
+
+  [data-compact] caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  [data-compact] th,
+  [data-compact] td {
+    height: var(--tv-space-12);
+    padding: var(--tv-space-1) var(--tv-space-3);
+    font-size: var(--tv-size-sm);
+  }
+
+  [data-compact] thead th {
+    height: var(--tv-space-8);
+  }
+
+  [data-compact] .tv-table__name {
+    display: none;
+  }
+
+  @container (max-width: 34rem) {
+    [data-compact] [data-minor] {
+      display: none;
+    }
+  }
+
   @container (max-width: 36rem) {
-    table,
-    caption,
-    tbody,
-    tr {
+    .stacks table,
+    .stacks caption,
+    .stacks tbody,
+    .stacks tr {
       display: block;
     }
 
     /* the headers stay for screen readers */
-    thead {
+    .stacks thead {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -141,13 +194,13 @@
       white-space: nowrap;
     }
 
-    tr {
+    .stacks tr {
       padding: var(--tv-space-2) 0;
       border-bottom: 1px solid var(--tv-border-glass);
     }
 
-    tbody th,
-    tbody td {
+    .stacks tbody th,
+    .stacks tbody td {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       align-items: center;
@@ -157,13 +210,13 @@
     }
 
     /* stacked, a number lines up under the other values */
-    tbody th,
-    tbody td,
-    tbody [data-numeric="true"] {
+    .stacks tbody th,
+    .stacks tbody td,
+    .stacks tbody [data-numeric="true"] {
       text-align: left;
     }
 
-    .tv-table__name {
+    .stacks .tv-table__name {
       display: block;
       color: var(--tv-text-muted);
       font-family: var(--tv-font-sans);
@@ -171,7 +224,7 @@
       font-weight: var(--tv-weight-regular);
     }
 
-    .tv-table__empty {
+    .stacks .tv-table__empty {
       display: block;
     }
   }

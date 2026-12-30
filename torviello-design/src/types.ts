@@ -25,6 +25,8 @@ export interface TableColumn {
   label: string;
   /** Right-aligned, in equal-width figures. */
   numeric?: boolean;
+  /** Left out of a compact table where it is narrow. */
+  minor?: boolean;
 }
 
 /** One reading of a LineChart; a null value is a missing reading. */

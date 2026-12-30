@@ -1,0 +1,258 @@
+// Copyright (c) 2026 Torviello.
+// T-DSN-1, in a DOM: the parts of the local app's frame. Run with the client
+// compiler: SVELTE_COMPILE_MODE=client bun test tests/app-frame-interaction.test.ts
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { expect, test } from "bun:test";
+
+if (!("document" in globalThis)) GlobalRegistrator.register();
+
+// @ts-expect-error - deep runtime entry without bundled declarations
+import { flushSync, mount, unmount } from "../node_modules/svelte/src/index-client.js";
+// @ts-expect-error - deep runtime entry without bundled declarations
+import { proxy } from "../node_modules/svelte/src/internal/client/index.js";
+
+import Button from "@torviello/design/src/ui/atoms/Button.svelte";
+import DataTable from "@torviello/design/src/ui/molecules/DataTable.svelte";
+import PictureBoxes from "@torviello/design/src/ui/molecules/PictureBoxes.svelte";
+import ShareMeter from "@torviello/design/src/ui/molecules/ShareMeter.svelte";
+import AppFrame from "@torviello/design/src/layout/AppFrame.svelte";
+import MemoryBar from "@torviello/design/src/ui/molecules/MemoryBar.svelte";
+import MenuButton from "@torviello/design/src/ui/molecules/MenuButton.svelte";
+import RequestStrip from "@torviello/design/src/ui/molecules/RequestStrip.svelte";
+import SearchDialog from "@torviello/design/src/ui/molecules/SearchDialog.svelte";
+
+function show(component: unknown, props: Record<string, unknown>) {
+  const target = document.createElement("div");
+  document.body.appendChild(target);
+  const app = mount(component, { target, props });
+  flushSync();
+  const all = <E extends Element = HTMLElement>(selector: string) => [...target.querySelectorAll<E>(selector)];
+  const words = (e: Element) => e.textContent!.replace(/\s+/g, " ").trim();
+  const press = (on: EventTarget, key: string, init: KeyboardEventInit = {}) => {
+    on.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+    flushSync();
+  };
+  const click = (e: HTMLElement) => {
+    e.click();
+    flushSync();
+  };
+  const close = () => {
+    unmount(app);
+    target.remove();
+  };
+  return { target, all, words, press, click, close };
+}
+
+const screens = (n: number) => ["playground", "models", "activity", "logs", "api", "settings"].slice(0, n)
+  .map((id, i) => ({ id, label: id[0]!.toUpperCase() + id.slice(1), href: `#/${id}`, current: i === 0 }));
+
+test("UI-9: up to five screens are links; more leave four and put the rest under More", () => {
+  const two = show(AppFrame, { name: "Serve", screens: screens(2) });
+  expect(two.all("nav a").map(two.words)).toEqual(["Playground", "Models"]);
+  expect(two.all("nav [aria-current='page']").map(two.words)).toEqual(["Playground"]);
+  expect(two.all("nav button")).toHaveLength(0);
+  two.close();
+
+  const six = show(AppFrame, { name: "Serve", screens: screens(6) });
+  // the rail lists all six; the narrow bar hides the last two behind More
+  expect(six.all("nav a")).toHaveLength(6);
+  expect(six.all("nav [data-extra]").map(six.words)).toEqual(["Api", "Settings"]);
+  const more = six.all("nav button").find((b) => six.words(b) === "More")!;
+  expect(more.getAttribute("aria-expanded")).toBe("false");
+  six.click(more);
+  expect(more.getAttribute("aria-expanded")).toBe("true");
+  six.close();
+});
+
+test("a menu button opens a menu, moves with arrows, picks, and closes with Escape", () => {
+  const got: string[] = [];
+  const items = [{ id: "a", label: "Alpha", checked: true }, { id: "b", label: "Beta", note: "15 MB" }];
+  const menu = show(MenuButton, { name: "Model", text: "Alpha", items, onpick: (id: string) => got.push(id) });
+  const button = menu.all("button")[0]!;
+  expect([button.getAttribute("aria-haspopup"), button.getAttribute("aria-expanded")]).toEqual(["menu", "false"]);
+  expect(menu.all("[role='menu']")).toHaveLength(0);
+  menu.click(button);
+  const rows = menu.all("[role='menuitemradio']");
+  expect(rows.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+  expect(document.activeElement).toBe(rows[0]!);
+  menu.press(rows[0]!, "ArrowDown");
+  expect(document.activeElement).toBe(rows[1]!);
+  menu.press(rows[1]!, "Escape");
+  expect(menu.all("[role='menu']")).toHaveLength(0);
+  expect(document.activeElement).toBe(button);
+  menu.click(button);
+  menu.click(menu.all("[role='menuitemradio']")[1]!);
+  expect(got).toEqual(["b"]);
+  menu.close();
+});
+
+const items = (ran: string[]) => [
+  { id: "p", label: "Playground", group: "Screens", run: () => ran.push("p") },
+  { id: "m", label: "MobileNetV4", group: "Models", keywords: "classify", run: () => ran.push("m") },
+  { id: "a", label: "Add a photo", group: "Actions", keywords: "upload image", run: () => ran.push("a") },
+];
+
+test("UI-24, UI-25: the search is a combobox that keeps focus, groups, and finds other names", () => {
+  const ran: string[] = [];
+  const search = show(SearchDialog, { open: true, items: items(ran) });
+  const field = search.all<HTMLInputElement>("[role='combobox']")[0]!;
+  const options = () => search.all("[role='option']");
+  const active = () => document.getElementById(field.getAttribute("aria-activedescendant")!)!;
+  expect(search.all("[role='group']").map((g) => search.words(document.getElementById(g.getAttribute("aria-labelledby")!)!)))
+    .toEqual(["Screens", "Models", "Actions"]);
+  expect(search.words(active())).toContain("Playground");
+  search.press(field, "ArrowDown");
+  expect(search.words(active())).toContain("MobileNetV4");
+  search.press(field, "ArrowUp");
+  search.press(field, "ArrowUp");
+  expect(search.words(active())).toContain("Add a photo");
+
+  const type = (value: string) => {
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+  };
+  type("upload");
+  expect(options().map(search.words)).toEqual(["Add a photo"]);
+  type("zzz");
+  expect(options()).toHaveLength(0);
+  expect(search.words(search.target)).toContain("Nothing matches");
+  type("classify");
+  search.press(field, "Enter");
+  expect(ran).toEqual(["m"]);
+  search.close();
+});
+
+const bar = (id: string, over: Record<string, unknown> = {}) =>
+  ({ id, name: `Model ${id}`, ms: 10, error: null, own: false, openable: false, ...over });
+
+test("UI-7: the strip is one Tab stop; arrows move, Enter opens only what can be opened", () => {
+  const opened: string[] = [];
+  const requests = [bar("1", { own: true, openable: true }), bar("2", { error: "Not a picture.", ms: 3 }), bar("3", { ms: null })];
+  const strip = show(RequestStrip, { requests, onopen: (id: string) => opened.push(id) });
+  const list = strip.all("[role='listbox']")[0]!;
+  const bars = strip.all("[role='option']");
+  expect(bars).toHaveLength(3);
+  expect(list.getAttribute("tabindex")).toBe("0");
+  expect(strip.all("[role='option'][tabindex]")).toHaveLength(0);
+  expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual([
+    "Model 1, 10 ms, from this page", "Model 2, failed: Not a picture.", "Model 3, time not known",
+  ]);
+  expect(bars.map((b) => [b.hasAttribute("data-own"), b.hasAttribute("data-failed")]))
+    .toEqual([[true, false], [false, true], [false, false]]);
+  const active = () => document.getElementById(list.getAttribute("aria-activedescendant")!)!;
+  list.focus();
+  flushSync();
+  expect(active()).toBe(bars[2]!);
+  strip.press(list, "Enter");
+  expect(opened).toEqual([]);
+  expect(strip.words(strip.target)).toContain("another program");
+  strip.press(list, "ArrowLeft");
+  strip.press(list, "ArrowLeft");
+  expect(active()).toBe(bars[0]!);
+  strip.press(list, "Enter");
+  expect(opened).toEqual(["1"]);
+  // UI-8: the box about a request closes with Escape
+  expect(strip.all("[data-tip]")).toHaveLength(1);
+  strip.press(list, "Escape");
+  expect(strip.all("[data-tip]")).toHaveLength(0);
+  strip.close();
+});
+
+test("UI-16: a paused strip keeps what it shows; continuing jumps to now", () => {
+  const requests = proxy([bar("1")]);
+  const strip = show(RequestStrip, { get requests() { return requests; }, onopen: () => {} });
+  const button = () => strip.all("button").find((b) => /Pause|Continue/.test(b.textContent!))!;
+  strip.click(button());
+  requests.push(bar("2"));
+  flushSync();
+  expect(strip.all("[role='option']")).toHaveLength(1);
+  expect(strip.words(button())).toBe("Continue");
+  strip.click(button());
+  expect(strip.all("[role='option']")).toHaveLength(2);
+  strip.close();
+});
+
+test("an empty strip says what will be there", () => {
+  const strip = show(RequestStrip, { requests: [], onopen: () => {} });
+  expect(strip.words(strip.target)).toContain("No requests yet");
+  strip.close();
+});
+
+const memory = (bytes: number | null, parts: Record<string, unknown>[]) =>
+  show(MemoryBar, { total: bytes, parts, format: (n: number) => `${n / 1e6} MB` });
+const part = (id: string, bytes: number | null, kind = "loaded") => ({ id, name: id, bytes, kind });
+const widths = (bar: ReturnType<typeof memory>) => bar.all("[data-part]").map((p) => [p.dataset.part, p.style.flexBasis, p.dataset.kind]);
+
+test("T-APP-6: the memory bar's parts are shares of its stated length", () => {
+  const near = memory(1e9, [part("Engine", 200e6, "engine"), part("A", 300e6), part("B", 100e6, "add")]);
+  expect(widths(near)).toEqual([["Engine", "20%", "engine"], ["A", "30%", "loaded"], ["B", "10%", "add"]]);
+  expect(near.words(near.target)).toContain("B would add 100 MB");
+  expect(near.words(near.target)).not.toContain("Bar length");
+  near.close();
+
+  // 600 MB of 16,000 MB would not be readable, so the bar is a stated share
+  const far = memory(16_000e6, [part("Engine", 500e6, "engine"), part("A", 100e6)]);
+  expect(widths(far)).toEqual([["Engine", "50%", "engine"], ["A", "10%", "loaded"]]);
+  expect(far.words(far.target)).toContain("Bar length: 1000 MB, one sixteenth of 16000 MB.");
+  far.close();
+});
+
+test("T-APP-6: unknown memory is said and never drawn as nothing", () => {
+  const nothing = memory(null, [part("Engine", null, "engine"), part("A", 300e6)]);
+  expect(nothing.words(nothing.target)).toContain("This computer's memory: not known");
+  expect(nothing.words(nothing.target)).toContain("Engine not known");
+  expect(nothing.all("[data-part]")).toHaveLength(0);
+  nothing.close();
+  const one = memory(1e9, [part("Engine", null, "engine"), part("A", 300e6)]);
+  expect(widths(one)).toEqual([["A", "30%", "loaded"]]);
+  one.close();
+});
+
+test("T-APP-2: result rows and boxes tell which one is pointed at or focused", () => {
+  const told: (number | null)[] = [];
+  const shares = [{ name: "person", percent: 95, tone: "rival" }, { name: "person", percent: 88, tone: "rival" }];
+  const meter = show(ShareMeter, { title: "2 objects found", limit: "9 ms", shares, marked: 1, onmark: (i: number | null) => told.push(i) });
+  const rows = meter.all<HTMLButtonElement>("button");
+  expect(rows).toHaveLength(2);
+  expect(rows.map((r) => r.hasAttribute("data-marked"))).toEqual([false, true]);
+  rows[0]!.dispatchEvent(new Event("pointerenter"));
+  rows[0]!.dispatchEvent(new Event("pointerleave"));
+  rows[1]!.focus();
+  rows[1]!.blur();
+  expect(told).toEqual([0, null, 1, null]);
+  meter.close();
+
+  const boxes = [{ x: 0, y: 0, width: 10, height: 10, label: "big" }, { x: 1, y: 1, width: 2, height: 2, label: "small" }];
+  told.length = 0;
+  const picture = show(PictureBoxes, { src: "blob:x", alt: "a", boxes, marked: 0, fit: true, onmark: (i: number | null) => told.push(i) });
+  const image = picture.all<HTMLImageElement>("img")[0]!;
+  Object.defineProperty(image, "naturalWidth", { value: 20 });
+  Object.defineProperty(image, "naturalHeight", { value: 10 });
+  image.dispatchEvent(new Event("load"));
+  flushSync();
+  const drawn = picture.all<HTMLButtonElement>("button");
+  expect(drawn.map((b) => b.getAttribute("aria-label"))).toEqual(["big", "small"]);
+  expect(drawn.map((b) => b.hasAttribute("data-marked"))).toEqual([true, false]);
+  // the smaller box lies on top, so it can be pointed at inside a larger one
+  expect(Number(drawn[1]!.style.zIndex)).toBeGreaterThan(Number(drawn[0]!.style.zIndex));
+  drawn[1]!.focus();
+  expect(told).toEqual([1]);
+  picture.close();
+});
+
+test("a compact button has no arrow variant, and a selected table row is said", () => {
+  const button = show(Button, { label: "Load", variant: "quiet", size: "compact" });
+  expect(button.all("button")[0]!.className).toContain("tv-button--compact");
+  button.close();
+  const picked: unknown[] = [];
+  const columns = [{ key: "name", label: "Model" }, { key: "size", label: "Size", minor: true }];
+  const rows = [{ name: "a", size: 1 }, { name: "b", size: 2 }];
+  const table = show(DataTable, { caption: "Models", columns, rows, rowKey: "name", empty: "", compact: true, selected: "b", onrow: (r: { name: string }) => picked.push(r.name) });
+  const lines = table.all<HTMLTableRowElement>("tbody tr");
+  expect(lines.map((l) => l.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+  table.click(lines[0]!);
+  expect(picked).toEqual(["a"]);
+  expect(table.all("[data-minor]")).toHaveLength(3);
+  table.close();
+});

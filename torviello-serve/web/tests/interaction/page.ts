@@ -24,17 +24,17 @@ export async function until<T>(found: () => T, what = "the page"): Promise<NonNu
   throw new Error(`timed out waiting for ${what}: ${document.body.textContent?.replace(/\s+/g, " ")}`);
 }
 
-export function open(base: string, hash = "#/playground") {
+export function open(base: string, hash = "#/playground", sample = "") {
   location.hash = hash;
   const target = document.createElement("div");
   document.body.appendChild(target);
-  const app = mount(App, { target, props: { base, pace: { busy: 15, idle: 30 } } });
+  const app = mount(App, { target, props: { base, sample, pace: { busy: 15, idle: 30 } } });
   flushSync();
 
   const text = () => target.textContent!.replace(/\s+/g, " ");
   const shows = (words: string) => until(() => text().includes(words), JSON.stringify(words));
   const buttons = (within: Element = target) => [...within.querySelectorAll("button")];
-  const button = (label: string, within: Element = target) => buttons(within).find((b) => b.textContent!.trim() === label);
+  const button = (label: string, within: Element = target) => buttons(within).find((b) => b.textContent!.trim() === label || b.getAttribute("aria-label") === label);
   const press = async (label: string, within?: Element) => {
     const found = await until(() => {
       const b = button(label, within ?? target);
@@ -44,7 +44,7 @@ export function open(base: string, hash = "#/playground") {
     flushSync();
   };
   /** Puts files into the file input, as choosing them does. */
-  const choose = async (file: File, input = () => target.querySelector<HTMLInputElement>('input[type="file"]')) => {
+  const choose = async (file: File, input = () => target.querySelector<HTMLInputElement>("input[data-add]")) => {
     const found = await until(() => (input()?.disabled === false ? input() : null), "a file input");
     Object.defineProperty(found, "files", { value: [file], configurable: true });
     found.dispatchEvent(new Event("change", { bubbles: true }));
@@ -59,7 +59,17 @@ export function open(base: string, hash = "#/playground") {
     unmount(app);
     target.remove();
   };
-  return { target, text, shows, button, press, choose, go, close };
+    /** The answer's rows, as name and figure. */
+  const results = () => [...target.querySelectorAll(".tv-share__row")].map((r) => r.textContent!.replace(/\s+/g, " ").trim());
+  const code = () => target.querySelector("pre")!.textContent!;
+  /** Picks a model in the menu of the top bar. */
+  const pick = async (name: string) => {
+    (await until(() => target.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]'), "the model menu")).click();
+    flushSync();
+    [...target.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((b) => b.textContent!.includes(name))!.click();
+    flushSync();
+  };
+  return { target, results, code, pick, text, shows, button, press, choose, go, close };
 }
 
 export const jpeg = (name = "cat.jpg") => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], name, { type: "image/jpeg" });

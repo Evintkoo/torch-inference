@@ -10,7 +10,8 @@ export function bytes(value: number | null): string {
   return `${number(Math.max(1, value / 1e3))} KB`;
 }
 
-export const percent = (share: number): string => (share < 0.01 ? "under 1%" : `${number(share * 100, 1)}%`);
+/** A confidence, as a whole percent. */
+export const percent = (share: number): string => (share < 0.01 ? "under 1%" : `${Math.round(share * 100)}%`);
 
 export const ms = (value: number): string => (value < 1 ? "under 1 ms" : `${number(value)} ms`);
 
