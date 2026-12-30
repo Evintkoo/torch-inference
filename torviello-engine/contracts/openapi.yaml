@@ -359,7 +359,7 @@ paths:
       tags: [Models]
       operationId: cancelDownload
       summary: Cancel a running download.
-      description: "Needs the same role as starting one, and a token even when the path is on the public list. Answers when the download has stopped: its partial file is removed, its queue place is free, nothing is installed, and the job's state is cancelled, as the status and progress routes then report. Answers 409 model.no_download when none is running, also when the model was installed before the download could be stopped. The action is audited."
+      description: "Needs the same role as starting one, and a token even when the path is on the public list. Answers when the download has stopped: its partial file is removed, its queue place is free, nothing is installed, and the job's state is cancelled, as the status and progress routes then report. Answers 409 model.no_download when none is running, also when the model was installed before the download could be stopped. A cancel that arrives while the file is being copied or hashed waits for that step to end before it answers. The action is audited."
       parameters:
         - $ref: "#/components/parameters/ModelId"
       responses:

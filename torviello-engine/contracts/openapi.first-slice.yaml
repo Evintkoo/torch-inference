@@ -171,7 +171,8 @@ paths:
       operationId: cancelDownload
       summary: Cancel a running download.
       description: Removes the partial file, frees the queue place and ends the
-        job as cancelled. Answers 409 when no download is running.
+        job as cancelled. Answers 409 when no download is running. May wait for a
+        running copy or hash step to end before it answers.
       parameters:
       - $ref: '#/components/parameters/ModelId'
       responses:
