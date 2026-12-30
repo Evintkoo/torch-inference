@@ -10,7 +10,7 @@ use crate::error::AppResult;
 pub const REFERENCE_FORMAT: &str = "torviello-tensor-v1";
 /// `TorchScript` format executed through libtorch on CPU.
 pub const TORCHSCRIPT_FORMAT: &str = "torchscript";
-/// ONNX Runtime format (feature `onnx`), classification only.
+/// ONNX Runtime format (feature `onnx`); serves every task.
 pub const ONNX_FORMAT: &str = "onnx";
 /// Task names the adapters serve.
 pub const TASK_CLASSIFICATION: &str = "classification";

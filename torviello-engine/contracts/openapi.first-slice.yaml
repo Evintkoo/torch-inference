@@ -675,7 +675,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: HS256, HS384, or HS512. Disabled by default in local mode.
+      description: HS256. Disabled by default in local mode.
   parameters:
     ModelId:
       name: modelId

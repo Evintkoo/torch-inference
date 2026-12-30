@@ -4,7 +4,8 @@ Copyright (c) 2026 Torviello.
 
 ## Deployment profiles
 
-- `cpu` (default): from `torviello-engine/`, `cargo build --release --no-default-features --features engine`.
+- `cpu` (what the downloads are): from `torviello-engine/`, `cargo build --release --no-default-features --features engine,onnx`.
+  It runs ONNX models. Without `onnx` the engine starts but can run only the reference test format.
 - `persistence`: adds SQLite persistence (`--features persistence`).
 - `telemetry`: adds the OpenTelemetry propagation surface (`--features telemetry`).
 - `full`: persistence (SQLite), telemetry, and TorchScript (`--features full`).
