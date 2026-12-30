@@ -99,7 +99,11 @@ Every screen works at 390 px and by keyboard. New reusable parts (tables, meters
   packaged engine; a known input gives the expected answer; speed and memory were measured on one named computer.
 - Proposed size: 2 image classifiers and 1 detector at stage 1; 1 or 2 per voice direction at stage 2; 2 chat models at
   stage 3. Which ones is decided by those checks, not here.
-- "Add your own": the user picks an ONNX file and answers what the engine needs (task, input size, labels). A failed load
+- Proposed: files are used exactly as their makers publish them, so we host no models. The engine learns to prepare their
+  input and read their output instead (see the table below).
+- Proposed: "licence allows commercial use" means the licence of the model file. If the training data has its own terms,
+  the entry says so in plain words.
+- "Add your own": the user picks an ONNX file and answers what the engine needs (task, input size, image preparation, labels). A failed load
   says why. The file is copied into the model folder.
 
 ## Security
@@ -108,7 +112,8 @@ Every screen works at 390 px and by keyboard. New reusable parts (tables, meters
 - No token for the browser, so every request must carry the right `Host`, and any request that changes something or runs a
   model must come from our own page (`Origin`) or carry no `Origin` (a local program). This stops hostile websites, including
   DNS rebinding.
-- The engine gets a new random secret at each start and is not reachable without it.
+- The engine gets a new random secret at each start. Serve also overrides the engine's list of public routes, so only its
+  health check answers without the secret.
 - Limit, stated on the API page: any program or user on the same computer can use Serve.
 - Downloads keep the engine's rules: allowlisted hosts, https, sha256 checked before use.
 - Text from models, logs and file names is shown as text, never as HTML. Prompts, audio and images are never logged or kept
@@ -119,6 +124,8 @@ Every screen works at 390 px and by keyboard. New reusable parts (tables, meters
 | Need | Today | Stage |
 |---|---|---|
 | Add and delete a model while running (`POST` and `DELETE /api/v1/models`) | answers "not implemented" | 1 |
+| Prepare images the way each model was trained (normalise by mean and deviation, crop), set per model | stretches the image to size, values from 0 to 1 only | 1 |
+| Read the output of at least one detector family whose licence allows commercial use | one fixed row layout | 1 |
 | Cancel a download; resume is not required | to be checked | 1 |
 | Larger uploads for photos and audio | 1 MiB by default; Serve sets a higher limit, no engine change | 1 |
 | More than 2 loaded models | a setting; Serve sets it from the computer's memory | 1 |
@@ -144,7 +151,8 @@ bring the numbers back to the owner. The test can run during stage 1.
 
 ## How we know it works
 
-- A person who has never seen it reaches a first result alone, on each platform, within G1's limit.
+- A person who has never seen it reaches a first result alone on a Mac, within G1's limit. Linux and Windows run the
+  automated path in CI; until a person has tried them, the site says so.
 - An automated browser test runs the whole path on the real package: first start, download, load, classify, unload, delete.
 - With the network off after the download, the same path passes.
 - Killing the engine shows the problem and recovers once; killing Serve leaves no engine running.
