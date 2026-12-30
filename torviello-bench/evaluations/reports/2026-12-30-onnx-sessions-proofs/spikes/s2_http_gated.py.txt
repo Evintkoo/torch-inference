@@ -1,0 +1,39 @@
+# Copyright (c) 2026 Torviello.
+"""S2: does the session lock cap the engine over HTTP? Engine (one locked session) and FastAPI, 1 to 8 clients."""
+import json, os, random, sys, tempfile, time
+from pathlib import Path
+from statistics import median
+from benchlib.contenders.base import Config
+from benchlib.contenders.engine import Engine
+from benchlib.contenders.fastapi_server import FastApiServer
+from benchlib.loadgen import LoadSpec, run_load
+from benchlib.workloads import BY_ID, request_for
+import gate
+W = BY_ID["w2-classify-resnet18"]; OUT = sys.argv[1]
+ENGINES = dict(a.split("=") for a in sys.argv[2:])
+P8 = {"TORCH_INFERENCE_PERMITS": "8", "TORCH_INTRA_THREADS": "0"}
+ARMS = {"fastapi-coreml-2w": (lambda: FastApiServer("ort-coreml"), (1, 2, 4, 8))}
+for n, b in ENGINES.items():
+    ARMS[f"{n}-coreml"] = (lambda b=b: Engine(binary=Path(b), variant="coreml", extra_env=P8), (1, 2, 4, 8))
+    ARMS[f"{n}-cpu"] = (lambda b=b: Engine(binary=Path(b), variant="onnx", extra_env=P8), (1, 4))
+rows = []; rng = random.Random(2)
+for rnd in range(3):
+    names = list(ARMS); rng.shuffle(names)
+    for n in names:
+        host = gate.quiet()
+        make, clients = ARMS[n]; c = make()
+        with tempfile.TemporaryDirectory() as d:
+            h = c.start(Path(d), Config(2, 1), [W.model_id])
+            try:
+                r = request_for(W, 0); path = getattr(c, "path_for", lambda x: x)(r.route)
+                def load(k, s): return run_load(LoadSpec(h.base_url + path, r.body, r.content_type, k, 0, s, headers=dict(h.headers)))
+                load(2, 0.7)
+                for k in clients:
+                    x = load(k, 1.5)
+                    rows.append({"round": rnd, "arm": n, "clients": k, "rps": x.rps, "p50": x.p50_ms, "p99": x.p99_ms, "errors": x.errors, "load1": host["load1"], "busy": host["cpu_busy_pct"]})
+            finally: c.stop(h)
+json.dump(rows, open(OUT, "w"), indent=1)
+for n in ARMS:
+    for k in ARMS[n][1]:
+        r = [x for x in rows if x["arm"] == n and x["clients"] == k]; v = sorted(x["rps"] for x in r)
+        print(f"{n:20s} c={k} {median(v):7.0f}/s [{v[0]:.0f}..{v[-1]:.0f}] p50 {median(x['p50'] for x in r):.2f} p99 {median(x['p99'] for x in r):.2f} err {sum(x['errors'] for x in r)}")

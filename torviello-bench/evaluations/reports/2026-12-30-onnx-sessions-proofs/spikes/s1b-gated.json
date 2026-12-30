@@ -1,0 +1,572 @@
+[
+ {
+  "round": 0,
+  "arm": "cpu pool4 t1",
+  "clients": 4,
+  "ips": 66.67154841007135,
+  "cores": 3.543216728792541,
+  "load1": 10.39,
+  "busy": 39.83,
+  "rss_mb": 307.740672
+ },
+ {
+  "round": 0,
+  "arm": "cpu pool2 t1",
+  "clients": 2,
+  "ips": 83.7705410366738,
+  "cores": 1.8878714075972551,
+  "load1": 9.8,
+  "busy": 19.01,
+  "rss_mb": -2.670592
+ },
+ {
+  "round": 0,
+  "arm": "cpu pool2 t2",
+  "clients": 2,
+  "ips": 104.39965711257581,
+  "cores": 3.966039661546069,
+  "load1": 8.97,
+  "busy": 27.4,
+  "rss_mb": 3.342336
+ },
+ {
+  "round": 0,
+  "arm": "cpu lock t2",
+  "clients": 1,
+  "ips": 52.53594952312427,
+  "cores": 1.9656588193824567,
+  "load1": 8.62,
+  "busy": 37.78,
+  "rss_mb": 115.605504
+ },
+ {
+  "round": 0,
+  "arm": "cpu lock t2",
+  "clients": 2,
+  "ips": 46.96124083741455,
+  "cores": 1.9615742316815918,
+  "load1": 8.62,
+  "busy": 37.78,
+  "rss_mb": 115.605504
+ },
+ {
+  "round": 0,
+  "arm": "cpu pool4 tdefault",
+  "clients": 4,
+  "ips": 36.480831032693864,
+  "cores": 6.4127757895871635,
+  "load1": 8.33,
+  "busy": 22.14,
+  "rss_mb": 270.958592
+ },
+ {
+  "round": 0,
+  "arm": "cpu lock tdefault",
+  "clients": 1,
+  "ips": 94.42890301913012,
+  "cores": 4.973848054085287,
+  "load1": 7.74,
+  "busy": 9.1,
+  "rss_mb": 47.611904
+ },
+ {
+  "round": 0,
+  "arm": "cpu lock tdefault",
+  "clients": 2,
+  "ips": 76.93921707352897,
+  "cores": 4.93954216580929,
+  "load1": 7.74,
+  "busy": 9.1,
+  "rss_mb": 47.611904
+ },
+ {
+  "round": 0,
+  "arm": "cpu lock tdefault",
+  "clients": 4,
+  "ips": 72.2785231924497,
+  "cores": 4.882135453060517,
+  "load1": 7.74,
+  "busy": 9.1,
+  "rss_mb": 34.701312
+ },
+ {
+  "round": 0,
+  "arm": "ane lock",
+  "clients": 1,
+  "ips": 1410.7609037562613,
+  "cores": 0.21882790037366623,
+  "load1": 6.61,
+  "busy": 37.6,
+  "rss_mb": 211.386368
+ },
+ {
+  "round": 0,
+  "arm": "ane lock",
+  "clients": 2,
+  "ips": 1287.2450898344325,
+  "cores": 0.22139838759322517,
+  "load1": 6.61,
+  "busy": 37.6,
+  "rss_mb": 211.419136
+ },
+ {
+  "round": 0,
+  "arm": "ane lock",
+  "clients": 4,
+  "ips": 1121.913802125285,
+  "cores": 0.20162662726387987,
+  "load1": 6.61,
+  "busy": 37.6,
+  "rss_mb": 211.43552
+ },
+ {
+  "round": 0,
+  "arm": "cpu pool2 tdefault",
+  "clients": 1,
+  "ips": 81.35574583287408,
+  "cores": 4.732428554235226,
+  "load1": 11.69,
+  "busy": 12.85,
+  "rss_mb": 190.988288
+ },
+ {
+  "round": 0,
+  "arm": "cpu pool2 tdefault",
+  "clients": 2,
+  "ips": 68.40372623882737,
+  "cores": 7.607277200402338,
+  "load1": 11.69,
+  "busy": 12.85,
+  "rss_mb": 191.004672
+ },
+ {
+  "round": 0,
+  "arm": "cpu pool2 tdefault",
+  "clients": 4,
+  "ips": 71.60317622688429,
+  "cores": 8.263001271643017,
+  "load1": 11.69,
+  "busy": 12.85,
+  "rss_mb": 195.985408
+ },
+ {
+  "round": 0,
+  "arm": "ane pool2",
+  "clients": 1,
+  "ips": 732.5258594861068,
+  "cores": 0.2763742375704423,
+  "load1": 10.91,
+  "busy": 27.09,
+  "rss_mb": -97.173504
+ },
+ {
+  "round": 0,
+  "arm": "ane pool2",
+  "clients": 2,
+  "ips": 928.5120172118686,
+  "cores": 0.4850793049919317,
+  "load1": 10.91,
+  "busy": 27.09,
+  "rss_mb": -97.173504
+ },
+ {
+  "round": 0,
+  "arm": "ane pool2",
+  "clients": 4,
+  "ips": 1085.4071439680085,
+  "cores": 0.37295143245895335,
+  "load1": 10.91,
+  "busy": 27.09,
+  "rss_mb": -97.173504
+ },
+ {
+  "round": 0,
+  "arm": "ane pool3",
+  "clients": 4,
+  "ips": 1384.941996424344,
+  "cores": 0.3852066589318675,
+  "load1": 10.08,
+  "busy": 21.58,
+  "rss_mb": 94.86336
+ },
+ {
+  "round": 1,
+  "arm": "cpu pool2 tdefault",
+  "clients": 1,
+  "ips": 64.87947538104616,
+  "cores": 4.801113068109042,
+  "load1": 9.22,
+  "busy": 29.25,
+  "rss_mb": 159.039488
+ },
+ {
+  "round": 1,
+  "arm": "cpu pool2 tdefault",
+  "clients": 2,
+  "ips": 37.535060080221356,
+  "cores": 6.033498162475013,
+  "load1": 9.22,
+  "busy": 29.25,
+  "rss_mb": 159.055872
+ },
+ {
+  "round": 1,
+  "arm": "cpu pool2 tdefault",
+  "clients": 4,
+  "ips": 33.813346227495295,
+  "cores": 5.525477843615523,
+  "load1": 9.22,
+  "busy": 29.25,
+  "rss_mb": 161.153024
+ },
+ {
+  "round": 1,
+  "arm": "cpu pool2 t1",
+  "clients": 2,
+  "ips": 63.272356244394246,
+  "cores": 1.9720324360255996,
+  "load1": 7.74,
+  "busy": 31.74,
+  "rss_mb": 180.71552
+ },
+ {
+  "round": 1,
+  "arm": "ane pool3",
+  "clients": 4,
+  "ips": 1384.299051712974,
+  "cores": 0.3935791816621852,
+  "load1": 7.24,
+  "busy": 39.06,
+  "rss_mb": 101.056512
+ },
+ {
+  "round": 1,
+  "arm": "cpu pool4 t1",
+  "clients": 4,
+  "ips": 88.8437376260918,
+  "cores": 3.814046670597435,
+  "load1": 6.19,
+  "busy": 33.37,
+  "rss_mb": 304.562176
+ },
+ {
+  "round": 1,
+  "arm": "cpu pool4 tdefault",
+  "clients": 4,
+  "ips": 42.865351888547245,
+  "cores": 7.808312771155032,
+  "load1": 5.75,
+  "busy": 31.55,
+  "rss_mb": 274.8416
+ },
+ {
+  "round": 1,
+  "arm": "cpu pool2 t2",
+  "clients": 2,
+  "ips": 92.92593147129986,
+  "cores": 3.9786816979950825,
+  "load1": 10.13,
+  "busy": 22.2,
+  "rss_mb": 154.222592
+ },
+ {
+  "round": 1,
+  "arm": "ane lock",
+  "clients": 1,
+  "ips": 1465.32171466145,
+  "cores": 0.2259450540507908,
+  "load1": 9.41,
+  "busy": 33.07,
+  "rss_mb": 88.408064
+ },
+ {
+  "round": 1,
+  "arm": "ane lock",
+  "clients": 2,
+  "ips": 1452.0613002555485,
+  "cores": 0.23470439452501268,
+  "load1": 9.41,
+  "busy": 33.07,
+  "rss_mb": 88.096768
+ },
+ {
+  "round": 1,
+  "arm": "ane lock",
+  "clients": 4,
+  "ips": 1177.9498850475634,
+  "cores": 0.23928973509917353,
+  "load1": 9.41,
+  "busy": 33.07,
+  "rss_mb": 45.203456
+ },
+ {
+  "round": 1,
+  "arm": "cpu lock t2",
+  "clients": 1,
+  "ips": 58.11728239099946,
+  "cores": 1.998879231241041,
+  "load1": 8.59,
+  "busy": 25.61,
+  "rss_mb": 95.27296
+ },
+ {
+  "round": 1,
+  "arm": "cpu lock t2",
+  "clients": 2,
+  "ips": 51.27693361419047,
+  "cores": 1.9609794991296743,
+  "load1": 8.59,
+  "busy": 25.61,
+  "rss_mb": 95.174656
+ },
+ {
+  "round": 1,
+  "arm": "ane pool2",
+  "clients": 1,
+  "ips": 1057.2560512164398,
+  "cores": 0.2242249067780524,
+  "load1": 8.46,
+  "busy": 27.9,
+  "rss_mb": 82.067456
+ },
+ {
+  "round": 1,
+  "arm": "ane pool2",
+  "clients": 2,
+  "ips": 1391.869036133255,
+  "cores": 0.34560973923048033,
+  "load1": 8.46,
+  "busy": 27.9,
+  "rss_mb": 56.164352
+ },
+ {
+  "round": 1,
+  "arm": "ane pool2",
+  "clients": 4,
+  "ips": 1405.314055693631,
+  "cores": 0.31739483430414667,
+  "load1": 8.46,
+  "busy": 27.9,
+  "rss_mb": 27.738112
+ },
+ {
+  "round": 1,
+  "arm": "cpu lock tdefault",
+  "clients": 1,
+  "ips": 65.12184709266162,
+  "cores": 4.908583507332016,
+  "load1": 8.35,
+  "busy": 38.72,
+  "rss_mb": 100.401152
+ },
+ {
+  "round": 1,
+  "arm": "cpu lock tdefault",
+  "clients": 2,
+  "ips": 62.06377008743825,
+  "cores": 4.845992521492692,
+  "load1": 8.35,
+  "busy": 38.72,
+  "rss_mb": 79.118336
+ },
+ {
+  "round": 1,
+  "arm": "cpu lock tdefault",
+  "clients": 4,
+  "ips": 60.19136961466789,
+  "cores": 4.903576061584405,
+  "load1": 8.35,
+  "busy": 38.72,
+  "rss_mb": 107.56096
+ },
+ {
+  "round": 2,
+  "arm": "cpu lock t2",
+  "clients": 1,
+  "ips": 64.73486726001813,
+  "cores": 1.9969850732826506,
+  "load1": 7.62,
+  "busy": 17.5,
+  "rss_mb": 112.2304
+ },
+ {
+  "round": 2,
+  "arm": "cpu lock t2",
+  "clients": 2,
+  "ips": 61.11660029223686,
+  "cores": 1.9944276673260697,
+  "load1": 7.62,
+  "busy": 17.5,
+  "rss_mb": 112.246784
+ },
+ {
+  "round": 2,
+  "arm": "cpu pool2 t1",
+  "clients": 2,
+  "ips": 85.64295972074599,
+  "cores": 1.9946058661228867,
+  "load1": 7.41,
+  "busy": 22.2,
+  "rss_mb": 145.32608
+ },
+ {
+  "round": 2,
+  "arm": "cpu pool4 t1",
+  "clients": 4,
+  "ips": 149.62106993371043,
+  "cores": 3.9518347555121736,
+  "load1": 7.29,
+  "busy": 19.88,
+  "rss_mb": 276.119552
+ },
+ {
+  "round": 2,
+  "arm": "cpu pool2 t2",
+  "clients": 2,
+  "ips": 94.98983226205496,
+  "cores": 3.73062848858563,
+  "load1": 6.87,
+  "busy": 26.24,
+  "rss_mb": 3.407872
+ },
+ {
+  "round": 2,
+  "arm": "cpu pool4 tdefault",
+  "clients": 4,
+  "ips": 67.10876312386364,
+  "cores": 8.884552218605632,
+  "load1": 6.64,
+  "busy": 17.46,
+  "rss_mb": 47.464448
+ },
+ {
+  "round": 2,
+  "arm": "ane lock",
+  "clients": 1,
+  "ips": 1242.8447431467473,
+  "cores": 0.21776415392419987,
+  "load1": 6.27,
+  "busy": 6.9,
+  "rss_mb": 5.095424
+ },
+ {
+  "round": 2,
+  "arm": "ane lock",
+  "clients": 2,
+  "ips": 1589.8228407295592,
+  "cores": 0.20536914017026592,
+  "load1": 6.27,
+  "busy": 6.9,
+  "rss_mb": 5.111808
+ },
+ {
+  "round": 2,
+  "arm": "ane lock",
+  "clients": 4,
+  "ips": 1626.016335815551,
+  "cores": 0.2042562483847781,
+  "load1": 6.27,
+  "busy": 6.9,
+  "rss_mb": 5.111808
+ },
+ {
+  "round": 2,
+  "arm": "ane pool3",
+  "clients": 4,
+  "ips": 2294.37456249277,
+  "cores": 0.38884212453520617,
+  "load1": 5.62,
+  "busy": 19.9,
+  "rss_mb": 8.749056
+ },
+ {
+  "round": 2,
+  "arm": "ane pool2",
+  "clients": 1,
+  "ips": 1592.837341477087,
+  "cores": 0.20341443678152568,
+  "load1": 5.62,
+  "busy": 23.74,
+  "rss_mb": 5.046272
+ },
+ {
+  "round": 2,
+  "arm": "ane pool2",
+  "clients": 2,
+  "ips": 2265.4330552186043,
+  "cores": 0.38986215019432885,
+  "load1": 5.62,
+  "busy": 23.74,
+  "rss_mb": 5.046272
+ },
+ {
+  "round": 2,
+  "arm": "ane pool2",
+  "clients": 4,
+  "ips": 2269.3921554962694,
+  "cores": 0.34365984405159855,
+  "load1": 5.62,
+  "busy": 23.74,
+  "rss_mb": 5.046272
+ },
+ {
+  "round": 2,
+  "arm": "cpu lock tdefault",
+  "clients": 1,
+  "ips": 74.92326909428546,
+  "cores": 4.799086598803001,
+  "load1": 5.07,
+  "busy": 37.81,
+  "rss_mb": 70.893568
+ },
+ {
+  "round": 2,
+  "arm": "cpu lock tdefault",
+  "clients": 2,
+  "ips": 53.998979558318936,
+  "cores": 4.7193678749217804,
+  "load1": 5.07,
+  "busy": 37.81,
+  "rss_mb": 60.194816
+ },
+ {
+  "round": 2,
+  "arm": "cpu lock tdefault",
+  "clients": 4,
+  "ips": 46.84177366613261,
+  "cores": 4.755554861325705,
+  "load1": 5.07,
+  "busy": 37.81,
+  "rss_mb": 76.333056
+ },
+ {
+  "round": 2,
+  "arm": "cpu pool2 tdefault",
+  "clients": 1,
+  "ips": 90.67234511080764,
+  "cores": 4.98221425993486,
+  "load1": 5.22,
+  "busy": 18.72,
+  "rss_mb": 151.814144
+ },
+ {
+  "round": 2,
+  "arm": "cpu pool2 tdefault",
+  "clients": 2,
+  "ips": 90.49060813605901,
+  "cores": 9.076853140852958,
+  "load1": 5.22,
+  "busy": 18.72,
+  "rss_mb": 152.28928
+ },
+ {
+  "round": 2,
+  "arm": "cpu pool2 tdefault",
+  "clients": 4,
+  "ips": 67.19226539954228,
+  "cores": 8.234885670203383,
+  "load1": 5.22,
+  "busy": 18.72,
+  "rss_mb": 149.9136
+ }
+]
