@@ -14,7 +14,7 @@ free one, or waits until one comes back. Nothing above `runtime/onnx.rs` changes
 **Spec:** ticket 0091; owner direction of 2026-12-30 ("continue the optimization").
 Evidence: `../reports/2026-12-30-onnx-sessions-proofs/spikes/`.
 
-**Status:** 📋 PLANNED, waits for the owner's approval
+**Status:** ✅ DONE on 2026-12-30 (owner approved the same day); H1 holds with no margin, H2 falsified, see `../reports/2026-12-30-onnx-sessions-proofs/README.md`
 
 ## What the operator does
 

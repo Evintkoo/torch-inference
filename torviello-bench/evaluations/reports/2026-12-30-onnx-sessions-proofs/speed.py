@@ -22,7 +22,8 @@ from benchlib.workloads import BY_ID, request_for
 W = BY_ID["w2-classify-resnet18"]
 OLD, NEW, OUT = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 END = time.monotonic() + 3600 * float(sys.argv[4] if len(sys.argv) > 4 else 9)
-GATE = hostgate.HostLimits()  # load1 <= 5, CPU busy <= 40%, AC power: frozen in the plan
+# load1 <= 5 and CPU busy <= 40% as frozen in the plan; battery allowed by the owner on 2026-12-30.
+GATE = hostgate.HostLimits(allow_battery=True)
 ROUNDS, SECONDS = 5, 3
 WIDE = {"TORCH_INFERENCE_PERMITS": "8", "TORCH_INTRA_THREADS": "0"}
 TWO_CORES = {"TORCH_INFERENCE_PERMITS": "2"}
