@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Torviello.
 //! Process entry point for ENG-003 and ENG-021.
 use std::process::ExitCode;
+use std::time::Duration;
 
 use torviello_engine::entry::{run, shutdown_signal};
 use torviello_engine::observability::init_logging;
@@ -11,7 +12,16 @@ use torviello_engine::observability::init_logging;
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-#[tokio::main]
-async fn main() -> ExitCode {
-    run(init_logging, shutdown_signal()).await
+fn main() -> ExitCode {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build();
+    let Ok(runtime) = runtime else {
+        return ExitCode::FAILURE;
+    };
+    let code = runtime.block_on(run(init_logging, shutdown_signal()));
+    // Blocking work that outlived the graceful stop (an inference, the hash of
+    // a large file) must not hold the process.
+    runtime.shutdown_timeout(Duration::from_secs(1));
+    code
 }

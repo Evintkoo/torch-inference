@@ -24,19 +24,26 @@ pub(super) fn required_access(method: &Method, path: &str) -> (&'static str, &'s
     {
         return ("admin", "engine.admin");
     }
-    if method == Method::POST
-        && (path.ends_with("/download") || path.ends_with("/load") || path.ends_with("/unload"))
+    if cancels_download(method, path)
+        || method == Method::POST
+            && (path.ends_with("/download") || path.ends_with("/load") || path.ends_with("/unload"))
     {
         return ("operator", "engine.models.write");
     }
     ("inference", "engine.inference")
 }
 
-/// A change that needs the admin role needs a known caller, whatever the public
-/// list says: that list names paths, so a public read would open the change too.
+fn cancels_download(method: &Method, path: &str) -> bool {
+    method == Method::DELETE && path == "/models/{modelId}/download"
+}
+
+/// A change that needs the admin role, and a cancel, need a known caller
+/// whatever the public list says: that list names paths, so opening one method
+/// of a path would open these too.
 pub(super) fn always_authenticated(method: &Method, path: &str) -> bool {
     !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)
         && required_access(method, path).0 == "admin"
+        || cancels_download(method, path)
 }
 
 /// A refused registration has its own contract event.
@@ -160,6 +167,10 @@ mod tests {
         assert_eq!(
             required_access(&Method::GET, "/models"),
             ("inference", "engine.inference")
+        );
+        assert_eq!(
+            required_access(&Method::DELETE, "/models/{modelId}/download"),
+            ("operator", "engine.models.write")
         );
         for (method, path) in [
             (Method::POST, "/api/v1/models"),

@@ -47,6 +47,6 @@ The checks validate the OpenAPI document and the HTTP status catalog, validate e
 
 ## Status
 
-The HTTP contract, standalone schema set, event catalog, AsyncAPI document, and feature traceability exist and validate structurally. `endpoint_usage` exercises all 41 declared operations and checks routing, declared status, operation-declared media type, and catalog response rules; 38 are implemented and 3 are reserved `501` responses. Generated schemas are still not evidence that every operation emits a conformant payload, and no event emission is implemented or tested. Event payload fields were derived from the domain event specification and require producer/consumer review before they are treated as agreed.
+The HTTP contract, standalone schema set, event catalog, AsyncAPI document, and feature traceability exist and validate structurally. `endpoint_usage` exercises all 42 declared operations and checks routing, declared status, operation-declared media type, and catalog response rules; 39 are implemented and 3 are reserved `501` responses. Generated schemas are still not evidence that every operation emits a conformant payload, and no event emission is implemented or tested. Event payload fields were derived from the domain event specification and require producer/consumer review before they are treated as agreed.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

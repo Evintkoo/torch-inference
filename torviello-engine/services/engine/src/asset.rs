@@ -20,10 +20,8 @@ pub mod variant;
 pub use admin::{IMPORT_DIR, Import};
 pub(crate) use digest::hex_digest;
 pub use digest::{announce_digest, digest_asset, digest_backend, digest_file};
-use guard::{
-    ensure_child, ensure_contained, is_symlink, reject_symlink_components, relative_path,
-    write_bounded,
-};
+use guard::{ensure_child, ensure_contained, is_symlink, reject_symlink_components, relative_path};
+pub(crate) use guard::{write_bounded, write_failed};
 pub use variant::VariantAsset;
 
 pub const STAGING_DIR: &str = ".staging";
@@ -374,19 +372,22 @@ impl AssetStore {
         model_id: &str,
         expected_digest: &str,
     ) -> AppResult<Manifest> {
-        let result = self.commit_inner(staging, model_id, expected_digest);
+        let result = self
+            .verify(staging, model_id, expected_digest)
+            .and_then(|checked| self.install(staging, model_id, checked));
         if result.is_err() {
             let _ = fs::remove_file(staging);
         }
         result
     }
 
-    fn commit_inner(
+    /// The digest and size of a staged file that is what was asked for.
+    pub(crate) fn verify(
         &self,
         staging: &Path,
         model_id: &str,
         expected_digest: &str,
-    ) -> AppResult<Manifest> {
+    ) -> AppResult<(String, u64)> {
         if !staging.starts_with(&self.root) {
             return Err(AppError::PathOutsideRoot);
         }
@@ -397,6 +398,16 @@ impl AssetStore {
         if digest != expected_digest {
             return Err(AppError::DigestMismatch);
         }
+        Ok((digest, size_bytes))
+    }
+
+    /// Move a verified file into place. No step of it waits for anything.
+    pub(crate) fn install(
+        &self,
+        staging: &Path,
+        model_id: &str,
+        (digest, size_bytes): (String, u64),
+    ) -> AppResult<Manifest> {
         self.activate(staging, model_id, digest, size_bytes)
     }
 
@@ -409,7 +420,7 @@ impl AssetStore {
         size_bytes: u64,
     ) -> AppResult<Manifest> {
         let directory = self.model_dir(model_id)?;
-        fs::create_dir_all(&directory).map_err(|_| AppError::Internal)?;
+        fs::create_dir_all(&directory).map_err(|error| write_failed(&error))?;
         let asset = directory.join(ASSET_FILE);
         if is_symlink(&asset)? {
             return Err(AppError::PathOutsideRoot);
@@ -427,7 +438,10 @@ impl AssetStore {
         };
         let manifest_tmp = directory.join("manifest.json.tmp");
         let payload = serde_json::to_vec(&manifest).map_err(|_| AppError::Internal)?;
-        fs::write(&manifest_tmp, payload).map_err(|_| AppError::Internal)?;
+        fs::write(&manifest_tmp, payload).map_err(|error| {
+            let _ = fs::remove_file(&manifest_tmp);
+            write_failed(&error)
+        })?;
         replace_file(&manifest_tmp, &directory.join(MANIFEST_FILE))?;
         self.forget(model_id);
         Ok(manifest)

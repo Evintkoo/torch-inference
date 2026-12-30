@@ -32,6 +32,7 @@ pub mod detect;
 pub mod docs;
 pub mod health;
 pub mod metrics;
+mod model_header;
 pub mod models;
 pub mod schemas;
 pub mod stt;
@@ -47,6 +48,8 @@ pub mod ws;
 pub struct RequestContext {
     pub principal: Option<Principal>,
     pub request_id: String,
+    /// Set by the route that gets hold of a model.
+    pub model: model_header::ResolvedModel,
 }
 
 #[derive(Clone)]
@@ -148,7 +151,7 @@ pub fn router(state: &AppState) -> Router {
         .route("/models/{modelId}", get(catalog::get_model))
         .route(
             "/models/{modelId}/download",
-            posted(models::download, max_body_bytes),
+            posted(models::download, max_body_bytes).delete(models::cancel_download),
         )
         .route("/models/{modelId}/status", get(models::download_status))
         .route(
@@ -311,11 +314,14 @@ async fn authorize_request(
         }
     }
     let request_id = correlation_id();
+    let model = model_header::ResolvedModel::default();
     request.extensions_mut().insert(RequestContext {
         principal,
         request_id: request_id.clone(),
+        model: model.clone(),
     });
     let mut response = next.run(request).await;
+    model.stamp(response.headers_mut());
     if let Ok(value) = HeaderValue::from_str(&request_id) {
         response
             .headers_mut()
@@ -481,3 +487,6 @@ pub async fn authenticate_request(
         }
     }
 }
+
+#[cfg(test)]
+mod header_tests;

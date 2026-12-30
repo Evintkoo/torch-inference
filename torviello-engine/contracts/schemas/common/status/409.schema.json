@@ -34,7 +34,8 @@
       "model.busy",
       "model.exists",
       "model.capacity_exceeded",
-      "model.download_in_progress"
+      "model.download_in_progress",
+      "model.no_download"
     ],
     "error_category": "conflict",
     "retryable": false,

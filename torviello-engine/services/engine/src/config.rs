@@ -11,6 +11,7 @@ use crate::runtime::layout::InputLayout;
 
 mod access;
 mod envvars;
+pub use envvars::exit_on_stdin_close;
 mod perf;
 mod schema;
 

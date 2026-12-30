@@ -62,11 +62,12 @@ mod durable {
         }
     }
 
-    const KNOWN_CODES: [&str; 8] = [
+    const KNOWN_CODES: [&str; 9] = [
         INTERRUPTED_CODE,
         "model.digest_mismatch",
         "model.source_unavailable",
         "model.too_large",
+        "model.storage_full",
         "model.invalid_source",
         "model.path_outside_root",
         "model.not_found",
@@ -99,7 +100,7 @@ mod durable {
             bytes_total: total,
             percent,
             error_code,
-            safe_message: error_code.map(|_| "model acquisition failed"),
+            safe_message: error_code.map(crate::acquisition::types::safe_message),
             started_at: record.started_at,
             finished_at: record.finished_at,
         })

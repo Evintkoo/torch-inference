@@ -28,6 +28,7 @@ impl Acquisition {
     /// Drop the finished job and its history: they describe files that are gone.
     pub(crate) async fn forget(&self, claim: &mut JobClaim<'_>, model_id: &str) {
         claim.jobs.remove(model_id);
+        self.tasks().remove(model_id);
         self.history().forget(model_id).await;
     }
 }

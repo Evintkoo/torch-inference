@@ -4,6 +4,14 @@ use std::env;
 
 use crate::error::{AppError, AppResult};
 
+/// `TORCH_EXIT_ON_STDIN_CLOSE`: stop when standard input ends (default false).
+///
+/// # Errors
+/// `InvalidInput` for a value other than `true` or `false`.
+pub fn exit_on_stdin_close() -> AppResult<bool> {
+    Ok(env_bool("TORCH_EXIT_ON_STDIN_CLOSE")?.unwrap_or(false))
+}
+
 pub(super) fn env_bool(name: &str) -> AppResult<Option<bool>> {
     match env::var(name) {
         Ok(value) => parse_bool(&value),

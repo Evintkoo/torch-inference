@@ -63,12 +63,22 @@ pub(super) fn reject_symlink_components(root: &Path, relative: &Path) -> AppResu
     Ok(())
 }
 
-pub(super) fn write_bounded(
+/// What a failed write means: a full disk is named, so the user can act on it.
+pub(crate) fn write_failed(error: &std::io::Error) -> AppError {
+    use std::io::ErrorKind::{QuotaExceeded, StorageFull};
+    if matches!(error.kind(), StorageFull | QuotaExceeded) {
+        AppError::StorageFull
+    } else {
+        AppError::Internal
+    }
+}
+
+pub(crate) fn write_bounded(
     reader: &mut File,
     destination: &Path,
     max_bytes: u64,
 ) -> AppResult<()> {
-    let mut writer = File::create(destination).map_err(|_| AppError::Internal)?;
+    let mut writer = File::create(destination).map_err(|error| write_failed(&error))?;
     let mut buffer = vec![0_u8; COPY_BUFFER_BYTES];
     let mut written: u64 = 0;
     loop {
@@ -85,8 +95,8 @@ pub(super) fn write_bounded(
         }
         writer
             .write_all(&buffer[..read])
-            .map_err(|_| AppError::Internal)?;
+            .map_err(|error| write_failed(&error))?;
     }
-    writer.flush().map_err(|_| AppError::Internal)?;
+    writer.flush().map_err(|error| write_failed(&error))?;
     Ok(())
 }

@@ -126,6 +126,9 @@ The lists name paths, not methods. A change that needs the admin role (`POST` an
 `DELETE` on the model registry, `DELETE /system/logs`) still needs an
 administrator's token when its path is public.
 
+Cancelling a download (`DELETE /models/{modelId}/download`) needs a token too,
+with the operator role that starting one needs.
+
 ## Rate limiting
 
 `rate_limit_per_minute` (`TORCH_RATE_LIMIT_PER_MINUTE`, default 120) sets two
@@ -275,6 +278,24 @@ At start the engine deletes the `.part` files that an earlier run left in
 `<model_root>/.staging/`: unfinished downloads, and a file it was still checking
 when it stopped. It does not while another engine runs on the same folder
 (`staging_leftover_removed`, `staging_not_claimed`).
+
+`DELETE /models/{modelId}/download` cancels a running download (202, the job as
+`cancelled`; 409 `model.no_download` when none is running). The partial file is
+removed and the model can be downloaded again at once. A download that finds the
+disk full fails with `model.storage_full`.
+
+Responses of `/classify`, `/detect`, `/infer`, `/tts` and `/stt` name the model
+in the `x-model-id` header, errors included once the model was found loaded.
+
+## Running under a parent process
+
+With `TORCH_EXIT_ON_STDIN_CLOSE=true` (default `false`) the engine stops when its
+standard input ends, the way it stops on SIGTERM, so it does not outlive the
+process that started it. What arrives on standard input is ignored. The graceful
+stop is then limited to 3 s, whatever `shutdown_timeout_ms` says beyond that, and
+the process ends within 5 s. Do not set it when standard input is `/dev/null`:
+the engine would stop at once. Any value but `true` or `false` is refused at
+start.
 
 The engine does not start when `user-models.toml` cannot be read
 (`registry_unreadable`). If a later registry file defines an id that you had

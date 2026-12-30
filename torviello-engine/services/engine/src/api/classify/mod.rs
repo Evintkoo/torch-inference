@@ -159,6 +159,7 @@ pub async fn classify(
     } = input?;
 
     let guard = state.models.acquire(&model_id)?;
+    context.model.set(&model_id);
     guard.require_task(crate::runtime::TASK_CLASSIFICATION)?;
     let backend = crate::api::backend_of(&guard);
     let (audit_id, result) =

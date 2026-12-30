@@ -7,12 +7,16 @@
 use std::future::Future;
 use std::process::ExitCode;
 
-use crate::config::Config;
+use crate::config::{Config, exit_on_stdin_close};
 use crate::runtime::{log_refusal, plan_device};
 
 /// Exit status for a configuration the engine refuses to start with, including
 /// an accelerator refused under `accelerator_fallback = fail`.
 pub const EXIT_CONFIG: u8 = 2;
+
+/// The longest graceful stop when a parent may be gone: with the second that
+/// `main` gives the runtime, the process ends within 5 s (FR-4).
+const PARENT_STOP_MS: u64 = 3_000;
 
 /// Run the engine process to completion and return its exit status.
 pub async fn run<E: std::fmt::Display>(
@@ -27,13 +31,20 @@ pub async fn run<E: std::fmt::Display>(
         );
         return ExitCode::FAILURE;
     }
-    let config = match Config::load().and_then(|config| config.validate().map(|()| config)) {
-        Ok(config) => config,
+    let loaded = Config::load()
+        .and_then(|config| config.validate().map(|()| config))
+        .and_then(|config| exit_on_stdin_close().map(|watched| (config, watched)));
+    let (mut config, watched) = match loaded {
+        Ok(loaded) => loaded,
         Err(error) => {
             tracing::error!(event = "config_rejected", %error, "configuration rejected");
             return ExitCode::from(EXIT_CONFIG);
         }
     };
+    if watched {
+        config.shutdown_timeout_ms = config.shutdown_timeout_ms.min(PARENT_STOP_MS);
+    }
+    let shutdown = first_of(shutdown, watched.then(stdin_closed));
     if let Err(refusal) = plan_device(&config) {
         log_refusal(refusal);
         return ExitCode::from(EXIT_CONFIG);
@@ -44,6 +55,35 @@ pub async fn run<E: std::fmt::Display>(
             tracing::error!(event = "startup_failed", %error, "engine stopped with an error");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// Resolves when standard input ends; what arrives on it is ignored. The read
+/// blocks a thread of its own, which does not keep the process alive.
+fn stdin_closed() -> impl Future<Output = ()> + Send {
+    let (closed, wait) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        // A read error ends the wait as the end of input does.
+        let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+        let _ = closed.send(());
+    });
+    async move {
+        let _ = wait.await;
+        tracing::info!(event = "stdin_closed", "standard input ended, stopping");
+    }
+}
+
+/// Resolves with `signal`, or with `other` when there is one.
+async fn first_of(signal: impl Future<Output = ()>, other: Option<impl Future<Output = ()>>) {
+    let other = async {
+        match other {
+            Some(other) => other.await,
+            None => std::future::pending().await,
+        }
+    };
+    tokio::select! {
+        () = signal => {},
+        () = other => {},
     }
 }
 

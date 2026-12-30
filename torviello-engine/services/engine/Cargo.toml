@@ -151,6 +151,10 @@ name = "detect"
 path = "tests/contract/test_detect.rs"
 
 [[test]]
+name = "parent_exit"
+path = "tests/integration/test_parent_exit.rs"
+
+[[test]]
 name = "restart"
 path = "tests/integration/test_restart.rs"
 required-features = ["persistence"]

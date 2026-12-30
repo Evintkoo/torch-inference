@@ -338,6 +338,7 @@ pub async fn detect(
     let (model_id, bytes, limits, named_iou) = input?;
 
     let guard = state.models.acquire(&model_id)?;
+    context.model.set(&model_id);
     guard.require_task(TASK_DETECTION)?;
     let spec = guard.image_spec().ok_or(AppError::BackendUnavailable)?;
     let backend = crate::api::backend_of(&guard);

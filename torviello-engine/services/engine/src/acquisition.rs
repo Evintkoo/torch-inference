@@ -2,13 +2,13 @@
 //! Bounded model acquisition jobs for ENG-005.
 use std::collections::HashMap;
 use std::convert::Infallible;
-use std::fs::File;
-use std::io::Write;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::response::sse::Event;
 use tokio::sync::{Mutex, RwLock, Semaphore, mpsc};
+use tokio::task::JoinHandle;
 use tokio_stream::Stream;
 use tokio_stream::wrappers::ReceiverStream;
 
@@ -20,15 +20,18 @@ use crate::registration::SharedRegistry;
 const PROGRESS_INTERVAL_MS: u64 = 200;
 const PROGRESS_CHANNEL_DEPTH: usize = 16;
 
+mod cancel;
 mod claim;
 mod history;
 mod source;
+mod transfer;
 mod types;
 pub use claim::JobClaim;
 pub use history::History;
 #[cfg(test)]
 use source::redirect_target_allowed;
 use source::{host_allowed, huggingface_url, redirect_policy};
+use transfer::download_to_staging;
 pub use types::{
     DownloadJob, DownloadProgressEvent, DownloadRequest, DownloadState, SourceRequest,
 };
@@ -40,6 +43,8 @@ pub struct Acquisition {
     store: Arc<AssetStore>,
     registry: Arc<SharedRegistry>,
     jobs: Mutex<HashMap<String, JobRef>>,
+    /// The running task of each job; changed only while `jobs` is locked.
+    tasks: std::sync::Mutex<HashMap<String, JoinHandle<()>>>,
     permits: Arc<Semaphore>,
     max_jobs: usize,
     timeout: Duration,
@@ -63,6 +68,7 @@ impl Acquisition {
             store,
             registry,
             jobs: Mutex::new(HashMap::new()),
+            tasks: std::sync::Mutex::default(),
             permits: Arc::new(Semaphore::new(config.download_concurrency)),
             max_jobs: config.max_queue_depth,
             timeout: Duration::from_millis(config.download_timeout_ms),
@@ -113,6 +119,17 @@ impl Acquisition {
                 });
             }
         }
+        Ok(self.launch(&mut jobs, model_id, source, expected).await)
+    }
+
+    /// Record a queued job and start its task, both while `jobs` is locked.
+    async fn launch(
+        &self,
+        jobs: &mut HashMap<String, JobRef>,
+        model_id: &str,
+        source: Source,
+        expected: String,
+    ) -> DownloadJob {
         let job = Arc::new(RwLock::new(DownloadJob {
             task_id: uuid::Uuid::new_v4().to_string(),
             model_id: model_id.to_owned(),
@@ -126,9 +143,7 @@ impl Acquisition {
             finished_at: None,
         }));
         jobs.insert(model_id.to_owned(), Arc::clone(&job));
-        drop(jobs);
         self.history().save(&*job.read().await).await;
-
         let runtime = JobRuntime {
             store: Arc::clone(&self.store),
             permits: Arc::clone(&self.permits),
@@ -141,11 +156,9 @@ impl Acquisition {
             source,
             expected,
         };
-        let snapshot = Arc::clone(&job);
-        tokio::spawn(async move {
-            run_job(runtime, request, job).await;
-        });
-        Ok(snapshot.read().await.clone())
+        let task = tokio::spawn(run_job(runtime, request, Arc::clone(&job)));
+        self.tasks().insert(model_id.to_owned(), task);
+        job.read().await.clone()
     }
 
     pub async fn state(&self, model_id: &str) -> Option<DownloadState> {
@@ -254,6 +267,8 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
     set_state(job, DownloadState::Downloading).await;
     history.save(&*job.read().await).await;
     let task_id = job.read().await.task_id.clone();
+    // Removes the file on every way out, also when a cancel ends this task.
+    let _partial = runtime.store.staging_path(&task_id).map(Partial);
     let staged = match request.source {
         Source::Local(path) => runtime.store.copy_local_to_staging(&path, &task_id),
         Source::Https(url) => {
@@ -268,6 +283,8 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
             .await
         }
     };
+    // A cancel that arrived during blocking work takes effect here and below.
+    tokio::task::yield_now().await;
     let staged = match staged {
         Ok(path) => path,
         Err(error) => {
@@ -282,12 +299,17 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
         current.bytes_total = size;
     }
     history.save(&*job.read().await).await;
-    match runtime
+    let checked = runtime
         .store
-        .commit(&staged, &request.model_id, &request.expected)
-    {
+        .verify(&staged, &request.model_id, &request.expected);
+    tokio::task::yield_now().await;
+    // Held from the move into place until `ready`, with no wait between: a
+    // cancel finds the model installed and the job ready, or neither.
+    let mut current = job.write().await;
+    let installed =
+        checked.and_then(|checked| runtime.store.install(&staged, &request.model_id, checked));
+    match installed {
         Ok(manifest) => {
-            let mut current = job.write().await;
             current.state = DownloadState::Ready;
             current.bytes_transferred = manifest.size_bytes;
             current.bytes_total = manifest.size_bytes;
@@ -295,60 +317,21 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
             current.finished_at = Some(now_rfc3339());
             history.save(&current).await;
         }
-        Err(error) => fail(job, &history, error.code()).await,
+        Err(error) => {
+            drop(current);
+            fail(job, &history, error.code()).await;
+        }
     }
 }
 
-async fn download_to_staging(
-    client: &reqwest::Client,
-    store: &AssetStore,
-    url: &str,
-    task_id: &str,
-    job: &JobRef,
-    timeout: Duration,
-) -> AppResult<std::path::PathBuf> {
-    let staging = store.staging_path(task_id)?;
-    let response = client
-        .get(url)
-        .timeout(timeout)
-        .send()
-        .await
-        .map_err(|_| AppError::SourceUnavailable)?;
-    if !response.status().is_success() {
-        return Err(AppError::SourceUnavailable);
+/// A staging file that is gone when this is dropped; once installed it has
+/// already moved away.
+struct Partial(PathBuf);
+
+impl Drop for Partial {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
     }
-    if response
-        .content_length()
-        .is_some_and(|length| length > store.max_bytes())
-    {
-        return Err(AppError::ModelTooLarge);
-    }
-    let total = response.content_length().unwrap_or(0);
-    job.write().await.bytes_total = total;
-    let mut file = File::create(&staging).map_err(|_| AppError::Internal)?;
-    let mut response = response;
-    let mut written: u64 = 0;
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| AppError::SourceUnavailable)?
-    {
-        written = written.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
-        if written > store.max_bytes() {
-            let _ = std::fs::remove_file(&staging);
-            return Err(AppError::ModelTooLarge);
-        }
-        file.write_all(&chunk).map_err(|_| AppError::Internal)?;
-        let mut current = job.write().await;
-        current.bytes_transferred = written;
-        if total > 0 {
-            #[allow(clippy::cast_precision_loss)]
-            let percent = written as f64 * 100.0 / total as f64;
-            current.percent = percent.min(100.0);
-        }
-    }
-    file.flush().map_err(|_| AppError::Internal)?;
-    Ok(staging)
 }
 
 fn installed_job(model_id: &str, size: u64) -> DownloadJob {
@@ -371,7 +354,7 @@ async fn fail(job: &JobRef, history: &History, code: &'static str) {
     let mut current = job.write().await;
     current.state = DownloadState::Failed;
     current.error_code = Some(code);
-    current.safe_message = Some("model acquisition failed");
+    current.safe_message = Some(types::safe_message(code));
     current.finished_at = Some(now_rfc3339());
     history.save(&current).await;
 }

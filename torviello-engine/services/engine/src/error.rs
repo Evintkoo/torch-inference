@@ -67,6 +67,10 @@ pub enum AppError {
     Refused(String),
     #[error("a model with this id is registered with another descriptor")]
     ModelExists,
+    #[error("no download is running for this model")]
+    NoDownloadRunning,
+    #[error("not enough disk space")]
+    StorageFull,
 }
 
 #[derive(Debug, Serialize)]
@@ -112,7 +116,9 @@ impl AppError {
             | Self::ModelBusy
             | Self::CapacityExceeded
             | Self::DownloadInProgress
+            | Self::NoDownloadRunning
             | Self::ModelExists => 409,
+            Self::StorageFull => 507,
         }
     }
 
@@ -121,6 +127,8 @@ impl AppError {
         match self {
             Self::InvalidInput | Self::Refused(_) => "invalid_input",
             Self::ModelExists => "model.exists",
+            Self::NoDownloadRunning => "model.no_download",
+            Self::StorageFull => "model.storage_full",
             Self::Unauthorized => "unauthorized",
             Self::Forbidden => "forbidden",
             Self::NotFound => "not_found",
@@ -153,6 +161,8 @@ impl AppError {
         match self {
             Self::InvalidInput | Self::Refused(_) => "Invalid input",
             Self::ModelExists => "Model already registered",
+            Self::NoDownloadRunning => "No download is running",
+            Self::StorageFull => "Not enough disk space",
             Self::Unauthorized => "Authentication required",
             Self::Forbidden => "Insufficient role",
             Self::NotFound => "Resource not found",
@@ -199,7 +209,7 @@ impl AppError {
             | Self::NotImplemented => "not_found",
             Self::TooManyRequests { .. } => "limit",
             Self::Timeout | Self::SourceUnavailable => "upstream",
-            Self::Unavailable | Self::BackendUnavailable => "unavailable",
+            Self::Unavailable | Self::BackendUnavailable | Self::StorageFull => "unavailable",
             Self::Internal => "internal",
             Self::DigestMismatch
             | Self::ModelNotReady
@@ -207,6 +217,7 @@ impl AppError {
             | Self::ModelBusy
             | Self::CapacityExceeded
             | Self::DownloadInProgress
+            | Self::NoDownloadRunning
             | Self::ModelExists => "conflict",
         }
     }
@@ -218,6 +229,8 @@ impl AppError {
                 "https://torviello.local/problems/invalid-input"
             }
             Self::ModelExists => "https://torviello.local/problems/model-exists",
+            Self::NoDownloadRunning => "https://torviello.local/problems/model-no-download",
+            Self::StorageFull => "https://torviello.local/problems/model-storage-full",
             Self::Unauthorized => "https://torviello.local/problems/unauthorized",
             Self::Forbidden => "https://torviello.local/problems/forbidden",
             Self::NotFound => "https://torviello.local/problems/not-found",
@@ -352,6 +365,8 @@ mod tests {
             AppError::ModelTooLarge,
             AppError::Refused("task must be named".to_owned()),
             AppError::ModelExists,
+            AppError::NoDownloadRunning,
+            AppError::StorageFull,
         ];
         for error in errors {
             let envelope = error.envelope("request-1");

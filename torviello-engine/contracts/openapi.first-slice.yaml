@@ -165,6 +165,33 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      tags:
+      - Models
+      operationId: cancelDownload
+      summary: Cancel a running download.
+      description: Removes the partial file, frees the queue place and ends the
+        job as cancelled. Answers 409 when no download is running.
+      parameters:
+      - $ref: '#/components/parameters/ModelId'
+      responses:
+        '202':
+          description: Download cancelled.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Envelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/DownloadJob'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /models/{modelId}/status:
     get:
       tags:
