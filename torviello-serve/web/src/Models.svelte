@@ -27,6 +27,8 @@
     diskFree: number | null;
     computerMemory: number | null;
     engineMemory: number | null;
+    /** The addresses of the usual names, for a model of one's own. */
+    labels: { imagenet: string; coco: string };
     /** The model named by the address, if any. */
     wanted: string;
     /** The form for a model of one's own is open. */
@@ -35,7 +37,7 @@
     onadded: () => Promise<void>;
   }
 
-  let { api, models, controls, diskFree, computerMemory, engineMemory, wanted, adding = $bindable(false), onsearch, onadded }: Props = $props();
+  let { api, models, controls, diskFree, computerMemory, engineMemory, labels, wanted, adding = $bindable(false), onsearch, onadded }: Props = $props();
 
   const columns = [
     { key: "name", label: "Model" },
@@ -54,6 +56,8 @@
   };
 
   let side = $state<HTMLElement>();
+  /** The model just added here, which is offered for a try. */
+  let added = $state("");
 
   const rows = $derived((models ?? []).map((model) => ({ id: model.id, model })));
   const selected = $derived(
@@ -67,6 +71,22 @@
     await tick();
     if (window.matchMedia?.("(max-width: 820px)").matches) side?.scrollIntoView({ block: "nearest" });
   }
+
+  let arriving = $state("");
+
+  async function add(model: Model): Promise<void> {
+    await onadded();
+    added = arriving = model.id;
+    location.hash = address("models", model.id);
+  }
+
+  // the form stays until the new model is the named one, or another would flash
+  $effect(() => {
+    if (!arriving || wanted !== arriving) return;
+    arriving = "";
+    adding = false;
+    void bring();
+  });
 
   function pick(id: string): void {
     adding = false;
@@ -103,9 +123,9 @@
 {#snippet details()}
   <div bind:this={side}>
     {#if adding}
-      <AddModel {api} up={controls.up} {onadded} onclose={() => (adding = false)} />
+      <AddModel {api} up={controls.up} usual={labels} onadded={add} onclose={() => (adding = false)} />
     {:else if selected}
-      {#key selected.id}<ModelDetails model={selected} {controls} {left} />{/key}
+      {#key selected.id}<ModelDetails model={selected} {controls} {left} fresh={selected.id === added} />{/key}
     {:else}
       <p class="none tv-type-muted">{models ? "Select a model to see it here." : ""}</p>
     {/if}

@@ -1,165 +1,304 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- Add an ONNX file of your own: the file and what the engine must know. -->
+<!-- Add a model file of your own. The page reads the file and its config files
+     and says what it found and what it guessed; nothing known is asked. -->
 <script lang="ts">
   import Button from "@torviello/design/src/ui/atoms/Button.svelte";
+  import TextButton from "@torviello/design/src/ui/atoms/TextButton.svelte";
   import FileDrop from "@torviello/design/src/ui/molecules/FileDrop.svelte";
   import SelectField from "@torviello/design/src/ui/molecules/SelectField.svelte";
   import TextField from "@torviello/design/src/ui/molecules/TextField.svelte";
 
-  import type { Api } from "./api";
-  import { preparation, PRESETS } from "./models";
+  import { importForm, labels as labelsOf, lines } from "./add";
+  import type { Api, Model, Task } from "./api";
+  import { describeModel, modelName, type Changes, type Json, type Told } from "./facts";
+  import { PRESETS, type Preset } from "./models";
+  import { readOnnx, type OnnxInfo } from "./onnx";
 
-  let { api, up, onadded, onclose }: { api: Api; up: boolean; onadded: () => void; onclose: () => void } = $props();
+  interface Props {
+    api: Api;
+    up: boolean;
+    /** Addresses of the usual names, fetched when a model needs them. */
+    usual: { imagenet: string; coco: string };
+    onadded: (model: Model) => void;
+    onclose: () => void;
+  }
+
+  let { api, up, usual, onadded, onclose }: Props = $props();
 
   const TASKS = [
-    { value: "classification", label: "Classify: name what is in a photo" },
-    { value: "detection", label: "Detect: find objects and their boxes" },
+    { value: "classification", label: "Names what is in a photo" },
+    { value: "detection", label: "Finds objects in a photo" },
   ];
+  const PREPARATIONS = [{ value: "", label: "As shown above" }, ...PRESETS];
+  const CONFIGS = ["config.json", "preprocessor_config.json"];
 
-  let file = $state.raw<File | null>(null);
-  let name = $state("");
-  let task = $state("classification");
-  let size = $state<number | null>(224);
-  let preset = $state("imagenet");
-  let labels = $state("");
-  let tried = $state(false);
+  let picked = $state.raw<{ file: File; info: OnnxInfo } | null>(null);
+  let configs = $state.raw<Record<string, Json>>({});
+  let changes = $state.raw<Changes>({});
+  let typed = $state<string | null>(null);
+  let known = $state.raw<{ count: number; names: string[] } | null>(null);
+  let open = $state(false);
+  let reading = $state(false);
   let sending = $state(false);
-  let refusal = $state("");
-  let added = $state("");
+  let why = $state("");
+  let unread = $state("");
+  let input = $state<HTMLInputElement>();
+  let turn = 0;
 
-  const missing = $derived({
-    file: file ? "" : "Choose the ONNX file.",
-    name: name.trim() ? "" : "Give the model a name.",
-    size: size && size > 0 && Number.isInteger(size) ? "" : "Enter a whole number, such as 224.",
-    labels: labels.trim() ? "" : "Enter the labels, one per line.",
+  const described = $derived(picked && describeModel(picked.info, configs["config.json"], configs["preprocessor_config.json"], changes));
+  const facts = $derived(described && !("refused" in described) ? described : null);
+  const name = $derived(typed?.trim() || (picked ? modelName(picked.file.name, configs["config.json"]) : ""));
+  /** The usual names fit 1,000 ImageNet answers or 80 kinds of object. */
+  const wanted = $derived(
+    !facts || facts.names ? 0
+      : facts.task.v === "classification" && facts.classes === 1000 ? 1000
+      : facts.task.v === "detection" && facts.classes === 80 ? 80 : 0,
+  );
+  const names = $derived<Told<string[]> | null>(
+    facts?.names ?? (known && known.count === wanted ? { v: known.names, from: "guess" } : null),
+  );
+  const shown = $derived(facts ? lines(facts, names) : []);
+  const guessed = $derived(shown.filter((line) => line.guess).length);
+  const sent = $derived(facts ? labelsOf(facts, names) : null);
+
+  $effect(() => {
+    const count = wanted;
+    if (!count || known?.count === count) return;
+    void fetch(count === 80 ? usual.coco : usual.imagenet)
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error())))
+      .then((text) => (known = { count, names: text.trim().split("\n") }))
+      .catch(() => (unread = "The usual names could not be loaded."));
   });
 
-  function take(chosen: File): void {
-    file = chosen;
-    name ||= chosen.name.replace(/\.onnx$/i, "");
+  function forget(): void {
+    picked = null;
+    configs = {};
+    changes = {};
+    typed = null;
+    open = false;
   }
 
-  // each task has its usual size and preparation
-  function retask(value: string): void {
-    size = value === "detection" ? 640 : 224;
-    preset = value === "detection" ? "detr" : "imagenet";
+  async function parse(file: File): Promise<Json> {
+    if (file.size > 5_000_000) throw new Error("too large");
+    return JSON.parse(await file.text()) as Json;
   }
 
-  async function onsubmit(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    tried = true;
-    refusal = added = "";
-    if (sending || Object.values(missing).some(Boolean)) return;
-    const form = new FormData();
-    form.set("file", file!, file!.name);
-    form.set("name", name.trim());
-    form.set("task", task);
-    form.set("size", String(size));
-    form.set("preparation", JSON.stringify(preparation(preset, size!)));
-    form.set("labels", labels.trim());
+  async function take(files: File[]): Promise<void> {
+    const mine = ++turn;
+    const model = files.find((f) => /\.onnx$/i.test(f.name));
+    const read: Record<string, Json> = {};
+    const failed: string[] = [];
+    reading = true;
+    for (const file of files.filter((f) => CONFIGS.includes(f.name))) {
+      try {
+        read[file.name] = await parse(file);
+      } catch {
+        failed.push(`${file.name} could not be read, so it is not used.`);
+      }
+    }
+    let info: OnnxInfo | null = null;
+    let refused = "";
+    if (model) {
+      try {
+        info = await readOnnx(model);
+        const first = describeModel(info, null, null);
+        if ("refused" in first) refused = first.refused;
+      } catch {
+        refused = "This is not a complete ONNX file.";
+      }
+    }
+    if (mine !== turn) return;
+    reading = false;
+    unread = failed.join(" ");
+    why = refused;
+    if (refused) return forget();
+    if (model) {
+      // another model starts afresh; config files chosen before the first one stay
+      const before = picked ? {} : configs;
+      forget();
+      configs = { ...before, ...read };
+      picked = { file: model, info: info! };
+    } else {
+      configs = { ...configs, ...read };
+      if (!picked) why = Object.keys(read).length ? "Now add the .onnx file itself." : "Choose the .onnx file itself.";
+    }
+  }
+
+  function change(next: Partial<Changes>): void {
+    changes = { ...changes, ...next };
+  }
+
+  async function add(): Promise<void> {
+    if (!picked || !facts || !sent || sending) return;
     sending = true;
+    why = "";
     try {
-      added = `${(await api.importModel(form)).name} was added.`;
-      [file, name, labels, tried] = [null, "", "", false];
-      onadded();
+      onadded(await api.importModel(importForm(picked.file, name, facts, sent)));
     } catch (error) {
-      refusal = (error as Error).message;
+      why = (error as Error).message;
     }
     sending = false;
   }
+
+  // files can be dropped anywhere while this is open
+  function ondragover(event: DragEvent): void {
+    if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+  }
+
+  function ondrop(event: DragEvent): void {
+    const files = event.dataTransfer?.files;
+    if (!files?.length || event.defaultPrevented) return;
+    event.preventDefault();
+    if (up && !sending) void take(Array.from(files));
+  }
+
+  function onchange(event: Event & { currentTarget: HTMLInputElement }): void {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (files.length) void take(files);
+  }
 </script>
 
-<section class="add">
-  <div class="add__top">
-    <h2>Add your own</h2>
-    <Button label="Close" variant="quiet" size="compact" onclick={onclose} />
-  </div>
-  <form class="add__form" novalidate {onsubmit}>
-    <div class="add__file">
-      <FileDrop label="Choose an ONNX file" hint="One .onnx file. It is copied into the model folder and checked by loading it." accept=".onnx" disabled={!up || sending} onfile={take} />
-      <p class="tv-size-sm" role="status">{file ? `Chosen: ${file.name}` : ""}</p>
-      {#if tried && missing.file}<p class="why tv-size-sm">{missing.file}</p>{/if}
+<svelte:window {ondragover} {ondrop} />
+
+<section class="add" aria-label="Add your own">
+  <div class="section">
+    <div class="top">
+      <h2>{facts ? name : "Add your own"}</h2>
+      <Button label="Close" variant="quiet" size="compact" onclick={onclose} />
     </div>
-    <TextField label="Name" bind:value={name} hint="What the list shows." error={tried ? missing.name : ""} />
-    <div>
-      <SelectField id="add-task" label="What does it do?" options={TASKS} bind:value={task} onchange={retask} />
-      <TextField label="Input size" type="number" min={1} bind:value={size} hint="The side of the square picture the model reads, in pixels." error={tried ? missing.size : ""} />
-    </div>
-    <div>
-      <SelectField id="add-preparation" label="How are pictures prepared?" options={PRESETS} bind:value={preset} />
-      <p class="tv-type-meta">
-        Pick the family the model comes from. An ImageNet classifier gets the usual resize, crop and colour scaling.
-        "none" only stretches the picture to the input size, with values from 0 to 1.
+    {#if facts}
+      <Button label="Add model" size="compact" disabled={!up || sending || !sent || reading} onclick={add} />
+      <p class="tv-type-muted" role="status">
+        {#if sending}Adding the model and trying it once…
+        {:else if guessed}{guessed} {guessed === 1 ? "answer is a guess" : "answers are guesses"}. Serve tries the model once before adding it, but a wrong guess can still give wrong answers. Check them with one photo.
+        {:else}Nothing is guessed. Serve tries the model once before adding it.{/if}
       </p>
-    </div>
-    <div class="add__wide">
-      <TextField label="Labels" type="multiline" bind:value={labels} hint="One per line, in the order of the model's outputs." error={tried ? missing.labels : ""} />
-    </div>
-    <div class="add__wide">
-      <p class="why tv-size-sm" role="alert">{refusal}</p>
-      <div class="add__act">
-        <Button label="Add model" size="compact" type="submit" disabled={!up || sending} />
-        <span class="tv-type-meta" role="status">{sending ? "Adding and checking the model…" : added}</span>
+    {:else}
+      <div class="files">
+        <FileDrop label="Choose a model file" accept=".onnx,.json" multiple disabled={!up} onfiles={take}
+          hint="One .onnx file. If it came with config.json and preprocessor_config.json, choose them too: then less has to be guessed." />
       </div>
+    {/if}
+    <input bind:this={input} data-files type="file" accept=".onnx,.json" multiple hidden disabled={!up || sending} {onchange} />
+    <p class="why" role="alert">{[why, unread, facts?.problem].filter(Boolean).join(" ")}</p>
+    {#if reading}<p class="soon tv-type-muted" role="status">Reading the file…</p>{/if}
+  </div>
+  {#if facts}
+    <div class="section facts">
+      {#each shown as line, i (i)}
+        <div class="fact">
+          <span>{line.text}</span>
+          <small class="tv-type-muted" data-guess={line.guess || undefined}>{line.note}</small>
+        </div>
+      {/each}
     </div>
-  </form>
+    <div class="section">
+      <div class="more">
+        <TextButton tone="plain" aria-expanded={open || !sent} onclick={() => (open = !open)}>{open ? "Hide the details" : "Change something"}</TextButton>
+        <TextButton tone="plain" onclick={() => input?.click()}>Add its config files</TextButton>
+      </div>
+      {#if open || !sent}
+        <div class="fields">
+          <TextField label="Name" bind:value={() => typed ?? name, (v) => (typed = String(v ?? ""))} />
+          <SelectField id="add-task" label="What it does" options={TASKS} value={facts.task.v} onchange={(v) => change({ task: v as Task })} />
+          <TextField label="Side of the picture it reads, in pixels" type="number" min={1} max={4096}
+            bind:value={() => facts!.size.v, (v) => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 4096 && change({ size: v })} />
+          <SelectField id="add-preparation" label="How pictures are prepared" options={PREPARATIONS} value={changes.preset ?? ""}
+            onchange={(v) => change({ preset: (v || undefined) as Preset | undefined })} />
+          <TextField label="Names, one per line" type="multiline"
+            bind:value={() => names?.v.join("\n") ?? "", (v) => {
+              const list = String(v ?? "").split("\n").map((n) => n.trim()).filter(Boolean);
+              change({ names: list.length ? list : undefined });
+            }} />
+        </div>
+      {/if}
+    </div>
+  {/if}
 </section>
 
 <style>
-  .add {
-    padding: var(--tv-space-4);
-  }
-
-  .add__top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+  .section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--tv-space-3);
-    margin-bottom: var(--tv-space-4);
-  }
-
-  h2 {
-    margin: 0;
-    font-size: var(--tv-size-base);
-  }
-
-  .add__form > div {
-    min-width: 0;
-  }
-
-  p {
-    margin: 0 0 var(--tv-space-4);
+    padding: var(--tv-space-4);
+    border-bottom: 1px solid var(--tv-border-glass);
     overflow-wrap: anywhere;
   }
 
-  p:empty {
+  .section:last-child {
+    border-bottom: 0;
+  }
+
+  .top,
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--tv-space-3);
+  }
+
+  .more {
+    gap: var(--tv-space-1);
+  }
+
+  h2,
+  p {
     margin: 0;
   }
 
-  .add__file {
-    margin-bottom: var(--tv-space-4);
+  h2 {
+    min-width: 0;
+    font-size: var(--tv-size-base);
   }
 
   .why {
     color: var(--tv-accent-orange-light);
   }
 
-  .add__act {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--tv-space-4);
+  .why:empty {
+    display: none;
   }
 
-  /* a phone zooms into a field with smaller text; the select's border is read */
-  .add :global(select) {
+  .facts {
+    gap: 0;
+  }
+
+  .fact {
+    display: grid;
+    padding: var(--tv-space-2) 0;
+    border-bottom: 1px solid var(--tv-border-glass);
+  }
+
+  .fact:last-child {
+    border-bottom: 0;
+  }
+
+  [data-guess] {
+    color: var(--tv-accent-orange-light);
+  }
+
+  .soon {
+    animation: soon 0s 300ms backwards;
+  }
+
+  @keyframes soon {
+    from {
+      visibility: hidden;
+    }
+  }
+
+  /* the select's border is read; a phone zooms into a field with smaller text */
+  .fields :global(select) {
     border-color: var(--tv-text-muted);
   }
 
   @media (max-width: 820px) {
-    .add :global(input),
-    .add :global(textarea),
-    .add :global(select) {
+    .fields :global(input),
+    .fields :global(textarea),
+    .fields :global(select) {
       font-size: var(--tv-size-base);
     }
   }

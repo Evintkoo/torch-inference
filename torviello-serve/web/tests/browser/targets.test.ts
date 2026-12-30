@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
+import { DETR, onnx } from "../onnx-bytes";
 import { detector, engine, model, serve, type State, type TestServer } from "../server";
 import { addPhoto, build, launch, picture, watched } from "./built";
 import { misses, trackContrast } from "./measure";
@@ -84,7 +85,18 @@ const STATES: Record<string, Look> = {
     state: loaded, hash: "/#/models",
     async reach(page) {
       await page.getByRole("button", { name: "Add your own" }).click();
-      await page.locator("form").waitFor();
+      await page.getByRole("region", { name: "Add your own" }).waitFor();
+    },
+  },
+  "add your own, described": {
+    state: loaded, hash: "/#/models",
+    async reach(page) {
+      await page.getByRole("button", { name: "Add your own" }).click();
+      const file = Buffer.from(onnx(DETR));
+      await page.setInputFiles("input[data-files]", { name: "model.onnx", mimeType: "application/octet-stream", buffer: file });
+      // the usual names come from the page's own files, under its policy
+      await page.getByText("80 names: person, bicycle, car").waitFor();
+      await page.getByRole("button", { name: "Change something" }).click();
     },
   },
 };

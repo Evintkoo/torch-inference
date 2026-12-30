@@ -81,7 +81,7 @@ test("T-APP-1: the window does not scroll as a whole, and a phone never scrolls 
       await page.getByRole("table").waitFor();
       await check("models");
       await page.getByRole("button", { name: "Add your own" }).click();
-      await page.locator("form").waitFor();
+      await page.getByRole("region", { name: "Add your own" }).waitFor();
       await check("add");
     }, { width, height });
   }
@@ -201,6 +201,15 @@ test("T-APP-5: Cmd+K and Ctrl+K open the search; arrows, Enter and Escape work; 
       expect(await dialog.count()).toBe(0);
       expect(await focused()).toBe("Search");
     }
+    // shut and opened again at once: the first closing must not shut the second
+    await page.keyboard.press("Control+k");
+    await field.evaluate((e) => {
+      e.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, cancelable: true }));
+    });
+    await Bun.sleep(100);
+    expect(await dialog.count()).toBe(1);
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Control+k");
     await page.keyboard.press("ArrowDown");
     expect(await dialog.locator("[role=option][aria-selected=true]").textContent()).toBe("Models");

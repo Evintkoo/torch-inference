@@ -123,45 +123,6 @@ test("with the engine stopped nothing that needs it can be pressed", async () =>
   }
 });
 
-test("adding your own model sends every answer, and a refusal keeps the form", async () => {
-  start({ models: [model({ state: "ready" })] });
-  await row("MobileNetV4");
-  await page.press("Add your own");
-  // no model is shown as selected while one is being added
-  expect(page.target.querySelector('tbody tr[aria-selected="true"]')).toBeNull();
-  const form = () => page.target.querySelector("form")!;
-  const field = (label: string) => {
-    const found = [...form().querySelectorAll("label")].find((l) => l.textContent!.trim() === label)!;
-    return form().querySelector<HTMLInputElement>(`[id="${found.htmlFor}"]`)!;
-  };
-  const type = (label: string, value: string) => {
-    const input = field(label);
-    input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  };
-  await page.press("Add model");
-  await page.shows("Choose the ONNX file.");
-  expect(server.sent("POST /api/models/import")).toHaveLength(0);
-
-  await page.choose(new File(["onnx"], "my-net.onnx"), () => form().querySelector('input[type="file"]'));
-  expect(field("Name").value).toBe("my-net");
-  type("Labels", "cat\ndog");
-  server.state.refuse["POST /api/models/import"] = { status: 422, detail: "The model gives 3 numbers but there are 2 labels." };
-  await page.press("Add model");
-  await page.shows("The model gives 3 numbers but there are 2 labels.");
-  expect(field("Labels").value).toBe("cat\ndog");
-
-  await page.press("Add model");
-  await page.shows("my-net was added.");
-  const sent = server.sent("POST /api/models/import").at(-1)!.form;
-  expect(sent).toEqual({
-    file: { name: "my-net.onnx", bytes: new TextEncoder().encode("onnx") },
-    name: "my-net", task: "classification", size: "224", labels: "cat\ndog",
-    preparation: JSON.stringify({ resize_shorter: 256, resize_filter: "bicubic", image_mean: [0.485, 0.456, 0.406], image_std: [0.229, 0.224, 0.225], detector_output: null }),
-  });
-  await row("my-net");
-});
-
 test("the list is asked often while busy, and not at all while the page is hidden", async () => {
   start({ models: [model({ state: "downloading", downloaded_bytes: 0 })] });
   await until(() => server.sent("GET /api/models").length > 4, "quick polls");

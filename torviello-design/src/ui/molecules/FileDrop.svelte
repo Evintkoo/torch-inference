@@ -1,7 +1,8 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- One file, picked through a real file input; dropping it on the zone is an
      addition. A file outside `accept` is not passed on and the part says so; of
-     several dropped files only the first is used, and it says that too. -->
+     several dropped files only the first is used, and it says that too, unless
+     it takes several. -->
 <script lang="ts">
   import { accepts } from "../../lib/accepts";
 
@@ -12,10 +13,13 @@
     /** As on a file input, for example ".onnx" or "image/png,image/jpeg". */
     accept: string;
     disabled?: boolean;
-    onfile: (file: File) => void;
+    onfile?: (file: File) => void;
+    /** Takes several files at once, given to `onfiles`. */
+    multiple?: boolean;
+    onfiles?: (files: File[]) => void;
   }
 
-  let { label, hint, accept, disabled = false, onfile }: Props = $props();
+  let { label, hint, accept, disabled = false, onfile, multiple = false, onfiles }: Props = $props();
 
   const uid = $props.id();
   let over = $state(false);
@@ -23,13 +27,17 @@
   let said = $state({ text: "", refused: false, turn: 0 });
 
   function take(files: FileList | null | undefined): void {
-    const file = files?.[0];
-    if (!file || disabled) return;
-    const refused = !accepts(accept, file);
-    const notes = refused ? [`${file.name} was not added. This file type is not accepted.`] : [];
-    if (files.length > 1) notes.push(refused ? "Only the first file is used." : `Only the first file, ${file.name}, is used.`);
-    said = { text: notes.join(" "), refused, turn: said.turn + 1 };
-    if (!refused) onfile(file);
+    if (!files?.[0] || disabled) return;
+    const given = multiple ? Array.from(files) : [files[0]];
+    const good = given.filter((file) => accepts(accept, file));
+    const notes = given.filter((file) => !good.includes(file)).map((file) => `${file.name} was not added. This file type is not accepted.`);
+    if (!multiple && files.length > 1) {
+      notes.push(good.length ? `Only the first file, ${given[0]!.name}, is used.` : "Only the first file is used.");
+    }
+    said = { text: notes.join(" "), refused: good.length < given.length, turn: said.turn + 1 };
+    if (!good.length) return;
+    if (multiple) onfiles?.(good);
+    else onfile?.(good[0]!);
   }
 
   function onchange(event: Event & { currentTarget: HTMLInputElement }): void {
@@ -60,7 +68,7 @@
 
 <div class="tv-drop">
   <label class="tv-drop__zone" data-over={over} data-disabled={disabled} ondragenter={ondragover} {ondragover} {ondragleave} {ondrop}>
-    <input type="file" {accept} {disabled} aria-labelledby="{uid}-label" aria-describedby="{uid}-hint" {onchange} />
+    <input type="file" {accept} {disabled} {multiple} aria-labelledby="{uid}-label" aria-describedby="{uid}-hint" {onchange} />
     <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
       <path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" />
     </svg>

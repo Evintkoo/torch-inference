@@ -18,9 +18,11 @@
     controls: Controls;
     /** Memory not used by the engine; null when it is not known. */
     left: number | null;
+    /** Just added here, so a try is offered. */
+    fresh?: boolean;
   }
 
-  let { model, controls, left }: Props = $props();
+  let { model, controls, left, fresh = false }: Props = $props();
 
   const BUTTONS: Record<Action, [string, ModelCall | null]> = {
     download: ["Download", "download"],
@@ -82,9 +84,12 @@
       <Button label="Delete {model.name}" variant="quiet" size="compact" disabled={off} onclick={remove} />
       <span data-keep><Button label="Keep it" variant="quiet" size="compact" onclick={keep} /></span>
     {:else}
+      {#if fresh && model.state === "ready"}
+        <Button label="Try it" size="compact" disabled={off} onclick={() => ((location.hash = address("playground", model.id)), controls.run(model.id, "load"))} />
+      {/if}
       {#each actionsFor(model.state) as action, i (action)}
         <span data-delete={action === "delete" || undefined}>
-          <Button label={label(action)} variant={i === 0 && action !== "cancel" ? "primary" : "quiet"} size="compact" disabled={off} onclick={() => press(action)} />
+          <Button label={label(action)} variant={i === 0 && action !== "cancel" && !(fresh && model.state === "ready") ? "primary" : "quiet"} size="compact" disabled={off} onclick={() => press(action)} />
         </span>
       {/each}
     {/if}

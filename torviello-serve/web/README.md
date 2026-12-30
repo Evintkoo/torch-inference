@@ -17,6 +17,10 @@ Playground (with the first start) and Models. Each has its own address (`#/playg
 selected model (`#/models/<id>`). Activity, Logs, API and Settings are not built yet; each is one more entry in
 `src/route.ts`.
 
+**Add your own** reads the chosen `.onnx` file in the page, without sending it, and obeys its `config.json` and
+`preprocessor_config.json` when they are chosen too. What it cannot read it guesses and says so. The usual names for
+1,000 and 80 answers are in `../catalog/labels/`.
+
 Photos and answers of the page's own requests are kept in memory only, the newest 50.
 
 ## Commands
@@ -45,3 +49,4 @@ The test server is `tests/server.ts`. It answers with the documented shapes; it 
 
 The engine does not apply a picture's rotation tag, so the page turns such a picture before sending it. A transparent PNG
 and a picture with a colour profile are sent as they are, so the preview can differ from the pixels the engine reads.
+A config with `do_rescale: false` (colours from 0 to 255) is not used for the preparation, which is then a guess.

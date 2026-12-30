@@ -15,6 +15,7 @@ root-hygiene section and root `AGENTS.md`.
 - `contracts/` — machine-readable interfaces and event schemas.
 - `src/` — production implementation.
 - `tests/` — unit, contract, and integration tests.
+- `catalog/labels/` — the usual class names (ImageNet 1,000 and COCO 80), one per line.
 - `web/` — the page of the local app, Torviello Serve ([web/README.md](web/README.md)).
 - `evaluations/` — plans, datasets, reports, and release decisions.
 

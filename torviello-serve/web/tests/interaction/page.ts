@@ -28,7 +28,7 @@ export function open(base: string, hash = "#/playground", sample = "") {
   location.hash = hash;
   const target = document.createElement("div");
   document.body.appendChild(target);
-  const app = mount(App, { target, props: { base, sample, pace: { busy: 15, idle: 30 } } });
+  const app = mount(App, { target, props: { base, sample, labels: { imagenet: `${base}/labels/imagenet-1k.txt`, coco: `${base}/labels/coco-80.txt` }, pace: { busy: 15, idle: 30 } } });
   flushSync();
 
   const text = () => target.textContent!.replace(/\s+/g, " ");

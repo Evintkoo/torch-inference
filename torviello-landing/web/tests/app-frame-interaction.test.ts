@@ -13,6 +13,7 @@ import { proxy } from "../node_modules/svelte/src/internal/client/index.js";
 
 import Button from "@torviello/design/src/ui/atoms/Button.svelte";
 import DataTable from "@torviello/design/src/ui/molecules/DataTable.svelte";
+import FileDrop from "@torviello/design/src/ui/molecules/FileDrop.svelte";
 import PictureBoxes from "@torviello/design/src/ui/molecules/PictureBoxes.svelte";
 import ShareMeter from "@torviello/design/src/ui/molecules/ShareMeter.svelte";
 import AppFrame from "@torviello/design/src/layout/AppFrame.svelte";
@@ -255,4 +256,18 @@ test("a compact button has no arrow variant, and a selected table row is said", 
   expect(picked).toEqual(["a"]);
   expect(table.all("[data-minor]")).toHaveLength(3);
   table.close();
+});
+
+test("a drop zone that takes several files passes all it accepts", () => {
+  const got: string[][] = [];
+  const drop = show(FileDrop, { label: "Files", hint: "", accept: ".onnx,.json", multiple: true, onfiles: (f: File[]) => got.push(f.map((x) => x.name)) });
+  const input = drop.all<HTMLInputElement>("input")[0]!;
+  expect(input.multiple).toBe(true);
+  const files = ["m.onnx", "config.json", "cat.png"].map((n) => new File(["x"], n));
+  Object.defineProperty(input, "files", { value: files, configurable: true });
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  flushSync();
+  expect(got).toEqual([["m.onnx", "config.json"]]);
+  expect(drop.words(drop.target)).toContain("cat.png was not added. This file type is not accepted.");
+  drop.close();
 });

@@ -140,6 +140,8 @@ export function serve(start: Partial<State> = {}, files?: string) {
         requests.push(sent);
         return answer(request.method, path, sent, searchParams);
       }
+      // the page's own label files, as the built page would send them
+      if (path.startsWith("/labels/")) return new Response(Bun.file(join(import.meta.dir, "../../catalog", path)));
       const file = files ? Bun.file(join(files, path === "/" ? "index.html" : path)) : null;
       if (!file || !(await file.exists())) return new Response("Not found", { status: 404 });
       return new Response(file, { headers: { "content-security-policy": CSP } });

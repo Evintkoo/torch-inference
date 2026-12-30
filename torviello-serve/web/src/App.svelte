@@ -27,9 +27,11 @@
     pace?: { busy: number; idle: number };
     /** The address of the sample photo. */
     sample?: string;
+    /** The addresses of the usual names, for a model of one's own. */
+    labels?: { imagenet: string; coco: string };
   }
 
-  let { base = "", pace = { busy: 1000, idle: 5000 }, sample = "" }: Props = $props();
+  let { base = "", pace = { busy: 1000, idle: 5000 }, sample = "", labels = { imagenet: "", coco: "" } }: Props = $props();
 
   // one server for the life of the page
   // svelte-ignore state_referenced_locally
@@ -236,7 +238,7 @@
   </div>
   {#if route.tab === "models"}
     <Models {api} {models} {controls} {diskFree} {computerMemory} engineMemory={status?.engine.memory_bytes ?? null}
-      wanted={route.model} bind:adding onsearch={() => (searching = true)} onadded={async () => void (await poller?.now())} />
+      {labels} wanted={route.model} bind:adding onsearch={() => (searching = true)} onadded={async () => void (await poller?.now())} />
   {/if}
 </AppFrame>
 

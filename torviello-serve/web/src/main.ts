@@ -10,6 +10,8 @@ import "@torviello/design/src/typography/type.css";
 import faviconUrl from "@torviello/design/brand/favicon.svg?url";
 import sample from "@torviello/media/assets/landing/teams-trim.jpg?url";
 
+import coco from "../../catalog/labels/coco-80.txt?url";
+import imagenet from "../../catalog/labels/imagenet-1k.txt?url";
 import App from "./App.svelte";
 
 const favicon = document.createElement("link");
@@ -18,4 +20,4 @@ favicon.type = "image/svg+xml";
 favicon.href = faviconUrl;
 document.head.appendChild(favicon);
 
-export default mount(App, { target: document.getElementById("app") as HTMLElement, props: { sample } });
+export default mount(App, { target: document.getElementById("app") as HTMLElement, props: { sample, labels: { imagenet, coco } } });

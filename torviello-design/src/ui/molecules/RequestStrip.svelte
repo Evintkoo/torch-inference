@@ -144,7 +144,7 @@
   {/if}
 </div>
 
-<dialog bind:this={dialog} class="tv-strip__list" aria-label="Requests from this page" onclose={() => (listing = false)}>
+<dialog bind:this={dialog} class="tv-strip__list" aria-label="Requests from this page" onclose={() => (listing = dialog.open)}>
   {#if listing}
     <h2 class="tv-semibold">Requests from this page</h2>
     {#each openable.toReversed() as r (r.id)}
