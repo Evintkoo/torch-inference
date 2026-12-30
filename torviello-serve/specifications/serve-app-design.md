@@ -90,6 +90,13 @@ components are Svelte.
 Every screen works at 390 px and by keyboard. New reusable parts (tables, meters, inputs, message list) go into
 `torviello-design` first (GOV-12.09).
 
+## Installing it
+
+- Proposed: signed installers, so a double click works: a notarised macOS app and a signed Windows installer; Linux keeps an
+  archive. This needs an Apple Developer account and a Windows certificate in the owner's name.
+- The build does not wait for them. Until they exist, a development build installs with one copied command, and the site says
+  so. The release is held to G1's "no terminal" promise only on platforms that are signed.
+
 ## The model catalog
 
 - A file in the repository, reviewed like code and shipped in the download. No server of ours is contacted.
