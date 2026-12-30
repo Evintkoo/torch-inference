@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Torviello.
 //! Files that enter and leave the store when a model is added or deleted.
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
@@ -12,7 +13,8 @@ use crate::error::{AppError, AppResult};
 pub const IMPORT_DIR: &str = "import";
 
 /// A file taken from the import folder. The engine holds it under a name of its
-/// own, and dropping this puts it back unless [`Import::keep`] was called.
+/// own, and dropping this puts it back unless [`Import::keep`] was called. When
+/// a newer file has its name by then, the held one is deleted.
 pub struct Import {
     store: AssetStore,
     model_id: String,
@@ -40,7 +42,7 @@ impl Drop for Import {
             // A failure is logged there, and the file still has to go back.
             let _ = self.store.disown(&self.model_id);
         }
-        if let Err(error) = fs::rename(held, &self.source) {
+        if let Err(error) = put_back(&held, &self.source) {
             tracing::error!(
                 event = "import_not_returned",
                 model_id = %self.model_id,
@@ -55,6 +57,41 @@ impl Drop for Import {
             let _ = fs::remove_dir(directory);
         }
     }
+}
+
+/// Give a refused file its name back. A rename would replace a newer file that
+/// took the name meanwhile, so that case drops the refused file instead.
+fn put_back(held: &Path, name: &Path) -> io::Result<()> {
+    let linked = match fs::hard_link(held, name) {
+        Ok(()) => return fs::remove_file(held),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Err(error),
+        // This file system has no hard links.
+        Err(_) => copy_to_free_name(held, name),
+    };
+    match linked {
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            tracing::warn!(
+                event = "import_dropped",
+                "a newer file has the name of the refused import, which is deleted"
+            );
+            fs::remove_file(held)
+        }
+        other => other,
+    }
+}
+
+fn copy_to_free_name(held: &Path, name: &Path) -> io::Result<()> {
+    let mut to = fs::File::options()
+        .write(true)
+        .create_new(true)
+        .open(name)?;
+    let copied = fs::File::open(held).and_then(|mut from| io::copy(&mut from, &mut to));
+    if let Err(error) = copied {
+        // Ours: `create_new` made it.
+        let _ = fs::remove_file(name);
+        return Err(error);
+    }
+    fs::remove_file(held)
 }
 
 fn refused(reason: &str) -> AppError {

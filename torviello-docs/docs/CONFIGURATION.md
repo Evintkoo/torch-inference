@@ -118,8 +118,9 @@ private_routes = []
 
 `private_routes` wins over `public_routes`, which wins over `default_public`.
 Use the exact Axum matched template (for example `/models/{modelId}`), not a
-concrete URL. Setting `default_public = true` opens the local instance; keep it
-false when the bind address is not loopback.
+concrete URL. Setting `default_public = true` makes every unlisted route public,
+except the changes that need the admin role (below); keep it false when the bind
+address is not loopback.
 
 The lists name paths, not methods. A change that needs the admin role (`POST` and
 `DELETE` on the model registry, `DELETE /system/logs`) still needs an

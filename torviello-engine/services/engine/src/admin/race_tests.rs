@@ -23,17 +23,37 @@ async fn a_load_that_meets_a_deletion_wins_or_finds_no_model() {
         engine.offer("m.bin", BYTES);
         let (status, body) = engine.register(imported(&id, BYTES, "m.bin")).await;
         assert_eq!(status, StatusCode::CREATED, "{body}");
-        let (models, loading) = (Arc::clone(&engine.state.models), id.clone());
-        let (app, uri) = (engine.app.clone(), format!("/api/v1/models/{id}"));
-        let load = tokio::spawn(async move {
-            // Let the deletion get ahead in some rounds.
-            for _ in 0..round % 8 {
-                tokio::task::yield_now().await;
+        let load = || {
+            let (models, loading) = (Arc::clone(&engine.state.models), id.clone());
+            tokio::spawn(async move {
+                // Let the deletion get ahead in some rounds.
+                for _ in 0..round % 8 {
+                    tokio::task::yield_now().await;
+                }
+                models.load(&loading).await
+            })
+        };
+        let delete = || {
+            let (app, uri) = (engine.app.clone(), format!("/api/v1/models/{id}"));
+            tokio::spawn(async move { send(&app, "DELETE", &uri, None).await })
+        };
+        // The first two rounds fix the order, so each outcome happens on any
+        // machine; the others race.
+        let (load, deleted) = match round {
+            0 => {
+                let loaded = load().await;
+                (loaded, delete().await)
             }
-            models.load(&loading).await
-        });
-        let delete = tokio::spawn(async move { send(&app, "DELETE", &uri, None).await });
-        let (load, (status, body)) = (load.await.expect("load"), delete.await.expect("delete"));
+            1 => {
+                let deleted = delete().await;
+                (load().await, deleted)
+            }
+            _ => {
+                let (load, delete) = (load(), delete());
+                (load.await, delete.await)
+            }
+        };
+        let (load, (status, body)) = (load.expect("load"), deleted.expect("delete"));
         if status == StatusCode::NO_CONTENT {
             deletes += 1;
             assert!(matches!(load, Err(AppError::ModelNotFound)), "{load:?}");
@@ -56,12 +76,23 @@ async fn a_deletion_waits_out_a_running_download_or_removes_what_it_left() {
     std::fs::write(engine.root().join("seed.json"), BYTES).expect("seed");
     let files = engine.root().join("shipped");
     let (mut refused, mut removed) = (0, 0);
+    let concurrency = u32::try_from(engine.state.config.download_concurrency).expect("fits");
     for round in 0..ROUNDS {
+        // Round 0 holds the job back, so it is unfinished at the deletion; round
+        // 1 lets it end first. The others delete from at once to well after.
+        let gate = match round {
+            0 => Some(engine.state.acquisition.hold_jobs(concurrency).await),
+            _ => None,
+        };
         let (status, body) = engine.download("shipped", "seed.json").await;
         assert_eq!(status, StatusCode::ACCEPTED, "{body}");
-        // From at once, while the job runs, to well after it ended.
-        tokio::time::sleep(Duration::from_millis(round as u64 % 8)).await;
+        if round == 1 {
+            assert!(wait_for_job(&engine).await);
+        } else {
+            tokio::time::sleep(Duration::from_millis(round as u64 % 8)).await;
+        }
         let (status, body) = engine.delete("shipped").await;
+        drop(gate);
         if status == StatusCode::CONFLICT {
             refused += 1;
             assert_eq!(body["code"], "model.download_in_progress");

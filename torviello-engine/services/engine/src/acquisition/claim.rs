@@ -31,3 +31,12 @@ impl Acquisition {
         self.history().forget(model_id).await;
     }
 }
+
+#[cfg(test)]
+impl Acquisition {
+    /// A gate: while this is held, no queued job starts to run.
+    pub(crate) async fn hold_jobs(&self, all: u32) -> tokio::sync::OwnedSemaphorePermit {
+        let permits = std::sync::Arc::clone(&self.permits);
+        permits.acquire_many_owned(all).await.expect("open")
+    }
+}

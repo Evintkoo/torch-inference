@@ -2,7 +2,8 @@
 //! What happens to an imported file while it is being checked.
 use std::io::Write as _;
 
-use crate::asset::{ASSET_FILE, AssetStore, IMPORT_DIR};
+use super::copy_to_free_name;
+use crate::asset::{ASSET_FILE, AssetStore, IMPORT_DIR, STAGING_DIR};
 use crate::error::AppError;
 use crate::model::sha256_hex;
 use crate::runtime::test_support::scratch;
@@ -67,5 +68,35 @@ fn an_import_that_is_not_kept_goes_back() {
         assert!(!store.root().join("m").exists());
         assert!(!store.is_ready("m"));
     }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_refused_file_never_replaces_a_newer_one_of_the_same_name() {
+    let (store, dir) = offered("import-newer", b"wrong", 64);
+    let name = store.root().join(IMPORT_DIR).join("m.bin");
+    let answer = store.check_import_between("m.bin", "m", &sha256_hex(b"right"), |_| {
+        std::fs::write(&name, b"right").expect("newer file");
+    });
+    assert!(matches!(answer.map(|_| ()), Err(AppError::Refused(_))));
+    assert_eq!(std::fs::read(&name).expect("newer file"), b"right");
+    let staging = std::fs::read_dir(store.root().join(STAGING_DIR)).expect("staging");
+    assert_eq!(staging.count(), 0, "the refused file is gone");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// For file systems without hard links, such as exFAT.
+#[test]
+fn the_copy_that_stands_in_for_a_hard_link_takes_only_a_free_name() {
+    let dir = scratch("import-copy");
+    let (held, name) = (dir.join("held"), dir.join("name"));
+    std::fs::write(&held, b"held").expect("held");
+    copy_to_free_name(&held, &name).expect("free");
+    assert_eq!(std::fs::read(&name).expect("copied"), b"held");
+    assert!(!held.exists());
+    std::fs::write(&held, b"other").expect("held again");
+    let taken = copy_to_free_name(&held, &name).expect_err("taken");
+    assert_eq!(taken.kind(), std::io::ErrorKind::AlreadyExists);
+    assert_eq!(std::fs::read(&name).expect("untouched"), b"held");
     let _ = std::fs::remove_dir_all(dir);
 }
