@@ -10,7 +10,8 @@ root-hygiene section and root `AGENTS.md`.
 ## Layout
 
 - `domain/` — domain model, invariants, and ownership.
-- `specifications/` — use cases, requirement IDs, and acceptance criteria.
+- `specifications/` — use cases, requirement IDs, and acceptance criteria; the page follows
+  [ui-guidelines.md](specifications/ui-guidelines.md).
 - `contracts/` — machine-readable interfaces and event schemas.
 - `src/` — production implementation.
 - `tests/` — unit, contract, and integration tests.

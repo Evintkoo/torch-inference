@@ -67,6 +67,8 @@ components are Svelte.
 
 ## The screens
 
+The rules for the page, with their sources, are in [ui-guidelines.md](ui-guidelines.md).
+
 **Owner, 2026-12-30:** the page must look and work like a modern web app, not like a document. The owner saw a clickable
 mockup of the layout below and told us to go on with it.
 
