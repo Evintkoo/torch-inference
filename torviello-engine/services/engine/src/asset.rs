@@ -401,16 +401,6 @@ impl AssetStore {
         Ok((digest, size_bytes))
     }
 
-    /// Move a verified file into place. No step of it waits for anything.
-    pub(crate) fn install(
-        &self,
-        staging: &Path,
-        model_id: &str,
-        (digest, size_bytes): (String, u64),
-    ) -> AppResult<Manifest> {
-        self.activate(staging, model_id, digest, size_bytes)
-    }
-
     /// Put a verified file in the model's folder and write its manifest.
     fn activate(
         &self,

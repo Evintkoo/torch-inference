@@ -180,10 +180,14 @@ async fn a_job_that_becomes_ready_under_a_cancel_answers_none_running() {
         .await
         .expect("start");
     let job = Arc::clone(&acquisition.jobs.lock().await["demo"]);
+    let (started, running) = tokio::sync::oneshot::channel();
     let finishing = tokio::task::spawn_blocking(move || {
+        started.send(()).expect("waited for");
         std::thread::sleep(Duration::from_millis(100));
         job.blocking_write().state = DownloadState::Ready;
     });
+    // Only a task that has started is beyond an abort.
+    running.await.expect("started");
     acquisition.replace_task("demo", finishing);
     assert!(matches!(
         soon(acquisition.cancel("demo")).await,

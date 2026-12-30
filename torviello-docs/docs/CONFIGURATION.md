@@ -265,7 +265,8 @@ To add a model with its file, put the file in `<model_root>/import/` and name it
 in `import_file`. The engine checks its size against `max_model_bytes` and its
 sha256 against `asset_digest`, then moves it into the model's folder. A refused
 registration leaves the file where it was, unless a newer file has taken its name
-by then: the newer one stays and the refused one is deleted. Registering the same descriptor again
+by then: both stay, the refused one as `recovered-<id>.<extension>`
+(`import_renamed`). Registering the same descriptor again
 for a model that already has its files changes nothing: `import_file` is ignored
 and the file stays in `import/`. Registering does not load the model:
 load it to see that it works, and delete it if it does not.
@@ -297,7 +298,8 @@ With `TORCH_EXIT_ON_STDIN_CLOSE=true` (default `false`) the engine stops when it
 standard input ends, the way it stops on SIGTERM, so it does not outlive the
 process that started it. What arrives on standard input is ignored. The graceful
 stop is then limited to 3 s, whatever `shutdown_timeout_ms` says beyond that, and
-the process ends within 5 s. Do not set it when standard input is `/dev/null`:
+the process ends within 5 s. When the engine is too busy to run that stop, it
+ends itself 4.5 s after the end of input (`forced_stop`, exit status 1). Do not set it when standard input is `/dev/null`:
 the engine would stop at once. Any value but `true` or `false` is refused at
 start.
 

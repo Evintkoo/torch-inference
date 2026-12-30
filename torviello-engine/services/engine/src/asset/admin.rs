@@ -15,7 +15,7 @@ pub const IMPORT_DIR: &str = "import";
 
 /// A file taken from the import folder. The engine holds it under a name of its
 /// own, and dropping this puts it back unless [`Import::keep`] was called. When
-/// a newer file has its name by then, the held one is deleted.
+/// a newer file has its name by then, it is returned as `recovered-<id>`.
 pub struct Import {
     store: AssetStore,
     model_id: String,
@@ -43,12 +43,15 @@ impl Drop for Import {
             // A failure is logged there, and the file still has to go back.
             let _ = self.store.disown(&self.model_id);
         }
-        if let Err(error) = put_back(&held, &self.source) {
+        let name = self.source.file_name().and_then(|name| name.to_str());
+        let import = self.store.root().join(IMPORT_DIR);
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        if let Err(error) = return_to_import(&held, &import, name, &id) {
             tracing::error!(
                 event = "import_not_returned",
                 model_id = %self.model_id,
                 reason = %error.kind(),
-                "a refused import stayed in the staging folder"
+                "a refused import could not be returned to the import folder"
             );
         }
         if self.installed
@@ -70,19 +73,23 @@ fn move_to_free_name(held: &Path, name: &Path) -> io::Result<()> {
     }
 }
 
-/// Give a refused file its name back. When a newer file took the name meanwhile,
-/// the refused one is dropped instead.
-fn put_back(held: &Path, name: &Path) -> io::Result<()> {
-    match move_to_free_name(held, name) {
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-            tracing::warn!(
-                event = "import_dropped",
-                "a newer file has the name of the refused import, which is deleted"
-            );
-            fs::remove_file(held)
+/// Move a file that was taken from the import folder back there: under `name`,
+/// or, when that is unknown or a newer file has it, as `recovered-<id>`. It is
+/// the user's file: nothing is replaced or deleted.
+fn return_to_import(held: &Path, import: &Path, name: Option<&str>, id: &str) -> io::Result<()> {
+    if let Some(name) = name {
+        match move_to_free_name(held, &import.join(name)) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => tracing::warn!(
+                event = "import_renamed",
+                "a newer file has the name of an import, which is returned under another"
+            ),
+            moved => return moved,
         }
-        other => other,
     }
+    let extension = name
+        .and_then(|name| Path::new(name).extension()?.to_str())
+        .unwrap_or("bin");
+    move_to_free_name(held, &import.join(format!("recovered-{id}.{extension}")))
 }
 
 fn copy_to_free_name(held: &Path, name: &Path) -> io::Result<()> {
@@ -115,26 +122,15 @@ fn held_name(name: &str) -> String {
     }
 }
 
-/// Return a file whose check was cut short to the import folder, under its name
-/// or, when that is unknown or taken, `recovered-<id>`. `held` is what follows
-/// the prefix in its staging name. It is the user's file: never deleted here.
+/// Return a file whose check was cut short to the import folder. `held` is what
+/// follows the prefix in its staging name.
 fn give_back(path: &Path, held: &str, import: &Path) {
     let held = held.strip_suffix(".part").unwrap_or(held);
     let (id, name) = match held.split_once('~') {
         Some((id, name)) => (id, Some(name)),
         None => (held, None),
     };
-    let extension = name
-        .and_then(|name| Path::new(name).extension()?.to_str())
-        .unwrap_or("bin");
-    let recovered = import.join(format!("recovered-{id}.{extension}"));
-    let moved = match name.map(|name| move_to_free_name(path, &import.join(name))) {
-        Some(Err(error)) if error.kind() == io::ErrorKind::AlreadyExists => {
-            move_to_free_name(path, &recovered)
-        }
-        Some(moved) => moved,
-        None => move_to_free_name(path, &recovered),
-    };
+    let moved = return_to_import(path, import, name, id);
     match moved {
         Ok(()) => tracing::info!(
             event = "staging_import_returned",
@@ -146,6 +142,16 @@ fn give_back(path: &Path, held: &str, import: &Path) {
             "a file whose check was cut short stays in the staging folder"
         ),
     }
+}
+
+fn open_owners(path: &Path) -> io::Result<fs::File> {
+    fs::File::options()
+        .create(true)
+        .truncate(false)
+        // Both: some network file systems lock only what is open for them.
+        .read(true)
+        .write(true)
+        .open(path)
 }
 
 /// Locked by every engine that runs on the folder.
@@ -192,16 +198,34 @@ fn refused(reason: &str) -> AppError {
 }
 
 impl AssetStore {
+    /// Move a verified download into place. No step of it waits for anything.
+    /// A failure takes the moved file with it, unless the model was installed
+    /// before: an import goes back to its folder instead, see [`Import`].
+    pub(crate) fn install(
+        &self,
+        staging: &Path,
+        model_id: &str,
+        (digest, size_bytes): (String, u64),
+    ) -> AppResult<Manifest> {
+        let installed = self.is_ready(model_id);
+        let result = self.activate(staging, model_id, digest, size_bytes);
+        // Gone from staging: what is in the model's folder is this file.
+        if result.is_err() && !installed && fs::symlink_metadata(staging).is_err() {
+            let directory = self.model_dir(model_id)?;
+            for name in ["asset.bin.tmp", ASSET_FILE] {
+                // Logged there; the reason the install failed is the answer.
+                let _ = Self::reported(model_id, fs::remove_file(directory.join(name)));
+            }
+        }
+        result
+    }
+
     /// Take this folder's staging for the life of the store. The first engine on
     /// the folder also clears what earlier runs left there; while another one is
     /// running, those files may be its own and stay.
     pub fn claim_staging(&self) {
         let staging = self.root().join(STAGING_DIR);
-        let lock = fs::File::options()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(staging.join(OWNERS_FILE));
+        let lock = open_owners(&staging.join(OWNERS_FILE));
         let Ok(lock) = lock else {
             return unclaimed("open");
         };

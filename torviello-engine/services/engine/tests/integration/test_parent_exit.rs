@@ -186,6 +186,26 @@ fn a_running_download_does_not_hold_the_engine_past_five_seconds() {
     assert!(status.success(), "{status} after {:?}", asked.elapsed());
 }
 
+/// Too few file descriptors for the runtime: the process says so.
+#[cfg(unix)]
+#[test]
+fn a_runtime_that_cannot_start_says_why() {
+    let libraries = std::env::var("DYLD_LIBRARY_PATH").unwrap_or_default();
+    let output = Command::new("sh")
+        .args([
+            "-c",
+            "ulimit -n 4; DYLD_LIBRARY_PATH=\"$2\" exec \"$1\"",
+            "sh",
+        ])
+        .arg(env!("CARGO_BIN_EXE_torviello-engine"))
+        .arg(libraries)
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(said.contains("the runtime could not start"), "{said}");
+}
+
 #[test]
 fn with_the_setting_off_a_closed_standard_input_stops_nothing() {
     for (name, setting) in [("unset", None), ("false", Some("false"))] {

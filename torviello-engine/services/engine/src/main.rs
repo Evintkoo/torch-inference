@@ -16,8 +16,16 @@ fn main() -> ExitCode {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build();
-    let Ok(runtime) = runtime else {
-        return ExitCode::FAILURE;
+    let runtime = match runtime {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            // Logging is not up, so stderr is the only place to say why.
+            let _ = std::io::Write::write_all(
+                &mut std::io::stderr(),
+                format!("the runtime could not start: {error}\n").as_bytes(),
+            );
+            return ExitCode::FAILURE;
+        }
     };
     let code = runtime.block_on(run(init_logging, shutdown_signal()));
     // Blocking work that outlived the graceful stop (an inference, the hash of

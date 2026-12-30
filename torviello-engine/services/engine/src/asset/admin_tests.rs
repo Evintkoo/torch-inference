@@ -2,7 +2,7 @@
 //! What happens to an imported file while it is being checked.
 use std::io::Write as _;
 
-use super::copy_to_free_name;
+use super::{copy_to_free_name, open_owners};
 use crate::asset::{ASSET_FILE, AssetStore, IMPORT_DIR, STAGING_DIR};
 use crate::error::AppError;
 use crate::model::sha256_hex;
@@ -71,17 +71,128 @@ fn an_import_that_is_not_kept_goes_back() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Every file of the import folder, by name.
+fn import_folder(store: &AssetStore) -> Vec<(String, Vec<u8>)> {
+    let mut held: Vec<_> = std::fs::read_dir(store.root().join(IMPORT_DIR))
+        .expect("import dir")
+        .flatten()
+        .map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            (name, std::fs::read(entry.path()).expect("bytes"))
+        })
+        .collect();
+    held.sort();
+    held
+}
+
+/// `m.bin` holds the newer bytes and a `recovered-` file the older ones.
+fn assert_both_survive(store: &AssetStore, older: &[u8], newer: &[u8]) {
+    let held = import_folder(store);
+    assert_eq!(held.len(), 2, "{held:?}");
+    assert_eq!(held[0], ("m.bin".to_owned(), newer.to_vec()));
+    assert!(held[1].0.starts_with("recovered-"), "{held:?}");
+    assert_eq!(
+        std::path::Path::new(&held[1].0).extension(),
+        Some("bin".as_ref())
+    );
+    assert_eq!(held[1].1, older);
+    assert_eq!(parts(store.root()), 0);
+}
+
 #[test]
-fn a_refused_file_never_replaces_a_newer_one_of_the_same_name() {
+fn a_refused_file_and_a_newer_one_of_the_same_name_both_survive() {
     let (store, dir) = offered("import-newer", b"wrong", 64);
     let name = store.root().join(IMPORT_DIR).join("m.bin");
     let answer = store.check_import_between("m.bin", "m", &sha256_hex(b"right"), |_| {
         std::fs::write(&name, b"right").expect("newer file");
     });
     assert!(matches!(answer.map(|_| ()), Err(AppError::Refused(_))));
-    assert_eq!(std::fs::read(&name).expect("newer file"), b"right");
-    let staging = std::fs::read_dir(store.root().join(STAGING_DIR)).expect("staging");
-    assert_eq!(staging.count(), 0, "the refused file is gone");
+    assert_both_survive(&store, b"wrong", b"right");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// As when the user file cannot be written after the model was installed.
+#[test]
+fn an_installed_import_that_is_given_up_survives_beside_a_newer_one() {
+    let (store, dir) = offered("import-newer-installed", b"first", 64);
+    let name = store.root().join(IMPORT_DIR).join("m.bin");
+    let mut import = store
+        .check_import("m.bin", "m", &sha256_hex(b"first"))
+        .expect("check");
+    store.activate_import(&mut import, "m").expect("install");
+    std::fs::write(&name, b"newer").expect("newer file");
+    drop(import);
+    assert_both_survive(&store, b"first", b"newer");
+    assert!(!store.root().join("m").exists());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_owner_lock_file_is_open_for_reading_and_writing() {
+    use std::io::Read as _;
+    let dir = scratch("owners-mode");
+    let mut lock = open_owners(&dir.join(".owners")).expect("open");
+    lock.write_all(b"x").expect("writable");
+    lock.read_exact(&mut []).expect("empty read");
+    assert!(lock.read(&mut [0_u8; 1]).is_ok(), "readable");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A directory where the manifest is written makes that write fail.
+fn block_the_manifest(store: &AssetStore, id: &str) {
+    let blocked = store.root().join(id).join("manifest.json.tmp");
+    std::fs::create_dir_all(blocked).expect("blocker");
+}
+
+fn staged(store: &AssetStore, bytes: &[u8]) -> std::path::PathBuf {
+    let path = store.staging_path("download").expect("path");
+    std::fs::write(&path, bytes).expect("staged");
+    path
+}
+
+#[test]
+fn a_download_that_cannot_be_completed_leaves_no_model_file() {
+    let (store, dir) = offered("install-fails", b"first", 64);
+    block_the_manifest(&store, "m");
+    let path = staged(&store, b"new model");
+    store
+        .install(&path, "m", (sha256_hex(b"new model"), 9))
+        .expect_err("no manifest");
+    assert!(!store.root().join("m").join(ASSET_FILE).exists());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_failed_install_keeps_the_file_of_a_model_that_was_installed() {
+    let (store, dir) = offered("install-over", b"first", 64);
+    let digest = sha256_hex(b"model");
+    store
+        .install(&staged(&store, b"model"), "m", (digest.clone(), 5))
+        .expect("installed");
+    block_the_manifest(&store, "m");
+    store
+        .install(&staged(&store, b"model"), "m", (digest, 5))
+        .expect_err("no manifest");
+    let asset = store.root().join("m").join(ASSET_FILE);
+    assert_eq!(std::fs::read(asset).expect("kept"), b"model");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_import_that_cannot_be_completed_goes_back() {
+    let (store, dir) = offered("import-fails", b"only copy", 64);
+    block_the_manifest(&store, "m");
+    let mut import = store
+        .check_import("m.bin", "m", &sha256_hex(b"only copy"))
+        .expect("check");
+    store
+        .activate_import(&mut import, "m")
+        .expect_err("no manifest");
+    drop(import);
+    assert_eq!(
+        import_folder(&store),
+        [("m.bin".to_owned(), b"only copy".to_vec())]
+    );
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -106,6 +106,25 @@ async fn a_download_onto_a_full_disk_fails_with_the_reason_and_removes_the_file(
     assert!(!acquisition.store.is_ready("demo"));
 }
 
+/// The disk fills between the download and the manifest of the model.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_manifest_that_finds_no_space_takes_the_model_file_with_it() {
+    let disk = SmallDisk::new();
+    let store = AssetStore::new(&disk.root(), 8 << 20).expect("store");
+    let staged = store.staging_path("download").expect("path");
+    std::fs::write(&staged, vec![7_u8; 256 * 1024]).expect("staged");
+    std::fs::create_dir(disk.root().join("demo")).expect("model dir");
+    let mut filler = std::fs::File::create(disk.root().join("filler")).expect("filler");
+    for block in [65_536, 4_096, 512] {
+        while filler.write_all(&vec![0_u8; block]).is_ok() {}
+    }
+    let checked = (sha256_hex(&vec![7_u8; 256 * 1024]), 256 * 1024);
+    let answer = store.install(&staged, "demo", checked);
+    assert!(matches!(answer, Err(AppError::StorageFull)), "{answer:?}");
+    assert!(!disk.root().join("demo/asset.bin").exists());
+}
+
 #[cfg(target_os = "macos")]
 fn no_space(job: &crate::acquisition::DownloadJob, disk: &SmallDisk) {
     assert_eq!(job.state, DownloadState::Failed);
