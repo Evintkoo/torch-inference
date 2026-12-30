@@ -79,7 +79,8 @@
   let several = $state("");
   let answer = $state.raw<Answer | null>(null);
   let requestId = $state("");
-  let failure = $state.raw<{ key: string; why: string } | null>(null);
+  /** `again`: asking once more, or loading the model again, can help. */
+  let failure = $state.raw<{ key: string; why: string; again: boolean } | null>(null);
   let limit = $state(50);
   let marked = $state<number | null>(null);
   let slow = $state(false);
@@ -110,7 +111,7 @@
   /** One photo on one model; empty while there is nothing to ask. */
   const key = $derived(photo && model ? `${photo.turn} ${model.id}` : "");
   const shown = $derived(answer?.key === key ? answer : null);
-  const failed = $derived(failure?.key === key ? failure.why : "");
+  const failed = $derived(failure?.key === key ? failure : null);
   const waiting = $derived(!!key && !shown && !failed && controls.up && model?.state === "loaded");
   // the surest first
   const found = $derived(
@@ -161,7 +162,10 @@
       if (mine === asked) [answer, requestId] = [given, got.request_id];
       onrequest(got.request_id, { photo: of, model: on.id, answer: given });
     } catch (error) {
-      if (mine === asked) failure = { key: mine, why: (error as Error).message };
+      const status = error instanceof ApiError ? error.status : null;
+      // a picture that is refused stays refused
+      const again = status === null || status >= 500 || status === 404 || status === 409;
+      if (mine === asked) failure = { key: mine, why: (error as Error).message, again };
       onrequest(error instanceof ApiError ? error.requestId : null, null);
     }
   }
@@ -259,11 +263,12 @@
 
 {#snippet bar()}
   {#if model}
-    <MenuButton name="Model" text={model.name} {items} ready={model.state === "loaded"} onpick={choose} />
+    <MenuButton name="Model" text={model.name} {items} ready={model.state === "loaded"} onpick={choose}
+      state={model.state === "loaded" ? "" : model.state === "loading" ? "loading" : "not loaded"} />
     {#if model.state === "loaded"}
       <span class="does tv-type-muted">{model.description}</span>
     {:else}
-      <span class="tv-type-muted">{model.state === "loading" ? "Loading" : "Not loaded"}</span>
+      <span class="state tv-type-muted">{model.state === "loading" ? "Loading" : "Not loaded"}</span>
       {#if model.state === "ready"}
         <Button label="Load" variant="quiet" size="compact" disabled={!controls.up || !!controls.pending[model.id]} onclick={() => controls.run(model.id, "load")} />
       {/if}
@@ -351,6 +356,10 @@
     margin: 0;
     color: var(--tv-accent-orange-light);
     overflow-wrap: anywhere;
+  }
+
+  .why:empty {
+    display: none;
   }
 
   .middle {
@@ -454,7 +463,9 @@
   }
 
   @media (max-width: 820px) {
-    .does {
+    /* the hollow dot and Load say it; the name keeps the room */
+    .does,
+    .state {
       display: none;
     }
 

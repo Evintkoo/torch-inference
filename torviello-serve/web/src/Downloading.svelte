@@ -12,8 +12,6 @@
   const done = $derived(model.downloaded_bytes ?? 0);
   const percent = $derived(model.size_bytes ? Math.floor((done / model.size_bytes) * 100) : null);
   const left = $derived(timeLeft(model.id, done, model.size_bytes));
-  // said aloud in quarters, not every second
-  const step = $derived(percent === null ? 0 : Math.floor(percent / 25) * 25);
 </script>
 
 <div class="downloading">
@@ -22,21 +20,11 @@
     {#if model.downloaded_bytes === null}Starting
     {:else}{percent === null ? "" : `${percent}% · `}{bytes(done)}{model.size_bytes === null ? "" : ` of ${bytes(model.size_bytes)}`}{short ? "" : ` · ${left}`}{/if}
   </span>
-  {#if !short}<span class="sr" role="status">Downloading {model.name}: {step}%</span>{/if}
 </div>
 
 <style>
   .downloading {
     display: grid;
     gap: var(--tv-space-1);
-  }
-
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 </style>

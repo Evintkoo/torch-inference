@@ -6,6 +6,7 @@
   import type { Snippet } from "svelte";
 
   import { logoMark } from "../../brand/logo-mark";
+  import { keepFocus } from "../lib/keep-focus";
 
   interface Screen {
     id: string;
@@ -55,7 +56,7 @@
   </a>
 {/snippet}
 
-<div class="tv-app">
+<div class="tv-app" use:keepFocus tabindex="-1" data-region>
   <aside class="tv-app__rail">
     <div class="tv-app__brand">
       <span class="tv-app__mark" aria-hidden="true">{@html logoMark}</span>
@@ -75,7 +76,7 @@
     </nav>
     {#if foot}<div class="tv-app__foot">{@render foot()}</div>{/if}
   </aside>
-  <main class="tv-app__main">
+  <main class="tv-app__main" tabindex="-1" data-region>
     {#if notice}<div class="tv-app__notice" role="status">{@render notice()}</div>{/if}
     <div class="tv-app__screens">{@render children?.()}</div>
   </main>

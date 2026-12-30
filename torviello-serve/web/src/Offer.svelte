@@ -16,7 +16,7 @@
   const why = $derived(controls.errors[model.id] || (model.state === "failed" && model.error ? `${model.error} Download it again.` : ""));
 </script>
 
-<section class="offer" aria-label={title}>
+<section class="offer" aria-label={title} tabindex="-1" data-region>
   <h3 class="tv-semibold">{title}</h3>
   <p class="name tv-semibold">{model.name}</p>
   <p class="tv-type-muted">{model.description}</p>
@@ -27,7 +27,7 @@
   </dl>
   {#if model.licence?.note}<p class="tv-type-muted">{model.licence.note}</p>{/if}
   <p class="why" role="alert">{why}</p>
-  <div class="act">
+  <div class="act" data-next>
     {#if model.state === "absent"}
       <Button label="Download" size="compact" disabled={off} onclick={() => controls.run(model.id, "download")} />
     {:else if model.state === "failed"}

@@ -83,8 +83,11 @@ export const misses = (page: Page, smallest: number): Promise<string[]> =>
   }, smallest);
 
 /** The unfilled end of a range's track against what is beside it, read from the screen. */
-export async function trackContrast(page: Page): Promise<number> {
-  const shot = (await page.locator("input[type=range]").screenshot()).toString("base64");
+export async function trackContrast(page: Page, track = "input[type=range]"): Promise<number> {
+  const box = (await page.locator(track).filter({ visible: true }).first().boundingBox())!;
+  // a few pixels above are taken too: they show what the track lies on
+  const clip = { x: box.x, y: box.y - 4, width: box.width, height: box.height + 4 };
+  const shot = (await page.screenshot({ clip })).toString("base64");
   return page.evaluate(async (data) => {
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
@@ -97,7 +100,7 @@ export async function trackContrast(page: Page): Promise<number> {
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
     };
     const x = bitmap.width - 4;
-    const [track, ground] = [light(x, Math.floor(bitmap.height / 2)), light(x, 1)];
+    const [track, ground] = [light(x, 4 + Math.floor((bitmap.height - 4) / 2)), light(x, 1)];
     return (Math.max(track, ground) + 0.05) / (Math.min(track, ground) + 0.05);
   }, shot);
 }

@@ -62,6 +62,8 @@
   );
   const shown = $derived(facts ? lines(facts, names) : []);
   const guessed = $derived(shown.filter((line) => line.guess).length);
+  // the count waits for the usual names, so that it is said once
+  const naming = $derived(!!wanted && known?.count !== wanted && !unread);
   const sent = $derived(facts ? labelsOf(facts, names) : null);
   const usable = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 4096;
   const sizeError = $derived(sizeText === undefined || usable(sizeText) ? "" : "Enter a whole number from 1 to 4096.");
@@ -174,16 +176,17 @@
 
 <svelte:window {ondragover} {ondrop} />
 
-<section class="add" aria-label="Add your own">
+<section class="add" aria-label="Add your own" tabindex="-1" data-region>
   <div class="section">
     <div class="top">
       <h2>{facts ? name : "Add your own"}</h2>
       <Button label="Close" variant="quiet" size="compact" onclick={onclose} />
     </div>
     {#if facts}
-      <Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading} onclick={add} />
+      <span class="act" data-next><Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading} onclick={add} /></span>
       <p class="tv-type-muted" role="status">
         {#if sending}Adding the model and trying it once…
+        {:else if naming}
         {:else if guessed}{guessed} {guessed === 1 ? "answer is a guess" : "answers are guesses"}. Serve tries the model once before adding it, but a wrong guess can still give wrong answers. Check them with one photo.
         {:else}Nothing is guessed. Serve tries the model once before adding it.{/if}
       </p>
@@ -277,6 +280,10 @@
 
   .why:empty {
     display: none;
+  }
+
+  .act {
+    display: grid;
   }
 
   .facts {

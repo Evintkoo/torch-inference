@@ -24,12 +24,12 @@
     overflow: hidden;
     border: 0;
     border-radius: var(--tv-radius-control);
-    background: var(--tv-surface-raised);
+    background: color-mix(in srgb, var(--tv-text-primary) 45%, transparent);
     color: var(--tv-action-primary);
   }
 
   .tv-progress::-webkit-progress-bar {
-    background: var(--tv-surface-raised);
+    background: color-mix(in srgb, var(--tv-text-primary) 45%, transparent);
   }
 
   .tv-progress::-webkit-progress-value {

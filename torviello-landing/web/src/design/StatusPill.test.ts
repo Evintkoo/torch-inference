@@ -7,10 +7,10 @@ import StatusPill from "@torviello/design/src/ui/molecules/StatusPill.svelte";
 
 const states = ["ok", "busy", "warn", "bad", "off"] as const;
 
-test("each state is announced text with its own shape", () => {
+test("each state is text with its own shape; the page announces, not the pill", () => {
   const shapes = states.map((state) => {
     const html = render(StatusPill, { props: { state, label: "Engine" } }).html;
-    expect(html).toContain('role="status"');
+    expect(html).not.toContain('role="status"');
     expect(html).toContain(`data-state="${state}"`);
     expect(html).toContain(">Engine<");
     expect(html).toContain('aria-hidden="true"');

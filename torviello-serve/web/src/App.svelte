@@ -49,6 +49,9 @@
   /** When the Serve that answered last was started. */
   let started: number | null = null;
   let waited = $state(false);
+  /** The last thing that happened to a model, said once. */
+  let said = $state("");
+  const before = new Map<string, string>();
   let requests = $state.raw<RequestEntry[]>([]);
   let kept = $state(0);
   let viewing = $state("");
@@ -84,7 +87,8 @@
     const usable = onDisk(models ?? []);
     return history.list().flatMap(([id, entry]) => {
       const model = usable.find((m) => m.id === entry.model);
-      return model ? [{ id, name: model.name, ms: entry.answer.ms }] : [];
+      const found = entry.answer.predictions[0]?.label ?? entry.answer.detections[0]?.label ?? "nothing found";
+      return model ? [{ id, name: model.name, ms: entry.answer.ms, detail: `${entry.photo.file.name}, ${found}` }] : [];
     });
   });
   const items = $derived(
@@ -121,6 +125,23 @@
     if (got.requests.length) requests = [...requests, ...got.requests].slice(-200);
   }
 
+  function announce(list: readonly Model[]): void {
+    const words = list.flatMap((m) => {
+      const step = m.state === "downloading" && m.size_bytes ? Math.floor(((m.downloaded_bytes ?? 0) / m.size_bytes) * 4) * 25 : "";
+      const now = `${m.state} ${step}`;
+      const was = before.get(m.id);
+      before.set(m.id, now);
+      if (was === undefined || was === now) return [];
+      const what = m.state === "downloading" ? `downloading, ${step || 0}%`
+        : m.state === "loading" || m.state === "loaded" ? m.state
+        : m.state === "failed" ? `failed: ${m.error ?? "no reason was given"}`
+        : m.state === "ready" && !was.startsWith("loaded") && !was.startsWith("loading") ? "downloaded"
+        : "";
+      return [what && `${m.name}: ${what}`];
+    });
+    if (words.length) said = words.filter(Boolean).join(". ");
+  }
+
   async function ask(): Promise<void> {
     const [health, list] = await Promise.allSettled([api.status(), api.models()]);
     unreachable = health.status === "rejected";
@@ -137,6 +158,7 @@
     listError = list.status === "rejected" ? (list.reason as Error).message : "";
     if (list.status === "rejected") return;
     models = list.value.models;
+    announce(models);
     diskFree = list.value.disk_free_bytes;
     computerMemory = list.value.computer_memory_bytes;
     availableMemory = list.value.available_memory_bytes;
@@ -250,7 +272,8 @@
 {/snippet}
 
 {#snippet strip()}
-  <RequestStrip requests={bars} kept={mine} current={viewing} onopen={open} />
+  <RequestStrip requests={bars} kept={mine} current={viewing} onopen={open}
+    empty={onDisk(models ?? []).length ? "Add a photo and its request shows here." : "No requests yet."} />
 {/snippet}
 
 <AppFrame name="Serve" {screens} {foot} {notice} {strip}>
@@ -265,10 +288,23 @@
   {/if}
 </AppFrame>
 
+<p class="sr" role="status" data-announce>{said}</p>
+
 <SearchDialog bind:open={searching} {items} />
 
 <style>
   .slot {
     height: 100%;
+  }
+
+  .sr {
+    position: fixed;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 </style>

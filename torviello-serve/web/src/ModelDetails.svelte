@@ -16,13 +16,15 @@
   interface Props {
     model: Model;
     controls: Controls;
+    /** The computer's memory; null when it is not known. */
+    computer: number | null;
     /** Memory the system can give now; null when it is not known. */
     left: number | null;
     /** Just added here, so a try is offered. */
     fresh?: boolean;
   }
 
-  let { model, controls, left, fresh = false }: Props = $props();
+  let { model, controls, computer, left, fresh = false }: Props = $props();
 
   const BUTTONS: Record<Action, [string, ModelCall | null]> = {
     download: ["Download", "download"],
@@ -39,16 +41,21 @@
 
   const off = $derived(!controls.up || !!controls.pending[model.id]);
   const label = (action: Action) => (action === "download" && model.size_bytes !== null ? `Download ${bytes(model.size_bytes)}` : BUTTONS[action][0]);
-  const short = $derived(
-    model.state !== "loaded" && model.memory_bytes !== null && left !== null && model.memory_bytes > left
-      ? `This model needs ${bytes(model.memory_bytes)} of memory and about ${bytes(left)} is left. Unload another model first.`
-      : "",
-  );
+  const short = $derived.by(() => {
+    const needs = model.memory_bytes;
+    if (model.state === "loaded" || needs === null) return "";
+    if (computer !== null && needs > computer) {
+      return `This model needs ${bytes(needs)} of memory, more than this computer has (${bytes(computer)}).`;
+    }
+    return left !== null && needs > left
+      ? `This model needs ${bytes(needs)} of memory and about ${bytes(left)} is left. Unload another model first.`
+      : "";
+  });
 
-  /** The pressed button is often gone afterwards; focus stays with the actions. */
-  async function keepFocus(selector = "button:not(:disabled)"): Promise<void> {
+  /** The question moves the focus on purpose; the frame looks after the rest. */
+  async function focusOn(selector: string): Promise<void> {
     await tick();
-    (root?.querySelector<HTMLElement>(selector) ?? root)?.focus();
+    root?.querySelector<HTMLElement>(selector)?.focus();
   }
 
   function press(action: Action): void {
@@ -56,33 +63,38 @@
     if (action === "try") location.hash = address("playground", model.id);
     else if (action === "delete") {
       confirming = model.id;
-      void keepFocus("[data-keep] button");
-    } else if (call) {
-      controls.run(model.id, call);
-      void keepFocus();
-    }
+      void focusOn("[data-keep] button");
+    } else if (call) controls.run(model.id, call);
   }
 
   function keep(): void {
     confirming = "";
-    void keepFocus("[data-delete] button");
+    void focusOn("[data-delete] button");
   }
 
   function remove(): void {
     confirming = "";
     controls.run(model.id, "remove");
-    void keepFocus();
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    keep();
   }
 </script>
 
 <div class="section">
   <h2>{model.name}</h2>
   <p class="tv-type-muted">{model.description}</p>
-  <div class="actions" bind:this={root} tabindex="-1">
+  <div class="actions" bind:this={root}>
     {#if confirming === model.id}
-      <p>Delete {model.name}? Its files ({bytes(model.size_bytes)}) are removed from this computer.</p>
-      <Button label="Delete {model.name}" variant="quiet" size="compact" disabled={off} onclick={remove} />
-      <span data-keep><Button label="Keep it" variant="quiet" size="compact" onclick={keep} /></span>
+      <!-- svelte-ignore a11y_interactive_supports_focus -->
+      <div class="ask" role="alertdialog" aria-label="Delete {model.name}" aria-describedby="delete-question" {onkeydown}>
+        <p id="delete-question">Delete {model.name}? Its files ({bytes(model.size_bytes)}) are removed from this computer.</p>
+        <Button label="Delete {model.name}" variant="quiet" size="compact" disabled={off} onclick={remove} />
+        <span data-keep><Button label="Keep it" variant="quiet" size="compact" onclick={keep} /></span>
+      </div>
     {:else}
       {#if fresh && model.state === "ready"}
         <Button label="Try it" size="compact" disabled={off} onclick={() => ((location.hash = address("playground", model.id)), controls.run(model.id, "load"))} />
@@ -97,7 +109,7 @@
   <p class="why" role="alert">{controls.errors[model.id] ?? ""}</p>
   {#if model.state === "failed" && model.error}<p class="why">{model.error} Download it again.</p>{/if}
   {#if model.state === "downloading"}<Downloading {model} />{/if}
-  {#if model.state === "loading"}<p role="status">Loading it into memory…</p>{/if}
+  {#if model.state === "loading"}<p data-next tabindex="-1">Loading it into memory…</p>{/if}
   {#if short}<p class="why">{short}</p>{/if}
 </div>
 <div class="section">
@@ -140,6 +152,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    gap: var(--tv-space-2);
+  }
+
+  .ask {
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--tv-space-2);
   }
 

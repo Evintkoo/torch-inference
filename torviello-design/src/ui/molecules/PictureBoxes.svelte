@@ -36,7 +36,7 @@
     <img {src} {alt} {onload} />
     {#each shown as box, i (i)}
       <svelte:element this={onmark ? "button" : "div"} type={onmark ? "button" : undefined} role={onmark ? "button" : undefined}
-        class="tv-picture__box" aria-label={onmark ? box.label : undefined} data-marked={marked === i || undefined}
+        class="tv-picture__box" aria-label={onmark ? box.label : undefined} data-marked={marked === i || undefined} data-end={box.x + box.width / 2 > size.width / 2 || undefined}
         style:left={share(box.x, size.width)} style:top={share(box.y, size.height)}
         style:width={share(box.width, size.width)} style:height={share(box.height, size.height)} style:z-index={rank[i]}
         onpointerenter={() => onmark?.(i)} onpointerleave={() => onmark?.(null)} onfocus={() => onmark?.(i)} onblur={() => onmark?.(null)}>
@@ -119,6 +119,12 @@
     color: var(--tv-text-primary);
     line-height: var(--tv-leading-ui);
     white-space: nowrap;
+  }
+
+  /* in the right half a label grows leftwards, so the picture's edge cannot cut it */
+  [data-end] .tv-picture__label {
+    right: 0;
+    left: auto;
   }
 
   [data-marking] .tv-picture__box:not([data-marked]) {

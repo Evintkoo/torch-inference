@@ -19,8 +19,6 @@
 
   let { total, parts, format }: Props = $props();
 
-  const SHARES: Record<number, string> = { 4: "one quarter", 8: "one eighth", 16: "one sixteenth", 32: "one thirty-second", 64: "one sixty-fourth" };
-
   const known = $derived(parts.filter((p): p is Part & { bytes: number } => p.bytes !== null));
   const sum = $derived(known.reduce((all, p) => all + p.bytes, 0));
   const divisor = $derived.by(() => {
@@ -60,7 +58,7 @@
     {/each}
   </div>
   {#if divisor > 1 && total !== null}
-    <p class="tv-type-muted">Bar length: {format(total / divisor)}, {SHARES[divisor]} of {format(total)}.</p>
+    <p class="tv-type-muted">The bar shows {format(total / divisor)} of your {format(total)}.</p>
   {/if}
 </div>
 

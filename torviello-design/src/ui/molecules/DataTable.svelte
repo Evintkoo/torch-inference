@@ -162,6 +162,11 @@
     font-size: var(--tv-size-sm);
   }
 
+  /* only the name that heads a row may wrap */
+  [data-compact] td {
+    white-space: nowrap;
+  }
+
   [data-compact] thead th {
     height: var(--tv-space-8);
   }
@@ -171,6 +176,17 @@
   }
 
   @container (max-width: 34rem) {
+    [data-compact] th,
+    [data-compact] td {
+      padding-inline: var(--tv-space-2);
+    }
+
+    [data-compact] [data-minor="first"] {
+      display: none;
+    }
+  }
+
+  @container (max-width: 24rem) {
     [data-compact] [data-minor] {
       display: none;
     }

@@ -22,7 +22,7 @@
     onmark: (row: number | null) => void;
     /** What stands in place of an answer. */
     waiting: string;
-    failed: string;
+    failed: { why: string; again: boolean } | null;
     onretry: () => void;
     /** The sent picture's name, its address, and whether it is the person's own file. */
     photo: { name: string; url: string; own: boolean } | null;
@@ -46,8 +46,8 @@
 <div class="section">
   <p class="sr" role="status">{said}</p>
   {#if failed}
-    <p class="why" role="alert">{failed} Try another photo, or load the model again.</p>
-    <Button label="Try again" variant="quiet" size="compact" onclick={onretry} />
+    <p class="why" role="alert">{failed.why} {failed.again ? "Try again, or load the model again." : "Try another photo."}</p>
+    {#if failed.again}<Button label="Try again" variant="quiet" size="compact" onclick={onretry} />{/if}
   {:else if answer}
     <ShareMeter {title} limit={ms(answer.ms)} shares={rows} {marked} {onmark} />
     {#if detects && !all}
@@ -55,7 +55,7 @@
     {:else if detects && !found.length}
       <p>Nothing at or above {limit}%. Lower the limit below to see the {all} found.</p>
     {/if}
-    <p class="tv-type-muted">The percent is the model's own estimate.</p>
+    {#if rows.length}<p class="tv-type-muted">The percent is the model's own estimate.</p>{/if}
     {#if photo && !photo.own}<a class="tv-text-link" href={photo.url} download={photo.name}>Save the sent picture</a>{/if}
   {:else}
     <p class="tv-type-muted">{waiting}</p>

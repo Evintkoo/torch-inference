@@ -16,9 +16,9 @@
 </script>
 
 <section class="tv-screen" aria-label={label} data-details={!!details}>
-  <div class="tv-screen__bar">{@render bar()}</div>
-  <div class="tv-screen__work">{@render children()}</div>
-  {#if details}<div class="tv-screen__details">{@render details()}</div>{/if}
+  <div class="tv-screen__bar" tabindex="-1" data-region>{@render bar()}</div>
+  <div class="tv-screen__work" tabindex="-1" data-region>{@render children()}</div>
+  {#if details}<div class="tv-screen__details" tabindex="-1" data-region>{@render details()}</div>{/if}
 </section>
 
 <style>
@@ -59,6 +59,10 @@
     border-left: 1px solid var(--tv-border-glass);
   }
 
+  [data-region]:focus-visible {
+    outline-offset: -2px;
+  }
+
   @media (max-width: 820px) {
     .tv-screen,
     .tv-screen[data-details="true"] {
@@ -73,6 +77,7 @@
       position: sticky;
       top: 0;
       z-index: 4;
+      gap: var(--tv-space-2);
       padding: 0 var(--tv-space-3);
       background: var(--tv-surface-base);
     }

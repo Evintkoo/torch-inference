@@ -20,10 +20,12 @@
     items: readonly Item[];
     /** A dot before the text: filled when ready, hollow when not. */
     ready?: boolean;
+    /** Said to screen readers after the choice, for what the dot shows. */
+    state?: string;
     onpick: (id: string) => void;
   }
 
-  let { name, text, items, ready, onpick }: Props = $props();
+  let { name, text, items, ready, state: now = "", onpick }: Props = $props();
 
   let open = $state(false);
   let root: HTMLElement;
@@ -62,7 +64,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="tv-menu" bind:this={root} {onkeydown}>
-  <button bind:this={button} type="button" class="tv-menu__button" aria-haspopup="menu" aria-expanded={open} aria-label="{name}: {text}" onclick={() => (open ? close(false) : (open = true))}>
+  <button bind:this={button} type="button" class="tv-menu__button" aria-haspopup="menu" aria-expanded={open} aria-label="{name}: {text}{now && `, ${now}`}" onclick={() => (open ? close(false) : (open = true))}>
     {#if ready !== undefined}<span class="tv-menu__dot" data-ready={ready} aria-hidden="true"></span>{/if}
     <span class="tv-menu__text">{text}</span>
     <svg viewBox="0 0 12 8" width="10" height="7" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5" /></svg>

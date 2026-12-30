@@ -56,7 +56,11 @@
     padding: var(--tv-space-3);
     border-radius: var(--tv-radius-control);
     background: var(--tv-surface-card);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  code {
+    font: inherit;
   }
 </style>

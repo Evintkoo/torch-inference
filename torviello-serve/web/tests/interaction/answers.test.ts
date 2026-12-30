@@ -59,7 +59,7 @@ test("a failed answer is asked again after the engine comes back", async () => {
 });
 
 test("an answer that comes after the next photo is kept under its own photo", async () => {
-  start({ slow: { "POST /engine/classify": 250 } });
+  start({ slow: { "POST /engine/classify": 800 } });
   await page.choose(jpeg("first.jpg"));
   await until(() => calls() === 1, "the first call");
   server.state.slow = {};
@@ -68,7 +68,7 @@ test("an answer that comes after the next photo is kept under its own photo", as
   await until(() => bars().filter((b) => b.includes("from this page")).length === 2, "both bars");
   const list = page.target.querySelector<HTMLElement>(".tv-strip__bars")!;
   const press = (key: string) => list.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-  await Bun.sleep(300);
+  await Bun.sleep(900);
   // the second answered first, so the first is the newest bar
   press("End");
   press("Enter");

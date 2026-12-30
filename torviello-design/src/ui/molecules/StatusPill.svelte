@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- The state of one thing. Words, shape and border carry it; colour only
-     reinforces. A change of the words is announced. -->
+     reinforces. Announcing a change is the page's to do, once. -->
 <script lang="ts">
   interface Props {
     state: "ok" | "busy" | "warn" | "bad" | "off";
@@ -21,7 +21,7 @@
   };
 </script>
 
-<span class="tv-status tv-size-sm tv-semibold" role="status" data-state={state} data-bare={bare || undefined}>
+<span class="tv-status tv-size-sm tv-semibold" data-state={state} data-bare={bare || undefined}>
   <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d={shapes[state]} /></svg>
   <span>{label}</span>
 </span>

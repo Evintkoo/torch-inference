@@ -155,7 +155,7 @@ test("T-APP-4: one bar per request; this page's bring back photo and answer with
     await strip.focus();
     await page.keyboard.press("Home");
     await page.keyboard.press("Enter");
-    await page.getByText("This request cannot be opened").waitFor();
+    await page.locator("[data-tip]", { hasText: "This request cannot be opened" }).waitFor();
     expect(await page.locator(".stage img").getAttribute("alt")).toBe("first.jpg");
     // by keyboard: one stop, right to the newest, Enter
     await page.locator(".tv-strip__bars").focus();
@@ -257,7 +257,7 @@ test("T-APP-6: the memory bar's parts equal the numbers beside it", async () => 
     await page.getByRole("table").waitFor();
     await page.locator("tbody tr a", { hasText: "Beta" }).click();
     await page.getByText("Beta would add 200 MB").waitFor();
-    await page.getByText("Bar length: 1 GB, one sixteenth of 16 GB.").waitFor();
+    await page.getByText("The bar shows 1 GB of your 16 GB.").waitFor();
     const legend = (await page.locator(".tv-memory__legend").textContent())!.replace(/\s+/g, " ");
     expect(legend).toContain("Engine 400 MB");
     expect(legend).toContain("Alpha 300 MB");

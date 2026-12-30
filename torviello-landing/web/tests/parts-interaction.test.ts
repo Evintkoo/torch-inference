@@ -104,16 +104,16 @@ test("typing reaches the bound value: text as text, a number field as a number",
   }
 });
 
-test("a state change rewrites the same announced element", () => {
+test("a state change rewrites the same element", () => {
   const props = proxy({ state: "busy", label: "Loading" });
   const { target, close } = show(StatusPill, props);
-  const region = target.querySelector('[role="status"]')!;
+  const pill = target.querySelector("[data-state]")!;
   props.state = "ok";
   props.label = "Ready";
   flushSync();
-  expect(target.querySelector('[role="status"]')).toBe(region);
-  expect(region.textContent!.trim()).toBe("Ready");
-  expect(region.getAttribute("data-state")).toBe("ok");
+  expect(target.querySelector("[data-state]")).toBe(pill);
+  expect(pill.textContent!.trim()).toBe("Ready");
+  expect(pill.getAttribute("data-state")).toBe("ok");
   close();
 });
 

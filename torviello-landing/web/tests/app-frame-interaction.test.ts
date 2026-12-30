@@ -189,13 +189,13 @@ test("T-APP-6: the memory bar's parts are shares of its stated length", () => {
   const near = memory(1e9, [part("Engine", 200e6, "engine"), part("A", 300e6), part("B", 100e6, "add")]);
   expect(widths(near)).toEqual([["Engine", "20%", "engine"], ["A", "30%", "loaded"], ["B", "10%", "add"]]);
   expect(near.words(near.target)).toContain("B would add 100 MB");
-  expect(near.words(near.target)).not.toContain("Bar length");
+  expect(near.words(near.target)).not.toContain("The bar shows");
   near.close();
 
   // 600 MB of 16,000 MB would not be readable, so the bar is a stated share
   const far = memory(16_000e6, [part("Engine", 500e6, "engine"), part("A", 100e6)]);
   expect(widths(far)).toEqual([["Engine", "50%", "engine"], ["A", "10%", "loaded"]]);
-  expect(far.words(far.target)).toContain("Bar length: 1000 MB, one sixteenth of 16000 MB.");
+  expect(far.words(far.target)).toContain("The bar shows 1000 MB of your 16000 MB.");
   far.close();
 });
 

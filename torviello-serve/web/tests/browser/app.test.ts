@@ -140,6 +140,8 @@ test("boxes stay on a tall photo at the size it is shown", async () => {
 test("first start to an answer by keyboard alone", async () => {
   const server = serve({}, built.folder);
   const { page, wrong } = await watched(browser, server.url);
+  // listening from the start: switched on at the first wait, a fast Enter beats it
+  page.on("filechooser", () => {});
   await page.goto(server.url);
   const tabTo = async (name: string) => {
     for (let i = 0; i < 30; i++) {

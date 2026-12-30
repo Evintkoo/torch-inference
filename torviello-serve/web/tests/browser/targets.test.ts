@@ -61,7 +61,7 @@ const STATES: Record<string, Look> = {
   },
   "engine stopped": { state: { ...loaded, engine: engine({ state: "stopped", reason: "It crashed twice." }) }, reach: see("It crashed twice.") },
   "model menu": { state: loaded, reach: async (page) => page.locator("[aria-haspopup=menu]").click() },
-  "not loaded": { state: { models: [model({ state: "ready" })] }, reach: see("Not loaded") },
+  "not loaded": { state: { models: [model({ state: "ready" })] }, reach: see("Load") },
   search: {
     state: loaded,
     async reach(page) {
@@ -115,6 +115,10 @@ for (const [width, smallest] of [[1440, 24], [390, 44]] as const) {
       if (name === "detection") {
         const track = await trackContrast(page);
         if (track < 3) got.push(`part ${track.toFixed(2)} slider track`);
+      }
+      if (name === "models, downloading") {
+        const track = await trackContrast(page, "progress");
+        if (track < 3) got.push(`part ${track.toFixed(2)} progress track`);
       }
       if (got.length) found[name] = got;
       await page.close();

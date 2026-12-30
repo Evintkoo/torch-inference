@@ -69,7 +69,7 @@ export interface RequestEntry {
 
 /** A refusal whose message is meant to be shown as text. */
 export class ApiError extends Error {
-  constructor(message: string, readonly requestId: string | null = null) {
+  constructor(message: string, readonly requestId: string | null = null, readonly status: number | null = null) {
     super(message);
   }
 }
@@ -83,7 +83,7 @@ export function createApi(base = "") {
     });
     if (response.ok) return response;
     const problem = (await response.json().catch(() => null)) as { detail?: string; title?: string; request_id?: string } | null;
-    throw new ApiError(problem?.detail || problem?.title || `The request failed with status ${response.status}.`, problem?.request_id ?? null);
+    throw new ApiError(problem?.detail || problem?.title || `The request failed with status ${response.status}.`, problem?.request_id ?? null, response.status);
   }
   const read = async <T>(path: string): Promise<T> => (await call(path)).json() as Promise<T>;
   const send = async (path: string, method = "POST"): Promise<void> => void (await call(path, method));

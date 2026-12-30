@@ -20,7 +20,9 @@ export function searchItems(models: readonly Model[], deeds: Deeds) {
       id: `model-${m.id}`,
       label: m.name,
       group: "Models",
-      keywords: `use ${m.task === "detection" ? "detect find objects boxes" : "classify name labels"} ${m.description}`,
+      keywords: `use recognise recognize ${
+        m.task === "detection" ? "detect detector detection find objects boxes" : "classify classifier classification name labels"
+      } ${m.description}`,
       run: () => deeds.use(m),
     })),
     { id: "photo", label: "Add a photo", group: "Actions", keywords: "upload open image picture file", run: deeds.addPhoto },

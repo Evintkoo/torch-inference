@@ -44,7 +44,7 @@
 
   const columns = [
     { key: "name", label: "Model" },
-    { key: "task", label: "Task", minor: true },
+    { key: "task", label: "Task", minor: "first" as const },
     { key: "size", label: "Size", numeric: true, minor: true },
     { key: "memory", label: "Memory", numeric: true, minor: true },
     { key: "state", label: "State" },
@@ -127,14 +127,14 @@
     {#if adding}
       <AddModel {api} up={controls.up} usual={labels} onadded={add} onclose={() => (adding = false)} />
     {:else if selected}
-      {#key selected.id}<ModelDetails model={selected} {controls} left={availableMemory} fresh={selected.id === added} />{/key}
+      {#key selected.id}<ModelDetails model={selected} {controls} computer={computerMemory} left={availableMemory} fresh={selected.id === added} />{/key}
     {:else}
       <p class="none tv-type-muted">{models ? "Select a model to see it here." : ""}</p>
     {/if}
   </div>
 {/snippet}
 
-<AppScreen label="Models" {bar} {details}>
+<AppScreen label="Models" {bar} details={models?.length || adding ? details : undefined}>
   <div class="list">
     {#if models}<MemoryBar total={computerMemory} {parts} format={bytes} />{/if}
     <DataTable caption="Catalog and your own models" {columns} {rows} rowKey="id" {cell} compact selected={selected?.id}
