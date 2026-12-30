@@ -1,0 +1,317 @@
+// Copyright (c) 2026 Torviello.
+
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
+use torviello_serve::infrastructure::http::{App, listen, router};
+use torviello_serve::infrastructure::log::Log;
+use torviello_serve::infrastructure::web::Asset;
+
+static PAGE: &[Asset] = &[
+    Asset {
+        path: "assets/app-0a1b2c3d.js",
+        bytes: b"js",
+    },
+    Asset {
+        path: "assets/face.woff2",
+        bytes: b"font",
+    },
+    Asset {
+        path: "index.html",
+        bytes: b"<!doctype html>page",
+    },
+];
+
+struct Server {
+    port: u16,
+    log: tempfile::TempDir,
+}
+
+impl Server {
+    /// Binds as the program does, from a free port upwards.
+    async fn start() -> Self {
+        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let first = free.local_addr().unwrap().port();
+        drop(free);
+        let listener = listen(first).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let folder = tempfile::tempdir().unwrap();
+        let log = Arc::new(Log::open(folder.path(), 1_000_000, false).unwrap());
+        let app = App {
+            port,
+            page: PAGE,
+            started_at: 1_234,
+            log,
+        };
+        tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
+        Self { port, log: folder }
+    }
+
+    fn own(&self) -> String {
+        format!("Host: 127.0.0.1:{}", self.port)
+    }
+
+    async fn send(&self, line: &str, headers: &[&str]) -> Answer {
+        let mut stream = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();
+        let mut request = format!("{line}\r\n");
+        for header in headers {
+            request.push_str(header);
+            request.push_str("\r\n");
+        }
+        request.push_str("Connection: close\r\nContent-Length: 0\r\n\r\n");
+        stream.write_all(request.as_bytes()).await.unwrap();
+        let mut reply = String::new();
+        stream.read_to_string(&mut reply).await.unwrap();
+        let (head, body) = reply.split_once("\r\n\r\n").expect("a complete answer");
+        let mut lines = head.lines();
+        let status = lines
+            .next()
+            .unwrap()
+            .split(' ')
+            .nth(1)
+            .unwrap()
+            .parse()
+            .unwrap();
+        let headers = lines.map(str::to_ascii_lowercase).collect();
+        Answer {
+            status,
+            headers,
+            body: body.to_string(),
+        }
+    }
+}
+
+struct Answer {
+    status: u16,
+    headers: Vec<String>,
+    body: String,
+}
+
+impl Answer {
+    fn header(&self, name: &str) -> Option<&str> {
+        let prefix = format!("{name}: ");
+        self.headers
+            .iter()
+            .find_map(|header| header.strip_prefix(&prefix))
+    }
+
+    fn assert_guarded(&self) {
+        let policy = "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'";
+        assert_eq!(self.header("content-security-policy"), Some(policy));
+        assert_eq!(self.header("x-content-type-options"), Some("nosniff"));
+        assert!(
+            !self
+                .headers
+                .iter()
+                .any(|h| h.starts_with("access-control-")),
+            "{:?}",
+            self.headers
+        );
+    }
+}
+
+const METHODS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+const PATHS: [&str; 6] = [
+    "/",
+    "/assets/app-0a1b2c3d.js",
+    "/api/status",
+    "/api/models",
+    "/engine/classify",
+    "/nothing",
+];
+
+#[tokio::test]
+async fn a_wrong_host_is_refused_on_every_route_and_method() {
+    let server = Server::start().await;
+    for method in METHODS {
+        for path in PATHS {
+            let line = format!("{method} {path} HTTP/1.1");
+            let answer = server.send(&line, &["Host: evil.test"]).await;
+            assert_eq!(answer.status, 403, "{line}");
+            answer.assert_guarded();
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_foreign_origin_is_refused_on_every_route_and_method() {
+    let server = Server::start().await;
+    let own = server.own();
+    for method in METHODS {
+        for path in PATHS {
+            for origin in ["Origin: http://evil.test", "Origin: null"] {
+                let line = format!("{method} {path} HTTP/1.1");
+                let answer = server.send(&line, &[&own, origin]).await;
+                assert_eq!(answer.status, 403, "{line} {origin}");
+                answer.assert_guarded();
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn doubled_missing_and_unreadable_headers_are_refused() {
+    let server = Server::start().await;
+    let own = server.own();
+    let good = format!("Origin: http://127.0.0.1:{}", server.port);
+    let line = "GET / HTTP/1.1";
+    let cases: [&[&str]; 5] = [
+        &[],
+        &[&own, "Host: evil.test"],
+        &["Host: evil.test", &own],
+        &[&own, &good, "Origin: http://evil.test"],
+        &[&own, "Origin: http://127.0.0.1:é"],
+    ];
+    for headers in cases {
+        assert_eq!(server.send(line, headers).await.status, 403, "{headers:?}");
+    }
+    // An absolute request target names its own host, whatever `Host` says.
+    let absolute = "GET http://evil.test/api/status HTTP/1.1";
+    assert_eq!(server.send(absolute, &[&own]).await.status, 403);
+    assert_eq!(server.send(line, &[&own, &good]).await.status, 200);
+}
+
+#[tokio::test]
+async fn a_refusal_is_a_problem_document_and_is_logged() {
+    let server = Server::start().await;
+    let answer = server.send("GET / HTTP/1.1", &["Host: evil.test"]).await;
+    assert_eq!(
+        answer.header("content-type"),
+        Some("application/problem+json")
+    );
+    let problem: Value = serde_json::from_str(&answer.body).unwrap();
+    assert_eq!(problem["status"], 403);
+    assert_eq!(problem["code"], "forbidden");
+    assert!(problem["title"].is_string() && problem["detail"].is_string());
+    let log = std::fs::read_to_string(server.log.path().join("serve.log")).unwrap();
+    assert!(log.contains(r#""event":"request_refused""#) && log.contains(r#""reason":"host""#));
+    assert!(
+        !log.contains("evil.test"),
+        "what a stranger sent must not be logged"
+    );
+}
+
+/// Serve's half of T-SEC-3. That the client's `Authorization` never reaches the
+/// engine is proved where the engine is called.
+#[tokio::test]
+async fn no_answer_carries_a_cors_header_or_repeats_a_credential() {
+    let server = Server::start().await;
+    let own = server.own();
+    let origin = format!("Origin: http://localhost:{}", server.port);
+    for method in METHODS {
+        for path in PATHS {
+            let line = format!("{method} {path} HTTP/1.1");
+            let headers = [
+                own.as_str(),
+                &origin,
+                "Authorization: Bearer client-secret",
+                "Access-Control-Request-Method: POST",
+            ];
+            let answer = server.send(&line, &headers).await;
+            answer.assert_guarded();
+            assert!(!answer.body.contains("client-secret"), "{line}");
+            assert!(
+                !answer.headers.iter().any(|h| h.contains("client-secret")),
+                "{line}"
+            );
+        }
+    }
+    let log = std::fs::read_to_string(server.log.path().join("serve.log")).unwrap_or_default();
+    assert!(!log.contains("client-secret"));
+}
+
+#[tokio::test]
+async fn the_page_and_its_files_are_served_with_their_types_and_cache_rules() {
+    let server = Server::start().await;
+    let own = server.own();
+    let forever = "public, max-age=31536000, immutable";
+    for (path, kind, cache, body) in [
+        (
+            "/",
+            "text/html; charset=utf-8",
+            "no-cache",
+            "<!doctype html>page",
+        ),
+        (
+            "/index.html",
+            "text/html; charset=utf-8",
+            "no-cache",
+            "<!doctype html>page",
+        ),
+        (
+            "/assets/app-0a1b2c3d.js",
+            "text/javascript; charset=utf-8",
+            forever,
+            "js",
+        ),
+        ("/assets/face.woff2", "font/woff2", forever, "font"),
+    ] {
+        let answer = server.send(&format!("GET {path} HTTP/1.1"), &[&own]).await;
+        assert_eq!(answer.status, 200, "{path}");
+        assert_eq!(answer.header("content-type"), Some(kind), "{path}");
+        assert_eq!(answer.header("cache-control"), Some(cache), "{path}");
+        assert_eq!(answer.body, body);
+        answer.assert_guarded();
+    }
+    let head = server.send("HEAD / HTTP/1.1", &[&own]).await;
+    assert_eq!((head.status, head.body.as_str()), (200, ""));
+}
+
+#[tokio::test]
+async fn nothing_outside_the_page_can_be_read() {
+    let server = Server::start().await;
+    let own = server.own();
+    for path in [
+        "/nothing",
+        "/assets",
+        "/assets/",
+        "/../Cargo.toml",
+        "/%2e%2e/Cargo.toml",
+        "//",
+    ] {
+        let answer = server.send(&format!("GET {path} HTTP/1.1"), &[&own]).await;
+        assert_eq!(answer.status, 404, "{path}");
+        assert_eq!(
+            answer.header("content-type"),
+            Some("application/problem+json")
+        );
+    }
+    assert_eq!(server.send("POST / HTTP/1.1", &[&own]).await.status, 405);
+}
+
+#[tokio::test]
+async fn status_says_that_no_engine_runs() {
+    let server = Server::start().await;
+    let answer = server
+        .send("GET /api/status HTTP/1.1", &[&server.own()])
+        .await;
+    assert_eq!(answer.status, 200);
+    assert_eq!(answer.header("cache-control"), Some("no-cache"));
+    let status: Value = serde_json::from_str(&answer.body).unwrap();
+    let reason = status["engine"]["reason"].clone();
+    assert!(reason.is_string());
+    let expected = json!({
+        "serve_version": env!("CARGO_PKG_VERSION"),
+        "port": server.port,
+        "serve_started_at": 1_234,
+        "engine": {
+            "state": "stopped", "version": null, "device": null,
+            "memory_bytes": null, "started_at": null, "reason": reason,
+        },
+    });
+    assert_eq!(status, expected);
+}
+
+#[tokio::test]
+async fn serve_listens_on_the_loopback_address_only() {
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let first = free.local_addr().unwrap().port();
+    drop(free);
+    let listener = listen(first).await.unwrap();
+    assert_eq!(
+        listener.local_addr().unwrap().ip(),
+        std::net::Ipv4Addr::LOCALHOST
+    );
+}

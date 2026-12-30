@@ -1,0 +1,69 @@
+# Copyright (c) 2026 Torviello.
+# What the local app's server answers. Every request must name Serve's own
+# address in `Host`, and in `Origin` when it carries one, else it gets a 403.
+openapi: 3.1.0
+info:
+  title: Torviello Serve
+  version: 0.1.0
+  license:
+    name: Torviello License
+    identifier: LicenseRef-Torviello
+servers:
+  - url: http://127.0.0.1:{port}
+    variables:
+      port:
+        default: "8421"
+# No token: the listener is on the loopback address and checks `Host` and `Origin`.
+security: []
+paths:
+  /api/status:
+    get:
+      operationId: getStatus
+      summary: What runs.
+      responses:
+        "200":
+          description: Serve and its engine.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "403":
+          $ref: "#/components/responses/Refused"
+components:
+  responses:
+    Refused:
+      description: Another `Host` or `Origin`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Status:
+      type: object
+      additionalProperties: false
+      required: [serve_version, port, serve_started_at, engine]
+      properties:
+        serve_version: { type: string }
+        port: { type: integer }
+        serve_started_at: { type: integer, description: Milliseconds since 1970. }
+        engine:
+          $ref: "#/components/schemas/Engine"
+    Engine:
+      type: object
+      additionalProperties: false
+      required: [state, version, device, memory_bytes, started_at, reason]
+      properties:
+        state: { type: string, enum: [starting, running, restarting, stopped] }
+        version: { type: [string, "null"] }
+        device: { type: [string, "null"] }
+        memory_bytes: { type: [integer, "null"] }
+        started_at: { type: [integer, "null"], description: Milliseconds since 1970. }
+        reason: { type: [string, "null"], description: Plain text when stopped. }
+    Problem:
+      type: object
+      required: [title, status, code, detail]
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }

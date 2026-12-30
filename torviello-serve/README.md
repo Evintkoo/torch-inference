@@ -12,8 +12,8 @@ root-hygiene section and root `AGENTS.md`.
 - `domain/` — domain model, invariants, and ownership.
 - `specifications/` — use cases, requirement IDs, and acceptance criteria.
 - `contracts/` — machine-readable interfaces and event schemas.
-- `src/` — production implementation.
-- `tests/` — unit, contract, and integration tests.
+- `src/` — the local app's server: `domain/` (rules), `infrastructure/` (files, network, browser).
+- `tests/` — unit, contract, and integration tests (Rust), and the manifest tests (Python).
 - `evaluations/` — plans, datasets, reports, and release decisions.
 
 ## Packaging
@@ -23,6 +23,21 @@ Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packagin
 ## Validation
 
 Run this unit's test categories from `tests/`, then record evaluation evidence in `evaluations/`. Follow `GOV-06` through `GOV-10` in `torviello-enforcer/governance/`.
+
+## Local app
+
+A Rust program that shows Serve's page on `127.0.0.1` and answers only that
+page. It does not start the engine yet. The build puts the page from
+`web/dist` into the program; `TORVIELLO_SERVE_WEB_DIST` names another folder
+with an `index.html`, such as the one of the tests.
+
+```sh
+cd torviello-serve
+export TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page
+cargo fmt --all --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+```
 
 ## Self-hosted deployment
 
@@ -34,11 +49,13 @@ Run this unit's test categories from `tests/`, then record evaluation evidence i
 
 ## Status
 
-Self-hosted deployment support only; no managed service. The image and the
+Self-hosted deployment support and the first part of the local app; no managed
+service. The local app is not packaged or released. The image and the
 manifests exist and the manifest tests pass. The image was built and run
 locally on arm64 (ticket 0083). Nothing has been deployed to a cloud VM or a
 Kubernetes cluster, the amd64 image was not built, no image is published, and
-no release evidence is recorded. CI runs the manifest tests in `rules-check`. The other layout
-directories are still shape only.
+no release evidence is recorded. CI runs the manifest tests in `rules-check` and
+the local app's checks in `serve`. `contracts/openapi.yaml`
+covers what the app answers itself.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

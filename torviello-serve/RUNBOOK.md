@@ -148,3 +148,29 @@ curl http://127.0.0.1:8000/health/ready   # 200
   `TORCH_RATE_LIMIT_PER_MINUTE` before real traffic.
 - **Outbound:** OIDC needs the issuer's JWKS URL; downloads need the allowlisted
   hosts.
+
+## Local app
+
+`torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>]`
+
+It listens on `127.0.0.1`, on port 8421 or the next free one up to ten later,
+prints its address and opens it. One Serve runs for each data folder: a second
+start opens the first and ends.
+
+| System | Data folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/Torviello Serve` |
+| Windows | `%LOCALAPPDATA%\Torviello Serve` |
+| Linux | `$XDG_DATA_HOME/Torviello Serve`, else `~/.local/share/Torviello Serve` |
+
+The folder holds `serve.log` (one JSON line per event, at most three files of
+10 MB), `serve.json` (the port of the running Serve) and `serve.lock`. Nothing
+needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
+
+| Line or message | Meaning | Do |
+| --- | --- | --- |
+| `request_refused`, `host` | a request used another name than `127.0.0.1` or `localhost` | open the printed address |
+| `request_refused`, `origin` | another web page called Serve | close that page |
+| `serve_started` with `data_dir_ok: false` | the log or the record could not be written | check the folder's rights and free space |
+| `no free port` | all eleven ports are taken | pass `--port` |
+| `another Serve holds it and does not answer` | a Serve hangs | end that process |

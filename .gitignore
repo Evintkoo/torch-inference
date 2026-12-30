@@ -41,3 +41,6 @@ coverage/
 
 # The lock a running engine holds on its model folder
 **/models/.staging/
+
+# The local app's server build
+/torviello-serve/target/
