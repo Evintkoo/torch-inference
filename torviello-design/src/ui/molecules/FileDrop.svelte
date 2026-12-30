@@ -1,6 +1,7 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- One file, picked through a real file input; dropping it on the zone is an
-     addition. A file outside `accept` is not passed on and the part says so. -->
+     addition. A file outside `accept` is not passed on and the part says so; of
+     several dropped files only the first is used, and it says that too. -->
 <script lang="ts">
   import { accepts } from "../../lib/accepts";
 
@@ -18,16 +19,21 @@
 
   const uid = $props.id();
   let over = $state(false);
-  let refused = $state("");
+  // counts up, so that the same words twice are still news to a screen reader
+  let said = $state({ text: "", refused: false, turn: 0 });
 
-  function take(file: File | undefined): void {
+  function take(files: FileList | null | undefined): void {
+    const file = files?.[0];
     if (!file || disabled) return;
-    refused = accepts(accept, file) ? "" : `${file.name} was not added. This file type is not accepted.`;
+    const refused = !accepts(accept, file);
+    const notes = refused ? [`${file.name} was not added. This file type is not accepted.`] : [];
+    if (files.length > 1) notes.push(refused ? "Only the first file is used." : `Only the first file, ${file.name}, is used.`);
+    said = { text: notes.join(" "), refused, turn: said.turn + 1 };
     if (!refused) onfile(file);
   }
 
   function onchange(event: Event & { currentTarget: HTMLInputElement }): void {
-    take(event.currentTarget.files?.[0]);
+    take(event.currentTarget.files);
     // the same file can be picked again
     event.currentTarget.value = "";
   }
@@ -48,7 +54,7 @@
     if (!event.dataTransfer?.types.includes("Files")) return;
     event.preventDefault();
     over = false;
-    take(event.dataTransfer.files[0]);
+    take(event.dataTransfer?.files);
   }
 </script>
 
@@ -61,7 +67,9 @@
     <span class="tv-semibold" id="{uid}-label">{label}</span>
     <span class="tv-type-meta" id="{uid}-hint">{hint}</span>
   </label>
-  <p class="tv-drop__refused tv-size-sm" role="status">{refused}</p>
+  <p class="tv-drop__said tv-size-sm" data-refused={said.refused} role="status">
+    {#key said.turn}{#if said.text}<span>{said.text}</span>{/if}{/key}
+  </p>
 </div>
 
 <style>
@@ -115,13 +123,17 @@
     stroke-width: 1.5;
   }
 
-  .tv-drop__refused {
+  .tv-drop__said {
     margin: var(--tv-space-2) 0 0;
-    color: var(--tv-accent-orange-light);
+    color: var(--tv-text-muted);
     overflow-wrap: anywhere;
   }
 
-  .tv-drop__refused:empty {
+  .tv-drop__said[data-refused="true"] {
+    color: var(--tv-accent-orange-light);
+  }
+
+  .tv-drop__said:not(:has(span)) {
     margin: 0;
   }
 </style>

@@ -40,6 +40,7 @@
     const path = (run: string[]) => (run.length === 1 ? `M${run[0]}h0` : `M${run.join("L")}`);
     return {
       count: values.length,
+      at: points.find((p) => known(p.value))!.at,
       low,
       high,
       start,
@@ -51,8 +52,8 @@
 
   const summary = $derived.by(() => {
     if (!chart) return `${title}: no readings yet.`;
-    const { count, low, high, start, end } = chart;
-    if (count === 1) return `${title}: 1 reading between ${clock(start)} and ${clock(end)}: ${amount(low)}.`;
+    const { count, at, low, high, start, end } = chart;
+    if (count === 1) return `${title}: 1 reading at ${clock(at)}: ${amount(low)}.`;
     const last = points[points.length - 1]!.value;
     const latest = known(last) ? amount(last) : "reading missing";
     const gaps = count < points.length ? " Some readings are missing." : "";

@@ -11,6 +11,7 @@ import { flushSync, mount, unmount } from "../node_modules/svelte/src/index-clie
 // @ts-expect-error - deep runtime entry without bundled declarations
 import { proxy } from "../node_modules/svelte/src/internal/client/index.js";
 
+import DataTable from "@torviello/design/src/ui/molecules/DataTable.svelte";
 import FileDrop from "@torviello/design/src/ui/molecules/FileDrop.svelte";
 import StatusPill from "@torviello/design/src/ui/molecules/StatusPill.svelte";
 import TextField from "@torviello/design/src/ui/molecules/TextField.svelte";
@@ -44,13 +45,15 @@ function dropZone(disabled = false) {
     flushSync();
     return { stopped: event.defaultPrevented, effect: dataTransfer.dropEffect };
   };
+  const line = () => target.querySelector('[role="status"] > *');
+  const input = () => target.querySelector("input")!;
   const pick = (...files: File[]) => {
     const input = target.querySelector("input")!;
     Object.defineProperty(input, "files", { value: files, configurable: true });
     input.dispatchEvent(new Event("change", { bubbles: true }));
     flushSync();
   };
-  return { got, zone, said, send, pick, close };
+  return { got, zone, said, send, pick, line, input, close };
 }
 
 test("a picked or dropped file of an accepted type is passed on", () => {
@@ -109,5 +112,68 @@ test("a state change rewrites the same announced element", () => {
   expect(target.querySelector('[role="status"]')).toBe(region);
   expect(region.textContent!.trim()).toBe("Ready");
   expect(region.getAttribute("data-state")).toBe("ok");
+  close();
+});
+
+test("after a pick the input is emptied, so the same file can be picked again", () => {
+  const drop = dropZone();
+  const input = drop.input();
+  const written: string[] = [];
+  // a test cannot give a file input a real value, so watch what the part writes
+  Object.defineProperty(input, "value", { get: () => "C:\\fakepath\\cat.png", set: (v: string) => written.push(v) });
+  drop.pick(png());
+  expect(written).toEqual([""]);
+  drop.close();
+});
+
+test("the same refusal a second time is put into the live region anew", () => {
+  const drop = dropZone();
+  drop.pick(gif());
+  const first = drop.line();
+  drop.pick(gif());
+  expect(drop.said()).toBe("cat.gif was not added. This file type is not accepted.");
+  expect(drop.line()).not.toBe(first);
+  drop.close();
+});
+
+test("of several dropped files the first is taken and the part says so", () => {
+  const drop = dropZone();
+  drop.send("drop", png(), gif());
+  expect(drop.got).toEqual(["cat.png"]);
+  expect(drop.said()).toBe("Only the first file, cat.png, is used.");
+  drop.send("drop", gif(), png());
+  expect(drop.got).toEqual(["cat.png"]);
+  expect(drop.said()).toBe("cat.gif was not added. This file type is not accepted. Only the first file is used.");
+  drop.send("drop", png());
+  expect(drop.said()).toBe("");
+  drop.close();
+});
+
+test("two text fields on one page keep their own labels and hints", () => {
+  const target = document.createElement("div");
+  document.body.appendChild(target);
+  const apps = ["First", "Second"].map((label) => mount(TextField, { target, props: { label, value: "", hint: `${label} hint` } }));
+  flushSync();
+  const inputs = [...target.querySelectorAll("input")];
+  expect(new Set(inputs.map((input) => input.id)).size).toBe(2);
+  for (const [i, input] of inputs.entries()) {
+    const label = ["First", "Second"][i]!;
+    expect(target.querySelector(`label[for="${input.id}"]`)!.textContent).toBe(label);
+    expect(document.getElementById(input.getAttribute("aria-describedby")!)!.textContent).toBe(`${label} hint`);
+  }
+  apps.forEach((app) => unmount(app));
+  target.remove();
+});
+
+test("rows with a repeated or missing key are all shown, also after an update", () => {
+  const columns = [{ key: "name", label: "Model" }];
+  const rows = [{ id: "a", name: "one" }, { id: "a", name: "two" }, { name: "three" }, { name: "four" }];
+  const props = proxy({ caption: "Models", columns, rows, rowKey: "id", empty: "None" });
+  const { target, close } = show(DataTable, props);
+  const names = () => [...target.querySelectorAll("tbody .tv-table__value")].map((cell) => cell.textContent);
+  expect(names()).toEqual(["one", "two", "three", "four"]);
+  props.rows = [{ name: "five" }, ...rows];
+  flushSync();
+  expect(names()).toEqual(["five", "one", "two", "three", "four"]);
   close();
 });

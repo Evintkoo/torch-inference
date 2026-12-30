@@ -11,7 +11,7 @@
     "test": "bun test ./src tests/sync-benchmark.test.ts tests/docs-site.test.ts tests/docs-mermaid.test.ts tests/no-bullets.test.ts tests/benchmark-fresh.test.ts tests/links.test.ts tests/release-notes.test.ts",
     "sync:benchmark": "bun run scripts/sync-benchmark.ts",
     "sync:releases": "gh api \"repos/Evintkoo/torch-inference/releases?per_page=100\" | bun run scripts/sync-releases.ts",
-    "test:interaction": "SVELTE_COMPILE_MODE=client bun test tests/interaction.test.ts tests/benchmark-interaction.test.ts tests/parts-interaction.test.ts"
+    "test:interaction": "SVELTE_COMPILE_MODE=client bun test tests/interaction.test.ts tests/benchmark-interaction.test.ts tests/parts-interaction.test.ts tests/parts-browser.test.ts"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",

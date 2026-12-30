@@ -20,6 +20,18 @@
   }
 
   let { caption, columns, rows, rowKey, empty, cell }: Props = $props();
+
+  // Rows with a repeated or missing key are told apart by their place among
+  // those, which keeps the list from failing on them.
+  const keys = $derived.by(() => {
+    const seen = new Map<unknown, number>();
+    return rows.map((row) => {
+      const key = row[rowKey];
+      const nth = seen.get(key) ?? 0;
+      seen.set(key, nth + 1);
+      return key !== undefined && nth === 0 ? key : `\u0000${String(key)}:${nth}`;
+    });
+  });
 </script>
 
 <div class="tv-table">
@@ -36,7 +48,7 @@
       </tr>
     </thead>
     <tbody role="rowgroup">
-      {#each rows as row (row[rowKey])}
+      {#each rows as row, n (keys[n])}
         <tr role="row">
           {#each columns as column, i (column.key)}
             <svelte:element this={i === 0 ? "th" : "td"} role={i === 0 ? "rowheader" : "cell"} scope={i === 0 ? "row" : undefined}
