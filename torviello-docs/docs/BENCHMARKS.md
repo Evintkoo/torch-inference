@@ -35,7 +35,8 @@ but they are not benchmark evidence.
 Results are recorded in `torviello-bench/evaluations/reports/<date>-<scope>/`
 as raw `results.json` (or `run-*.json`), a rendered summary, and the analysis.
 The current CPU report is
-`torviello-bench/evaluations/reports/2026-10-22-classify-cpu/`.
+`torviello-bench/evaluations/reports/2026-12-28-competitive-cpu/`, the one the
+website shows.
 
 Performance budgets live in `benchmarks/budgets/`, each with an owner and
 review date. A run exits non-zero when a budget fails. The CI `performance-cpu`

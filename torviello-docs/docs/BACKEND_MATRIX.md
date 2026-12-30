@@ -2,14 +2,15 @@
 
 Copyright (c) 2026 Torviello.
 
-Status as of 2026-11-24 (ticket 0003). One row per backend, one column per
+Status as of 2026-12-30 (ticket 0003). One row per backend, one column per
 element of the compatibility tuple required by PERF-04.01. We advertise a
 backend only as far as the evidence column allows. Compiling is not support
 (PERF-04 prohibited conditions).
 
 | Backend | Build feature | Hardware generation | OS | Driver / runtime provider | Toolchain | Model format | Precision | Evidence |
 |---|---|---|---|---|---|---|---|---|
-| CPU | none (default) | any | Linux x86_64 and aarch64, macOS aarch64 | libtorch 2.15.0 via tch 0.27 | rustc stable | TorchScript, reference linear | fp32 | CI `performance-cpu` report, [2026-10-22](../../torviello-bench/evaluations/reports/2026-10-22-classify-cpu/summary.md) |
+| CPU, ONNX Runtime | `onnx` (in the downloads) | any | Linux x86_64, macOS aarch64, Windows x86_64 | ONNX Runtime through `ort` 2.0.0-rc.15, linked in | rustc stable | ONNX, every task | fp32 | Unit tests on every task, and the release workflow builds and verifies each package. No speed evidence. |
+| CPU, libtorch | `torchscript` (source build) | any | Linux x86_64 and aarch64, macOS aarch64 | libtorch 2.15.0 via tch 0.27 | rustc stable | TorchScript, reference linear | fp32 | CI `performance-cpu` report, [2026-10-22](../../torviello-bench/evaluations/reports/2026-10-22-classify-cpu/summary.md) |
 | Metal | `metal` | Apple M4 (tested); other Apple silicon unverified | macOS 26.6 (tested) | libtorch 2.15.0 MPS backend, class `libtorch_mps` | rustc 1.96.1 | TorchScript, loaded on the CPU then cast to fp32 on the device | fp32 | Executes: one-op probe, model load, and CPU parity within `T_PARITY` pass in unit and integration tests on a dev host. No performance evidence: BLOCKED, no isolated runner (ticket 0003). |
 | Vulkan | `vulkan` | none tested | Linux (compile job on ubuntu-latest) | The official libtorch has no Vulkan backend, so the probe reports `device_unavailable`; a libtorch built from source with `USE_VULKAN=1` is required | rustc stable | TorchScript prepared for the Vulkan backend ([ADR 0005](adr/0005-vulkan-first-accelerator.md)) | fp32 | Compiles in CI only. Unsupported at runtime with the official libtorch (verified by inspecting libtorch 2.15.0 for macOS arm64 and Linux CPU). Not executed anywhere: no Vulkan host. |
 | CUDA | none | none | none | none | none | none | none | unsupported: no provider |

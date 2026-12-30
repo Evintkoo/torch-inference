@@ -20,7 +20,7 @@ returns `BackendUnavailable` from it, because that backend is not compiled in.
 | Backend | Tasks it runs | Where it is |
 | --- | --- | --- |
 | `reference` | the lifecycle and contract tests | in the download |
-| TorchScript with libtorch | image classification, object detection, speech to text, speech synthesis | the `full` build from source |
+| TorchScript with libtorch | image classification, object detection, tensor models, speech to text, speech synthesis | the `full` build from source |
 | ONNX | image classification, object detection, tensor models, speech to text, speech synthesis | in the download (1.1.0 and later) |
 
 The benchmark on the landing page measured the TorchScript build with libtorch,
@@ -47,8 +47,8 @@ cd share/torviello
 ```
 
 The engine listens on `127.0.0.1:8000`. It expects the packaged layout
-(`config/default.toml` beside it), so start it from `share/torviello`. In a
-second terminal, check it:
+(`torviello-engine/config/default.toml` under the current folder), so start it
+from `share/torviello`. In a second terminal, check it:
 
 ```sh
 curl http://127.0.0.1:8000/health/live    # 200

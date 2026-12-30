@@ -4,12 +4,15 @@ Copyright (c) 2026 Torviello.
 
 ## Baseline
 
-| Resource | CPU profile | GPU profile |
+| Resource | CPU profile | GPU profile (planned) |
 |---|---|---|
 | vCPU | 2 | 4 |
 | memory | 4 GB | 16 GB |
 | model cache | 10 GB | 50 GB |
 | concurrent requests | 8 | 32 |
+
+The engine has no CUDA or ROCm support yet, so the GPU column is a plan, not a
+package you can run.
 
 Queues are bounded by `max_queue_depth`. When a queue is full, the engine
 rejects extra work with HTTP 429 and a Retry-After value, so memory does not
