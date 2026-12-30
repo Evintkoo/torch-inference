@@ -8,7 +8,7 @@ Brand identity, design tokens, UI components, and visual assets. Brand message: 
 - `specifications/` — use cases, requirement IDs, and acceptance criteria.
 - `contracts/` — machine-readable interfaces and event schemas.
 - `src/` — production implementation: `ui/` components, `layout/` shells and
-  navigation, `styles/` (tokens, base, prose), `lib/` helpers (links, tab keys, shape morphing) and `types.ts`.
+  navigation, `styles/` (tokens, base, prose), `lib/` helpers (links, tab keys, shape morphing, the file type check) and `types.ts`.
   Consumers import them as `@torviello/design/src/*`; their render tests stay in
   the consumer, which owns the Svelte toolchain.
 - `tests/` — unit, contract, and integration tests.

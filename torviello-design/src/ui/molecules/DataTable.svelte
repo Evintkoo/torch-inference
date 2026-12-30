@@ -1,0 +1,160 @@
+<!-- Copyright (c) 2026 Torviello. -->
+<!-- A real table. Where it is narrower than 36rem each row reads as a block and
+     every value carries its column name. The first column names the row. -->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+
+  import type { TableColumn } from "../../types";
+
+  interface Props {
+    /** Names the table. */
+    caption: string;
+    columns: readonly TableColumn[];
+    rows: readonly Record<string, unknown>[];
+    /** The field that tells rows apart. */
+    rowKey: string;
+    /** Said in place of the rows when there are none. */
+    empty: string;
+    /** Draws one value; without it the value is shown as text. */
+    cell?: Snippet<[Record<string, unknown>, TableColumn]>;
+  }
+
+  let { caption, columns, rows, rowKey, empty, cell }: Props = $props();
+</script>
+
+<div class="tv-table">
+  <!-- The roles look redundant, but a browser may drop a table's meaning once
+       CSS displays its parts as blocks. -->
+  <!-- svelte-ignore a11y_no_redundant_roles -->
+  <table role="table">
+    <caption class="tv-size-md tv-semibold">{caption}</caption>
+    <thead role="rowgroup">
+      <tr role="row">
+        {#each columns as column (column.key)}
+          <th role="columnheader" scope="col" class="tv-type-meta" data-numeric={column.numeric}>{column.label}</th>
+        {/each}
+      </tr>
+    </thead>
+    <tbody role="rowgroup">
+      {#each rows as row (row[rowKey])}
+        <tr role="row">
+          {#each columns as column, i (column.key)}
+            <svelte:element this={i === 0 ? "th" : "td"} role={i === 0 ? "rowheader" : "cell"} scope={i === 0 ? "row" : undefined}
+              class={column.numeric ? "tv-mono" : undefined} data-numeric={column.numeric}>
+              <span class="tv-table__name" aria-hidden="true">{column.label}</span>
+              <span class="tv-table__value">{#if cell}{@render cell(row, column)}{:else}{row[column.key] ?? ""}{/if}</span>
+            </svelte:element>
+          {/each}
+        </tr>
+      {:else}
+        <tr role="row">
+          <td role="cell" class="tv-table__empty tv-type-muted" colspan={columns.length}>{empty}</td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .tv-table {
+    container-type: inline-size;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--tv-size-ui);
+    line-height: var(--tv-leading-ui);
+  }
+
+  caption {
+    margin-bottom: var(--tv-space-3);
+    text-align: left;
+  }
+
+  th,
+  td {
+    padding: var(--tv-space-3) var(--tv-space-4) var(--tv-space-3) 0;
+    border-bottom: 1px solid var(--tv-border-glass);
+    font-weight: var(--tv-weight-regular);
+    text-align: left;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: 0;
+  }
+
+  /* a column name stays on one line; long values are what wrap */
+  thead th {
+    overflow-wrap: normal;
+  }
+
+  tbody th {
+    font-weight: var(--tv-weight-semibold);
+  }
+
+  [data-numeric="true"] {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tv-table__name {
+    display: none;
+  }
+
+  @container (max-width: 36rem) {
+    table,
+    caption,
+    tbody,
+    tr {
+      display: block;
+    }
+
+    /* the headers stay for screen readers */
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    tr {
+      padding: var(--tv-space-2) 0;
+      border-bottom: 1px solid var(--tv-border-glass);
+    }
+
+    tbody th,
+    tbody td {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      align-items: center;
+      gap: var(--tv-space-3);
+      padding: var(--tv-space-1) 0;
+      border: 0;
+    }
+
+    /* stacked, a number lines up under the other values */
+    tbody th,
+    tbody td,
+    tbody [data-numeric="true"] {
+      text-align: left;
+    }
+
+    .tv-table__name {
+      display: block;
+      color: var(--tv-text-muted);
+      font-family: var(--tv-font-sans);
+      font-size: var(--tv-size-sm);
+      font-weight: var(--tv-weight-regular);
+    }
+
+    .tv-table__empty {
+      display: block;
+    }
+  }
+</style>

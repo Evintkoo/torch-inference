@@ -1,0 +1,127 @@
+<!-- Copyright (c) 2026 Torviello. -->
+<!-- One file, picked through a real file input; dropping it on the zone is an
+     addition. A file outside `accept` is not passed on and the part says so. -->
+<script lang="ts">
+  import { accepts } from "../../lib/accepts";
+
+  interface Props {
+    label: string;
+    /** What may be added, in plain words. */
+    hint: string;
+    /** As on a file input, for example ".onnx" or "image/png,image/jpeg". */
+    accept: string;
+    disabled?: boolean;
+    onfile: (file: File) => void;
+  }
+
+  let { label, hint, accept, disabled = false, onfile }: Props = $props();
+
+  const uid = $props.id();
+  let over = $state(false);
+  let refused = $state("");
+
+  function take(file: File | undefined): void {
+    if (!file || disabled) return;
+    refused = accepts(accept, file) ? "" : `${file.name} was not added. This file type is not accepted.`;
+    if (!refused) onfile(file);
+  }
+
+  function onchange(event: Event & { currentTarget: HTMLInputElement }): void {
+    take(event.currentTarget.files?.[0]);
+    // the same file can be picked again
+    event.currentTarget.value = "";
+  }
+
+  // Also when disabled: an unhandled drop makes the browser open the file.
+  function ondragover(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = disabled ? "none" : "copy";
+    over = !disabled;
+  }
+
+  function ondragleave(event: DragEvent & { currentTarget: HTMLElement }): void {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) over = false;
+  }
+
+  function ondrop(event: DragEvent): void {
+    if (!event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    over = false;
+    take(event.dataTransfer.files[0]);
+  }
+</script>
+
+<div class="tv-drop">
+  <label class="tv-drop__zone" data-over={over} data-disabled={disabled} ondragenter={ondragover} {ondragover} {ondragleave} {ondrop}>
+    <input type="file" {accept} {disabled} aria-labelledby="{uid}-label" aria-describedby="{uid}-hint" {onchange} />
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+      <path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5" />
+    </svg>
+    <span class="tv-semibold" id="{uid}-label">{label}</span>
+    <span class="tv-type-meta" id="{uid}-hint">{hint}</span>
+  </label>
+  <p class="tv-drop__refused tv-size-sm" role="status">{refused}</p>
+</div>
+
+<style>
+  .tv-drop__zone {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: var(--tv-space-2);
+    padding: var(--tv-space-8) var(--tv-space-4);
+    border: 1px dashed var(--tv-text-muted);
+    border-radius: var(--tv-radius-panel);
+    background: var(--tv-surface-glass);
+    text-align: center;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .tv-drop__zone:hover {
+    background: var(--tv-surface-raised);
+  }
+
+  .tv-drop__zone[data-over="true"] {
+    border-style: solid;
+    border-color: var(--tv-action-primary);
+    background: var(--tv-surface-raised);
+  }
+
+  .tv-drop__zone[data-disabled="true"] {
+    border-color: var(--tv-border-glass);
+    background: transparent;
+    color: var(--tv-text-muted);
+    cursor: default;
+  }
+
+  .tv-drop__zone:has(input:focus-visible) {
+    outline: 2px solid var(--tv-focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* out of sight, still focusable and read aloud */
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+
+  .tv-drop__refused {
+    margin: var(--tv-space-2) 0 0;
+    color: var(--tv-accent-orange-light);
+    overflow-wrap: anywhere;
+  }
+
+  .tv-drop__refused:empty {
+    margin: 0;
+  }
+</style>
