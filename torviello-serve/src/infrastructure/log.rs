@@ -5,7 +5,9 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
@@ -15,10 +17,16 @@ use crate::domain::origin::Refused;
 /// The largest one of the three files grows.
 pub const FILE_LIMIT: u64 = 10 * 1024 * 1024;
 const OLDER_FILES: [&str; 2] = ["serve.log.1", "serve.log.2"];
+/// Lines that may wait for standard error before the next ones are left out.
+const WAITING: usize = 1024;
 
 pub struct Log {
     debug: bool,
     state: Mutex<State>,
+    /// To the thread that writes standard error: a reader that stopped reading
+    /// holds up that thread and nobody else.
+    echo: SyncSender<String>,
+    dropped: AtomicU64,
 }
 
 struct State {
@@ -45,29 +53,51 @@ pub fn now_ms() -> u64 {
 impl Log {
     /// Appends to `serve.log` in `folder`, starting a new file at `limit` bytes.
     pub fn open(folder: &Path, limit: u64, debug: bool) -> io::Result<Self> {
+        Self::with_echo(folder, limit, debug, Box::new(io::stderr()))
+    }
+
+    /// As [`Self::open`], with `echo` in place of standard error.
+    pub fn with_echo(
+        folder: &Path,
+        limit: u64,
+        debug: bool,
+        echo: Box<dyn Write + Send>,
+    ) -> io::Result<Self> {
         let file = append(&folder.join("serve.log"))?;
         let written = file.metadata()?.len();
         let folder = folder.to_path_buf();
-        Ok(Self::with(
-            Some(LogFile {
-                folder,
-                limit,
-                written,
-                file,
-            }),
-            debug,
-        ))
+        let file = LogFile {
+            folder,
+            limit,
+            written,
+            file,
+        };
+        Ok(Self::with(Some(file), debug, echo))
+    }
+
+    /// Lines standard error did not get.
+    #[must_use]
+    pub fn dropped(&self) -> u64 {
+        self.dropped.load(Ordering::Relaxed)
     }
 
     /// For when the data folder takes no file.
     #[must_use]
     pub fn stderr_only(debug: bool) -> Self {
-        Self::with(None, debug)
+        Self::with(None, debug, Box::new(io::stderr()))
     }
 
-    fn with(file: Option<LogFile>, debug: bool) -> Self {
+    fn with(file: Option<LogFile>, debug: bool, mut to: Box<dyn Write + Send>) -> Self {
+        let (echo, lines) = sync_channel::<String>(WAITING);
+        std::thread::spawn(move || {
+            for line in lines {
+                let _ = to.write_all(line.as_bytes());
+            }
+        });
         Self {
             debug,
+            echo,
+            dropped: AtomicU64::new(0),
             state: Mutex::new(State {
                 file,
                 last_refusal: None,
@@ -91,10 +121,7 @@ impl Log {
     /// At most one line a second, however many requests are refused.
     pub fn request_refused(&self, reason: Refused) {
         {
-            let mut state = self
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
             if state
                 .last_refusal
                 .is_some_and(|at| at.elapsed() < Duration::from_secs(1))
@@ -117,22 +144,34 @@ impl Log {
         }
     }
 
+    /// That Serve could not start; `reason` is a fixed word.
+    pub fn serve_start_failed(&self, reason: &'static str) {
+        self.write("error", "serve_start_failed", &json!({ "reason": reason }));
+    }
+
     fn write(&self, level: &str, event: &str, fields: &Value) {
-        let mut line = json!({ "at": now_ms(), "level": level, "event": event });
-        if let (Some(line), Some(fields)) = (line.as_object_mut(), fields.as_object()) {
-            line.extend(fields.clone());
-        }
-        let line = format!("{line}\n");
-        let mut state = self
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let line = line(level, event, fields);
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         // A log that cannot be written must not stop Serve.
-        let _ = io::stderr().write_all(line.as_bytes());
         if let Some(file) = state.file.as_mut() {
             let _ = file.add(line.as_bytes());
         }
+        if self.echo.try_send(line).is_err() && self.dropped.fetch_add(1, Ordering::Relaxed) == 0 {
+            // Said once, in the file, which gets every line.
+            if let Some(file) = state.file.as_mut() {
+                let line = self::line("warn", "stderr_lines_dropped", &json!({}));
+                let _ = file.add(line.as_bytes());
+            }
+        }
     }
+}
+
+fn line(level: &str, event: &str, fields: &Value) -> String {
+    let mut line = json!({ "at": now_ms(), "level": level, "event": event });
+    if let (Some(line), Some(fields)) = (line.as_object_mut(), fields.as_object()) {
+        line.extend(fields.clone());
+    }
+    format!("{line}\n")
 }
 
 impl LogFile {

@@ -40,7 +40,9 @@ fn options(mut arguments: impl Iterator<Item = OsString>) -> Option<Options> {
                     .to_str()?
                     .parse()
                     .ok()
-                    .filter(|port| *port > 0)?;
+                    // Browsers leave port 80 out of `Host`; ports below 1024
+                    // may need rights.
+                    .filter(|port| *port >= 1024)?;
             }
             _ => return None,
         }
@@ -73,26 +75,36 @@ async fn run(options: Options) -> Result<(), String> {
         .ok_or("no home folder is set; name a data folder with --data-dir")?;
     let failed = |error: io::Error| format!("the data folder cannot be used ({error})");
     paths::create_private(&data).map_err(failed)?;
-    let _instance = match claim_or_find(&data).await.map_err(failed)? {
+    let debug = env::var("RUST_LOG").is_ok_and(|level| level.contains("debug"));
+    let claimed = claim_or_find(&data).await.map_err(|error| {
+        // The one that holds the folder writes the log; this line joins it.
+        if error.kind() == io::ErrorKind::TimedOut
+            && let Ok(log) = Log::open(&data, FILE_LIMIT, debug)
+        {
+            log.serve_start_failed("other_serve_silent");
+        }
+        failed(error)
+    })?;
+    let _instance = match claimed {
         Ok(instance) => instance,
         Err(port) => {
             show(port, options.open);
             return Ok(());
         }
     };
-    let listener = listen(options.port)
-        .await
-        .map_err(|error| format!("no free port from {} on ({error})", options.port))?;
+    let opened = Log::open(&data, FILE_LIMIT, debug);
+    let log_ok = opened.is_ok();
+    let log = Arc::new(opened.unwrap_or_else(|_| Log::stderr_only(debug)));
+    let listener = listen(options.port).await.map_err(|error| {
+        log.serve_start_failed("no_free_port");
+        format!("no free port from {} on ({error})", options.port)
+    })?;
     let port = listener
         .local_addr()
         .map_err(|error| error.to_string())?
         .port();
 
-    let debug = env::var("RUST_LOG").is_ok_and(|level| level.contains("debug"));
-    let recorded = instance::write_record(&data, port).is_ok();
-    let opened = Log::open(&data, FILE_LIMIT, debug);
-    let data_dir_ok = recorded && opened.is_ok();
-    let log = Arc::new(opened.unwrap_or_else(|_| Log::stderr_only(debug)));
+    let data_dir_ok = instance::write_record(&data, port).is_ok() && log_ok;
     log.step("port_bound");
     log.serve_started(port, data_dir_ok);
 
@@ -122,7 +134,8 @@ async fn claim_or_find(data: &Path) -> io::Result<Result<Instance, u16>> {
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    Err(io::Error::other(
+    Err(io::Error::new(
+        io::ErrorKind::TimedOut,
         "another Serve holds it and does not answer",
     ))
 }

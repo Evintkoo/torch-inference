@@ -4,6 +4,7 @@
 use std::io;
 use std::net::Ipv4Addr;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
@@ -12,7 +13,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::{Value, json};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 
 use super::log::Log;
 use super::web::{self, Asset};
@@ -36,6 +37,7 @@ pub fn router(app: App) -> Router {
     Router::new()
         .route("/api/status", get(status))
         .fallback(page)
+        .method_not_allowed_fallback(wrong_method)
         .layer(middleware::from_fn_with_state(Arc::clone(&app), guard))
         .layer(middleware::from_fn(secure))
         .with_state(app)
@@ -45,12 +47,30 @@ pub fn router(app: App) -> Router {
 pub async fn listen(first: u16) -> io::Result<TcpListener> {
     let mut failed = io::Error::from(io::ErrorKind::AddrInUse);
     for port in first..=first.saturating_add(LATER_PORTS) {
+        if answered(port).await {
+            failed = io::Error::from(io::ErrorKind::AddrInUse);
+            continue;
+        }
         match TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await {
             Ok(listener) => return Ok(listener),
             Err(error) => failed = error,
         }
     }
     Err(failed)
+}
+
+/// Whether something accepts connections there. Asked first, because with
+/// `SO_REUSEADDR`, which a quick restart needs, macOS binds the loopback address
+/// beside a program that holds the port on every address.
+async fn answered(port: u16) -> bool {
+    let connected = TcpStream::connect((Ipv4Addr::LOCALHOST, port));
+    let asked = tokio::time::timeout(Duration::from_millis(200), connected).await;
+    asked.is_ok_and(|connected| connected.is_ok())
+}
+
+async fn wrong_method() -> Response {
+    let detail = "This address does not take that method.";
+    problem(StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed", detail)
 }
 
 async fn guard(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {

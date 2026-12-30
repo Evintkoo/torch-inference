@@ -40,19 +40,17 @@ impl Serve {
     fn spawn(mut command: Command) -> Self {
         let mut child = command.spawn().unwrap();
         let mut stdout = BufReader::new(child.stdout.take().unwrap());
-        let (send, receive) = mpsc::channel();
-        std::thread::spawn(move || {
-            let mut line = String::new();
-            stdout.read_line(&mut line).unwrap();
-            let _ = send.send((line, stdout));
-        });
-        let answer = receive.recv_timeout(PATIENCE);
+        // Made first, so that a start that says nothing is not left running.
         let mut serve = Self {
             child,
             port: 0,
             stdout: None,
         };
-        let (line, stdout) = answer.expect("Serve said nothing");
+        let (line, stdout) = first_line(move || {
+            let mut line = String::new();
+            stdout.read_line(&mut line).unwrap();
+            (line, stdout)
+        });
         if line.is_empty() {
             let mut reason = String::new();
             serve
@@ -67,6 +65,25 @@ impl Serve {
         serve.port = port_in(&line);
         serve.stdout = Some(stdout);
         serve
+    }
+}
+
+/// What `read` gives, or a panic when it takes too long.
+fn first_line<T: Send + 'static>(read: impl FnOnce() -> T + Send + 'static) -> T {
+    let (send, receive) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = send.send(read());
+    });
+    receive.recv_timeout(PATIENCE).expect("Serve said nothing")
+}
+
+/// A child that is killed when the test ends, also by a panic.
+struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
     }
 }
 
@@ -173,34 +190,31 @@ fn a_record_left_by_a_crash_does_not_stop_a_start() {
 fn starts_at_the_same_moment_give_one_serve() {
     let (_root, data) = folder();
     let port = free_port();
-    let mut started: Vec<Child> = (0..2)
-        .map(|_| command(&data, port).spawn().unwrap())
+    let mut started: Vec<Running> = (0..2)
+        .map(|_| Running(command(&data, port).spawn().unwrap()))
         .collect();
     let ports: Vec<u16> = started
         .iter_mut()
         .map(|child| {
-            let mut line = String::new();
-            BufReader::new(child.stdout.take().unwrap())
-                .read_line(&mut line)
-                .unwrap();
-            port_in(&line)
+            let mut out = BufReader::new(child.0.stdout.take().unwrap());
+            port_in(&first_line(move || {
+                let mut line = String::new();
+                out.read_line(&mut line).unwrap();
+                line
+            }))
         })
         .collect();
     let deadline = Instant::now() + PATIENCE;
     let ended = loop {
         let ended = started
             .iter_mut()
-            .filter_map(|child| child.try_wait().unwrap())
+            .filter_map(|child| child.0.try_wait().unwrap())
             .count();
         if ended > 0 || Instant::now() > deadline {
             break ended;
         }
         std::thread::sleep(Duration::from_millis(20));
     };
-    for child in &mut started {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
     assert_eq!(ports[0], ports[1]);
     assert_eq!(ended, 1, "one serves and the other ends");
 }
@@ -255,6 +269,66 @@ fn eleven_taken_ports_end_the_start_with_a_reason() {
     let (ok, out, err) = run(command(&data, first));
     assert!(!ok);
     assert!(out.is_empty() && err.contains("port"), "{out:?} {err:?}");
+    assert_logged_failure(&data, "no_free_port");
+}
+
+fn assert_logged_failure(data: &Path, reason: &str) {
+    let log = std::fs::read_to_string(data.join("serve.log")).unwrap_or_default();
+    let line = format!(r#""reason":"{reason}""#);
+    assert!(
+        log.contains(r#""event":"serve_start_failed""#) && log.contains(&line),
+        "{log}"
+    );
+}
+
+#[test]
+fn a_serve_that_holds_the_folder_and_does_not_answer_is_named_in_the_log() {
+    let (_root, data) = folder();
+    std::fs::create_dir_all(&data).unwrap();
+    let _held = torviello_serve::infrastructure::instance::claim(&data)
+        .unwrap()
+        .expect("free");
+    let (ok, out, err) = run(command(&data, free_port()));
+    assert!(!ok && out.is_empty(), "{out:?}");
+    assert!(err.contains("does not answer"), "{err:?}");
+    assert_logged_failure(&data, "other_serve_silent");
+}
+
+#[test]
+fn a_record_that_cannot_be_written_is_reported_and_serve_runs() {
+    let (_root, data) = folder();
+    std::fs::create_dir_all(data.join("serve.json.new")).unwrap();
+    let serve = Serve::start(&data, free_port());
+    assert!(status(serve.port).starts_with("HTTP/1.1 200"));
+    let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
+    assert!(log.contains(r#""data_dir_ok":false"#), "{log}");
+}
+
+/// With no file to write to, standard error is the only place left.
+#[test]
+fn a_log_that_cannot_be_opened_is_reported_and_serve_runs() {
+    let (_root, data) = folder();
+    std::fs::create_dir_all(data.join("serve.log")).unwrap();
+    let mut serve = Serve::start(&data, free_port());
+    assert!(status(serve.port).starts_with("HTTP/1.1 200"));
+    let mut error = BufReader::new(serve.child.stderr.take().unwrap());
+    let line = first_line(move || {
+        let mut line = String::new();
+        error.read_line(&mut line).unwrap();
+        line
+    });
+    assert!(line.contains(r#""data_dir_ok":false"#), "{line}");
+}
+
+/// Browsers leave port 80 out of `Host`, and lower ports need rights.
+#[test]
+fn a_port_below_1024_is_refused() {
+    let (_root, data) = folder();
+    for port in [0, 80, 1023] {
+        let (ok, _, err) = run(command(&data, port));
+        assert!(!ok && err.contains("usage"), "{port}: {err}");
+    }
+    assert!(!data.exists());
 }
 
 #[test]

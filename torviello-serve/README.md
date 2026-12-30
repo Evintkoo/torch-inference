@@ -29,14 +29,14 @@ Run this unit's test categories from `tests/`, then record evaluation evidence i
 A Rust program that shows Serve's page on `127.0.0.1` and answers only that
 page. It does not start the engine yet. The build puts the page from
 `web/dist` into the program; `TORVIELLO_SERVE_WEB_DIST` names another folder
-with an `index.html`, such as the one of the tests.
+with an `index.html`, such as the one of the tests. Set it for one command at a
+time: exported in a shell it would also reach a release build, which then warns.
 
 ```sh
 cd torviello-serve
-export TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page
 cargo fmt --all --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo test --locked
+TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page cargo clippy --all-targets --locked -- -D warnings
+TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page cargo test --locked
 ```
 
 ## Self-hosted deployment

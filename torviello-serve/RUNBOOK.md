@@ -151,7 +151,8 @@ curl http://127.0.0.1:8000/health/ready   # 200
 
 ## Local app
 
-`torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>]`
+`torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>]`, with a
+first port of 1024 or more.
 
 It listens on `127.0.0.1`, on port 8421 or the next free one up to ten later,
 prints its address and opens it. One Serve runs for each data folder: a second
@@ -171,6 +172,7 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | --- | --- | --- |
 | `request_refused`, `host` | a request used another name than `127.0.0.1` or `localhost` | open the printed address |
 | `request_refused`, `origin` | another web page called Serve | close that page |
-| `serve_started` with `data_dir_ok: false` | the log or the record could not be written | check the folder's rights and free space |
-| `no free port` | all eleven ports are taken | pass `--port` |
-| `another Serve holds it and does not answer` | a Serve hangs | end that process |
+| `serve_started` with `data_dir_ok: false` | the record, or the log, could not be written; without a log the line is on standard error only | check the folder's rights and free space |
+| `serve_start_failed`, `no_free_port` | all eleven ports are taken | pass `--port` |
+| `serve_start_failed`, `other_serve_silent` | a Serve holds the folder and does not answer | end that process |
+| `stderr_lines_dropped` | standard error is not read; `serve.log` still has every line | read it, or close it |

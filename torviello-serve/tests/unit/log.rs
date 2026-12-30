@@ -85,6 +85,32 @@ fn the_log_keeps_three_files_no_larger_than_the_limit() {
     }
 }
 
+/// The reading end stays open and nothing is read, so the pipe fills.
+#[test]
+fn a_pipe_nobody_reads_stalls_no_caller_and_the_file_stays_whole() {
+    const LINES: u64 = 20_000;
+    let folder = tempfile::tempdir().unwrap();
+    let (unread, pipe) = std::io::pipe().unwrap();
+    let log = Log::with_echo(folder.path(), 100_000_000, true, Box::new(pipe)).unwrap();
+    let (done, wait) = std::sync::mpsc::channel();
+    let writer = std::thread::spawn(move || {
+        for _ in 0..LINES {
+            log.step("port_bound");
+        }
+        done.send(log.dropped()).unwrap();
+        log
+    });
+    let dropped = wait.recv_timeout(Duration::from_secs(20));
+    // Lets a writer that does wait go on, so that the test ends.
+    drop(unread);
+    let _log = writer.join().unwrap();
+    let dropped = dropped.expect("writing the log waited for the pipe");
+    assert!(dropped > 0 && dropped < LINES, "{dropped}");
+    let written = lines(folder.path());
+    let of = |event| written.iter().filter(|line| line["event"] == event).count() as u64;
+    assert_eq!((of("step"), of("stderr_lines_dropped")), (LINES, 1));
+}
+
 #[cfg(unix)]
 #[test]
 fn the_log_is_readable_by_its_user_only() {

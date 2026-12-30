@@ -18,6 +18,16 @@ fn main() -> io::Result<()> {
          or set {FOLDER} to a folder that has one.",
         folder.display()
     );
+    // A variable left in a shell must not put another page into a release
+    // unseen.
+    if env::var_os(FOLDER).is_some()
+        && env::var("PROFILE").is_ok_and(|profile| profile == "release")
+    {
+        println!(
+            "cargo::warning={FOLDER} is set: this release build carries the page in {}, not web/dist",
+            folder.display()
+        );
+    }
     let mut table = String::from("&[\n");
     for file in files(&folder)? {
         let name: Vec<_> = file

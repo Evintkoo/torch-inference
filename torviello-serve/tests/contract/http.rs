@@ -24,6 +24,11 @@ static PAGE: &[Asset] = &[
     },
 ];
 
+fn free_port() -> u16 {
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    free.local_addr().unwrap().port()
+}
+
 struct Server {
     port: u16,
     log: tempfile::TempDir,
@@ -32,10 +37,7 @@ struct Server {
 impl Server {
     /// Binds as the program does, from a free port upwards.
     async fn start() -> Self {
-        let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let first = free.local_addr().unwrap().port();
-        drop(free);
-        let listener = listen(first).await.unwrap();
+        let listener = listen(free_port()).await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let folder = tempfile::tempdir().unwrap();
         let log = Arc::new(Log::open(folder.path(), 1_000_000, false).unwrap());
@@ -282,6 +284,62 @@ async fn nothing_outside_the_page_can_be_read() {
 }
 
 #[tokio::test]
+async fn a_refused_request_with_a_credential_leaves_no_trace_of_it() {
+    let server = Server::start().await;
+    let headers = ["Host: evil.test", "Authorization: Bearer client-secret"];
+    let answer = server.send("GET /api/status HTTP/1.1", &headers).await;
+    assert_eq!(answer.status, 403);
+    assert!(!answer.body.contains("client-secret"));
+    assert!(!answer.headers.iter().any(|h| h.contains("client-secret")));
+    let log = std::fs::read_to_string(server.log.path().join("serve.log")).unwrap();
+    assert!(log.contains(r#""event":"request_refused""#), "{log}");
+    assert!(!log.contains("client-secret"), "{log}");
+}
+
+#[tokio::test]
+async fn a_method_a_route_does_not_take_is_a_problem_document() {
+    let server = Server::start().await;
+    let own = server.own();
+    for line in ["POST /api/status HTTP/1.1", "DELETE / HTTP/1.1"] {
+        let answer = server.send(line, &[&own]).await;
+        assert_eq!(answer.status, 405, "{line}");
+        assert_eq!(
+            answer.header("content-type"),
+            Some("application/problem+json"),
+            "{line}"
+        );
+        let problem: Value = serde_json::from_str(&answer.body).unwrap();
+        assert_eq!(problem["code"], "method_not_allowed", "{line}");
+        answer.assert_guarded();
+    }
+}
+
+/// With `SO_REUSEADDR` macOS lets the loopback address be bound beside a
+/// program that holds the port on every address.
+#[tokio::test]
+async fn a_port_held_on_every_address_counts_as_taken() {
+    let holder = std::net::TcpListener::bind("0.0.0.0:0").unwrap();
+    let held = holder.local_addr().unwrap().port();
+    let listener = listen(held).await.unwrap();
+    assert_ne!(listener.local_addr().unwrap().port(), held);
+}
+
+#[tokio::test]
+async fn a_port_just_left_is_used_again() {
+    let listener = listen(free_port()).await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let mut client = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let (accepted, _) = listener.accept().await.unwrap();
+    // Closed by the server first, which leaves the port in TIME_WAIT.
+    drop(accepted);
+    assert_eq!(client.read(&mut [0; 1]).await.unwrap(), 0);
+    drop(client);
+    drop(listener);
+    let again = listen(port).await.unwrap();
+    assert_eq!(again.local_addr().unwrap().port(), port);
+}
+
+#[tokio::test]
 async fn status_says_that_no_engine_runs() {
     let server = Server::start().await;
     let answer = server
@@ -306,10 +364,7 @@ async fn status_says_that_no_engine_runs() {
 
 #[tokio::test]
 async fn serve_listens_on_the_loopback_address_only() {
-    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let first = free.local_addr().unwrap().port();
-    drop(free);
-    let listener = listen(first).await.unwrap();
+    let listener = listen(free_port()).await.unwrap();
     assert_eq!(
         listener.local_addr().unwrap().ip(),
         std::net::Ipv4Addr::LOCALHOST
