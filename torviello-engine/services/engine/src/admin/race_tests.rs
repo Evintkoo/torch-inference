@@ -39,21 +39,21 @@ async fn a_load_that_meets_a_deletion_wins_or_finds_no_model() {
         };
         // The first two rounds fix the order, so each outcome happens on any
         // machine; the others race.
-        let (load, deleted) = match round {
+        let (load, answer) = match round {
             0 => {
-                let loaded = load().await;
-                (loaded, delete().await)
+                let first = load().await;
+                (first, delete().await)
             }
             1 => {
-                let deleted = delete().await;
-                (load().await, deleted)
+                let first = delete().await;
+                (load().await, first)
             }
             _ => {
                 let (load, delete) = (load(), delete());
                 (load.await, delete.await)
             }
         };
-        let (load, (status, body)) = (load.expect("load"), deleted.expect("delete"));
+        let (load, (status, body)) = (load.expect("load"), answer.expect("delete"));
         if status == StatusCode::NO_CONTENT {
             deletes += 1;
             assert!(matches!(load, Err(AppError::ModelNotFound)), "{load:?}");
