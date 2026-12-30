@@ -168,24 +168,6 @@ fn every_single_invalid_field_is_rejected() {
 }
 
 #[test]
-fn prepare_slots_are_accepted_up_to_four_per_permit() {
-    let mut config = valid_config();
-    config.inference_prepare_slots = config.inference_permits * 4;
-    config.validate().expect("at the cap");
-}
-
-#[test]
-fn batching_is_accepted_with_prepare_slots_and_refused_without() {
-    let mut config = valid_config();
-    config.inference_prepare_slots = 1;
-    config.inference_batch_max = 64;
-    config.inference_batch_wait_us = 50_000;
-    config.validate().expect("at the caps");
-    config.inference_prepare_slots = 0;
-    assert!(config.validate().is_err());
-}
-
-#[test]
 fn oidc_and_local_modes_enforce_their_boundaries() {
     let mut config = valid_config();
     config.auth_mode = AuthMode::Oidc;

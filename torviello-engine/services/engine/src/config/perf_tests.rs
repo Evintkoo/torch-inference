@@ -76,3 +76,21 @@ fn onnx_sessions_follow_the_backend_and_the_permits() {
     config.inference_onnx_sessions = 17;
     assert!(config.validate().is_err());
 }
+
+#[test]
+fn prepare_slots_are_accepted_up_to_four_per_permit() {
+    let mut config = Config::assemble(FileConfig::default()).expect("defaults");
+    config.inference_prepare_slots = config.inference_permits * 4;
+    config.validate().expect("at the cap");
+}
+
+#[test]
+fn batching_is_accepted_with_prepare_slots_and_refused_without() {
+    let mut config = Config::assemble(FileConfig::default()).expect("defaults");
+    config.inference_prepare_slots = 1;
+    config.inference_batch_max = 64;
+    config.inference_batch_wait_us = 50_000;
+    config.validate().expect("at the caps");
+    config.inference_prepare_slots = 0;
+    assert!(config.validate().is_err());
+}
