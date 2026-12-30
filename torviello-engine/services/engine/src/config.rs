@@ -17,6 +17,7 @@ mod schema;
 pub use access::{Accelerators, AccessControl, AuthMode};
 use envvars::{default_allowlist, env_allowlist, env_bool, env_parse};
 use perf::FilePerf;
+pub use perf::OnnxSessions;
 use schema::validate_against_schema;
 
 #[derive(Debug, Clone)]
@@ -64,6 +65,8 @@ pub struct Config {
     /// Open large JPEGs at a reduced size in classify. Needs the `turbojpeg` feature;
     /// without it the configuration is refused.
     pub inference_scaled_jpeg: bool,
+    /// ONNX Runtime sessions per model, at most 16; 0 picks two on `CoreML`, one on the CPU.
+    pub inference_onnx_sessions: usize,
     pub model_registry: String,
     pub database_url: String,
     pub model_root: String,
@@ -114,6 +117,7 @@ struct FileConfig {
     model_variant: Option<ModelVariant>,
     inference_input_layout: Option<InputLayout>,
     inference_scaled_jpeg: Option<bool>,
+    inference_onnx_sessions: Option<usize>,
     timeout_ms: Option<u64>,
     shutdown_timeout_ms: Option<u64>,
     retention_max_age_days: Option<u64>,
@@ -310,6 +314,7 @@ impl Config {
             model_variant,
             inference_input_layout,
             inference_scaled_jpeg,
+            inference_onnx_sessions: perf.onnx_sessions,
             model_registry,
             database_url,
             model_root,

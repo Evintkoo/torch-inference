@@ -13,7 +13,8 @@ fn perf_keys_parse_exactly_as_before() {
          inference_batch_wait_us = 700\n\
          inference_batch_queue = 80\n\
          inference_intra_threads = 9\n\
-         inference_adaptive_threads = true\n",
+         inference_adaptive_threads = true\n\
+         inference_onnx_sessions = 3\n",
     )
     .expect("every performance key is a known file key");
     let config = Config::assemble(file).expect("file values");
@@ -25,6 +26,7 @@ fn perf_keys_parse_exactly_as_before() {
     assert_eq!(config.inference_batch_queue, 80);
     assert_eq!(config.inference_intra_threads, 9);
     assert!(config.inference_adaptive_threads);
+    assert_eq!(config.inference_onnx_sessions, 3);
 
     let config = Config::assemble(FileConfig::default()).expect("defaults");
     assert_eq!(config.inference_permits, default_permits());
@@ -38,6 +40,7 @@ fn perf_keys_parse_exactly_as_before() {
     );
     assert_eq!(config.inference_intra_threads, 0);
     assert!(!config.inference_adaptive_threads);
+    assert_eq!(config.inference_onnx_sessions, 0);
 
     let file: FileConfig =
         toml::from_str("inference_permits = 2\ninference_batch_max = 8\n").expect("two keys");
@@ -52,4 +55,24 @@ fn scaled_jpeg_defaults_off_and_needs_its_feature() {
     let mut asked = config;
     asked.inference_scaled_jpeg = true;
     assert_eq!(asked.validate().is_ok(), cfg!(feature = "turbojpeg"));
+}
+
+/// T-SES-5 and T-SES-6.
+#[test]
+fn onnx_sessions_follow_the_backend_and_the_permits() {
+    let mut config = Config::assemble(FileConfig::default()).expect("defaults");
+    let mut count = |asked, permits| {
+        (config.inference_onnx_sessions, config.inference_permits) = (asked, permits);
+        config.inference_batch_queue = 1;
+        config.validate().expect("valid");
+        let sessions = config.onnx_sessions();
+        (sessions.cpu, sessions.coreml)
+    };
+    assert_eq!(count(0, 8), (1, 2));
+    assert_eq!(count(0, 1), (1, 1));
+    assert_eq!(count(1, 8), (1, 1));
+    assert_eq!(count(16, 32), (16, 16));
+    assert_eq!(count(16, 3), (3, 3));
+    config.inference_onnx_sessions = 17;
+    assert!(config.validate().is_err());
 }

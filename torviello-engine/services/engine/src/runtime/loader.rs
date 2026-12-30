@@ -11,13 +11,14 @@ use super::reference::LinearClassifier;
 use super::{
     AppError, AppResult, ModelRecord, ONNX_FORMAT, REFERENCE_FORMAT, Runtime, TORCHSCRIPT_FORMAT,
 };
+use crate::config::OnnxSessions;
 
 pub(super) fn load_runtime(
     record: &ModelRecord,
     path: &Path,
     max_bytes: u64,
     decision: &DeviceDecision,
-    (intra_threads, layout): (usize, InputLayout),
+    (threads, layout): ((usize, OnnxSessions), InputLayout),
     digest: &str,
 ) -> AppResult<Arc<dyn Runtime>> {
     let (runtime, backend) = match record.format.as_str() {
@@ -27,7 +28,7 @@ pub(super) fn load_runtime(
             "torchscript",
         ),
         ONNX_FORMAT => (
-            load_onnx(record, path, max_bytes, intra_threads, (decision, digest))?,
+            load_onnx(record, path, max_bytes, threads, (decision, digest))?,
             "onnx",
         ),
         _ => return Err(AppError::BackendUnavailable),
@@ -68,14 +69,14 @@ fn load_onnx(
     record: &ModelRecord,
     path: &Path,
     max_bytes: u64,
-    intra_threads: usize,
+    threads: (usize, OnnxSessions),
     (decision, digest): (&DeviceDecision, &str),
 ) -> AppResult<Arc<dyn Runtime>> {
     let coreml = (decision.selected == "coreml").then(|| {
         let required = decision.fallback_policy == FallbackPolicy::Fail;
         super::coreml::Request::new(path, digest, required)
     });
-    super::onnx::load_on(record, path, max_bytes, intra_threads, coreml.as_ref())
+    super::onnx::load_on(record, path, max_bytes, threads, coreml.as_ref())
 }
 
 #[cfg(not(feature = "onnx"))]
@@ -83,7 +84,7 @@ fn load_onnx(
     _record: &ModelRecord,
     _path: &Path,
     _max_bytes: u64,
-    _intra_threads: usize,
+    _threads: (usize, OnnxSessions),
     _coreml: (&DeviceDecision, &str),
 ) -> AppResult<Arc<dyn Runtime>> {
     Err(AppError::BackendUnavailable)

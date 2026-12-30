@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::asset::AssetStore;
 use crate::asset::variant::ModelVariant;
-use crate::config::Config;
+use crate::config::{Config, OnnxSessions};
 use crate::error::{AppError, AppResult};
 use crate::model::{ModelRecord, ModelRegistry};
 use device::DeviceDecision;
@@ -31,6 +31,8 @@ pub mod pool;
 pub mod prepare;
 pub mod probe;
 mod reference;
+#[cfg(feature = "onnx")]
+mod sessions;
 mod state;
 #[cfg(feature = "torchscript")]
 mod torchscript;
@@ -199,7 +201,8 @@ pub struct ModelManager {
     max_loaded: usize,
     drain_timeout: Duration,
     decision: DeviceDecision,
-    intra_threads: usize,
+    /// ONNX Runtime threads per session, and sessions per model.
+    onnx_threads: (usize, OnnxSessions),
     variant: ModelVariant,
     layout: InputLayout,
     freeze_at_load: bool,
@@ -239,7 +242,7 @@ impl ModelManager {
             max_loaded: config.max_loaded_models,
             drain_timeout: Duration::from_millis(config.download_timeout_ms),
             decision,
-            intra_threads: config.inference_intra_threads,
+            onnx_threads: (config.inference_intra_threads, config.onnx_sessions()),
             variant: config.model_variant,
             layout: config.inference_input_layout,
             freeze_at_load: config.freeze_at_load,
@@ -328,8 +331,7 @@ impl ModelManager {
         }
         let max_bytes = self.assets.max_bytes();
         let decision = self.decision.clone();
-        let (intra_threads, layout, variant) =
-            (self.intra_threads, self.layout, self.variant.as_str());
+        let (threads, layout, variant) = (self.onnx_threads, self.layout, self.variant.as_str());
         let freeze = self.freeze_at_load && record.format == TORCHSCRIPT_FORMAT;
         let (assets, reuse) = (Arc::clone(&self.assets), self.digest_cache);
         let loaded = tokio::task::spawn_blocking(move || -> AppResult<Arc<dyn Runtime>> {
@@ -345,7 +347,7 @@ impl ModelManager {
                 &path,
                 max_bytes,
                 &decision,
-                (intra_threads, layout),
+                (threads, layout),
                 &digest,
             )
         })

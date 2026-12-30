@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::{Head, OnnxModel, cpu_session, environment, load};
+use super::{Head, OnnxModel, Pool, cpu_session, environment, load, load_on};
+use crate::config::OnnxSessions;
 use crate::error::AppError;
 use crate::runtime::test_support::record;
 use crate::runtime::{ImageSpec, ModelRecord, ONNX_FORMAT, Runtime, TensorInput};
@@ -236,7 +237,7 @@ fn a_head_that_needs_labels_is_refused_without_them_but_a_tensor_model_is_not() 
 fn running_images_one_at_a_time_gives_the_rows_of_a_batch() {
     let session = cpu_session(&environment().expect("environment"), &demo(), 1).expect("session");
     let one_by_one = OnnxModel {
-        session: std::sync::Mutex::new(session),
+        sessions: Pool::new(vec![session]),
         input_name: "input".to_owned(),
         head: Head::Classifier,
         labels: LABELS.map(str::to_owned).to_vec(),
@@ -266,4 +267,40 @@ fn running_images_one_at_a_time_gives_the_rows_of_a_batch() {
     for (a, b) in separate.data.iter().zip(&together.data) {
         assert!((a - b).abs() < 1e-6, "{a} {b}");
     }
+}
+
+/// T-SES-4: clients that share two sessions get the bits one session gives.
+#[test]
+fn every_session_gives_the_same_answer() {
+    let sessions = OnnxSessions { cpu: 2, coreml: 1 };
+    let (loaded, events) = crate::runtime::test_support::capture(|| {
+        load_on(&spec(&LABELS), &demo(), size(), (1, sessions), None)
+    });
+    let ready = events
+        .iter()
+        .find(|event| event["fields"]["event"] == "onnx_sessions_ready")
+        .expect("ready event");
+    assert_eq!(ready["fields"]["sessions"], 2);
+    assert_eq!(ready["fields"]["backend"], "cpu");
+    let two = loaded.expect("two sessions");
+    let one = load(&spec(&LABELS), &demo(), size(), 1).expect("one session");
+    let image = |seed: u8| vec![f32::from(seed) / 16.0; 3 * 32 * 32];
+    std::thread::scope(|scope| {
+        for client in 0..4_u8 {
+            let (two, one) = (&two, &one);
+            scope.spawn(move || {
+                for step in 0..4 {
+                    let data = image(client * 4 + step);
+                    let input = TensorInput::new(&data, &[1, 3, 32, 32]);
+                    let (a, b) = (
+                        two.infer(input).expect("two"),
+                        one.infer(input).expect("one"),
+                    );
+                    let bits =
+                        |values: &[f32]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+                    assert_eq!(bits(&a.data), bits(&b.data));
+                }
+            });
+        }
+    });
 }
