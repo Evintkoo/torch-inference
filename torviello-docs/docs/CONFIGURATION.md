@@ -269,11 +269,14 @@ image_std = [0.229, 0.224, 0.225]
 
 The longer side of the resized picture is rounded down, and so is the crop
 offset. The engine does not start when `resize_shorter` is smaller than the
-input side or larger than 4096, when it is set on a detection model (a crop
-would move the boxes), when only one of `image_mean` and `image_std` is given,
-when either does not have one value per input channel, or when a value is not
-finite or a deviation is not above zero. A picture so long and thin that the
-resize would pass the 256 MiB decode limit is refused as invalid input.
+larger input side or larger than 4096, when it is set on a detection model (a
+crop would move the boxes), when only one of `image_mean` and `image_std` is
+given, when either does not have one value per input channel, or when a value is
+not finite or a deviation is not above zero. It logs `registry_entry_refused`
+(error: `model_id`, `reason`), where `reason` names the key. A `resize_filter`
+other than the two above also stops the engine, as a registry that cannot be
+read. A picture so long and thin that the resize would pass the 256 MiB decode
+limit is refused as invalid input.
 
 ## Asset variants and input layout (opt-in)
 

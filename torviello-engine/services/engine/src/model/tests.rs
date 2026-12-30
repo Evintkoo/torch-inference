@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Torviello.
 use super::{
-    ModelRecord, ModelRegistry, activation_requires_checksum, download_url, sha256_hex,
-    valid_model_id, valid_sha256, validate_model_id, verify_integrity,
+    ModelRecord, ModelRegistry, activation_requires_checksum, download_url, image_prep_refusal,
+    sha256_hex, valid_model_id, valid_sha256, validate_model_id, verify_integrity,
 };
 use crate::api::classify::prep::ResizeFilter;
 use crate::auth::Principal;
 use crate::error::AppError;
+use crate::runtime::test_support::capture;
 use std::path::Path;
 
 fn principal() -> Principal {
@@ -266,19 +267,35 @@ fn model_ids_uuids_and_integrity_are_bounded() {
 }
 
 /// One registry file with one model; `keys` are added to the entry.
-fn load_entry(keys: &str) -> Result<ModelRegistry, AppError> {
+fn load_sized(height: u32, width: u32, keys: &str) -> Result<ModelRegistry, AppError> {
     let root = std::env::temp_dir().join(format!("torviello-model-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&root).expect("temp");
     let path = root.join("registry.toml");
     let entry = format!(
         "[[models]]\nid = \"demo\"\nversion = \"1.0.0\"\ncontent_hash = \"sha256:{}\"\n\
-         source_url = \"https://models.example/m.onnx\"\ninput_height = 224\ninput_width = 224\n{keys}\n",
+         source_url = \"https://models.example/m.onnx\"\ninput_height = {height}\n\
+         input_width = {width}\n{keys}\n",
         "a".repeat(64)
     );
     std::fs::write(&path, entry).expect("write");
     let loaded = ModelRegistry::from_path(&path);
     std::fs::remove_dir_all(root).expect("cleanup");
     loaded
+}
+
+fn load_entry(keys: &str) -> Result<ModelRegistry, AppError> {
+    load_sized(224, 224, keys)
+}
+
+/// The entry is refused and the one event says which model and why.
+fn assert_refused(height: u32, width: u32, keys: &str, reason: &str) {
+    let (loaded, events) = capture(|| load_sized(height, width, keys));
+    assert!(matches!(loaded, Err(AppError::InvalidInput)), "{keys}");
+    assert_eq!(events.len(), 1, "{keys}: {events:?}");
+    assert_eq!(events[0]["level"], "ERROR");
+    assert_eq!(events[0]["fields"]["event"], "registry_entry_refused");
+    assert_eq!(events[0]["fields"]["model_id"], "demo");
+    assert_eq!(events[0]["fields"]["reason"], reason, "{keys}");
 }
 
 #[test]
@@ -301,6 +318,7 @@ fn the_image_preparation_keys_are_read_from_the_registry() {
     );
     assert_eq!(model.image_mean, [0.485, 0.456, 0.406]);
     assert_eq!(model.image_std, [0.229, 0.224, 0.225]);
+    assert_eq!(image_prep_refusal(model), None);
 
     for keys in [
         "resize_shorter = 224",
@@ -309,32 +327,54 @@ fn the_image_preparation_keys_are_read_from_the_registry() {
     ] {
         assert!(load_entry(keys).is_ok(), "{keys}");
     }
+    for (height, width) in [(224, 300), (300, 224)] {
+        assert!(load_sized(height, width, "resize_shorter = 300").is_ok());
+    }
 }
 
 #[test]
-fn an_image_preparation_that_cannot_be_applied_is_refused() {
+fn an_image_preparation_that_cannot_be_applied_is_refused_with_its_reason() {
+    const SIDE: &str = "resize_shorter must be 0, or from the larger input side up to 4096";
+    const DETECTION: &str =
+        "resize_shorter must be 0 for a detection model: a crop would move its boxes";
+    const PAIR: &str = "image_mean and image_std must be given together";
+    const MEAN_LENGTH: &str = "image_mean must have one value per input channel";
+    const STD_LENGTH: &str = "image_std must have one value per input channel";
+    const MEAN: &str = "image_mean must be finite";
+    const STD: &str = "image_std must be greater than zero";
     let with = |mean: &str, std: &str| format!("image_mean = {mean}\nimage_std = {std}");
     let good = "[0.5, 0.5, 0.5]";
-    for keys in [
-        "resize_shorter = 223".to_owned(),
-        "resize_shorter = 4097".to_owned(),
-        "resize_shorter = 256\ninput_width = 300".to_owned(),
-        "task = \"detection\"\nresize_shorter = 256".to_owned(),
-        "resize_filter = \"lanczos\"".to_owned(),
-        format!("image_mean = {good}"),
-        format!("image_std = {good}"),
-        with("[0.5]", good),
-        with(good, "[0.5, 0.5]"),
-        with(good, "[0.5, 0.0, 0.5]"),
-        with(good, "[0.5, -0.5, 0.5]"),
-        with(good, "[0.5, nan, 0.5]"),
-        with(good, "[0.5, inf, 0.5]"),
-        with("[0.5, nan, 0.5]", good),
-        with("[0.5, -inf, 0.5]", good),
+    for (keys, reason) in [
+        ("resize_shorter = 223".to_owned(), SIDE),
+        ("resize_shorter = 4097".to_owned(), SIDE),
+        (
+            "task = \"detection\"\nresize_shorter = 256".to_owned(),
+            DETECTION,
+        ),
+        (format!("image_mean = {good}"), PAIR),
+        (format!("image_std = {good}"), PAIR),
+        (with("[0.5]", good), MEAN_LENGTH),
+        (with(good, "[0.5, 0.5]"), STD_LENGTH),
+        (with(good, "[0.5, 0.0, 0.5]"), STD),
+        (with(good, "[0.5, -0.5, 0.5]"), STD),
+        (with(good, "[0.5, nan, 0.5]"), STD),
+        (with(good, "[0.5, inf, 0.5]"), STD),
+        (with("[0.5, nan, 0.5]", good), MEAN),
+        (with("[0.5, -inf, 0.5]", good), MEAN),
     ] {
-        assert!(
-            matches!(load_entry(&keys), Err(AppError::InvalidInput)),
-            "{keys}"
-        );
+        assert_refused(224, 224, &keys, reason);
     }
+    // The larger of the two sides decides, whichever it is.
+    for (height, width) in [(224, 300), (300, 224)] {
+        assert_refused(height, width, "resize_shorter = 256", SIDE);
+    }
+}
+
+/// An unknown filter does not parse, so no entry exists yet to name.
+#[test]
+fn an_unknown_resize_filter_is_refused() {
+    assert!(matches!(
+        load_entry("resize_filter = \"lanczos\""),
+        Err(AppError::InvalidInput)
+    ));
 }

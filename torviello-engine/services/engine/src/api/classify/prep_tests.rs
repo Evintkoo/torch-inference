@@ -5,7 +5,7 @@ use std::io::Cursor;
 
 use axum::body::Bytes;
 use image::imageops::{self, FilterType};
-use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
+use image::{DynamicImage, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
 
 use super::{AS_TODAY, ImagePrep, ResizeFilter};
 use crate::api::classify::prepared::prepare_timed;
@@ -140,6 +140,30 @@ fn mean_and_deviation_are_applied_per_channel() {
             pixel.iter().enumerate().all(|(c, &v)| near(v, c)),
             "{pixel:?}"
         );
+    }
+}
+
+#[test]
+fn grey_and_alpha_models_are_framed_in_their_own_channels() {
+    let colour = DynamicImage::from(picture(400, 300));
+    let alpha = DynamicImage::from(RgbaImage::from_fn(400, 300, |x, y| {
+        let byte = |value: u32| u8::try_from(value % 251).expect("byte");
+        Rgba([byte(x * 7), byte(y * 11), byte(x + y), byte(x * 13 + y)])
+    }));
+    let grey = DynamicImage::from(colour.to_luma8());
+    let prep = resize(256, ResizeFilter::Triangle);
+    for (channels, source) in [(1, &grey), (1, &colour), (4, &alpha), (4, &colour)] {
+        let spec = ImageSpec { channels, ..SPEC };
+        let framed = prep.frame(source, spec).expect("frame");
+        let same = if channels == 1 {
+            DynamicImage::from(source.to_luma8())
+        } else {
+            DynamicImage::from(source.to_rgba8())
+        };
+        let resized = same.resize_exact(341, 256, FilterType::Triangle);
+        let expected = resized.crop_imm(58, 16, 224, 224);
+        assert_eq!(framed.color(), expected.color(), "{channels}");
+        assert_eq!(framed.as_bytes(), expected.as_bytes(), "{channels}");
     }
 }
 

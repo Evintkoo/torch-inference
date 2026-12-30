@@ -162,7 +162,6 @@ impl ModelRegistry {
             || !(8_000..=96_000).contains(&record.sample_rate)
             || record.labels.len() > 1024
             || record.labels.iter().any(String::is_empty)
-            || !valid_image_prep(record)
         {
             return Err(AppError::InvalidInput);
         }
@@ -175,25 +174,47 @@ impl ModelRegistry {
         {
             return Err(AppError::InvalidInput);
         }
+        if let Some(reason) = image_prep_refusal(record) {
+            tracing::error!(
+                event = "registry_entry_refused",
+                model_id = %record.id,
+                reason,
+                "model registry entry refused"
+            );
+            return Err(AppError::InvalidInput);
+        }
         Ok(())
     }
 }
 
+/// Why the image preparation keys of `record` cannot be applied, naming the key.
 /// A crop must fit inside the resized picture, and would shift a detector's boxes.
 /// Mean and deviation come together, one of each per channel.
-fn valid_image_prep(record: &ModelRecord) -> bool {
+#[must_use]
+pub fn image_prep_refusal(record: &ModelRecord) -> Option<&'static str> {
     let shorter = record.resize_shorter;
     let input_side = record.input_height.max(record.input_width);
-    let resize =
-        shorter == 0 || (record.task != TASK_DETECTION && (input_side..=4096).contains(&shorter));
     let (mean, std) = (&record.image_mean, &record.image_std);
     let channels = record.input_channels as usize;
-    let statistics = (mean.is_empty() && std.is_empty())
-        || (mean.len() == channels
-            && std.len() == channels
-            && mean.iter().all(|value| value.is_finite())
-            && std.iter().all(|value| value.is_finite() && *value > 0.0));
-    resize && statistics
+    if shorter != 0 && record.task == TASK_DETECTION {
+        Some("resize_shorter must be 0 for a detection model: a crop would move its boxes")
+    } else if shorter != 0 && !(input_side..=4096).contains(&shorter) {
+        Some("resize_shorter must be 0, or from the larger input side up to 4096")
+    } else if mean.is_empty() && std.is_empty() {
+        None
+    } else if mean.is_empty() || std.is_empty() {
+        Some("image_mean and image_std must be given together")
+    } else if mean.len() != channels {
+        Some("image_mean must have one value per input channel")
+    } else if std.len() != channels {
+        Some("image_std must have one value per input channel")
+    } else if !mean.iter().all(|value| value.is_finite()) {
+        Some("image_mean must be finite")
+    } else if !std.iter().all(|value| value.is_finite() && *value > 0.0) {
+        Some("image_std must be greater than zero")
+    } else {
+        None
+    }
 }
 
 fn default_task() -> String {
