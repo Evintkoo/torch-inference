@@ -79,7 +79,20 @@ pub struct AuditEvent {
 impl ModelRegistry {
     pub fn from_path(path: &Path) -> AppResult<Self> {
         let text = std::fs::read_to_string(path).map_err(|_| AppError::InvalidInput)?;
-        let file: RegistryFile = toml::from_str(&text).map_err(|_| AppError::InvalidInput)?;
+        let file: RegistryFile = toml::from_str(&text).map_err(|error| {
+            // The message and line only: the source snippet would copy the file.
+            let line = error
+                .span()
+                .and_then(|span| text.get(..span.start))
+                .map(|before| before.matches('\n').count() + 1);
+            tracing::error!(
+                event = "registry_unreadable",
+                reason = %error.message(),
+                line,
+                "model registry could not be read"
+            );
+            AppError::InvalidInput
+        })?;
         let mut registry = Self::default();
         for record in file.models {
             Self::validate(&record)?;

@@ -370,11 +370,27 @@ fn an_image_preparation_that_cannot_be_applied_is_refused_with_its_reason() {
     }
 }
 
-/// An unknown filter does not parse, so no entry exists yet to name.
+/// A value that does not parse has no entry to name, so the event gives the line.
 #[test]
-fn an_unknown_resize_filter_is_refused() {
-    assert!(matches!(
-        load_entry("resize_filter = \"lanczos\""),
-        Err(AppError::InvalidInput)
-    ));
+fn a_registry_that_cannot_be_parsed_says_why_and_where() {
+    for (keys, reason) in [
+        (
+            "resize_filter = \"lanczos\"",
+            "unknown variant `lanczos`, expected `triangle` or `bicubic`",
+        ),
+        (
+            "resize_shorter = -1",
+            "invalid value: integer `-1`, expected u32",
+        ),
+    ] {
+        let (loaded, events) = capture(|| load_entry(keys));
+        assert!(matches!(loaded, Err(AppError::InvalidInput)), "{keys}");
+        assert_eq!(events.len(), 1, "{keys}: {events:?}");
+        assert_eq!(events[0]["level"], "ERROR");
+        assert_eq!(events[0]["fields"]["event"], "registry_unreadable");
+        assert_eq!(events[0]["fields"]["reason"], reason, "{keys}");
+        assert_eq!(events[0]["fields"]["line"], 8, "{keys}");
+        let logged = events[0].to_string();
+        assert!(!logged.contains("models.example"), "{logged}");
+    }
 }
