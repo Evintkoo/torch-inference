@@ -10,6 +10,7 @@ use super::{
     TASK_DETECTION, TASK_SYNTHESIS, TASK_TENSOR, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT,
     TensorInput, TensorOutput,
 };
+use crate::api::classify::prep::ImagePrep;
 
 const MAX_IMAGE_DIM: u32 = 4_096;
 
@@ -41,7 +42,8 @@ pub(super) fn load(
     };
     Ok(Arc::new(
         TorchScriptModel::load(path, record.labels.clone(), spec, head, max_bytes, decision)?
-            .with_layout(layout),
+            .with_layout(layout)
+            .with_prep(ImagePrep::of(record)),
     ))
 }
 
@@ -71,6 +73,7 @@ pub(super) struct TorchScriptModel {
     module: tch::CModule,
     labels: Vec<String>,
     image_spec: ImageSpec,
+    prep: ImagePrep,
     device: tch::Device,
     /// Memory order of a classifier's image input; `Nchw` for every other head.
     layout: InputLayout,
@@ -131,9 +134,15 @@ impl TorchScriptModel {
             module,
             labels,
             image_spec,
+            prep: ImagePrep::default(),
             device,
             layout: InputLayout::Nchw,
         })
+    }
+
+    fn with_prep(mut self, prep: ImagePrep) -> Self {
+        self.prep = prep;
+        self
     }
 
     /// Only a classifier reads its image input in another layout.
@@ -181,6 +190,10 @@ impl Runtime for TorchScriptModel {
             Head::Speech { .. } | Head::Synthesis { .. } | Head::Tensor => None,
             _ => Some(self.image_spec),
         }
+    }
+
+    fn image_prep(&self) -> &ImagePrep {
+        &self.prep
     }
 
     fn sample_rate(&self) -> Option<u32> {

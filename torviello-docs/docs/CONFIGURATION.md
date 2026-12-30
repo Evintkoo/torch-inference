@@ -245,6 +245,36 @@ Events: `stage_config` (info, once at startup), `batch_formed` (debug: `size`,
 second, field `queue_len`); the `batch_size` histogram counts rows per
 forward. A rising `batch_shed` means raising `inference_batch_queue`.
 
+## Image preparation per model
+
+A model registry entry says how its pictures are prepared. With none of these
+four keys, the picture is stretched to `input_width` by `input_height` and
+scaled to 0..1.
+
+| Registry key | Default | Meaning |
+| --- | --- | --- |
+| `resize_shorter` | `0` | Resize the shorter side to this many pixels, keep the shape, then crop the centre to the input size. `0` stretches instead. |
+| `resize_filter` | `"triangle"` | `"triangle"` or `"bicubic"`, for either kind of resize. |
+| `image_mean` | `[]` | Subtracted from each channel after scaling to 0..1. |
+| `image_std` | `[]` | Each channel is then divided by this. |
+
+A typical public classifier with a 224 by 224 input:
+
+```toml
+resize_shorter = 256
+resize_filter = "bicubic"
+image_mean = [0.485, 0.456, 0.406]
+image_std = [0.229, 0.224, 0.225]
+```
+
+The longer side of the resized picture is rounded down, and so is the crop
+offset. The engine does not start when `resize_shorter` is smaller than the
+input side or larger than 4096, when it is set on a detection model (a crop
+would move the boxes), when only one of `image_mean` and `image_std` is given,
+when either does not have one value per input channel, or when a value is not
+finite or a deviation is not above zero. A picture so long and thin that the
+resize would pass the 256 MiB decode limit is refused as invalid input.
+
 ## Asset variants and input layout (opt-in)
 
 Both are off by default (ticket 0065, C1 and C6), and neither claims a speedup.

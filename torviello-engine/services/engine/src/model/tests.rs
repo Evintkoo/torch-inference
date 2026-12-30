@@ -3,6 +3,7 @@ use super::{
     ModelRecord, ModelRegistry, activation_requires_checksum, download_url, sha256_hex,
     valid_model_id, valid_sha256, validate_model_id, verify_integrity,
 };
+use crate::api::classify::prep::ResizeFilter;
 use crate::auth::Principal;
 use crate::error::AppError;
 use std::path::Path;
@@ -37,6 +38,10 @@ fn record(id: &str) -> ModelRecord {
         input_width: 224,
         sample_rate: 16_000,
         language: None,
+        resize_shorter: 0,
+        resize_filter: ResizeFilter::Triangle,
+        image_mean: Vec::new(),
+        image_std: Vec::new(),
     }
 }
 
@@ -258,4 +263,78 @@ fn model_ids_uuids_and_integrity_are_bounded() {
     let mut unsigned = record("demo");
     unsigned.content_hash = "sumhash:abc".to_owned();
     assert!(!activation_requires_checksum(&unsigned));
+}
+
+/// One registry file with one model; `keys` are added to the entry.
+fn load_entry(keys: &str) -> Result<ModelRegistry, AppError> {
+    let root = std::env::temp_dir().join(format!("torviello-model-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&root).expect("temp");
+    let path = root.join("registry.toml");
+    let entry = format!(
+        "[[models]]\nid = \"demo\"\nversion = \"1.0.0\"\ncontent_hash = \"sha256:{}\"\n\
+         source_url = \"https://models.example/m.onnx\"\ninput_height = 224\ninput_width = 224\n{keys}\n",
+        "a".repeat(64)
+    );
+    std::fs::write(&path, entry).expect("write");
+    let loaded = ModelRegistry::from_path(&path);
+    std::fs::remove_dir_all(root).expect("cleanup");
+    loaded
+}
+
+#[test]
+fn the_image_preparation_keys_are_read_from_the_registry() {
+    let plain = load_entry("").expect("plain");
+    let model = plain.find("demo").expect("model");
+    assert_eq!(
+        (model.resize_shorter, model.resize_filter),
+        (0, ResizeFilter::Triangle)
+    );
+    assert!(model.image_mean.is_empty() && model.image_std.is_empty());
+
+    let keys = "resize_shorter = 256\nresize_filter = \"bicubic\"\n\
+                image_mean = [0.485, 0.456, 0.406]\nimage_std = [0.229, 0.224, 0.225]";
+    let full = load_entry(keys).expect("full");
+    let model = full.find("demo").expect("model");
+    assert_eq!(
+        (model.resize_shorter, model.resize_filter),
+        (256, ResizeFilter::Bicubic)
+    );
+    assert_eq!(model.image_mean, [0.485, 0.456, 0.406]);
+    assert_eq!(model.image_std, [0.229, 0.224, 0.225]);
+
+    for keys in [
+        "resize_shorter = 224",
+        "resize_shorter = 4096",
+        "task = \"detection\"\nresize_shorter = 0\nresize_filter = \"bicubic\"",
+    ] {
+        assert!(load_entry(keys).is_ok(), "{keys}");
+    }
+}
+
+#[test]
+fn an_image_preparation_that_cannot_be_applied_is_refused() {
+    let with = |mean: &str, std: &str| format!("image_mean = {mean}\nimage_std = {std}");
+    let good = "[0.5, 0.5, 0.5]";
+    for keys in [
+        "resize_shorter = 223".to_owned(),
+        "resize_shorter = 4097".to_owned(),
+        "resize_shorter = 256\ninput_width = 300".to_owned(),
+        "task = \"detection\"\nresize_shorter = 256".to_owned(),
+        "resize_filter = \"lanczos\"".to_owned(),
+        format!("image_mean = {good}"),
+        format!("image_std = {good}"),
+        with("[0.5]", good),
+        with(good, "[0.5, 0.5]"),
+        with(good, "[0.5, 0.0, 0.5]"),
+        with(good, "[0.5, -0.5, 0.5]"),
+        with(good, "[0.5, nan, 0.5]"),
+        with(good, "[0.5, inf, 0.5]"),
+        with("[0.5, nan, 0.5]", good),
+        with("[0.5, -inf, 0.5]", good),
+    ] {
+        assert!(
+            matches!(load_entry(&keys), Err(AppError::InvalidInput)),
+            "{keys}"
+        );
+    }
 }

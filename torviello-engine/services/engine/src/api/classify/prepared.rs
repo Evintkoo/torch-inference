@@ -7,6 +7,7 @@ use std::time::Instant;
 
 use axum::body::Bytes;
 
+use super::prep::{AS_TODAY, ImagePrep};
 use super::{Classification, decode_image, preprocess, rank};
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
@@ -31,6 +32,7 @@ pub fn prepare_images(guard: &ModelGuard, images: &[Bytes]) -> AppResult<Prepare
         guard.image_spec().ok_or(AppError::BackendUnavailable)?,
         guard.input_layout(),
         guard.scaled_jpeg(),
+        guard.image_prep(),
         images,
     )
     .map(|(prepared, _)| prepared)
@@ -55,7 +57,7 @@ pub fn prepare_with_layout(
     layout: InputLayout,
     images: &[Bytes],
 ) -> AppResult<Prepared> {
-    prepare_timed(spec, layout, false, images).map(|(prepared, _)| prepared)
+    prepare_timed(spec, layout, false, &AS_TODAY, images).map(|(prepared, _)| prepared)
 }
 
 /// Time spent in the two halves of prepare, summed over the batch (Q2).
@@ -74,7 +76,8 @@ fn micros_since(started: Instant) -> u64 {
 }
 
 /// [`prepare_with_layout`] that also reports how long decode and resize took, and opens
-/// large JPEGs at a reduced size when `scaled_jpeg` is set and compiled in.
+/// large JPEGs at a reduced size when `scaled_jpeg` is set and compiled in. Each image is
+/// prepared as `prep` asks.
 ///
 /// # Errors
 /// As [`prepare_images`].
@@ -82,6 +85,7 @@ pub fn prepare_timed(
     spec: ImageSpec,
     layout: InputLayout,
     scaled_jpeg: bool,
+    prep: &ImagePrep,
     images: &[Bytes],
 ) -> AppResult<(Prepared, PrepareTimes)> {
     let mut data = Vec::with_capacity(
@@ -91,15 +95,16 @@ pub fn prepare_timed(
     preprocess::with_scratch(spec, layout, |preprocessor| {
         for image in images {
             let started = Instant::now();
-            let decoded = if let Some(reduced) = decode_reduced(scaled_jpeg, image, spec) {
-                times.scaled += 1;
-                reduced?
-            } else {
-                decode_image(image)?
-            };
+            let decoded =
+                if let Some(reduced) = decode_reduced(scaled_jpeg, image, prep.cover(spec)) {
+                    times.scaled += 1;
+                    reduced?
+                } else {
+                    decode_image(image)?
+                };
             times.decode_us = times.decode_us.saturating_add(micros_since(started));
             let started = Instant::now();
-            preprocessor.push(&decoded, &mut data)?;
+            preprocessor.push_as(&decoded, prep, &mut data)?;
             times.resize_us = times.resize_us.saturating_add(micros_since(started));
         }
         Ok(())
@@ -148,6 +153,7 @@ pub fn prepare_owned(guard: ModelGuard, images: &[Bytes]) -> AppResult<(ModelGua
         guard.image_spec().ok_or(AppError::BackendUnavailable)?,
         guard.input_layout(),
         guard.scaled_jpeg(),
+        guard.image_prep(),
         images,
     )?;
     let bytes_in: usize = images.iter().map(Bytes::len).sum();

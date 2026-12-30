@@ -16,6 +16,7 @@ use std::borrow::Cow;
 
 use image::DynamicImage;
 
+use super::prep::{AS_TODAY, ImagePrep};
 use crate::error::{AppError, AppResult};
 use crate::runtime::ImageSpec;
 use crate::runtime::layout::InputLayout;
@@ -132,6 +133,22 @@ impl Preprocessor {
         };
         self.vertical(&pixels, geometry);
         self.horizontal(geometry, order, target);
+        Ok(())
+    }
+
+    /// [`Preprocessor::push`] the way `prep` asks: framed first, standardized after.
+    ///
+    /// # Errors
+    /// As [`Preprocessor::push`], and `InvalidInput` for a picture too long to resize.
+    pub fn push_as(
+        &mut self,
+        image: &DynamicImage,
+        prep: &ImagePrep,
+        out: &mut Vec<f32>,
+    ) -> AppResult<()> {
+        let start = out.len();
+        self.push(&*prep.frame(image, self.spec)?, out)?;
+        prep.standardize(&mut out[start..], self.spec.channels as usize, self.layout);
         Ok(())
     }
 
@@ -331,10 +348,22 @@ fn source_pixels(image: &DynamicImage, channels: u32) -> AppResult<Cow<'_, [u8]>
 /// # Errors
 /// `BackendUnavailable` for a channel count other than 1, 3, or 4.
 pub fn normalize(image: &DynamicImage, spec: ImageSpec) -> AppResult<Vec<f32>> {
+    normalize_as(image, spec, &AS_TODAY)
+}
+
+/// [`normalize`] the way `prep` asks.
+///
+/// # Errors
+/// As [`Preprocessor::push_as`].
+pub fn normalize_as(
+    image: &DynamicImage,
+    spec: ImageSpec,
+    prep: &ImagePrep,
+) -> AppResult<Vec<f32>> {
     let mut out =
         Vec::with_capacity(spec.channels as usize * spec.height as usize * spec.width as usize);
     with_scratch(spec, InputLayout::Nchw, |preprocessor| {
-        preprocessor.push(image, &mut out)
+        preprocessor.push_as(image, prep, &mut out)
     })?;
     Ok(out)
 }

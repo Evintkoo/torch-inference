@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use super::LoadState;
 use super::layout::InputLayout;
+use crate::api::classify::prep::{AS_TODAY, ImagePrep};
 use crate::error::AppResult;
 
 /// Reference adapter format. It is a small linear classifier, not `TorchScript`.
@@ -100,6 +101,11 @@ pub trait Runtime: Send + Sync {
 
     fn image_spec(&self) -> Option<ImageSpec> {
         None
+    }
+
+    /// How the picture is prepared for this model.
+    fn image_prep(&self) -> &ImagePrep {
+        &AS_TODAY
     }
 
     /// Sample rate in Hz for audio models.

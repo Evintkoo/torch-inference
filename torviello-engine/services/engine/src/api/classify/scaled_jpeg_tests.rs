@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Torviello.
 //! T-JPG-1, 4, 5: the size choice, the limits before decoding, and damaged files.
+//! T-IMG-4: the size choice when the shorter side is resized before the crop.
 use std::io::Cursor;
 
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 
 use super::decode;
+use crate::api::classify::prep::{AS_TODAY, ImagePrep};
 use crate::api::classify::{decode_image, normalize};
 use crate::error::AppError;
 use crate::runtime::ImageSpec;
@@ -156,7 +158,7 @@ fn the_key_decides_and_off_keeps_every_bit() {
     let images = [Bytes::from(jpeg(1024, 1024)), Bytes::from(png)];
     let bits = |data: &[f32]| data.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
     let today = prepare_with(SPEC, &images).expect("today");
-    let run = |on| prepare_timed(SPEC, InputLayout::Nchw, on, &images).expect("prepare");
+    let run = |on| prepare_timed(SPEC, InputLayout::Nchw, on, &AS_TODAY, &images).expect("prepare");
     let (off, times) = run(false);
     assert_eq!((times.scaled, off.rows), (0, 2));
     assert_eq!(bits(&off.data), bits(&today.data));
@@ -165,6 +167,24 @@ fn the_key_decides_and_off_keeps_every_bit() {
     let half = today.data.len() / 2;
     assert_ne!(bits(&on.data[..half]), bits(&today.data[..half]));
     assert_eq!(bits(&on.data[half..]), bits(&today.data[half..]));
+}
+
+#[test]
+fn a_reduced_jpeg_still_covers_the_resize() {
+    use crate::api::classify::prepared::prepare_timed;
+    use crate::runtime::layout::InputLayout;
+    use axum::body::Bytes;
+    let images = [Bytes::from(jpeg(1024, 1024))];
+    // A quarter is 256 and a half is 512: 600 rows are only in the full picture.
+    for (resize_shorter, reduced) in [(0, 1), (256, 1), (512, 1), (600, 0)] {
+        let prep = ImagePrep {
+            resize_shorter,
+            ..ImagePrep::default()
+        };
+        let (_, times) =
+            prepare_timed(SPEC, InputLayout::Nchw, true, &prep, &images).expect("prepare");
+        assert_eq!(times.scaled, reduced, "{resize_shorter}");
+    }
 }
 
 /// The setting travels from the configuration to every model reference.

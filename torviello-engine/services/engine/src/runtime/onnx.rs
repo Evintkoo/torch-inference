@@ -19,6 +19,7 @@ use super::{
     AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, ONNX_FORMAT, Runtime, TensorInput,
     TensorOutput,
 };
+use crate::api::classify::prep::ImagePrep;
 use crate::config::OnnxSessions;
 
 const MAX_IMAGE_DIM: u32 = 4_096;
@@ -30,6 +31,7 @@ struct OnnxModel {
     head: Head,
     labels: Vec<String>,
     image_spec: ImageSpec,
+    prep: ImagePrep,
     /// The session runs on `CoreML`, whose graph is fixed to one image.
     coreml: bool,
 }
@@ -134,6 +136,7 @@ pub(super) fn load_on(
         head,
         labels: record.labels.clone(),
         image_spec,
+        prep: ImagePrep::of(record),
         coreml,
     }))
 }
@@ -203,6 +206,10 @@ impl Runtime for OnnxModel {
 
     fn image_spec(&self) -> Option<ImageSpec> {
         self.head.reads_image().then_some(self.image_spec)
+    }
+
+    fn image_prep(&self) -> &ImagePrep {
+        &self.prep
     }
 
     fn sample_rate(&self) -> Option<u32> {

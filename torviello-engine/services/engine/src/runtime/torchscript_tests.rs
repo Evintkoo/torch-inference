@@ -76,6 +76,22 @@ fn a_task_no_head_serves_is_refused_at_load() {
 }
 
 #[test]
+fn a_loaded_model_carries_its_image_preparation() {
+    let path = module("prep", channel_means);
+    let mut model = record(
+        "m",
+        TORCHSCRIPT_FORMAT,
+        TASK_CLASSIFICATION,
+        &["a", "b", "c"],
+    );
+    model.image_mean = vec![0.1, 0.2, 0.3];
+    model.image_std = vec![0.4, 0.5, 0.6];
+    let runtime = load(&model, &path, 1 << 30, &cpu(), InputLayout::Nchw).expect("load");
+    assert_eq!(runtime.image_prep().mean, [0.1, 0.2, 0.3]);
+    assert_eq!(runtime.image_prep().std, [0.4, 0.5, 0.6]);
+}
+
+#[test]
 fn an_asset_over_the_size_cap_or_a_bad_label_set_is_refused() {
     let path = module("caps", channel_means);
     let size = std::fs::metadata(&path).expect("meta").len();

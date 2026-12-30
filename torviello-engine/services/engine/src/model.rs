@@ -4,8 +4,10 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::api::classify::prep::ResizeFilter;
 use crate::auth::Principal;
 use crate::error::{AppError, AppResult};
+use crate::runtime::TASK_DETECTION;
 
 const MAX_MODEL_ID_BYTES: usize = 128;
 
@@ -37,6 +39,17 @@ pub struct ModelRecord {
     pub input_height: u32,
     #[serde(default = "default_input_width")]
     pub input_width: u32,
+    /// Shorter side in pixels before the centre crop; 0 stretches the picture.
+    #[serde(default)]
+    pub resize_shorter: u32,
+    #[serde(default)]
+    pub resize_filter: ResizeFilter,
+    /// Per channel, subtracted after scaling to 0..1; empty for none.
+    #[serde(default)]
+    pub image_mean: Vec<f32>,
+    /// Per channel divisor that goes with `image_mean`.
+    #[serde(default)]
+    pub image_std: Vec<f32>,
     /// Sample rate in Hz the audio models expect; audio is resampled to it.
     #[serde(default = "default_sample_rate")]
     pub sample_rate: u32,
@@ -149,6 +162,7 @@ impl ModelRegistry {
             || !(8_000..=96_000).contains(&record.sample_rate)
             || record.labels.len() > 1024
             || record.labels.iter().any(String::is_empty)
+            || !valid_image_prep(record)
         {
             return Err(AppError::InvalidInput);
         }
@@ -163,6 +177,23 @@ impl ModelRegistry {
         }
         Ok(())
     }
+}
+
+/// A crop must fit inside the resized picture, and would shift a detector's boxes.
+/// Mean and deviation come together, one of each per channel.
+fn valid_image_prep(record: &ModelRecord) -> bool {
+    let shorter = record.resize_shorter;
+    let input_side = record.input_height.max(record.input_width);
+    let resize =
+        shorter == 0 || (record.task != TASK_DETECTION && (input_side..=4096).contains(&shorter));
+    let (mean, std) = (&record.image_mean, &record.image_std);
+    let channels = record.input_channels as usize;
+    let statistics = (mean.is_empty() && std.is_empty())
+        || (mean.len() == channels
+            && std.len() == channels
+            && mean.iter().all(|value| value.is_finite())
+            && std.iter().all(|value| value.is_finite() && *value > 0.0));
+    resize && statistics
 }
 
 fn default_task() -> String {

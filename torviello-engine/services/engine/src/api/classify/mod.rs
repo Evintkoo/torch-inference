@@ -3,6 +3,7 @@
 use std::io::Cursor;
 use std::time::Instant;
 
+pub mod prep;
 pub mod prepared;
 pub mod preprocess;
 #[cfg(feature = "turbojpeg")]
@@ -10,7 +11,7 @@ mod scaled_jpeg;
 
 use prepared::run_inference;
 pub use prepared::{Prepared, infer_prepared, prepare_images, rank_rows};
-pub use preprocess::normalize;
+pub use preprocess::{normalize, normalize_as};
 
 use axum::Json;
 use axum::body::Bytes;

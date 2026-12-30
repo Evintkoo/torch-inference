@@ -86,6 +86,10 @@ fn record(id: &str, digest: &str) -> ModelRecord {
         input_width: 32,
         sample_rate: 16_000,
         language: None,
+        resize_shorter: 0,
+        resize_filter: crate::api::classify::prep::ResizeFilter::Triangle,
+        image_mean: Vec::new(),
+        image_std: Vec::new(),
     }
 }
 

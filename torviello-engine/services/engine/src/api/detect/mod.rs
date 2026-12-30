@@ -15,7 +15,7 @@ use axum::response::{IntoResponse, Response};
 use image::GenericImageView;
 use serde::Serialize;
 
-use crate::api::classify::{decode_image, normalize};
+use crate::api::classify::{decode_image, normalize_as};
 use crate::api::wire::{self, Wire, pb};
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
@@ -380,7 +380,7 @@ pub(crate) fn run(
 ) -> AppResult<Vec<Detection>> {
     let image = decode_image(bytes)?;
     let (image_width, image_height) = image.dimensions();
-    let input = normalize(&image, spec)?;
+    let input = normalize_as(&image, spec, guard.image_prep())?;
     let shape = [
         1,
         i64::from(spec.channels),

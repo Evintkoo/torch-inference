@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use crate::api::classify::prep::ImagePrep;
 use crate::asset::AssetStore;
 use crate::asset::variant::ModelVariant;
 use crate::config::{Config, OnnxSessions};
@@ -152,6 +153,11 @@ impl ModelGuard {
     #[must_use]
     pub fn image_spec(&self) -> Option<ImageSpec> {
         self.runtime.image_spec()
+    }
+
+    #[must_use]
+    pub fn image_prep(&self) -> &ImagePrep {
+        self.runtime.image_prep()
     }
 
     #[must_use]
