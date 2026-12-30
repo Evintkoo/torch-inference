@@ -21,7 +21,8 @@ pub struct Parts {
     pub models: Arc<ModelManager>,
 }
 
-/// Register `record`, importing `import_file` when the model has no files yet.
+/// Register `record`, importing `import_file` when the model has no files yet;
+/// for a model that has them it is ignored and the file stays where it is.
 /// The files are written first and the user file last.
 ///
 /// # Errors
@@ -34,33 +35,35 @@ pub async fn register(
 ) -> AppResult<Registered> {
     let _changes = parts.registry.changes().await;
     let known = parts.registry.check(&record)?;
-    let import = match import_file {
+    let mut import = match import_file {
         Some(name) if known == Registered::Added || !parts.assets.is_ready(&record.id) => {
             Some(check_import(parts, name, &record).await?)
         }
         _ => None,
     };
     if known == Registered::Unchanged {
-        if let Some(import) = &import {
+        if let Some(mut import) = import {
             let slot = parts.models.claim(&record.id)?;
-            let _jobs = parts.acquisition.claim(&record.id).await?;
-            parts.assets.activate_import(import, &record.id)?;
-            // A load that found no files left the slot failed.
+            let mut jobs = parts.acquisition.claim(&record.id).await?;
+            parts.assets.activate_import(&mut import, &record.id)?;
+            import.keep();
+            // A load or a download that failed before is no longer the answer.
             slot.reset();
+            parts.acquisition.forget(&mut jobs, &record.id).await;
         }
         return Ok(known);
     }
     // Leftovers of an earlier model of this id must not pass for this one's.
     parts.assets.disown(&record.id)?;
-    if let Some(import) = &import {
+    if let Some(import) = &mut import {
         parts.assets.activate_import(import, &record.id)?;
     }
     let id = record.id.clone();
-    let added = parts.registry.register(record).inspect_err(|_| {
-        if let Some(import) = &import {
-            parts.assets.undo_import(import, &id);
-        }
-    })?;
+    // A failed save drops the import, which puts the file back.
+    let added = parts.registry.register(record)?;
+    if let Some(import) = import {
+        import.keep();
+    }
     parts.models.add(&id);
     Ok(added)
 }

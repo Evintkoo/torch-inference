@@ -8,7 +8,7 @@ use jsonwebtoken::{EncodingKey, Header, encode};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use super::test_support::{Engine, config_in, imported, linear};
+use super::test_support::{Engine, config_in, imported, linear, send};
 use crate::api::{build_state, router};
 use crate::auth::LocalKey;
 use crate::runtime::test_support::{LINEAR_BODY, capture};
@@ -114,8 +114,7 @@ async fn a_bad_import_is_refused_and_the_file_stays() {
     let app = router(&build_state(config).expect("state"));
     engine.offer("big.bin", BYTES);
     let request = imported("mine", BYTES, "big.bin");
-    let (status, body) =
-        super::test_support::send(&app, "POST", "/api/v1/models", Some(request)).await;
+    let (status, body) = send(&app, "POST", "/api/v1/models", Some(request)).await;
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE, "{body}");
     assert!(engine.root().join("import/big.bin").is_file());
     untouched(&engine);
@@ -264,6 +263,51 @@ fn only_an_admin_changes_the_registry_and_a_refusal_is_logged() {
         ask("DELETE", delete, "admin").status(),
         StatusCode::NO_CONTENT
     );
+    engine.clean();
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_planted_link_never_replaces_the_offered_file() {
+    let engine = Engine::new("refuse-planted");
+    let folder = engine.root().join("shipped");
+    std::fs::create_dir(&folder).expect("folder");
+    std::os::unix::fs::symlink(engine.dir.join("elsewhere"), folder.join("asset.bin"))
+        .expect("link");
+    engine.offer("s.bin", BYTES);
+    let request = imported("shipped", BYTES, "s.bin");
+    let (status, body) = engine.register(request).await;
+    assert_eq!(body["code"], "model.path_outside_root", "{status} {body}");
+    let offered = engine.root().join("import/s.bin");
+    assert!(offered.symlink_metadata().expect("still there").is_file());
+    assert_eq!(std::fs::read(offered).expect("read"), BYTES);
+    engine.clean();
+}
+
+#[tokio::test]
+async fn a_public_read_never_opens_the_changes_that_share_its_path() {
+    let engine = Engine::new("refuse-public");
+    for default_public in [false, true] {
+        let mut config = config_in(&engine.dir);
+        config.auth_enabled = true;
+        config.access_control.default_public = default_public;
+        for path in ["/api/v1/models", "/api/v1/models/{modelId}", "/system/logs"] {
+            config.access_control.public_routes.push(path.to_owned());
+        }
+        let app = router(&build_state(config).expect("state"));
+        let (status, _) = send(&app, "GET", "/api/v1/models", None).await;
+        assert_eq!(status, StatusCode::OK, "the read is public");
+        for (method, uri) in [
+            ("POST", "/api/v1/models"),
+            ("DELETE", "/api/v1/models/shipped"),
+            ("DELETE", "/system/logs"),
+        ] {
+            let body = Some(linear("mine", BYTES));
+            let (status, body) = send(&app, method, uri, body).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {uri} {body}");
+        }
+    }
+    untouched(&engine);
     engine.clean();
 }
 

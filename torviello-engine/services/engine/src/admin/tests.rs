@@ -200,6 +200,35 @@ async fn registering_takes_over_leftovers_and_deletes_nothing() {
     engine.clean();
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn an_import_replaces_the_answer_of_a_failed_download() {
+    let engine = Engine::new("reg-failed-job");
+    std::fs::write(engine.root().join("bad.json"), b"not the model").expect("seed");
+    let (status, body) = engine.download("shipped", "bad.json").await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let mut state = String::new();
+    for _ in 0..200 {
+        let (_, body) = engine.send("GET", "/models/shipped/status", None).await;
+        body["data"]["state"]
+            .as_str()
+            .unwrap_or_default()
+            .clone_into(&mut state);
+        if state == "failed" {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    assert_eq!(state, "failed");
+
+    engine.offer("s.bin", BYTES);
+    let (status, body) = engine.register(imported("shipped", BYTES, "s.bin")).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let (_, body) = engine.send("GET", "/models/shipped/status", None).await;
+    assert_eq!(body["data"]["state"], "ready", "{body}");
+    assert!(body["data"]["error_code"].is_null(), "{body}");
+    engine.clean();
+}
+
 /// A real ONNX file, imported, used and deleted; a file that does not load
 /// leaves nothing behind once it is deleted.
 #[cfg(feature = "onnx")]

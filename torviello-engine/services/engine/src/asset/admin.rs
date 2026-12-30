@@ -11,11 +11,50 @@ use crate::error::{AppError, AppResult};
 /// Where a user's files are put to be registered.
 pub const IMPORT_DIR: &str = "import";
 
-/// A file in the import folder that has the size and digest it must have.
+/// A file taken from the import folder. The engine holds it under a name of its
+/// own, and dropping this puts it back unless [`Import::keep`] was called.
 pub struct Import {
+    store: AssetStore,
+    model_id: String,
+    /// The name it was offered under.
     source: PathBuf,
+    /// Where the file is now; `None` once it is kept.
+    held: Option<PathBuf>,
+    /// Whether it was moved into the model's folder.
+    installed: bool,
     digest: String,
     size_bytes: u64,
+}
+
+impl Import {
+    /// The file stays where it was put.
+    pub fn keep(mut self) {
+        self.held = None;
+    }
+}
+
+impl Drop for Import {
+    fn drop(&mut self) {
+        let Some(held) = self.held.take() else { return };
+        if self.installed {
+            // A failure is logged there, and the file still has to go back.
+            let _ = self.store.disown(&self.model_id);
+        }
+        if let Err(error) = fs::rename(held, &self.source) {
+            tracing::error!(
+                event = "import_not_returned",
+                model_id = %self.model_id,
+                reason = %error.kind(),
+                "a refused import stayed in the staging folder"
+            );
+        }
+        if self.installed
+            && let Ok(directory) = self.store.model_dir(&self.model_id)
+        {
+            // Only an empty folder goes: whatever else is there was not put there now.
+            let _ = fs::remove_dir(directory);
+        }
+    }
 }
 
 fn refused(reason: &str) -> AppError {
@@ -31,12 +70,27 @@ impl AssetStore {
         fs::create_dir_all(self.root().join(IMPORT_DIR)).map_err(|_| AppError::Unavailable)
     }
 
-    /// Check `import/<name>` against the size limit and `expected`. Changes nothing.
+    /// Take `import/<name>` and check it against the size limit and `expected`.
+    /// The file is moved first, so what is checked is what gets installed. A
+    /// refusal puts it back.
     ///
     /// # Errors
     /// `Refused` for a name that is not a plain file name, a missing file or a
-    /// wrong digest; `PathOutsideRoot` for a symbolic link; `ModelTooLarge`.
+    /// wrong digest; `PathOutsideRoot` for a symbolic link; `ModelTooLarge`;
+    /// `Internal` when the file cannot be moved.
     pub fn check_import(&self, name: &str, model_id: &str, expected: &str) -> AppResult<Import> {
+        self.check_import_between(name, model_id, expected, |_| {})
+    }
+
+    /// [`Self::check_import`] with a step run on the taken file just before it
+    /// is hashed, so a test can act at that moment.
+    fn check_import_between(
+        &self,
+        name: &str,
+        model_id: &str,
+        expected: &str,
+        between: impl FnOnce(&Path),
+    ) -> AppResult<Import> {
         if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\', '\0']) {
             return Err(refused(
                 "import_file must be a plain file name in the import folder",
@@ -45,49 +99,64 @@ impl AssetStore {
         let relative = Path::new(IMPORT_DIR).join(name);
         reject_symlink_components(self.root(), &relative)?;
         let source = self.root().join(relative);
-        let metadata = fs::metadata(&source)
+        let not_a_file = || refused("import_file is not a file in the import folder");
+        let offered = fs::symlink_metadata(&source)
             .ok()
             .filter(fs::Metadata::is_file)
-            .ok_or_else(|| refused("import_file is not a file in the import folder"))?;
-        if metadata.len() > self.max_bytes() {
+            .ok_or_else(not_a_file)?;
+        // Refused without moving it; the size that counts is the hashed one.
+        if offered.len() > self.max_bytes() {
             return Err(AppError::ModelTooLarge);
         }
-        let (digest, size_bytes) = digest_asset(&source, model_id, "commit")?;
+        let held = self.staging_path(&format!("import-{}", uuid::Uuid::new_v4().simple()))?;
+        fs::rename(&source, &held).map_err(|_| AppError::Internal)?;
+        // From here on every return drops `import`, which puts the file back.
+        let mut import = Import {
+            store: self.clone(),
+            model_id: model_id.to_owned(),
+            source,
+            held: Some(held.clone()),
+            installed: false,
+            digest: String::new(),
+            size_bytes: 0,
+        };
+        // A link may have taken the name between the look and the move.
+        if !fs::symlink_metadata(&held).is_ok_and(|taken| taken.is_file()) {
+            return Err(not_a_file());
+        }
+        between(&held);
+        let (digest, size_bytes) = digest_asset(&held, model_id, "commit")?;
+        if size_bytes > self.max_bytes() {
+            return Err(AppError::ModelTooLarge);
+        }
         if digest != expected {
             return Err(refused("import_file does not match asset_digest"));
         }
-        Ok(Import {
-            source,
-            digest,
-            size_bytes,
-        })
+        import.digest = digest;
+        import.size_bytes = size_bytes;
+        Ok(import)
     }
 
     /// Move a checked import to where a download would put it, with its manifest.
     ///
     /// # Errors
-    /// `Internal` when the files cannot be written; the import file is put back.
-    pub fn activate_import(&self, import: &Import, model_id: &str) -> AppResult<Manifest> {
-        self.activate(
-            &import.source,
-            model_id,
-            import.digest.clone(),
-            import.size_bytes,
-        )
-        .inspect_err(|_| self.undo_import(import, model_id))
-    }
-
-    /// Put an activated file back into the import folder.
-    pub fn undo_import(&self, import: &Import, model_id: &str) {
-        let Ok(directory) = self.model_dir(model_id) else {
-            return;
-        };
-        for name in [ASSET_FILE, "asset.bin.tmp"] {
-            let _ = fs::rename(directory.join(name), &import.source);
+    /// `Internal` when the files cannot be written; `PathOutsideRoot` when a
+    /// link stands where the file goes.
+    pub fn activate_import(&self, import: &mut Import, model_id: &str) -> AppResult<Manifest> {
+        let from = import.held.clone().ok_or(AppError::Internal)?;
+        let directory = self.model_dir(model_id)?;
+        let result = self.activate(&from, model_id, import.digest.clone(), import.size_bytes);
+        // A failure can leave it where it was, in the temporary file or in place.
+        if fs::symlink_metadata(&from).is_err() {
+            let temporary = directory.join("asset.bin.tmp");
+            import.held = Some(if fs::symlink_metadata(&temporary).is_ok() {
+                temporary
+            } else {
+                directory.join(ASSET_FILE)
+            });
+            import.installed = true;
         }
-        let _ = self.disown(model_id);
-        // Only an empty folder goes: whatever else is there was not put there now.
-        let _ = fs::remove_dir(directory);
+        result
     }
 
     /// Remove a model's manifest, so files left in its folder are not taken for
@@ -134,3 +203,7 @@ impl AssetStore {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "admin_tests.rs"]
+mod tests;

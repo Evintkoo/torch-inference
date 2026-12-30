@@ -32,6 +32,13 @@ pub(super) fn required_access(method: &Method, path: &str) -> (&'static str, &'s
     ("inference", "engine.inference")
 }
 
+/// A change that needs the admin role needs a known caller, whatever the public
+/// list says: that list names paths, so a public read would open the change too.
+pub(super) fn always_authenticated(method: &Method, path: &str) -> bool {
+    !matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS)
+        && required_access(method, path).0 == "admin"
+}
+
 /// A refused registration has its own contract event.
 pub(super) fn log_denial(method: &Method, path: &str, principal: &Principal, error: &AppError) {
     if method == Method::POST && path == "/api/v1/models" {

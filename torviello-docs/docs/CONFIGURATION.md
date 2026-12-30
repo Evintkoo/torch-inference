@@ -121,6 +121,10 @@ Use the exact Axum matched template (for example `/models/{modelId}`), not a
 concrete URL. Setting `default_public = true` opens the local instance; keep it
 false when the bind address is not loopback.
 
+The lists name paths, not methods. A change that needs the admin role (`POST` and
+`DELETE` on the model registry, `DELETE /system/logs`) still needs an
+administrator's token when its path is public.
+
 ## Rate limiting
 
 `rate_limit_per_minute` (`TORCH_RATE_LIMIT_PER_MINUTE`, default 120) sets two
@@ -256,7 +260,9 @@ never changed.
 To add a model with its file, put the file in `<model_root>/import/` and name it
 in `import_file`. The engine checks its size against `max_model_bytes` and its
 sha256 against `asset_digest`, then moves it into the model's folder. A refused
-registration leaves the file where it was. Registering does not load the model:
+registration leaves the file where it was. Registering the same descriptor again
+for a model that already has its files changes nothing: `import_file` is ignored
+and the file stays in `import/`. Registering does not load the model:
 load it to see that it works, and delete it if it does not.
 
 Deleting a model you added removes its files and its entry. Deleting a model of

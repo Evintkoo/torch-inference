@@ -671,7 +671,7 @@ paths:
       tags: [Administration]
       operationId: registerModel
       summary: Register a model descriptor.
-      description: "Authorized, audited, and atomic. Needs the admin role or the engine.admin scope. Re-registering an identical descriptor is idempotent; a conflicting descriptor returns 409, as does an id that differs from a registered one only in letter case. The descriptor is kept in user-models.toml under the model root. With import_file the engine moves that file from the model root's import folder, checking its size and asset_digest; without it the model stays not downloaded and has no source address. A refusal answers 400 with the reason in detail."
+      description: "Authorized, audited, and atomic. Needs the admin role or the engine.admin scope. Re-registering an identical descriptor is idempotent, and for a model that already has its files it ignores import_file, which stays in the import folder; a conflicting descriptor returns 409, as does an id that differs from a registered one only in letter case. The descriptor is kept in user-models.toml under the model root. With import_file the engine moves that file from the model root's import folder, checking its size and asset_digest; without it the model stays not downloaded and has no source address. A refusal answers 400 with the reason in detail."
       requestBody:
         required: true
         content:

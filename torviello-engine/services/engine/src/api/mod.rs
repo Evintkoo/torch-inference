@@ -8,12 +8,12 @@ use axum::body::{Body, to_bytes};
 use axum::extract::{DefaultBodyLimit, MatchedPath, Request, State};
 use axum::handler::Handler;
 use axum::http::header::{CONTENT_ENCODING, CONTENT_LENGTH};
-use axum::http::{HeaderMap, HeaderName, HeaderValue};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, delete, get, post};
 
-use self::access::{apply_cors, preflight, required_access, spend_budget};
+use self::access::{always_authenticated, apply_cors, preflight, required_access, spend_budget};
 use crate::acquisition::Acquisition;
 use crate::asset::AssetStore;
 use crate::auth::{LocalKey, OidcSettings, OidcVerifier, Principal, authenticate, authorize};
@@ -288,7 +288,7 @@ async fn authorize_request(
     let principal = if preflight.is_some() {
         Ok(None)
     } else {
-        authenticate_request(&state, request.headers(), path).await
+        authenticate_request(&state, request.method(), request.headers(), path).await
     };
     let authenticated = matches!(principal, Ok(Some(_)));
     if let Err(error) = spend_budget(&state, path, authenticated) {
@@ -458,10 +458,13 @@ pub async fn finish_audit(state: &AppState, id: Option<i64>, error: Option<&AppE
 
 pub async fn authenticate_request(
     state: &AppState,
+    method: &Method,
     headers: &HeaderMap,
     route: &str,
 ) -> AppResult<Option<Principal>> {
-    if !state.config.auth_enabled || !state.config.access_control.requires_auth(route) {
+    let public =
+        !state.config.access_control.requires_auth(route) && !always_authenticated(method, route);
+    if !state.config.auth_enabled || public {
         return Ok(None);
     }
     match state.config.auth_mode {

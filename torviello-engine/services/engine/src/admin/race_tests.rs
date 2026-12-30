@@ -51,29 +51,32 @@ async fn a_load_that_meets_a_deletion_wins_or_finds_no_model() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_download_that_meets_a_deletion_is_never_left_without_its_files() {
+async fn a_deletion_waits_out_a_running_download_or_removes_what_it_left() {
     let engine = Engine::new("race-download");
     std::fs::write(engine.root().join("seed.json"), BYTES).expect("seed");
+    let files = engine.root().join("shipped");
+    let (mut refused, mut removed) = (0, 0);
     for round in 0..ROUNDS {
-        let app = engine.app.clone();
-        let delete = tokio::spawn(async move {
-            for _ in 0..round % 8 {
-                tokio::task::yield_now().await;
-            }
-            send(&app, "DELETE", "/api/v1/models/shipped", None).await
-        });
         let (status, body) = engine.download("shipped", "seed.json").await;
         assert_eq!(status, StatusCode::ACCEPTED, "{body}");
-        let (deleted, body) = delete.await.expect("delete");
-        let ready = wait_for_job(&engine).await;
-        match deleted {
-            StatusCode::CONFLICT => assert!(ready, "the download won"),
-            StatusCode::NO_CONTENT => {}
-            other => panic!("{other} {body}"),
+        // From at once, while the job runs, to well after it ended.
+        tokio::time::sleep(Duration::from_millis(round as u64 % 8)).await;
+        let (status, body) = engine.delete("shipped").await;
+        if status == StatusCode::CONFLICT {
+            refused += 1;
+            assert_eq!(body["code"], "model.download_in_progress");
+            assert!(wait_for_job(&engine).await, "the download goes on");
+            assert!(engine.state.assets.is_ready("shipped"));
+            assert_eq!(engine.delete("shipped").await.0, StatusCode::NO_CONTENT);
+        } else {
+            removed += 1;
+            assert_eq!(status, StatusCode::NO_CONTENT, "{body}");
         }
-        assert_eq!(ready, engine.state.assets.is_ready("shipped"));
-        assert_eq!(engine.delete("shipped").await.0, StatusCode::NO_CONTENT);
+        // A job that outlived the deletion would put the files back.
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert!(!files.exists(), "round {round}");
     }
+    assert!(refused > 0 && removed > 0, "both: {refused} {removed}");
     engine.clean();
 }
 

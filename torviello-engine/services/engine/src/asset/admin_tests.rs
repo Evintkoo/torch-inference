@@ -1,0 +1,71 @@
+// Copyright (c) 2026 Torviello.
+//! What happens to an imported file while it is being checked.
+use std::io::Write as _;
+
+use crate::asset::{ASSET_FILE, AssetStore, IMPORT_DIR};
+use crate::error::AppError;
+use crate::model::sha256_hex;
+use crate::runtime::test_support::scratch;
+
+fn offered(name: &str, bytes: &[u8], max: u64) -> (AssetStore, std::path::PathBuf) {
+    let dir = scratch(name);
+    let store = AssetStore::new(&dir, max).expect("store");
+    store.prepare_import_dir().expect("import dir");
+    std::fs::write(store.root().join(IMPORT_DIR).join("m.bin"), bytes).expect("offer");
+    (store, dir)
+}
+
+#[test]
+fn a_file_that_grows_past_the_limit_is_refused_and_put_back() {
+    let (store, dir) = offered("import-grows", b"1234", 4);
+    let grown = sha256_hex(b"12345678");
+    let answer = store.check_import_between("m.bin", "m", &grown, |held| {
+        let mut file = std::fs::File::options()
+            .append(true)
+            .open(held)
+            .expect("open");
+        file.write_all(b"5678").expect("grow");
+    });
+    assert!(matches!(answer.map(|_| ()), Err(AppError::ModelTooLarge)));
+    let back = std::fs::read(store.root().join(IMPORT_DIR).join("m.bin")).expect("back");
+    assert_eq!(back, b"12345678");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn what_takes_the_name_during_the_check_is_neither_installed_nor_touched() {
+    let (store, dir) = offered("import-swap", b"checked", 64);
+    let name = store.root().join(IMPORT_DIR).join("m.bin");
+    let mut import = store
+        .check_import_between("m.bin", "m", &sha256_hex(b"checked"), |_| {
+            let other = name.with_extension("new");
+            std::fs::write(&other, b"swapped").expect("other");
+            std::fs::rename(other, &name).expect("swap");
+        })
+        .expect("the file that was there is the one checked");
+    store.activate_import(&mut import, "m").expect("activate");
+    import.keep();
+    let installed = std::fs::read(store.root().join("m").join(ASSET_FILE)).expect("asset");
+    assert_eq!(installed, b"checked");
+    assert_eq!(std::fs::read(&name).expect("new file"), b"swapped");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_import_that_is_not_kept_goes_back() {
+    let (store, dir) = offered("import-dropped", b"checked", 64);
+    let name = store.root().join(IMPORT_DIR).join("m.bin");
+    for activate in [false, true] {
+        let mut import = store
+            .check_import("m.bin", "m", &sha256_hex(b"checked"))
+            .expect("check");
+        if activate {
+            store.activate_import(&mut import, "m").expect("activate");
+        }
+        drop(import);
+        assert_eq!(std::fs::read(&name).expect("back"), b"checked");
+        assert!(!store.root().join("m").exists());
+        assert!(!store.is_ready("m"));
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
