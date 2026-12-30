@@ -1,6 +1,6 @@
 # Torviello Serve: design of the local web app
 
-Status: draft, waits for the owner's approval. Written 2026-12-30. No code exists yet.
+Status: approved by the owner on 2026-12-30. No code exists yet. Plan for stage 1: [stage 1 plan](../evaluations/2026-12-30-stage-1-plan.md).
 
 "Owner" marks what the owner decided on 2026-12-30. "Proposed" marks our calls, open to correction.
 
@@ -133,7 +133,7 @@ Every screen works at 390 px and by keyboard. New reusable parts (tables, meters
 | Add and delete a model while running (`POST` and `DELETE /api/v1/models`) | answers "not implemented" | 1 |
 | Prepare images the way each model was trained (normalise by mean and deviation, crop), set per model | stretches the image to size, values from 0 to 1 only | 1 |
 | Read the output of at least one detector family whose licence allows commercial use | one fixed row layout | 1 |
-| Cancel a download; resume is not required | to be checked | 1 |
+| Cancel a download; resume is not required | not possible | 1 |
 | Larger uploads for photos and audio | 1 MiB by default; Serve sets a higher limit, no engine change | 1 |
 | More than 2 loaded models | a setting; Serve sets it from the computer's memory | 1 |
 | Speech to text with Whisper (audio features, repeated decoding) | one-pass models only | 2 |
