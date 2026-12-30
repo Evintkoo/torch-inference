@@ -16,8 +16,8 @@ ED-021, ED-022, ED-024, and REL-01.
 - **Deployment target:** the systemd unit in `packaging/systemd/` and the
   container definitions in `../containers/`.
 - **Release cadence:** per release tag; the `Release` workflow builds and
-  verifies both profiles, then publishes the CPU engine image to GHCR. The
-  full image waits for a packaged libtorch runtime.
+  verifies the `engine` profile, then publishes the CPU engine image to GHCR. The
+  `full` profile is not released yet: it waits for a packaged libtorch runtime.
 
 ## Entry point
 

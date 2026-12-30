@@ -355,12 +355,12 @@ ms without touching the disk. After that the engine checks the entry's file
 stamp again. So it sees a change made outside it (a file edited, truncated or
 removed) at most 250 ms late. It sees a model it commits itself at once.
 
-## ONNX Runtime backend (opt-in)
+## ONNX Runtime backend
 
-Off by default (ticket 0065, L2). Build with `--features onnx` and register a
-classification model with `format = "onnx"`; the asset digest is verified at
+The downloads include it; a source build needs `--features onnx`. Register a
+model of any task with `format = "onnx"`; the asset digest is verified at
 load exactly as for `torchscript` and a mismatch is refused with
-`model.digest_mismatch`. Input is f32 NCHW. The output is the same logits
+`model.digest_mismatch`. A classifier takes f32 NCHW and gives the same logits
 tensor, softmaxed in the shared output path. Scores agree with `torchscript`
 within a relative 5e-5 (parity test `T-ONNX-1`). `inference_intra_threads`
 (`TORCH_INTRA_THREADS`) sets the ONNX Runtime intra-op threads; 0 keeps its

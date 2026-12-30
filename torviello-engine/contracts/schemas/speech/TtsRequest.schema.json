@@ -17,7 +17,8 @@
       "type": "string"
     },
     "voice": {
-      "type": "string"
+      "type": "string",
+      "description": "Only `default` is accepted today; any other voice is refused."
     },
     "language": {
       "type": "string"
@@ -26,13 +27,15 @@
       "type": "number",
       "minimum": 0.5,
       "maximum": 2.0,
-      "default": 1.0
+      "default": 1.0,
+      "description": "Only 1.0 is accepted today; any other value is refused."
     },
     "pitch": {
       "type": "number",
       "minimum": 0.5,
       "maximum": 2.0,
-      "default": 1.0
+      "default": 1.0,
+      "description": "Only 1.0 is accepted today; any other value is refused."
     },
     "format": {
       "type": "string",
