@@ -4,7 +4,7 @@
 
 export const KEPT = 50;
 
-export function createHistory<P extends { url: string }, E extends { photo: P }>(release = (url: string) => URL.revokeObjectURL(url)) {
+export function createHistory<P extends { url: string; file: File }, E extends { photo: P }>(release = (url: string) => URL.revokeObjectURL(url)) {
   const entries = new Map<string, E>();
   const released = new WeakSet<P>();
   let current: P | null = null;
@@ -23,8 +23,8 @@ export function createHistory<P extends { url: string }, E extends { photo: P }>
       if (old !== photo) drop(old);
     },
     add(id: string, entry: E): void {
-      // an answer can arrive after its photo is gone
-      if (released.has(entry.photo)) return;
+      // an answer can arrive after its photo left the view: it gets a new address
+      if (released.has(entry.photo)) entry = { ...entry, photo: { ...entry.photo, url: URL.createObjectURL(entry.photo.file) } };
       entries.delete(id);
       entries.set(id, entry);
       while (entries.size > KEPT) {
@@ -34,5 +34,7 @@ export function createHistory<P extends { url: string }, E extends { photo: P }>
       }
     },
     get: (id: string): E | undefined => entries.get(id),
+    /** Every kept request, oldest first. */
+    list: (): [string, E][] => [...entries],
   };
 }

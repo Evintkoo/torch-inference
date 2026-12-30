@@ -6,7 +6,7 @@
   import type { Status } from "./api";
   import { bytes } from "./format";
 
-  let { engine, unreachable }: { engine: Status["engine"] | null; unreachable: boolean } = $props();
+  let { engine, unreachable, waited }: { engine: Status["engine"] | null; unreachable: boolean; waited: boolean } = $props();
 
   const SHOWN = {
     running: ["ok", "Engine running"],
@@ -19,7 +19,7 @@
 </script>
 
 <div class="engine">
-  <StatusPill state={shown[0]} label={shown[1]} bare />
+  {#if engine || unreachable || waited}<StatusPill state={shown[0]} label={shown[1]} bare />{/if}
   {#if !unreachable && engine?.state === "running"}
     <dl>
       <div><dt class="tv-type-muted">Runs on</dt><dd>{engine.device ?? "not known"}</dd></div>

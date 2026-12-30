@@ -15,7 +15,7 @@
   import type { Controls } from "./controls";
   import Downloading from "./Downloading.svelte";
   import { bytes } from "./format";
-  import { memoryParts, memoryLeft } from "./memory";
+  import { memoryParts } from "./memory";
   import ModelDetails from "./ModelDetails.svelte";
   import { address } from "./route";
   import SearchButton from "./SearchButton.svelte";
@@ -25,7 +25,10 @@
     models: readonly Model[] | null;
     controls: Controls;
     diskFree: number | null;
+    /** Long enough has passed to say that the list is being fetched. */
+    waited: boolean;
     computerMemory: number | null;
+    availableMemory: number | null;
     engineMemory: number | null;
     /** The addresses of the usual names, for a model of one's own. */
     labels: { imagenet: string; coco: string };
@@ -37,7 +40,7 @@
     onadded: () => Promise<void>;
   }
 
-  let { api, models, controls, diskFree, computerMemory, engineMemory, labels, wanted, adding = $bindable(false), onsearch, onadded }: Props = $props();
+  let { api, models, controls, diskFree, waited, computerMemory, availableMemory, engineMemory, labels, wanted, adding = $bindable(false), onsearch, onadded }: Props = $props();
 
   const columns = [
     { key: "name", label: "Model" },
@@ -64,7 +67,6 @@
     adding ? null : (models?.find((m) => m.id === wanted) ?? models?.find((m) => m.state === "loaded") ?? models?.[0] ?? null),
   );
   const parts = $derived(memoryParts(models ?? [], engineMemory, selected));
-  const left = $derived(memoryLeft(computerMemory, engineMemory));
 
   /** On a phone the details are below the list, so they are brought into view. */
   async function bring(): Promise<void> {
@@ -125,7 +127,7 @@
     {#if adding}
       <AddModel {api} up={controls.up} usual={labels} onadded={add} onclose={() => (adding = false)} />
     {:else if selected}
-      {#key selected.id}<ModelDetails model={selected} {controls} {left} fresh={selected.id === added} />{/key}
+      {#key selected.id}<ModelDetails model={selected} {controls} left={availableMemory} fresh={selected.id === added} />{/key}
     {:else}
       <p class="none tv-type-muted">{models ? "Select a model to see it here." : ""}</p>
     {/if}
@@ -134,9 +136,9 @@
 
 <AppScreen label="Models" {bar} {details}>
   <div class="list">
-    <MemoryBar total={computerMemory} {parts} format={bytes} />
+    {#if models}<MemoryBar total={computerMemory} {parts} format={bytes} />{/if}
     <DataTable caption="Catalog and your own models" {columns} {rows} rowKey="id" {cell} compact selected={selected?.id}
-      onrow={(row) => pick(row.id as string)} empty={models ? "There are no models yet. Add your own." : "Looking for models…"} />
+      onrow={(row) => pick(row.id as string)} empty={models ? "There are no models yet. Add your own." : waited ? "Looking for models…" : ""} />
     {#if diskFree !== null}<p class="tv-type-muted">{bytes(diskFree)} free on this computer's disk.</p>{/if}
   </div>
 </AppScreen>

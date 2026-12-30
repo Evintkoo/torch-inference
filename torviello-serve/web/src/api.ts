@@ -25,6 +25,7 @@ export interface Model {
 export interface Status {
   serve_version: string;
   port: number;
+  serve_started_at: number;
   engine: {
     state: "starting" | "running" | "restarting" | "stopped";
     version: string | null;
@@ -39,6 +40,8 @@ export interface ModelList {
   models: Model[];
   disk_free_bytes: number | null;
   computer_memory_bytes: number | null;
+  /** What the system says can be used now. */
+  available_memory_bytes: number | null;
 }
 
 export interface Prediction {

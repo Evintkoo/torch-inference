@@ -19,12 +19,13 @@ export type Json = unknown;
 export interface Facts {
   task: Told<Task>;
   size: Told<number>;
-  prep: Told<Prep>;
+  /** How the picture is fitted and how its colours are scaled, each from its own source. */
+  prep: { v: Prep; fit: From; colour: From };
   /** Null when the model's answers have no names. */
   names: Told<string[]> | null;
   /** How many kinds of answer the model gives; null when the file does not say. */
   classes: number | null;
-  /** Why names that were found are not used. */
+  /** What was found and is not used, and why. */
   problem: string;
 }
 
@@ -37,6 +38,8 @@ export interface Changes {
 
 const LARGEST = 4096;
 const MOST_NAMES = 100_000;
+/** The engine's label limit (MAX_CLASSES). */
+export const MOST_CLASSES = 1_024;
 
 const record = (value: Json): Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -44,12 +47,18 @@ const record = (value: Json): Record<string, unknown> =>
 const side = (value: unknown): number | null =>
   typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= LARGEST ? value : null;
 
+/** Height and width of a size a preprocessor config writes with both. */
+const rectangle = (value: Json): [unknown, unknown] | null => {
+  const size = record(value);
+  return size.height !== undefined && size.width !== undefined ? [size.height, size.width] : null;
+};
+
 /** A side from any of the shapes a preprocessor config writes a size in. */
 function sideOf(value: Json): number | null {
-  const size = record(value);
   if (typeof value === "number") return side(value);
-  if (size.height !== undefined && size.width !== undefined) return side(Math.min(Number(size.height), Number(size.width)));
-  return side(size.shortest_edge);
+  const both = rectangle(value);
+  if (both) return both[0] === both[1] ? side(both[0]) : null;
+  return side(record(value).shortest_edge);
 }
 
 const three = (value: unknown, above: number): value is number[] =>
@@ -64,10 +73,13 @@ function pythonNames(text: string): string[] {
 /** Names the engine accepts: none empty, no two alike. */
 function distinct(names: string[]): string[] {
   const taken = new Set<string>();
+  const next = new Map<string, number>();
   return names.map((name, i) => {
     const plain = name.replace(/\s+/g, " ").trim() || `Class ${i + 1}`;
     let out = plain;
-    for (let n = 2; taken.has(out); n++) out = `${plain} (${n})`;
+    let n = next.get(plain) ?? 2;
+    while (taken.has(out)) out = `${plain} (${n++})`;
+    next.set(plain, n);
     taken.add(out);
     return out;
   });
@@ -94,36 +106,84 @@ function usual(preset: Preset, task: Task, size: number, output: "detr" | null):
   };
 }
 
-function configPrep(pre: Record<string, unknown>, task: Task, size: number, output: "detr" | null): Prep | null {
-  // colours from 0 to 255 cannot be said to the engine, which scales to 0 to 1
-  if (!Object.keys(pre).length || pre.do_rescale === false) return null;
-  const resizes = pre.do_resize !== false;
-  let shorter = 0;
-  if (task === "classification" && resizes) {
-    const cropped = pre.do_center_crop === true && pre.crop_size !== undefined;
-    if (cropped) shorter = sideOf(pre.size) ?? 0;
-    else if (pre.do_center_crop === undefined && typeof pre.size === "number" && typeof pre.crop_pct === "number" && pre.crop_pct > 0) {
-      shorter = Math.round(size / pre.crop_pct);
-    }
+interface Fit {
+  resize_shorter: number;
+  resize_filter: string | null;
+}
+
+/** How a config says the picture is fitted; null when it does not say it. */
+function configFit(pre: Record<string, unknown>, task: Task, size: number): Fit | null {
+  const filter = pre.resample === 3 ? "bicubic" : pre.resample === 2 ? "triangle" : null;
+  const fit = (shorter: number): Fit | null =>
+    // a detector's boxes allow no crop; the engine takes 0, or from the input side up to its largest
+    shorter !== 0 && (task === "detection" || shorter < size || shorter > LARGEST) ? null
+      : { resize_shorter: shorter, resize_filter: filter };
+  if (pre.do_resize === false || pre.do_center_crop === false) return fit(0);
+  if (pre.do_center_crop === true) {
+    const shorter = sideOf(pre.size);
+    return pre.crop_size !== undefined && sideOf(pre.crop_size) && shorter ? fit(shorter) : null;
   }
-  const scaled = pre.do_normalize !== false && three(pre.image_mean, -Infinity) && three(pre.image_std, 0);
+  const share = typeof pre.crop_pct === "number" && pre.crop_pct > 0 && pre.crop_pct <= 1 ? pre.crop_pct : null;
+  const edge = record(pre.size).shortest_edge;
+  if (typeof edge === "number" && share) return fit(edge < 384 ? Math.round(size / share) : 0);
+  if (typeof pre.size === "number" && share) return fit(Math.round(size / share));
+  const both = rectangle(pre.size);
+  return both && side(both[0]) && both[0] === both[1] ? fit(0) : null;
+}
+
+interface Colour {
+  image_mean: number[];
+  image_std: number[];
+}
+
+/**
+ * How a config says colours are scaled. The engine divides a pixel by 255, then
+ * takes the mean away and divides by the deviation, so another scale or an offset
+ * is written into those two, which gives the same numbers.
+ */
+function configColour(pre: Record<string, unknown>): { colour: Colour | null; problem: string } {
+  const rescales = pre.do_rescale !== false;
+  const factor = rescales ? pre.rescale_factor ?? 1 / 255 : 1;
+  const offset = rescales && pre.rescale_offset === true ? 1 : 0;
+  const times = typeof factor === "number" ? 255 * factor : NaN;
+  const plain = Math.abs(times - 1) < 1e-6 && !offset;
+  const listed = three(pre.image_mean, -Infinity) && three(pre.image_std, 0);
+  const normalizes = pre.do_normalize !== false && listed;
+  const stated = pre.do_normalize === false || normalizes;
+  if (!(times > 0 && Number.isFinite(times)) || (!plain && !stated)) {
+    const problem = "The config files have a colour scale of their own, which could not be used.";
+    return { colour: null, problem: pre.rescale_factor !== undefined || offset ? problem : "" };
+  }
+  if (!stated) return { colour: null, problem: "" };
+  if (!normalizes && plain) return { colour: { image_mean: [], image_std: [] }, problem: "" };
+  const mean = normalizes ? (pre.image_mean as number[]) : [0, 0, 0];
+  const std = normalizes ? (pre.image_std as number[]) : [1, 1, 1];
+  const exact = (value: number) => (plain ? value : Number(value.toFixed(10)));
   return {
-    // the engine takes 0, or from the input side up to its largest
-    resize_shorter: shorter >= size && shorter <= LARGEST ? shorter : 0,
-    resize_filter: pre.resample === 3 ? "bicubic" : "triangle",
-    image_mean: scaled ? (pre.image_mean as number[]) : [],
-    image_std: scaled ? (pre.image_std as number[]) : [],
-    detector_output: task === "detection" ? output : null,
+    colour: { image_mean: mean.map((m) => exact((offset + m) / times)), image_std: std.map((s) => exact(s / times)) },
+    problem: "",
   };
 }
+
+/** Why this picture input cannot be fed, or "". */
+function inputRefusal([, channels, height, width]: (number | null)[]): string {
+  if (channels !== 3 && channels !== 1 && channels !== 4 && (width === 1 || width === 3 || width === 4)) {
+    return "This model reads pictures with the colours last (1 × side × side × channels), an order the engine does not read.";
+  }
+  if (channels !== null && channels !== 3) {
+    return `This model reads pictures with ${channels} colour channel${channels === 1 ? "" : "s"}. Serve can only add models that read three.`;
+  }
+  return height && width && height !== width ? NOT_SQUARE : "";
+}
+
+const NOT_SQUARE = "This model does not read a square picture, which is the only kind Serve can prepare.";
 
 export function describeModel(model: OnnxInfo, config: Json, pre: Json, changed: Changes = {}): Facts | { refused: string } {
   const picture = model.inputs.find((i) => i.shape.length === 4);
   if (!picture) return { refused: "This model does not read pictures." };
-  const [, , height, width] = picture.shape;
-  if (height && width && height !== width) {
-    return { refused: "This model does not read a square picture, which is the only kind Serve can prepare." };
-  }
+  const refused = inputRefusal(picture.shape);
+  if (refused) return { refused };
+  const height = picture.shape[2];
 
   const meta = model.meta;
   const own = meta.names ? pythonNames(meta.names) : [];
@@ -149,42 +209,59 @@ export function describeModel(model: OnnxInfo, config: Json, pre: Json, changed:
     task = { v: "classification", from: "file" };
     classes = first[1] ?? null;
   } else return { refused: "This model gives an answer Serve cannot show." };
+  if (classes && classes > MOST_CLASSES) {
+    return { refused: `This model gives ${classes.toLocaleString("en-US")} kinds of answer; the engine takes at most 1,024.` };
+  }
   if (changed.task) task = { v: changed.task, from: "you" };
 
   const settings = record(pre);
   const stated = Number(/\d+/.exec(meta.imgsz ?? "")?.[0]);
+  const fixed: Told<number> | null = side(height) ? { v: height!, from: "file" } : side(stated) ? { v: stated, from: "file" } : null;
+  // the config's size counts only where the file leaves it open
+  const written = settings.crop_size ?? settings.size;
+  const both = rectangle(written);
+  if (!fixed && both && both[0] !== both[1]) return { refused: NOT_SQUARE };
   const configured = sideOf(settings.crop_size) ?? sideOf(settings.size);
   const detects = task.v === "detection";
   const size: Told<number> = changed.size ? { v: changed.size, from: "you" }
-    : side(height) ? { v: height!, from: "file" }
-    : side(stated) ? { v: stated, from: "file" }
-    : configured ? { v: configured, from: "config" }
-    : { v: detects ? 640 : 224, from: "guess" };
+    : fixed ?? (configured ? { v: configured, from: "config" } : { v: detects ? 640 : 224, from: "guess" });
 
-  const read = configPrep(settings, task.v, size.v, output);
-  const prep: Told<Prep> = changed.preset ? { v: usual(changed.preset, task.v, size.v, output), from: "you" }
-    : read ? { v: read, from: "config" }
-    : { v: usual(detects ? "none" : "imagenet", task.v, size.v, output ?? (detects && first.length !== 3 ? "detr" : null)), from: "guess" };
+  const answers = output ?? (detects && first.length !== 3 ? "detr" : null);
+  const assumed = changed.preset ? usual(changed.preset, task.v, size.v, output) : usual(detects ? "none" : "imagenet", task.v, size.v, answers);
+  const fit = changed.preset ? null : configFit(settings, task.v, size.v);
+  const scale = changed.preset ? { colour: null, problem: "" } : configColour(settings);
+  const prep = {
+    v: {
+      ...assumed,
+      ...(fit && { resize_shorter: fit.resize_shorter, resize_filter: fit.resize_filter ?? assumed.resize_filter }),
+      ...scale.colour,
+    } as Prep,
+    fit: (changed.preset ? "you" : fit ? "config" : "guess") as From,
+    colour: (changed.preset ? "you" : scale.colour ? "config" : "guess") as From,
+  };
 
   const table = configNames(config);
   const found: Told<string[]> | null = changed.names ? { v: changed.names, from: "you" }
     : own.length ? { v: own, from: "file" }
     : table.length ? { v: table, from: "config" }
     : null;
-  classes = classes ?? found?.v.length ?? null;
-  let names = found && { v: distinct(found.v), from: found.from };
+  let names = found && found.v.length <= MOST_CLASSES ? { v: distinct(found.v), from: found.from } : null;
+  classes = classes ?? names?.v.length ?? null;
   let problem = "";
-  if (names && classes && names.v.length !== classes) {
-    const who = { file: "The file gives", config: "The config file gives", guess: "We have", you: "You gave" }[names.from];
-    problem = `${who} ${names.v.length} names, but the model answers with ${classes}. The names are not used.`;
+  if (found && (found.v.length > MOST_CLASSES || (classes && found.v.length !== classes))) {
+    const who = { file: "The file gives", config: "The config file gives", guess: "We have", you: "You gave" }[found.from];
+    const count = found.v.length.toLocaleString("en-US");
+    problem = found.v.length > MOST_CLASSES
+      ? `${who} ${count} names, more than the 1,024 the engine takes. The names are not used.`
+      : `${who} ${count} names, but the model answers with ${classes}. The names are not used.`;
     names = null;
   }
-  return { task, size, prep, names, classes, problem };
+  return { task, size, prep, names, classes, problem: [problem, scale.problem].filter(Boolean).join(" ") };
 }
 
 /** The lines shown as a guess: task, size, how the picture is fitted, its colours, names. */
 export const guesses = (f: Facts): number =>
-  [f.task, f.size, f.prep, f.prep, f.names].filter((told) => told?.from === "guess").length;
+  [f.task.from, f.size.from, f.prep.fit, f.prep.colour, f.names?.from].filter((from) => from === "guess").length;
 
 export function modelName(file: string, config: Json): string {
   const c = record(config);

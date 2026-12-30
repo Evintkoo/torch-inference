@@ -39,6 +39,11 @@ export interface State {
   /** What Serve has answered, from any program; the engine routes add to it. */
   requests: RequestEntry[];
   computerMemory: number | null;
+  availableMemory: number | null;
+  /** When this Serve started; a test moves it to stand for a restart. */
+  startedAt: number;
+  /** Milliseconds to wait before answering "METHOD /path". */
+  slow: Record<string, number>;
   /** Answer the next call to this "METHOD /path" with a problem. */
   refuse: Record<string, { status: number; detail: string }>;
 }
@@ -52,7 +57,8 @@ const envelope = (data: unknown, id: string, request: string) =>
 
 export function serve(start: Partial<State> = {}, files?: string) {
   const state: State = {
-    engine: engine(), models: [model()], refuse: {}, requests: [], computerMemory: 16_000_000_000,
+    engine: engine(), models: [model()], refuse: {}, requests: [], computerMemory: 16_000_000_000, availableMemory: 8_000_000_000,
+    startedAt: 1_798_500_000_000, slow: {},
     predictions: [{ label: "tabby cat", score: 0.82 }, { label: "tiger cat", score: 0.114 }],
     detections: [{ class_id: 16, label: "dog", confidence: 0.91, box: { x: 2, y: 4, width: 8, height: 6 } }],
     ...start,
@@ -87,8 +93,10 @@ export function serve(start: Partial<State> = {}, files?: string) {
       delete state.refuse[call];
       return problem(refusal.status, refusal.detail);
     }
-    if (call === "GET /api/status") return Response.json({ serve_version: "1.4.0", port: server.port, engine: state.engine });
-    if (call === "GET /api/models") return Response.json({ models: state.models, disk_free_bytes: 20_000_000_000, computer_memory_bytes: state.computerMemory });
+    if (call === "GET /api/status") return Response.json({ serve_version: "1.4.0", port: server.port, serve_started_at: state.startedAt, engine: state.engine });
+    if (call === "GET /api/models") return Response.json({
+      models: state.models, disk_free_bytes: 20_000_000_000, computer_memory_bytes: state.computerMemory, available_memory_bytes: state.availableMemory,
+    });
     if (call === "GET /api/requests") {
       const after = Number(query.get("after") ?? 0);
       const newer = state.requests.filter((r) => r.seq > after).slice(-Number(query.get("limit") ?? 200));
@@ -138,6 +146,8 @@ export function serve(start: Partial<State> = {}, files?: string) {
       if (path.startsWith("/api/") || path.startsWith("/engine/")) {
         const sent = await record(request, path);
         requests.push(sent);
+        const wait = state.slow[`${request.method} ${path}`];
+        if (wait) await Bun.sleep(wait);
         return answer(request.method, path, sent, searchParams);
       }
       // the page's own label files, as the built page would send them

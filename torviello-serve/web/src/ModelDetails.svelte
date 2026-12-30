@@ -16,7 +16,7 @@
   interface Props {
     model: Model;
     controls: Controls;
-    /** Memory not used by the engine; null when it is not known. */
+    /** Memory the system can give now; null when it is not known. */
     left: number | null;
     /** Just added here, so a try is offered. */
     fresh?: boolean;

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Torviello.
 // The "Add your own" answers: the lines shown, and the form sent, which holds
 // exactly what the lines say.
-import type { Facts, From, Told } from "./facts";
+import { MOST_CLASSES, type Facts, type From, type Told } from "./facts";
 
 export const SOURCES: Record<From, string> = {
   file: "Read from the file",
@@ -19,7 +19,8 @@ export interface Line {
 const count = (n: number) => n.toLocaleString("en-US");
 
 export function lines(f: Facts, names: Told<string[]> | null): Line[] {
-  const line = (text: string, told: Told<unknown>): Line => ({ text, note: SOURCES[told.from], guess: told.from === "guess" });
+  const from = (text: string, source: From): Line => ({ text, note: SOURCES[source], guess: source === "guess" });
+  const line = (text: string, told: Told<unknown>): Line => from(text, told.from);
   const { resize_shorter: shorter, image_mean: mean, image_std: deviation } = f.prep.v;
   const imagenet = mean.join() === "0.485,0.456,0.406" && deviation.join() === "0.229,0.224,0.225";
   const colours = imagenet ? "ImageNet colour scaling"
@@ -28,8 +29,8 @@ export function lines(f: Facts, names: Told<string[]> | null): Line[] {
   return [
     line(f.task.v === "detection" ? "Finds objects in a photo" : "Names what is in a photo", f.task),
     line(`Reads ${f.size.v} × ${f.size.v} pixels`, f.size),
-    line(shorter ? `Shorter side to ${shorter}, then the middle ${f.size.v}` : "The whole photo, stretched to fit", f.prep),
-    line(colours, f.prep),
+    from(shorter ? `Shorter side to ${shorter}, then the middle ${f.size.v}` : "The whole photo, stretched to fit", f.prep.fit),
+    from(colours, f.prep.colour),
     names ? line(`${count(names.v.length)} names: ${names.v.slice(0, 3).join(", ")}${names.v.length > 3 ? ", …" : ""}`, names)
       : f.classes
         ? { text: `${count(f.classes)} answers without names`, note: "They will show as Class 1, Class 2 and so on.", guess: false }
@@ -40,7 +41,7 @@ export function lines(f: Facts, names: Told<string[]> | null): Line[] {
 /** What is sent as names; null while there is nothing to send. */
 export function labels(f: Facts, names: Told<string[]> | null): string[] | null {
   if (names) return names.v;
-  return f.classes && f.classes <= 100_000 ? Array.from({ length: f.classes }, (_, i) => `Class ${i + 1}`) : null;
+  return f.classes && f.classes <= MOST_CLASSES ? Array.from({ length: f.classes }, (_, i) => `Class ${i + 1}`) : null;
 }
 
 export function importForm(file: File, name: string, f: Facts, names: string[]): FormData {

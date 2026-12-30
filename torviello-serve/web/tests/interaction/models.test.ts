@@ -75,7 +75,8 @@ test("rows are links with their own addresses, and pressing a row selects it", a
 });
 
 test("a model that needs more memory than is left is warned about before loading", async () => {
-  start({ models: [model({ state: "ready", memory_bytes: 3_000_000_000 })], computerMemory: 4_000_000_000 });
+  // plenty of memory in the computer, little of it free
+  start({ models: [model({ state: "ready", memory_bytes: 3_000_000_000 })], availableMemory: 2_800_000_000 });
   await page.shows("This model needs 3 GB of memory and about 2.8 GB is left.");
 });
 
@@ -146,4 +147,20 @@ test("the tabs are links with their own addresses", async () => {
   expect(links()).toEqual([["Playground", "#/playground", null], ["Models", "#/models", "page"]]);
   page.go("#/playground");
   expect(links()[0]![2]).toBe("page");
+});
+
+test("a model named like the engine's own part does not break the memory bar", async () => {
+  start({ models: [model({ id: "engine", name: "engine", state: "loaded" })] });
+  await page.shows("1.2 GB of 16 GB used by Torviello");
+  expect(page.target.querySelectorAll(".tv-memory__legend > span")).toHaveLength(2);
+});
+
+test("UI-13: nothing says it is waiting before 300 ms have passed", async () => {
+  start({ slow: { "GET /api/status": 800, "GET /api/models": 800 } });
+  await Bun.sleep(100);
+  expect(page.text()).not.toContain("Connecting");
+  expect(page.target.querySelector('[aria-label="Models"].tv-screen')!.textContent).not.toContain("Looking for models");
+  await Bun.sleep(350);
+  expect(page.text()).toContain("Connecting");
+  expect(page.target.querySelector('[aria-label="Models"].tv-screen')!.textContent).toContain("Looking for models");
 });

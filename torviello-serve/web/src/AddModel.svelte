@@ -36,6 +36,9 @@
   let configs = $state.raw<Record<string, Json>>({});
   let changes = $state.raw<Changes>({});
   let typed = $state<string | null>(null);
+  // what is in the fields, as typed; only what can be used reaches the changes
+  let namesText = $state<string | null>(null);
+  let sizeText = $state<number | null | undefined>(undefined);
   let known = $state.raw<{ count: number; names: string[] } | null>(null);
   let open = $state(false);
   let reading = $state(false);
@@ -60,6 +63,8 @@
   const shown = $derived(facts ? lines(facts, names) : []);
   const guessed = $derived(shown.filter((line) => line.guess).length);
   const sent = $derived(facts ? labelsOf(facts, names) : null);
+  const usable = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 4096;
+  const sizeError = $derived(sizeText === undefined || usable(sizeText) ? "" : "Enter a whole number from 1 to 4096.");
 
   $effect(() => {
     const count = wanted;
@@ -75,6 +80,8 @@
     configs = {};
     changes = {};
     typed = null;
+    namesText = null;
+    sizeText = undefined;
     open = false;
   }
 
@@ -110,6 +117,12 @@
     if (mine !== turn) return;
     reading = false;
     unread = failed.join(" ");
+    // a config can show that the picture cannot be prepared
+    const next = info ?? picked?.info;
+    if (!refused && next) {
+      const whole = describeModel(next, { ...configs, ...read }["config.json"], { ...configs, ...read }["preprocessor_config.json"]);
+      if ("refused" in whole) refused = whole.refused;
+    }
     why = refused;
     if (refused) return forget();
     if (model) {
@@ -129,7 +142,7 @@
   }
 
   async function add(): Promise<void> {
-    if (!picked || !facts || !sent || sending) return;
+    if (!picked || !facts || !sent || sizeError || sending) return;
     sending = true;
     why = "";
     try {
@@ -168,7 +181,7 @@
       <Button label="Close" variant="quiet" size="compact" onclick={onclose} />
     </div>
     {#if facts}
-      <Button label="Add model" size="compact" disabled={!up || sending || !sent || reading} onclick={add} />
+      <Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading} onclick={add} />
       <p class="tv-type-muted" role="status">
         {#if sending}Adding the model and trying it once…
         {:else if guessed}{guessed} {guessed === 1 ? "answer is a guess" : "answers are guesses"}. Serve tries the model once before adding it, but a wrong guess can still give wrong answers. Check them with one photo.
@@ -202,12 +215,16 @@
         <div class="fields">
           <TextField label="Name" bind:value={() => typed ?? name, (v) => (typed = String(v ?? ""))} />
           <SelectField id="add-task" label="What it does" options={TASKS} value={facts.task.v} onchange={(v) => change({ task: v as Task })} />
-          <TextField label="Side of the picture it reads, in pixels" type="number" min={1} max={4096}
-            bind:value={() => facts!.size.v, (v) => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 4096 && change({ size: v })} />
+          <TextField label="Side of the picture it reads, in pixels" type="number" min={1} max={4096} error={sizeError}
+            bind:value={() => (sizeText === undefined ? facts!.size.v : sizeText), (v) => {
+              sizeText = v as number | null;
+              if (usable(v)) change({ size: v });
+            }} />
           <SelectField id="add-preparation" label="How pictures are prepared" options={PREPARATIONS} value={changes.preset ?? ""}
             onchange={(v) => change({ preset: (v || undefined) as Preset | undefined })} />
           <TextField label="Names, one per line" type="multiline"
-            bind:value={() => names?.v.join("\n") ?? "", (v) => {
+            bind:value={() => namesText ?? names?.v.join("\n") ?? "", (v) => {
+              namesText = String(v ?? "");
               const list = String(v ?? "").split("\n").map((n) => n.trim()).filter(Boolean);
               change({ names: list.length ? list : undefined });
             }} />

@@ -12,6 +12,7 @@ export interface Prepared {
 }
 
 export const REFUSED = "This file is not a picture the app can read. Use a JPEG or PNG.";
+export const TOO_LARGE = "This picture is too large for the browser to prepare. Use a smaller one.";
 
 export function kindOf(data: Uint8Array): "jpeg" | "png" | "other" {
   if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return "jpeg";
@@ -51,30 +52,32 @@ function fromTiff(view: DataView, start: number): number {
   return 1;
 }
 
-async function redraw(source: File, type: "image/jpeg" | "image/png", how: string): Promise<File | null> {
-  try {
-    // colours are left as stored, as the engine leaves them
-    const bitmap = await createImageBitmap(source, {
-      imageOrientation: "from-image", colorSpaceConversion: "none", premultiplyAlpha: "none",
-    });
-    const canvas = document.createElement("canvas");
-    [canvas.width, canvas.height] = [bitmap.width, bitmap.height];
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.95));
-    const stem = source.name.replace(/\.[^.]*$/, "");
-    return blob && new File([blob], `${stem}-${how}.${type === "image/png" ? "png" : "jpg"}`, { type });
-  } catch {
-    return null;
-  }
+async function redraw(source: File, type: "image/jpeg" | "image/png", how: string, unread: string): Promise<File> {
+  // colours are left as stored, as the engine leaves them
+  const bitmap = await createImageBitmap(source, {
+    imageOrientation: "from-image", colorSpaceConversion: "none", premultiplyAlpha: "none",
+  }).catch(() => {
+    throw new Error(unread);
+  });
+  // from here on the picture was read, so what fails is its size
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [bitmap.width, bitmap.height];
+  const draw = canvas.getContext("2d");
+  draw?.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const blob = draw && (await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.95)));
+  if (!blob) throw new Error(TOO_LARGE);
+  const stem = source.name.replace(/\.[^.]*$/, "");
+  return new File([blob], `${stem}-${how}.${type === "image/png" ? "png" : "jpg"}`, { type });
 }
 
 export async function prepare(source: File): Promise<Prepared> {
   const data = new Uint8Array(await source.arrayBuffer());
   const kind = kindOf(data);
   if (kind !== "other" && orientation(data) === 1) return { file: source, note: "" };
-  const file = await redraw(source, kind === "jpeg" ? "image/jpeg" : "image/png", kind === "other" ? "converted" : "upright");
-  if (!file) throw new Error(REFUSED);
+  // a JPEG or PNG that cannot be opened is most often one too large to open
+  const file = await redraw(source, kind === "jpeg" ? "image/jpeg" : "image/png", kind === "other" ? "converted" : "upright",
+    kind === "other" ? REFUSED : TOO_LARGE);
   const why = kind === "other" ? "This picture is not a JPEG or PNG, so it was converted before sending."
     : "This picture was stored turned, so it was turned upright before sending.";
   return { file, note: why };

@@ -4,8 +4,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
+import { jpegWith } from "../exif";
+import { declaredJpeg } from "../jpeg-bytes";
 import { detector, engine, model, serve, type State, type TestServer } from "../server";
-import { addPhoto, build, launch, picture, watched } from "./built";
+import { addPhoto, build, launch, picture, sideways, watched } from "./built";
 
 const SLOW = 120_000;
 let built: Awaited<ReturnType<typeof build>>;
@@ -52,17 +54,10 @@ const send = async (page: Page, name = "photo.jpg") => {
   await rows(page).first().waitFor();
 };
 
-/** How far the document, and each scrolling part of the screen, goes past its room. */
-const overflow = (page: Page) =>
-  page.evaluate(() => ({
-    down: document.documentElement.scrollHeight - innerHeight,
-    side: Math.max(
-      document.documentElement.scrollWidth - innerWidth,
-      ...[...document.querySelectorAll(".tv-screen, .tv-screen__work, .tv-screen__details")]
-        .filter((e) => (e as HTMLElement).offsetParent)
-        .map((e) => e.scrollWidth - e.clientWidth),
-    ),
-  }));
+const overflow = async (page: Page) => ({
+  down: await page.evaluate(() => document.documentElement.scrollHeight - innerHeight),
+  side: await sideways(page),
+});
 
 test("T-APP-1: the window does not scroll as a whole, and a phone never scrolls sideways", async () => {
   const long = "a-very-long-model-name-".repeat(5);
@@ -131,10 +126,11 @@ test("T-APP-4: one bar per request; this page's bring back photo and answer with
     server.note("mobilenet", "classification", { ms: 3, error: "The picture could not be read." });
     const bars = page.locator(".tv-strip__bars [role=option]");
     await bars.nth(1).waitFor();
-    // from elsewhere: no button, and a click near it does nothing
-    expect(await page.locator(".tv-strip__bars button").count()).toBe(0);
-    await page.locator(".tv-strip__bars").click({ position: { x: 5, y: 20 } });
-    expect(server.sent("POST /engine/classify")).toHaveLength(0);
+    // from elsewhere: nothing in the strip offers to be pressed
+    const strip = page.locator(".tv-strip__bars");
+    const cursor = () => strip.evaluate((e) => getComputedStyle(e).cursor);
+    expect(await cursor()).not.toBe("pointer");
+    expect(await strip.locator("button, a, [role=button], [tabindex]").count()).toBe(0);
 
     const shape = (i: number) => bars.nth(i).locator(".tv-strip__bar").evaluate((e) => {
       const s = getComputedStyle(e);
@@ -155,6 +151,12 @@ test("T-APP-4: one bar per request; this page's bring back photo and answer with
     await page.locator(".tv-share__row", { hasText: "tabby cat" }).waitFor();
     expect(await page.locator(".stage img").getAttribute("alt")).toBe("first.jpg");
     expect(await bars.nth(2).getAttribute("data-current")).toBe("true");
+    // Enter on one from elsewhere says why and leaves the view as it is
+    await strip.focus();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Enter");
+    await page.getByText("This request cannot be opened").waitFor();
+    expect(await page.locator(".stage img").getAttribute("alt")).toBe("first.jpg");
     // by keyboard: one stop, right to the newest, Enter
     await page.locator(".tv-strip__bars").focus();
     await page.keyboard.press("End");
@@ -183,6 +185,27 @@ test("UI-7: on a phone a tap on the strip lists this page's requests", async () 
     await list.getByRole("button", { name: /MobileNetV4 small/ }).click();
     expect(await list.count()).toBe(0);
   }, { width: 390, height: 844 });
+}, SLOW);
+
+test("UI-7: the phone list keeps this page's requests however much others send", async () => {
+  await withPage({ models: [model({ state: "loaded" })] }, async (page, server) => {
+    await send(page);
+    for (let i = 0; i < 260; i++) server.note("mobilenet", "classification");
+    const bars = page.locator(".tv-strip__bars [role=option]");
+    await page.waitForFunction(() => !document.querySelector(".tv-strip [data-own]"), undefined, { timeout: 20_000 });
+    expect(await bars.count()).toBeGreaterThan(0);
+    await page.locator(".tv-strip__bars").click();
+    await page.getByRole("dialog").getByRole("button", { name: /MobileNetV4 small/ }).click();
+    await rows(page).first().waitFor();
+  }, { width: 390, height: 844 });
+}, SLOW);
+
+test("a picture too large to turn upright is said to be too large", async () => {
+  await withPage({ models: [model({ state: "loaded" })] }, async (page, server) => {
+    await addPhoto(page, "huge.jpg", jpegWith(declaredJpeg(65_500, 65_500), 6));
+    await page.getByText("too large").waitFor();
+    expect(server.sent("POST /engine/classify")).toHaveLength(0);
+  });
 }, SLOW);
 
 test("T-APP-5: Cmd+K and Ctrl+K open the search; arrows, Enter and Escape work; focus returns", async () => {

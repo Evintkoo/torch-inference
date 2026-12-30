@@ -1,6 +1,7 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- The answer as rows, the limit on weak results, and the call as code. -->
 <script lang="ts">
+  import Button from "@torviello/design/src/ui/atoms/Button.svelte";
   import ShareMeter from "@torviello/design/src/ui/molecules/ShareMeter.svelte";
   import Slider from "@torviello/design/src/ui/molecules/Slider.svelte";
 
@@ -22,12 +23,13 @@
     /** What stands in place of an answer. */
     waiting: string;
     failed: string;
+    onretry: () => void;
     /** The sent picture's name, its address, and whether it is the person's own file. */
     photo: { name: string; url: string; own: boolean } | null;
     origin: string;
   }
 
-  let { model, answer, found, all, limit = $bindable(), marked, onmark, waiting, failed, photo, origin }: Props = $props();
+  let { model, answer, found, all, limit = $bindable(), marked, onmark, waiting, failed, onretry, photo, origin }: Props = $props();
 
   const detects = $derived(model.task === "detection");
   const rows = $derived(
@@ -45,6 +47,7 @@
   <p class="sr" role="status">{said}</p>
   {#if failed}
     <p class="why" role="alert">{failed} Try another photo, or load the model again.</p>
+    <Button label="Try again" variant="quiet" size="compact" onclick={onretry} />
   {:else if answer}
     <ShareMeter {title} limit={ms(answer.ms)} shares={rows} {marked} {onmark} />
     {#if detects && !all}

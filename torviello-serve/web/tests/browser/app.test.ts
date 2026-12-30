@@ -6,7 +6,7 @@ import type { Browser, Page } from "playwright-core";
 
 import { jpegWith } from "../exif";
 import { detector, model, serve } from "../server";
-import { addPhoto, build, launch, picture, watched } from "./built";
+import { addPhoto, build, launch, picture, sideways, watched } from "./built";
 
 const SLOW = 120_000;
 let built: Awaited<ReturnType<typeof build>>;
@@ -100,7 +100,7 @@ test("no screen scrolls sideways, long names and a tall photo included", async (
   }, built.folder);
   for (const width of [1440, 1024, 390]) {
     const { page, wrong } = await watched(browser, server.url, width);
-    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const overflow = () => sideways(page);
     await page.goto(server.url);
     await addPhoto(page, `${long}.jpg`, await picture(page, "image/jpeg", 100, 1000));
     await page.locator(".tv-share__row").first().waitFor();

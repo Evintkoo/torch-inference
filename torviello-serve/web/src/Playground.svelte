@@ -134,6 +134,17 @@
 
   let asked = "";
 
+  // a failure is about the moment it happened: ask again once things changed
+  $effect(() => {
+    if (!failure || (controls.up && model?.state === "loaded")) return;
+    failure = null;
+    asked = "";
+  });
+
+  function retry(): void {
+    if (key && model?.state === "loaded" && controls.up) void infer(key, model, photo!);
+  }
+
   $effect(() => {
     if (!key || !controls.up || model?.state !== "loaded") return;
     untrack(() => key !== asked && void infer(key, model!, photo!));
@@ -142,6 +153,7 @@
   async function infer(mine: string, on: Model, of: Photo): Promise<void> {
     asked = mine;
     marked = null;
+    failure = null;
     try {
       const none = { predictions: [], detections: [] };
       const got = on.task === "detection" ? await api.detect(on.id, of.file) : await api.classify(on.id, of.file);
@@ -306,7 +318,7 @@
 {#snippet details()}
   {#if model}
     <Details {model} answer={shown} {found} all={shown?.detections.length ?? 0} bind:limit {marked} onmark={(i) => (marked = i)}
-      waiting={slow ? "Reading the photo…" : stands} {failed} photo={photo && { name: photo.file.name, url: photo.url, own: photo.own }} {origin} />
+      waiting={slow ? "Reading the photo…" : stands} {failed} onretry={retry} photo={photo && { name: photo.file.name, url: photo.url, own: photo.own }} {origin} />
   {/if}
   {#each offers as offer (offer.model.id)}
     <div class="offer"><Offer title={offer.title} model={offer.model} {controls} /></div>

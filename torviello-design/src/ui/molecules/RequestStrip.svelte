@@ -18,12 +18,14 @@
 
   interface Props {
     requests: readonly Request[];
+    /** Every request that can be opened, oldest first; the bars hold only the newest that fit. */
+    kept?: readonly { id: string; name: string; ms: number | null }[];
     /** The request on view. */
     current?: string;
     onopen: (id: string) => void;
   }
 
-  let { requests, current = "", onopen }: Props = $props();
+  let { requests, kept, current = "", onopen }: Props = $props();
 
   const uid = $props.id();
   // a 9px bar and the space beside it
@@ -47,9 +49,10 @@
     return found < 0 ? shown.length - 1 : found;
   });
   const openable = $derived(shown.filter((r) => r.openable));
+  const listed = $derived(kept ?? all.filter((r) => r.openable));
   const about = $derived(dismissed ? undefined : shown.find((r) => r.id === hovered) ?? (focused ? shown[at] : undefined));
 
-  const time = (r: Request) => (r.ms === null ? "time not known" : r.ms < 1 ? "under 1 ms" : `${Math.round(r.ms).toLocaleString("en-US")} ms`);
+  const time = (r: { ms: number | null }) => (r.ms === null ? "time not known" : r.ms < 1 ? "under 1 ms" : `${Math.round(r.ms).toLocaleString("en-US")} ms`);
   const label = (r: Request) => `${r.name}, ${r.error === null ? time(r) : `failed: ${r.error}`}${r.own ? ", from this page" : ""}`;
   // log scale up to a second, so a fast model and a slow one both read
   const height = (ms: number | null) => (ms === null ? 8 : Math.max(8, Math.min(100, (Math.log10(ms + 1) / 3) * 100)));
@@ -147,7 +150,7 @@
 <dialog bind:this={dialog} class="tv-strip__list" aria-label="Requests from this page" onclose={() => (listing = dialog.open)}>
   {#if listing}
     <h2 class="tv-semibold">Requests from this page</h2>
-    {#each openable.toReversed() as r (r.id)}
+    {#each listed.toReversed() as r (r.id)}
       <button type="button" onclick={() => (hideList(), open(r.id))}><span>{r.name}</span><span class="tv-mono">{time(r)}</span></button>
     {:else}
       <p class="tv-type-muted">None yet. Add a photo and it is listed here.</p>

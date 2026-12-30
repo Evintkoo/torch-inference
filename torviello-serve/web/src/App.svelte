@@ -45,6 +45,10 @@
   let models = $state<Model[] | null>(null);
   let diskFree = $state<number | null>(null);
   let computerMemory = $state<number | null>(null);
+  let availableMemory = $state<number | null>(null);
+  /** When the Serve that answered last was started. */
+  let started: number | null = null;
+  let waited = $state(false);
   let requests = $state.raw<RequestEntry[]>([]);
   let kept = $state(0);
   let viewing = $state("");
@@ -72,6 +76,15 @@
         own: own.has(r.request_id),
         openable: !!entry && usable.some((m) => m.id === entry.model),
       };
+    });
+  });
+  /** This page's requests that can be brought back, whatever others sent since. */
+  const mine = $derived.by(() => {
+    void kept;
+    const usable = onDisk(models ?? []);
+    return history.list().flatMap(([id, entry]) => {
+      const model = usable.find((m) => m.id === entry.model);
+      return model ? [{ id, name: model.name, ms: entry.answer.ms }] : [];
     });
   });
   const items = $derived(
@@ -104,24 +117,29 @@
   async function askRequests(): Promise<void> {
     const got = await api.requests(after).catch(() => null);
     if (!got) return;
-    // numbers that go back mean that Serve was started again
-    if (after !== null && got.next < after) {
-      [after, requests] = [null, []];
-      return;
-    }
     after = got.next;
     if (got.requests.length) requests = [...requests, ...got.requests].slice(-200);
   }
 
   async function ask(): Promise<void> {
-    const [health, list] = await Promise.allSettled([api.status(), api.models(), askRequests()]);
+    const [health, list] = await Promise.allSettled([api.status(), api.models()]);
     unreachable = health.status === "rejected";
-    if (health.status === "fulfilled") status = health.value;
+    if (health.status === "fulfilled") {
+      status = health.value;
+      // another Serve counts its requests afresh
+      if (started !== null && status.serve_started_at !== started) {
+        [after, requests] = [null, []];
+        own.clear();
+      }
+      started = status.serve_started_at;
+    }
+    await askRequests();
     listError = list.status === "rejected" ? (list.reason as Error).message : "";
     if (list.status === "rejected") return;
     models = list.value.models;
     diskFree = list.value.disk_free_bytes;
     computerMemory = list.value.computer_memory_bytes;
+    availableMemory = list.value.available_memory_bytes;
 
     const first = firstOffer(models);
     if (first?.state === "downloading") wanted = first.id;
@@ -198,15 +216,20 @@
   });
 
   onMount(() => {
+    // a sign of waiting only when the wait is long enough to be one
+    const timer = setTimeout(() => (waited = true), 300);
     poller = poll(ask, () => (models && isBusy(models) ? pace.busy : pace.idle));
-    return poller.stop;
+    return () => {
+      clearTimeout(timer);
+      poller?.stop();
+    };
   });
 </script>
 
 <svelte:window {onhashchange} {onkeydown} />
 
 {#snippet foot()}
-  <EngineFoot engine={status?.engine ?? null} {unreachable} />
+  <EngineFoot engine={status?.engine ?? null} {unreachable} {waited} />
 {/snippet}
 
 {#snippet notice()}
@@ -227,7 +250,7 @@
 {/snippet}
 
 {#snippet strip()}
-  <RequestStrip requests={bars} current={viewing} onopen={open} />
+  <RequestStrip requests={bars} kept={mine} current={viewing} onopen={open} />
 {/snippet}
 
 <AppFrame name="Serve" {screens} {foot} {notice} {strip}>
@@ -237,7 +260,7 @@
       onrequest={answered} onview={(id) => (viewing = id)} />
   </div>
   {#if route.tab === "models"}
-    <Models {api} {models} {controls} {diskFree} {computerMemory} engineMemory={status?.engine.memory_bytes ?? null}
+    <Models {api} {models} {controls} {diskFree} {computerMemory} {availableMemory} {waited} engineMemory={status?.engine.memory_bytes ?? null}
       {labels} wanted={route.model} bind:adding onsearch={() => (searching = true)} onadded={async () => void (await poller?.now())} />
   {/if}
 </AppFrame>

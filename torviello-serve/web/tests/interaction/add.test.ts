@@ -147,3 +147,44 @@ test("config files first, then the model; a refusal by the server keeps the answ
   await page.shows("The model could not be loaded.");
   expect(panel().querySelector("h2")!.textContent).toBe("pets");
 });
+
+test("names are typed key by key: words and new lines stay, and the count is said", async () => {
+  await start();
+  await give(file("pets.onnx", CLASSIFIER));
+  await until(() => lines().length, "the description");
+  await page.press("Change something");
+  const area = () => panel().querySelector("textarea")!;
+  let typed = "";
+  for (const key of "tabby cat\nred fox \nowl\n") {
+    area().value += key;
+    typed += key;
+    area().dispatchEvent(new Event("input", { bubbles: true }));
+    await Bun.sleep(1);
+    expect(area().value).toBe(typed);
+    if (typed === "tabby ") expect(said()).toContain("You gave 1 names, but the model answers with 3.");
+  }
+  await until(() => said().includes("3 names: tabby cat, red fox, owl"), "the names");
+  await page.press("Add model");
+  await until(() => server.sent("POST /api/models/import").length, "an import");
+  expect(sent().labels).toBe("tabby cat\nred fox\nowl");
+});
+
+test("a size that cannot be used is said, and nothing else is sent in its place", async () => {
+  await start();
+  await give(file("pets.onnx", CLASSIFIER));
+  await until(() => lines().length, "the description");
+  await page.press("Change something");
+  set("Side of the picture it reads, in pixels", "5000");
+  await until(() => said().includes("Enter a whole number from 1 to 4096."), "the reason");
+  const add = [...panel().querySelectorAll("button")].find((b) => b.textContent!.trim() === "Add model")!;
+  expect(add.disabled).toBe(true);
+});
+
+test("a config that makes the model unusable is refused with its reason", async () => {
+  await start();
+  await give(file("wide.onnx", DETR));
+  await until(() => lines().length, "the description");
+  await give(json("preprocessor_config.json", { size: { height: 480, width: 640 } }));
+  await until(() => said().includes("square"), "the reason");
+  expect(lines()).toEqual([]);
+});

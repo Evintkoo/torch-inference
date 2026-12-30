@@ -24,7 +24,7 @@ const id2label = (...names: string[]) => ({ id2label: Object.fromEntries(names.m
 test("the file alone: what it says is read, the rest is guessed and counted", () => {
   const got = facts(CLASSIFIER);
   expect([got.task, got.size]).toEqual([{ v: "classification", from: "file" }, { v: 224, from: "file" }]);
-  expect(got.prep).toEqual({ v: { resize_shorter: 256, resize_filter: "bicubic", ...IMAGENET, detector_output: null }, from: "guess" });
+  expect(got.prep).toEqual({ v: { resize_shorter: 256, resize_filter: "bicubic", ...IMAGENET, detector_output: null }, fit: "guess", colour: "guess" });
   expect([got.names, got.classes]).toEqual([null, 3]);
   expect(guesses(got)).toBe(2);
 });
@@ -39,34 +39,89 @@ test("do_normalize false leaves the listed mean and deviation out (D-FINE)", () 
   const pre = { do_normalize: false, do_resize: true, size: { height: 640, width: 640 }, resample: 2, ...IMAGENET };
   const got = facts(DETR, null, pre);
   expect(got.size).toEqual({ v: 640, from: "config" });
-  expect(got.prep).toEqual({ v: { resize_shorter: 0, resize_filter: "triangle", image_mean: [], image_std: [], detector_output: "detr" }, from: "config" });
+  expect(got.prep).toEqual({ v: { resize_shorter: 0, resize_filter: "triangle", image_mean: [], image_std: [], detector_output: "detr" }, fit: "config", colour: "config" });
 });
 
+const OPEN: Described = { inputs: { i: [null, 3, null, null] }, outputs: { logits: [null, 3] } };
+const CROP = { do_center_crop: true, crop_size: { height: 224, width: 224 }, size: { shortest_edge: 256 }, resample: 3, do_normalize: true, ...IMAGENET };
+
 test("the config files give the preparation in each of their shapes", () => {
-  const open: Described = { inputs: { i: [null, 3, null, null] }, outputs: { logits: [null, 3] } };
-  const crop = { do_center_crop: true, crop_size: { height: 224, width: 224 }, size: { shortest_edge: 256 }, resample: 3, do_normalize: true, ...IMAGENET };
-  expect([facts(open, null, crop).size, facts(open, null, crop).prep.v.resize_shorter, facts(open, null, crop).prep.v.resize_filter])
-    .toEqual([{ v: 224, from: "config" }, 256, "bicubic"]);
-  expect(facts(open, null, { crop_pct: 0.875, size: 224 }).prep.v.resize_shorter).toBe(256);
+  const got = facts(OPEN, null, CROP);
+  expect([got.size, got.prep.v.resize_shorter, got.prep.v.resize_filter]).toEqual([{ v: 224, from: "config" }, 256, "bicubic"]);
+  expect(facts(OPEN, null, { crop_pct: 0.875, size: 224 }).prep.v.resize_shorter).toBe(256);
+  // ConvNeXT: a short side under 384 is resized larger and cropped; from 384 it is stretched
+  const next = facts(OPEN, null, { crop_pct: 0.875, size: { shortest_edge: 224 }, do_resize: true });
+  expect([next.prep.v.resize_shorter, next.prep.fit]).toEqual([256, "config"]);
+  expect(facts(OPEN, null, { crop_pct: 0.875, size: { shortest_edge: 384 } }).prep.v.resize_shorter).toBe(0);
   // no crop without its switch, and none at all without resizing
-  expect(facts(open, null, { ...crop, do_center_crop: false }).prep.v.resize_shorter).toBe(0);
-  expect(facts(open, null, { ...crop, do_resize: false }).prep.v.resize_shorter).toBe(0);
-  expect(facts(open, null, { size: 320 }).size).toEqual({ v: 320, from: "config" });
+  for (const pre of [{ ...CROP, do_center_crop: false }, { ...CROP, do_resize: false }]) {
+    const stretched = facts(OPEN, null, pre);
+    expect([stretched.prep.v.resize_shorter, stretched.prep.fit]).toEqual([0, "config"]);
+  }
+  expect(facts(OPEN, null, { size: 320 }).size).toEqual({ v: 320, from: "config" });
   // the file's own shape comes first
   expect(facts(CLASSIFIER, null, { size: 320 }).size).toEqual({ v: 224, from: "file" });
 });
 
+test("only what a config supplies is said to come from it, line by line", () => {
+  const silent = facts(OPEN, null, { hello: 1 });
+  expect([silent.size.from, silent.prep.fit, silent.prep.colour, guesses(silent)]).toEqual(["guess", "guess", "guess", 3]);
+  const colours = facts(OPEN, null, { image_mean: [0.5, 0.5, 0.5], image_std: [0.5, 0.5, 0.5] });
+  expect([colours.prep.fit, colours.prep.colour]).toEqual(["guess", "config"]);
+  const fit = facts(OPEN, null, { do_center_crop: false, size: 224 });
+  expect([fit.prep.fit, fit.prep.colour]).toEqual(["config", "guess"]);
+  // a crop without its size says nothing that can be done
+  expect(facts(OPEN, null, { do_center_crop: true, size: { shortest_edge: 256 } }).prep.fit).toBe("guess");
+});
+
 test("config values that cannot be used are not trusted", () => {
+  const usual = { image_mean: IMAGENET.image_mean, image_std: IMAGENET.image_std };
   for (const pre of [{ image_mean: ["a", 1, 2], image_std: [1, 1, 1] }, { image_mean: [0, 0, 0], image_std: [0, 1, 1] }, [], "x", 7]) {
     const got = facts(CLASSIFIER, null, pre as Json);
-    expect(got.prep.v.image_mean.every(Number.isFinite) && got.prep.v.image_std.every((v) => v > 0)).toBe(true);
+    expect([got.prep.colour, got.prep.v.image_mean, got.prep.v.image_std]).toEqual(["guess", usual.image_mean, usual.image_std]);
   }
   expect(facts(DETR, null, { size: 1e12 }).size).toEqual({ v: 640, from: "guess" });
 });
 
-test("a config for colours from 0 to 255 is not taken: the engine scales to 0 to 1", () => {
-  const got = facts(CLASSIFIER, null, { do_rescale: false, image_mean: [123, 116, 103], image_std: [58, 57, 57] });
-  expect([got.prep.from, got.prep.v.image_mean]).toEqual(["guess", IMAGENET.image_mean]);
+test("another colour scale is said as the mean and deviation that give the same numbers", () => {
+  const scaled = (pre: Record<string, unknown>) => {
+    const got = facts(CLASSIFIER, null, pre);
+    return [got.prep.colour, got.prep.v.image_mean, got.prep.v.image_std];
+  };
+  const half = [0.5, 0.5, 0.5];
+  // EfficientNet: pixel / 127.5 - 1
+  expect(scaled({ do_rescale: true, rescale_factor: 1 / 127.5, rescale_offset: true, do_normalize: false })).toEqual(["config", half, half]);
+  // colours from 0 to 255, with mean and deviation in those
+  expect(scaled({ do_rescale: false, image_mean: [127.5, 127.5, 127.5], image_std: [51, 51, 51] })).toEqual(["config", half, [0.2, 0.2, 0.2]]);
+  expect(scaled({ rescale_factor: 1 / 255, image_mean: half, image_std: half })).toEqual(["config", half, half]);
+  const odd = facts(CLASSIFIER, null, { rescale_factor: -1, do_normalize: false });
+  expect(odd.prep.colour).toBe("guess");
+  expect(odd.problem).toContain("colour scale");
+});
+
+test("a picture Serve cannot prepare is refused with the true reason", () => {
+  const why = (i: (number | null)[], config: Json = null, pre: Json = null) =>
+    (describeModel(info({ inputs: { x: i }, outputs: { o: [1, 2] } }), config, pre) as { refused?: string }).refused ?? "";
+  expect(why([1, 224, 224, 3])).toContain("colours last");
+  expect(why([null, null, null, 3])).toContain("colours last");
+  expect(why([1, 1, 28, 28])).toContain("1 colour channel");
+  expect(why([1, 4, 28, 28])).toContain("4 colour channels");
+  expect(why([1, 3, null, null], null, { size: { height: 224, width: 320 } })).toContain("square");
+  expect(why([1, 3, null, null], null, { crop_size: { height: 320, width: 224 }, do_center_crop: true })).toContain("square");
+  expect(why([1, 3, 224, 224], null, { size: { height: 224, width: 320 } })).toBe("");
+});
+
+test("more answers than the engine takes are refused, and endless repeats cost nothing", () => {
+  const many = { inputs: { x: [1, 3, 224, 224] }, outputs: { o: [1, 1025] } };
+  expect((describeModel(info(many), null, null) as { refused: string }).refused).toContain("at most 1,024");
+  const repeated = (n: number) => ({ id2label: Object.fromEntries(Array.from({ length: n }, (_, i) => [i, "a"])) });
+  const start = performance.now();
+  const got = facts({ inputs: { x: [1, 3, 224, 224] }, outputs: { o: [1, null] } }, repeated(20_000));
+  const full = facts({ inputs: { x: [1, 3, 224, 224] }, outputs: { o: [1, 1024] } }, repeated(1024));
+  expect(performance.now() - start).toBeLessThan(1000);
+  expect([got.names, got.classes]).toEqual([null, null]);
+  expect(got.problem).toContain("1,024");
+  expect([full.names!.v.at(-1), new Set(full.names!.v).size]).toEqual(["a (1024)", 1024]);
 });
 
 test("ultralytics metadata: task, size and names in Python's writing", () => {
@@ -103,9 +158,9 @@ test("what Serve cannot run is refused with its reason", () => {
 
 test("what the person changes says so, and the guesses that hang on it follow", () => {
   const got = facts(CLASSIFIER, null, null, { size: 320 });
-  expect([got.size, got.prep.v.resize_shorter, got.prep.from]).toEqual([{ v: 320, from: "you" }, 366, "guess"]);
+  expect([got.size, got.prep.v.resize_shorter, got.prep.fit]).toEqual([{ v: 320, from: "you" }, 366, "guess"]);
   const set = facts(CLASSIFIER, null, null, { preset: "none" as const, task: "detection" as const });
-  expect([set.task.from, set.prep.from, set.prep.v.image_mean, set.prep.v.detector_output]).toEqual(["you", "you", [], null]);
+  expect([set.task.from, set.prep.fit, set.prep.colour, set.prep.v.image_mean, set.prep.v.detector_output]).toEqual(["you", "you", "you", [], null]);
 });
 
 test("a file name that says nothing gives way to the config's", () => {

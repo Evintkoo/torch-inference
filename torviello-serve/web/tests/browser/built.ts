@@ -58,3 +58,14 @@ export async function addPhoto(page: Page, name: string, bytes: Uint8Array, mime
   await page.locator("input[data-add]:not([disabled])").waitFor({ state: "attached" });
   await page.setInputFiles("input[data-add]", { name, mimeType, buffer: Buffer.from(bytes) });
 }
+
+/** How far the frame or a part of a screen holds more than it shows sideways. */
+export const sideways = (page: Page): Promise<number> =>
+  page.evaluate(() =>
+    Math.max(
+      document.documentElement.scrollWidth - innerWidth,
+      ...[...document.querySelectorAll<HTMLElement>(".tv-app, .tv-screen, .tv-screen__bar, .tv-screen__work, .tv-screen__details")]
+        .filter((e) => e.offsetParent || e.classList.contains("tv-app"))
+        .map((e) => e.scrollWidth - e.clientWidth),
+    ),
+  );
