@@ -22,6 +22,8 @@ export interface Model {
   state: ModelState;
   downloaded_bytes: number | null;
   error: string | null;
+  /** What a loaded model runs on; an older Serve does not say. */
+  runs_on?: string | null;
 }
 
 export interface Status {

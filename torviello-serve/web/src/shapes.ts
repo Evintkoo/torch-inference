@@ -40,6 +40,7 @@ export const model = shape({
   state: oneOf("absent", "downloading", "ready", "loading", "loaded", "failed"),
   downloaded_bytes: orNull(num),
   error: orNull(str),
+  runs_on: (v) => v === undefined || orNull(str)(v),
 });
 
 export const models = shape({

@@ -421,7 +421,7 @@
 <svelte:window {onhashchange} {onkeydown} onbeforeunload={(e) => dirty && e.preventDefault()} />
 
 {#snippet foot()}
-  <EngineFoot engine={status?.engine ?? null} {unreachable} {waited} />
+  <EngineFoot engine={status?.engine ?? null} {models} {unreachable} {waited} />
 {/snippet}
 
 {#snippet notice()}
@@ -441,11 +441,11 @@
 <AppFrame name="Serve" {screens} {foot} {notice} {strip}>
   <div class="slot" hidden={route.tab !== "playground"}>
     <Playground bind:this={playground} {api} {models} {controls} {chosen} {sample} active={route.tab === "playground"}
-      origin={base || location.origin} onchoose={choose} onsearch={() => (searching = true)} onphoto={history.show}
+      origin={base || location.origin} engineDevice={status?.engine.device ?? null} onchoose={choose} onsearch={() => (searching = true)} onphoto={history.show}
       onrequest={answered} onview={(id) => (viewing = id)} />
   </div>
   {#if route.tab === "models"}
-    <Models {api} {models} {controls} {diskFree} {computerMemory} {availableMemory} {waited} engineMemory={status?.engine.memory_bytes ?? null}
+    <Models {api} {models} {controls} {diskFree} {computerMemory} {availableMemory} {waited} engineMemory={status?.engine.memory_bytes ?? null} engineDevice={status?.engine.device ?? null}
       {labels} wanted={route.model} bind:adding onsearch={() => (searching = true)} onadded={async () => void (await poller?.now())} />
   {:else if route.tab === "activity"}
     <Activity {api} {models} model={route.model} {requests} {requestsError} own={sentHere} bind:paused every={pace.idle} onopen={open}

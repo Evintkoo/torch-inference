@@ -12,7 +12,7 @@ export const model = (over: Partial<Model> = {}): Model => ({
   source: "catalog", size_bytes: 15_086_122,
   licence: { name: "Apache-2.0", url: "https://www.apache.org/licenses/LICENSE-2.0", note: "Trained on ImageNet." },
   memory_bytes: 90 * 1024 ** 2, speed_ms: 4, measured_on: "Apple M4", recommended: true,
-  state: "absent", downloaded_bytes: null, error: null, ...over,
+  state: "absent", downloaded_bytes: null, error: null, runs_on: null, ...over,
 });
 
 export const detector = (over: Partial<Model> = {}): Model =>
