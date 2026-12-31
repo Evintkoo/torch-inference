@@ -129,6 +129,9 @@ fn answers() -> Answers {
     assert!(serve.submit("/engine/classify", FORM, &unnamed).status >= 400);
     // No form at all: refused without a model being named.
     assert!(serve.submit("/engine/classify", "text/plain", b"x").status >= 400);
+    // Over the limit: Serve refuses it itself, so it has no id either.
+    let large = vec![0; 33 << 20];
+    assert_eq!(serve.submit("/engine/classify", FORM, &large).status, 413);
     all_of_them(&mut answers, &serve);
     drop(serve);
 

@@ -5,15 +5,15 @@
         {
           "errors": 0,
           "id": "tiny",
-          "p50_ms": 1.235,
-          "p99_ms": 1.235,
+          "p50_ms": 1.006375,
+          "p99_ms": 1.006375,
           "requests": 1
         }
       ],
-      "now": 1798744079191,
+      "now": 1798744098468,
       "points": [
         {
-          "at": 1798740539191,
+          "at": 1798740558468,
           "errors": null,
           "memory_bytes": null,
           "p50_ms": null,
@@ -22,13 +22,13 @@
           "rps": null
         },
         {
-          "at": 1798744079191,
-          "errors": 2,
-          "memory_bytes": 21807104,
-          "p50_ms": 0.287625,
-          "p99_ms": 1.235,
+          "at": 1798744098468,
+          "errors": 3,
+          "memory_bytes": 21643264,
+          "p50_ms": 0.358417,
+          "p99_ms": 15.234417,
           "queue": 0,
-          "rps": 0.05
+          "rps": 0.06666666666666667
         }
       ]
     }
@@ -37,7 +37,7 @@
     {
       "lines": [
         {
-          "at": 1798744079115,
+          "at": 1798744098365,
           "event": "accelerator_selected",
           "level": "info",
           "model": null,
@@ -45,7 +45,7 @@
           "text": "a line of the engine"
         },
         {
-          "at": 1798744079184,
+          "at": 1798744098444,
           "event": "onnx_sessions_ready",
           "level": "info",
           "model": "tiny",
@@ -53,7 +53,7 @@
           "text": "a line of the engine"
         }
       ],
-      "next": 8
+      "next": 9
     },
     {
       "lines": [],
@@ -62,9 +62,9 @@
   ],
   "models": [
     {
-      "available_memory_bytes": 9635168256,
+      "available_memory_bytes": 9711403008,
       "computer_memory_bytes": 25769803776,
-      "disk_free_bytes": 13690740736,
+      "disk_free_bytes": 13689380864,
       "models": [
         {
           "description": "Names what is in a photo. Small and quick.",
@@ -128,9 +128,9 @@
       ]
     },
     {
-      "available_memory_bytes": 9636511744,
+      "available_memory_bytes": 9698328576,
       "computer_memory_bytes": 25769803776,
-      "disk_free_bytes": 13690662912,
+      "disk_free_bytes": 13689110528,
       "models": [
         {
           "description": "Names what is in a photo. Small and quick.",
@@ -194,7 +194,7 @@
       ]
     },
     {
-      "available_memory_bytes": 9645015040,
+      "available_memory_bytes": 9688645632,
       "computer_memory_bytes": 25769803776,
       "disk_free_bytes": null,
       "models": [
@@ -245,24 +245,33 @@
   ],
   "requests": [
     {
-      "next": 3,
+      "next": 4,
       "requests": [
         {
-          "at": 1798744079186,
+          "at": 1798744098446,
           "error": null,
           "model": "tiny",
-          "ms": 1.235,
-          "request_id": "5ca55092-8bcc-41cc-a8e4-69e3e0dff887",
+          "ms": 1.006375,
+          "request_id": "28e3d585-7dcb-4bfb-aeef-9d55128dd029",
           "seq": 1,
           "task": "classification"
         },
         {
-          "at": 1798744079186,
+          "at": 1798744098447,
           "error": "invalid model name",
           "model": null,
-          "ms": 0.287625,
-          "request_id": "20e54613-e77f-456a-ba9b-8a177e7819d8",
+          "ms": 0.3205,
+          "request_id": "007eb3a9-3ce8-4507-88ff-abf408c5b5d5",
           "seq": 2,
+          "task": "classification"
+        },
+        {
+          "at": 1798744098463,
+          "error": "The request is larger than the engine takes.",
+          "model": null,
+          "ms": 15.234417,
+          "request_id": null,
+          "seq": 4,
           "task": "classification"
         }
       ]
@@ -279,7 +288,7 @@
         "max_upload_mb": 32,
         "model_dir": "/models",
         "neural_engine": false,
-        "port": 58491,
+        "port": 58596,
         "sessions": 0,
         "threads": 0
       },
@@ -311,7 +320,7 @@
         "max_upload_mb": 32,
         "model_dir": "/models",
         "neural_engine": false,
-        "port": 58491,
+        "port": 58596,
         "sessions": 0,
         "threads": 0
       }
@@ -321,14 +330,14 @@
     {
       "engine": {
         "device": "cpu",
-        "memory_bytes": 21807104,
+        "memory_bytes": 21643264,
         "reason": null,
-        "started_at": 1798744079154,
+        "started_at": 1798744098415,
         "state": "running",
         "version": "1.4.0"
       },
-      "port": 58491,
-      "serve_started_at": 1798744077583,
+      "port": 58596,
+      "serve_started_at": 1798744098354,
       "serve_version": "1.4.0"
     },
     {
@@ -340,8 +349,8 @@
         "state": "stopped",
         "version": null
       },
-      "port": 58584,
-      "serve_started_at": 1798744079287,
+      "port": 58629,
+      "serve_started_at": 1798744098556,
       "serve_version": "1.4.0"
     }
   ]
