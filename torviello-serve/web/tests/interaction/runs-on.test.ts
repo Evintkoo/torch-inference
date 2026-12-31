@@ -26,7 +26,7 @@ const row = (within: Element | null | undefined, name: string) =>
   [...(within?.querySelectorAll("dl div") ?? [])].find((r) => r.querySelector("dt")!.textContent === name)?.querySelector("dd")!.textContent!.trim();
 const foot = () => row(page.target.querySelector(".engine"), "Runs on");
 
-const DIFFERED = "The Neural Engine is on, but this model runs on the processor: its answers there differed too much, or it cannot run there.";
+const DIFFERED = "The Neural Engine is on, but this model runs on the processor. The engine log says why.";
 const DETECTORS = "The Neural Engine is used only by models that name what is in a photo.";
 
 for (const [screen, hash] of [["Models", "#/models/mobilenet"], ["Playground", "#/playground"]] as const) {

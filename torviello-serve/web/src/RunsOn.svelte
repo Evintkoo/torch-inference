@@ -18,7 +18,7 @@
   <p class="tv-type-muted">
     {model.task === "detection"
       ? "The Neural Engine is used only by models that name what is in a photo."
-      : "The Neural Engine is on, but this model runs on the processor: its answers there differed too much, or it cannot run there."}
+      : "The Neural Engine is on, but this model runs on the processor. The engine log says why."}
   </p>
 {/if}
 

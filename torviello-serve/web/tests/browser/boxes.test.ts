@@ -237,3 +237,44 @@ for (const touch of [false, true]) {
     }
   }, SLOW);
 }
+
+for (const touch of [false, true]) {
+  test(`a chosen box stays chosen when ${touch ? "tapped" : "clicked"} again, and is let go by the photo`, async () => {
+    const server = serve({ models: [detector({ state: "loaded" })], detections: NESTED }, built.folder);
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, hasTouch: touch });
+    try {
+      page.setDefaultTimeout(30_000);
+      await page.goto(server.url);
+      const photo = await page.evaluate(() => {
+        const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 853 });
+        return canvas.toDataURL("image/jpeg").split(",")[1]!;
+      });
+      await addPhoto(page, "snow.jpg", new Uint8Array(Buffer.from(photo, "base64")));
+      await page.locator(".tv-picture__label").first().waitFor();
+      await page.waitForTimeout(300);
+      const press = async (x: number, y: number) => {
+        await (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+        await page.waitForTimeout(100);
+      };
+      const chosen = () => page.evaluate(() => {
+        const boxes = [...document.querySelectorAll(".tv-picture__box")];
+        return { marked: boxes.findIndex((b) => b.hasAttribute("data-marked")), focused: boxes.indexOf(document.activeElement!) };
+      });
+      const small = (await page.locator(".tv-picture__box").nth(1).boundingBox())!;
+      const label = (await page.locator(".tv-picture__label").nth(1).boundingBox())!;
+      const onBox = [small.x + small.width / 2, small.y + small.height / 2] as const;
+      const onLabel = [label.x + label.width / 2, label.y + label.height / 2] as const;
+      for (const at of [onBox, onBox, onLabel, onLabel, onBox]) {
+        await press(...at);
+        expect(await chosen()).toEqual({ marked: 1, focused: 1 });
+      }
+      // a corner of the photo, outside every box
+      const frame = (await page.locator(".tv-picture__frame").boundingBox())!;
+      await press(frame.x + 8, frame.y + frame.height - 8);
+      expect(await chosen()).toEqual({ marked: -1, focused: -1 });
+    } finally {
+      await page.close();
+      server.stop();
+    }
+  }, SLOW);
+}
