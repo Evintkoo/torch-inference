@@ -33,6 +33,13 @@ FILES = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def not_the_jobs_own_files(monkeypatch):
+    """A runner that runs these has a real summary and real outputs."""
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+
+
 def listed(archive: Path) -> dict[str, int]:
     """Name and permission bits of every file of an archive."""
     if archive.suffix == ".zip":
@@ -144,6 +151,8 @@ def staged_folder(folder: Path) -> Path:
 
 def test_packing_takes_the_staged_programs_and_records_the_signing(tmp_path, monkeypatch):
     monkeypatch.setenv("SIGNING_ALLOWED", "false")
+    told = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(told))
     staged = staged_folder(tmp_path)
     args = argparse.Namespace(staged=str(staged), out=str(tmp_path / "out"))
     assert packer.pack(args) == 0
@@ -152,6 +161,11 @@ def test_packing_takes_the_staged_programs_and_records_the_signing(tmp_path, mon
     assert packer.member(archive, "torviello-serve/torviello-engine") == b"engine"
     record = json.loads((tmp_path / f"out/{archive.name}.manifest.json").read_text())
     assert record["signing"]["signed"] is False and "may not use" in record["signing"]["how"]
+    digest = driver.sha256_file(archive)
+    assert told.read_text() == f"sha256_macos={digest}\n"
+    assert packer.main(["expect", str(tmp_path / "out"), f"macos={digest}"]) == 0
+    for wrong in [f"macos={'0' * 64}", "macos=", f"linux={digest}"]:
+        assert packer.main(["expect", str(tmp_path / "out"), wrong]) == 1, wrong
     (staged / "torviello-engine").write_bytes(b"other")
     with pytest.raises(driver.PackagingError, match="torviello-engine"):
         packer.pack(args)

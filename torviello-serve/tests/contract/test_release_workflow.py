@@ -3,9 +3,12 @@
 
 import importlib.util
 import json
+import os
 import re
+import shlex
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -99,7 +102,8 @@ def test_the_signing_job_runs_no_dependency_code():
         else:
             run = flat(step["run"])
             packs = run.startswith("${{ matrix.python }} -I torviello-serve/packaging/package_serve.py pack ")
-            assert packs or run.startswith("git merge-base --is-ancestor HEAD origin/main ||"), run
+            checks = run.startswith(('${{ matrix.python }} -c "import sys; sys.exit(', "git merge-base --is-ancestor"))
+            assert packs or checks, run
 
 
 def test_what_is_published_is_what_was_tested():
@@ -140,3 +144,58 @@ def test_a_commit_that_is_not_on_main_is_not_signed(tmp_path):
     assert passes(), "an earlier commit of main"
     git("commit", "-q", "--allow-empty", "-m", "aside")
     assert not passes()
+
+
+def test_these_tests_leave_the_jobs_summary_and_outputs_alone(tmp_path):
+    """test-serve runs them on a runner, where both files are real."""
+    summary, output = tmp_path / "summary.md", tmp_path / "output"
+    summary.touch()
+    output.touch()
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+               "tests/contract/test_package_serve.py", "tests/contract/test_signing.py"]
+    environment = {**os.environ, "GITHUB_STEP_SUMMARY": str(summary), "GITHUB_OUTPUT": str(output)}
+    subprocess.run(command, cwd=ROOT / "torviello-serve", env=environment, check=True, capture_output=True)
+    assert summary.read_text() == "" and output.read_text() == ""
+
+
+SYSTEMS = ["linux", "macos", "windows"]
+
+
+def test_the_signed_archive_is_pinned_from_job_to_job():
+    job = JOBS["sign-serve"]
+    assert job["outputs"] == {f"sha256_{s}": f"${{{{ steps.pack.outputs.sha256_{s} }}}}" for s in SYSTEMS}
+    (packing,) = [s for s in job["steps"] if s.get("id") == "pack"]
+    assert "package_serve.py pack" in packing["run"]
+
+    tested = JOBS["test-serve"]
+    assert sorted(row["system"] for row in tested["strategy"]["matrix"]["include"]) == SYSTEMS
+    runs = [flat(s.get("run", "")) for s in tested["steps"]]
+    (first,) = [n for n, run in enumerate(runs) if "package_serve.py expect dist" in run]
+    assert all("package_serve.py check" not in run and "pytest" not in run for run in runs[:first])
+    assert tested["steps"][first]["env"]["DIGEST"] == (
+        "${{ needs.sign-serve.outputs[format('sha256_{0}', matrix.system)] }}")
+
+    runs = [flat(s.get("run", "")) for s in JOBS["sign"]["steps"]]
+    (before,) = [n for n, run in enumerate(runs) if "package_serve.py expect artifacts" in run]
+    assert all("sha256sum" not in run and "cosign" not in run for run in runs[:before])
+    for system in SYSTEMS:
+        assert f"{system}=${{{{ needs.sign-serve.outputs.sha256_{system} }}}}" in runs[before]
+
+
+def test_a_failed_system_hides_no_other_by_hand_and_blocks_a_tag():
+    for name, needed in [("sign-serve", "build-serve"), ("test-serve", "sign-serve")]:
+        assert flat(JOBS[name]["if"]) == (
+            f"${{{{ !cancelled() && needs.{needed}.result != 'skipped' && "
+            f"(github.event_name != 'push' || needs.{needed}.result == 'success') }}}}")
+    # No status function here: any failure above skips them.
+    for name in ("sign", "release", "container"):
+        condition = str(JOBS[name].get("if", ""))
+        assert not re.search(r"always\(|cancelled\(|failure\(", condition), name
+
+
+def test_the_signing_job_says_when_its_python_is_too_old():
+    runs = [s.get("run", "") for s in JOBS["sign-serve"]["steps"]]
+    (check,) = [n for n, run in enumerate(runs) if "version_info" in run]
+    assert all("package_serve.py" not in run for run in runs[:check])
+    command = runs[check].replace("${{ matrix.python }}", shlex.quote(sys.executable))
+    assert subprocess.run(["bash", "-e", "-c", command], check=False, capture_output=True).returncode == 0

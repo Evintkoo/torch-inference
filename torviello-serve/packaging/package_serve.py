@@ -13,6 +13,7 @@ Usage, from the repository root:
     python torviello-serve/packaging/package_serve.py stage --engine-manifest M
         --serve PROGRAM --page-notices FILE --onnxruntime DIR --out STAGED
     python torviello-serve/packaging/package_serve.py pack --staged STAGED
+    python torviello-serve/packaging/package_serve.py expect DIR macos=SHA256 ...
     python torviello-serve/packaging/package_serve.py check ARCHIVE
     python torviello-serve/packaging/package_serve.py require DIR
 """
@@ -194,6 +195,27 @@ def pack(args: argparse.Namespace) -> int:
     written = output / f"{archive.name}.manifest.json"
     written.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     driver.emit(json.dumps(manifest["artifact"], indent=2))
+    # The job's output: what every later job holds the archive to.
+    if told := os.environ.get("GITHUB_OUTPUT"):
+        with Path(told).open("a", encoding="utf-8") as out:
+            out.write(f"sha256_{system_of_archive(archive.name)}={digest}\n")
+    return 0
+
+
+def system_of_archive(name: str) -> str:
+    """`macos` of `torviello-serve-macos-arm64.tar.gz`."""
+    return name.split("-")[2]
+
+
+def expect(args: argparse.Namespace) -> int:
+    """The downloaded archives are the ones the signing job wrote."""
+    names = {system_of_archive(name): name for name in ARCHIVES.values()}
+    for wanted in args.digests:
+        system, _, digest = wanted.partition("=")
+        archive = Path(args.folder) / names.get(system, f"no archive for {system}")
+        if not digest or not archive.is_file() or driver.sha256_file(archive) != digest:
+            raise driver.PackagingError(f"{archive.name} is not what the signing job wrote: digest {digest!r}")
+    driver.emit(f"as signed: {', '.join(args.digests)}")
     return 0
 
 
@@ -251,6 +273,10 @@ def main(argv: list[str] | None = None) -> int:
     packing.add_argument("--staged", required=True)
     packing.add_argument("--out", default=str(ROOT / "dist"))
     packing.set_defaults(handler=pack)
+    expecting = commands.add_parser("expect", help="fail unless the archives are the signed ones")
+    expecting.add_argument("folder")
+    expecting.add_argument("digests", nargs="+", metavar="SYSTEM=SHA256")
+    expecting.set_defaults(handler=expect)
     checking = commands.add_parser("check", help="start the programs of a download once")
     checking.add_argument("archive")
     checking.set_defaults(handler=check)

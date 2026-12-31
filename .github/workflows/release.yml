@@ -146,12 +146,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            exe: ""
-          - os: macos-latest
-            exe: ""
-          - os: windows-latest
-            exe: .exe
+          - { os: ubuntu-latest, exe: "" }
+          - { os: macos-latest, exe: "" }
+          - { os: windows-latest, exe: .exe }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
@@ -217,20 +214,25 @@ jobs:
   sign-serve:
     name: sign-serve-${{ matrix.os }}
     needs: build-serve
+    # By hand, every system that was built goes on and the run still fails; a
+    # pushed tag publishes nothing unless all three passed.
+    if: >-
+      ${{ !cancelled() && needs.build-serve.result != 'skipped' &&
+      (github.event_name != 'push' || needs.build-serve.result == 'success') }}
+    outputs:
+      sha256_linux: ${{ steps.pack.outputs.sha256_linux }}
+      sha256_macos: ${{ steps.pack.outputs.sha256_macos }}
+      sha256_windows: ${{ steps.pack.outputs.sha256_windows }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            python: python3
-          - os: macos-latest
-            python: python3
-          - os: windows-latest
-            python: python
+          - { os: ubuntu-latest, python: python3 }
+          - { os: macos-latest, python: python3 }
+          - { os: windows-latest, python: python }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
-    # The secrets live in the environment `release-signing`, which the owner
-    # limits to main and v* tags (ticket 0094). Other runs get an empty one.
+    # `release-signing` holds the secrets (ticket 0094); other runs get an empty one.
     environment: >-
       ${{ ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
       || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
@@ -252,13 +254,18 @@ jobs:
         run: >-
           git merge-base --is-ancestor HEAD origin/main ||
           { echo "::error::this commit is not on main: nothing is signed"; exit 1; }
+      # The runner's own Python: nothing is installed beside the secrets.
+      - name: Check the Python
+        run: >-
+          ${{ matrix.python }} -c "import sys; sys.exit(None if sys.version_info >= (3, 11)
+          else f'Packing needs Python 3.11 or later; this runner has {sys.version.split()[0]}.')"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: serve-built-${{ matrix.os }}
           path: dist/staged
-      # Signs when the certificates are there, else records that it did not
-      # (torviello-serve/packaging/signing.py).
+      # Signs or says it did not (torviello-serve/packaging/signing.py).
       - name: Sign and pack the download
+        id: pack
         env:
           MACOS_CERTIFICATE_P12: ${{ env.SIGNING_ALLOWED == 'true' && runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_P12 || '' }}
           MACOS_CERTIFICATE_PASSWORD: ${{ env.SIGNING_ALLOWED == 'true' && runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
@@ -276,16 +283,16 @@ jobs:
   test-serve:
     name: test-serve-${{ matrix.os }}
     needs: sign-serve
+    if: >-
+      ${{ !cancelled() && needs.sign-serve.result != 'skipped' &&
+      (github.event_name != 'push' || needs.sign-serve.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            archive: torviello-serve-linux-x86_64.tar.gz
-          - os: macos-latest
-            archive: torviello-serve-macos-arm64.tar.gz
-          - os: windows-latest
-            archive: torviello-serve-windows-x86_64.zip
+          - { os: ubuntu-latest, archive: torviello-serve-linux-x86_64.tar.gz, system: linux }
+          - { os: macos-latest, archive: torviello-serve-macos-arm64.tar.gz, system: macos }
+          - { os: windows-latest, archive: torviello-serve-windows-x86_64.zip, system: windows }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -302,6 +309,10 @@ jobs:
         with:
           name: torviello-serve-${{ matrix.os }}
           path: dist
+      - name: Stop unless this is the archive that was signed
+        env:
+          DIGEST: ${{ needs.sign-serve.outputs[format('sha256_{0}', matrix.system)] }}
+        run: python torviello-serve/packaging/package_serve.py expect dist "${{ matrix.system }}=$DIGEST"
       - run: python torviello-serve/packaging/package_serve.py check "dist/${{ matrix.archive }}"
       - name: Check what the download holds
         env:
@@ -356,6 +367,12 @@ jobs:
           path: artifacts
       - name: Flatten the downloaded artifacts
         run: find artifacts -mindepth 2 -type f -exec mv -t artifacts {} + && find artifacts -mindepth 1 -type d -empty -delete
+      - name: Stop unless these are the archives that were signed
+        run: >-
+          python3 torviello-serve/packaging/package_serve.py expect artifacts
+          linux=${{ needs.sign-serve.outputs.sha256_linux }}
+          macos=${{ needs.sign-serve.outputs.sha256_macos }}
+          windows=${{ needs.sign-serve.outputs.sha256_windows }}
       - uses: sigstore/cosign-installer@f713795cb21599bc4e5c4b58cbad1da852d7eeb9 # v3
       - run: (cd artifacts && sha256sum *.tar.gz *.zip *.msi) > artifacts/checksums.txt
       # A release without one of Serve's downloads is not signed.

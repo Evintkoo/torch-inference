@@ -19,6 +19,13 @@ MACOS, WINDOWS, LINUX = "aarch64-apple-darwin", "x86_64-pc-windows-msvc", "x86_6
 on_macos = pytest.mark.skipif(sys.platform != "darwin", reason="codesign is macOS's")
 
 
+@pytest.fixture(autouse=True)
+def not_the_jobs_own_files(monkeypatch):
+    """A runner that runs these has a real summary and real outputs."""
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+
+
 def secrets() -> dict[str, str]:
     return {name: f"value-of-{name}" for name in signing.SECRETS["apple"]}
 
