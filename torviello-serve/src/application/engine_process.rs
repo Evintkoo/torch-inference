@@ -282,7 +282,7 @@ impl Supervisor {
             hung: false,
         };
         let mut port = None;
-        let upstream = loop {
+        let (port, token) = loop {
             tokio::select! {
                 status = child.wait() => return exited(status, false),
                 order = self.order() => return ended(child, input, order).await,
@@ -303,7 +303,6 @@ impl Supervisor {
             }
         };
         let (there, gone) = watch::channel(());
-        let (port, token) = upstream;
         let upstream = Upstream { port, token, gone };
         // The end of the child is watched while it is asked what it is, and
         // nobody is told the address of one that is gone.

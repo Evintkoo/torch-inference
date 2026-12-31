@@ -180,6 +180,7 @@ async fn run(options: Options) -> Result<(), String> {
     })?;
     let app = App {
         port,
+        port_given: options.port.is_some(),
         page: web::EMBEDDED,
         started_at: now_ms(),
         log,

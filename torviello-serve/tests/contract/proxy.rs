@@ -240,7 +240,7 @@ fn what_passes_through_is_shown_in_requests_activity_and_logs() {
         first["ms"].as_f64().unwrap() > 0.0 && first["at"].as_u64().unwrap() > 1_700_000_000_000
     );
     assert_eq!(second["task"], "detection");
-    assert_eq!(second["error"], bad.json()["title"]);
+    assert_eq!(second["error"], bad.json()["detail"]);
     assert!(!answer.to_string().contains("private-content"), "{answer}");
     assert_eq!(
         serve.fetch("/api/requests?after=1&limit=200")["requests"]

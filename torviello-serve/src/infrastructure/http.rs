@@ -34,6 +34,8 @@ const POLICY: &str = "default-src 'self'; img-src 'self' blob:; frame-ancestors 
 /// What the routes need.
 pub struct App {
     pub port: u16,
+    /// `--port` was used, in place of the saved port.
+    pub port_given: bool,
     pub page: &'static [Asset],
     pub started_at: u64,
     pub log: Arc<Log>,

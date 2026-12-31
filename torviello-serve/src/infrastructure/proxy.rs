@@ -23,7 +23,7 @@ use super::http::{App, problem};
 use super::log::now_ms;
 use crate::application::engine_process::Upstream;
 use crate::domain::catalog::Catalog;
-use crate::domain::history::{Sample, Task};
+use crate::domain::history::{Sample, Task, reason};
 use crate::domain::route::{Call, listed};
 
 /// Calls the engine, over plain HTTP on the loopback address.
@@ -34,7 +34,7 @@ pub fn client() -> Client {
     HyperClient::builder(TokioExecutor::new()).build_http()
 }
 
-/// The most of a refusal that is read to find its title.
+/// The most of a refusal that is read to find its reason.
 const PROBLEM_LIMIT: u64 = 64 * 1024;
 
 /// Headers that belong to one connection, not to the message.
@@ -195,7 +195,7 @@ async fn send(
     }
 }
 
-/// The engine's answer as it goes back, and the title of its refusal.
+/// The engine's answer as it goes back, and the reason of its refusal.
 async fn relay(answer: axum::http::Response<Incoming>) -> (Parts, Body, Option<String>) {
     let (mut parts, body) = answer.into_parts();
     parts.headers = answer_headers(&parts.headers);
@@ -213,8 +213,10 @@ async fn relay(answer: axum::http::Response<Incoming>) -> (Parts, Body, Option<S
     if refused && small {
         if let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await {
             let problem: Option<Value> = serde_json::from_slice(&bytes).ok();
-            if let Some(title) = problem.as_ref().and_then(|p| p["title"].as_str()) {
-                error = Some(title.to_owned());
+            // The engine writes `detail` for people; it holds no content of a
+            // request.
+            if let Some(detail) = problem.as_ref().and_then(|p| p["detail"].as_str()) {
+                error = Some(reason(detail));
             }
             body = Body::from(bytes);
         } else {
@@ -290,8 +292,7 @@ pub(super) async fn forward(State(app): State<Arc<App>>, request: Request) -> Re
                     (StatusCode::BAD_GATEWAY, "engine_failed", detail)
                 }
             };
-            let title = status.canonical_reason().map(str::to_owned);
-            record(status, &HeaderMap::new(), title);
+            record(status, &HeaderMap::new(), Some(reason(detail)));
             return problem(status, code, detail);
         }
     };

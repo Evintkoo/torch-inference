@@ -64,9 +64,11 @@ pub(super) async fn activity(
         .series(now, minutes, value(query, "model"))
         .into_iter()
         .map(|point| {
+            // What ended before Serve started is not known, which is not 0.
+            let seen = point.at > app.started_at;
             json!({
-                "at": point.at, "rps": point.rps, "p50_ms": point.p50_ms,
-                "p99_ms": point.p99_ms, "errors": point.errors,
+                "at": point.at, "rps": seen.then_some(point.rps), "p50_ms": point.p50_ms,
+                "p99_ms": point.p99_ms, "errors": seen.then_some(point.errors),
                 "memory_bytes": point.memory_bytes, "queue": point.queue,
             })
         })
@@ -148,6 +150,7 @@ pub(super) async fn settings(State(app): State<Arc<App>>) -> Json<Value> {
         "settings": app.kept.saved(),
         "active": app.kept.active(),
         "limits": limits(),
+        "port_given": app.port_given,
     }))
 }
 

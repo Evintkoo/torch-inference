@@ -67,11 +67,13 @@ fn the_first_settings_are_the_ones_in_use() {
     let neural = if apple { json!(false) } else { Value::Null };
     let expected = json!({
         "model_dir": data.join("models"), "port": serve.port, "neural_engine": neural,
-        "sessions": 0, "threads": 0, "max_upload_mb": 32, "max_loaded_models": 2,
+        "sessions": 0, "threads": 0, "max_upload_mb": 32, "max_loaded_models": 4,
     });
     assert_eq!(answer["active"], expected);
     assert_eq!(answer["limits"]["port"], json!({"min": 1024, "max": 65535}));
     assert_eq!(answer["limits"]["sessions"], json!({"min": 0, "max": 16}));
+    // The tests start Serve with `--port`.
+    assert_eq!(answer["port_given"], true);
     assert_eq!(
         file(&data),
         None,
@@ -210,7 +212,9 @@ fn the_saved_port_is_used_at_the_next_start() {
     command.stderr(std::process::Stdio::piped());
     let serve = Serve::spawn(command);
     assert_eq!(serve.port, port);
-    assert_eq!(serve.fetch("/api/settings")["active"]["port"], port);
+    let answer = serve.fetch("/api/settings");
+    assert_eq!(answer["active"]["port"], port);
+    assert_eq!(answer["port_given"], false);
 }
 
 #[test]

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Torviello.
 
-use torviello_serve::domain::history::{History, Sample, Task};
+use torviello_serve::domain::history::{History, Sample, Task, reason};
 
 const NOW: u64 = 10_000_000_000;
 
@@ -155,4 +155,10 @@ fn points_narrower_than_the_sampling_show_no_false_gaps() {
     let points = history.series(NOW, 1, None);
     assert_eq!(points[29].memory_bytes, Some(1));
     assert_eq!(points[40].memory_bytes, None, "a real gap stays one");
+}
+
+#[test]
+fn a_reason_is_one_line_of_bounded_length() {
+    assert_eq!(reason("no\r\nsuch\u{7}model"), "no  such model");
+    assert_eq!(reason(&"é".repeat(500)).chars().count(), 200);
 }

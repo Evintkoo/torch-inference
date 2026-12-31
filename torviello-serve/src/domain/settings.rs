@@ -67,7 +67,8 @@ impl Values {
             sessions: 0,
             threads: 0,
             max_upload_mb: 32,
-            max_loaded_models: 2,
+            // Three models are in the catalog; the engine's own 2 stops at the third.
+            max_loaded_models: 4,
         }
     }
 }

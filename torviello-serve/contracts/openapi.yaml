@@ -362,10 +362,10 @@ components:
             required: [at, rps, p50_ms, p99_ms, errors, memory_bytes, queue]
             properties:
               at: { type: integer, description: The end of the span the point covers. }
-              rps: { type: number }
+              rps: { type: [number, "null"], description: Null before Serve started. }
               p50_ms: { type: [number, "null"] }
               p99_ms: { type: [number, "null"] }
-              errors: { type: integer }
+              errors: { type: [integer, "null"], description: Null before Serve started. }
               memory_bytes: { type: [integer, "null"] }
               queue: { type: [integer, "null"] }
         models:
@@ -413,7 +413,7 @@ components:
               model: { type: [string, "null"] }
               task: { type: string, enum: [classification, detection] }
               ms: { type: number }
-              error: { type: [string, "null"], description: The problem's title. }
+              error: { type: [string, "null"], maxLength: 200, description: The plain reason. }
     Settings:
       type: object
       additionalProperties: false
@@ -429,8 +429,9 @@ components:
     SettingsAnswer:
       type: object
       additionalProperties: false
-      required: [settings, active, limits]
+      required: [settings, active, limits, port_given]
       properties:
+        port_given: { type: boolean, description: Serve was started with --port, which stands in place of the saved port. }
         settings: { $ref: "#/components/schemas/Settings" }
         active: { $ref: "#/components/schemas/Settings" }
         limits:

@@ -15,6 +15,16 @@ const GAUGE_LIMIT: usize = 2_000;
 /// How long a gauge stands for the points after it that have none.
 const GAUGE_HOLD_MS: u64 = 5_000;
 const POINTS: u64 = 60;
+const REASON_CHARS: usize = 200;
+
+/// A reason as it is kept: one line, of bounded length.
+#[must_use]
+pub fn reason(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(REASON_CHARS)
+        .collect()
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Task {
@@ -32,7 +42,7 @@ pub struct Sample {
     pub millis: f64,
     pub status: u16,
     pub request_id: Option<String>,
-    /// The problem's title.
+    /// The plain reason of a refusal, from [`reason`].
     pub error: Option<String>,
 }
 

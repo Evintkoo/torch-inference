@@ -10,6 +10,7 @@ mod engine_rules;
 #[cfg(unix)]
 mod engine_start;
 mod fixtures;
+mod history;
 mod import;
 #[cfg(unix)]
 mod import_restart;
