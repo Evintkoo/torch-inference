@@ -194,11 +194,13 @@ use a model with a fixed height and width.
 - What CoreML compiled is compared with the CPU before it is first used: a few
   fixed pictures go through both. If they differ by more than fp16 explains, the
   model does not use CoreML (`answers_differ`). The result is kept beside the
-  compiled model, so later loads do not repeat it; another engine version
-  compares again. The event is `coreml_answers_checked` (`difference`,
+  compiled model with what it was reached with: the engine version, ONNX
+  Runtime, the macOS build, the chip and the names of the compiled graphs. Later
+  loads do not repeat it unless one of these changes or another graph appears (a
+  model folder that moved gets one); after a change of the first four the model
+  is compiled anew. The event is `coreml_answers_checked` (`difference`,
   `agrees`, `check_ms`). It shows that the two agree on those pictures, not that
   they agree on every picture.
-
 - The first load compiles the model and keeps the result next to the asset, in a
   folder named `.coreml-` plus the asset's digest, under the input size. Later
   loads reuse it. You can delete the folder; the next load builds it again. What

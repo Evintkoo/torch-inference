@@ -5,7 +5,7 @@
 //! the CPU path: it is opt-in through `accelerators.coreml`. CPU fallback inside
 //! a session is disabled, so a model reported as `coreml` runs there completely.
 //! The image sizes are pinned, and what was compiled is compared with the
-//! processor once per engine version ([`check`]).
+//! processor ([`check`]) whenever it is new ([`cache`]).
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -21,15 +21,12 @@ use super::ImageSpec;
 #[cfg(target_os = "macos")]
 use super::probe::{ProbeError, ProbeInfo};
 
+#[path = "coreml_cache.rs"]
+mod cache;
 #[path = "coreml_check.rs"]
 mod check;
 
 pub(super) const PRECISION: &str = "fp16";
-/// The result of the comparison, beside what was compiled. Another version of
-/// the engine compares again.
-const ANSWERS: &str = concat!("answers-", env!("CARGO_PKG_VERSION"));
-const AGREES: &str = "agrees";
-const DIFFERS: &str = "differs";
 /// `x + x` on a 1x1x2x2 float tensor.
 #[cfg(target_os = "macos")]
 const PROBE_MODEL: &[u8] = include_bytes!("coreml_probe.onnx");
@@ -78,7 +75,9 @@ pub(super) fn session(
     let cache_dir = request
         .cache_dir
         .join(format!("static-{channels}x{height}x{width}"));
-    let known = fs::read_to_string(cache_dir.join(ANSWERS)).unwrap_or_default();
+    cache::discard_if_outdated(&cache_dir);
+    let graphs = cache::entries(&cache_dir);
+    let known = cache::verdict(&cache_dir);
     let pins = pins(environment, asset, [1, channels, height, width]);
     #[cfg(test)]
     let pins = if request.unpinned {
@@ -87,7 +86,7 @@ pub(super) fn session(
         pins
     };
     let cache_hit = fs::read_dir(&cache_dir).is_ok_and(|mut dir| dir.next().is_some());
-    let built = if known.starts_with(DIFFERS) {
+    let built = if known == Some(cache::Verdict::Differs) {
         Err("answers_differ")
     } else {
         writable(&cache_dir)
@@ -100,7 +99,9 @@ pub(super) fn session(
                 .ok_or("provider_rejected")
             })
             .and_then(|mut session| {
-                if !known.starts_with(AGREES) {
+                // A graph that appeared with this build was not the one judged.
+                let judged = known.is_some() && cache::entries(&cache_dir) == graphs;
+                if !judged {
                     compare(
                         environment,
                         model_id,
@@ -153,9 +154,7 @@ fn compare(
         check_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         "compared CoreML with the processor"
     );
-    let verdict = if agrees { AGREES } else { DIFFERS };
-    // Unwritten, it is only compared again at the next load.
-    let _ = fs::write(cache_dir.join(ANSWERS), format!("{verdict} {difference}\n"));
+    cache::keep(cache_dir, agrees);
     agrees.then_some(()).ok_or("answers_differ")
 }
 
@@ -297,3 +296,7 @@ pub(super) fn probe() -> Result<ProbeInfo, ProbeError> {
 #[cfg(test)]
 #[path = "coreml_tests.rs"]
 mod tests;
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "coreml_cache_tests.rs"]
+mod cache_tests;
