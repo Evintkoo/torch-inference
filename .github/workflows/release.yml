@@ -135,10 +135,8 @@ jobs:
             dist/page-notices.txt
           if-no-files-found: error
 
-  # The programs of Serve's download, built per system
-  # (torviello-serve/packaging). The engine is built again, with the `serve`
-  # profile; the engine-only downloads of `build` do not change. Nothing here
-  # sees a secret.
+  # Serve's programs per system, the engine built again with the `serve` profile
+  # (torviello-serve/packaging). No secret here.
   build-serve:
     name: build-serve-${{ matrix.os }}
     needs: [test, serve-page]
@@ -166,8 +164,7 @@ jobs:
           toolchain: stable
       # Nothing is packed unless every model of the catalog passed its check.
       - run: uv run --script torviello-serve/catalog/check.py release
-      # turbojpeg builds libjpeg-turbo from source; its x86 SIMD code needs
-      # nasm. The macOS runner is arm64 and needs none.
+      # turbojpeg's x86 SIMD code needs nasm; the macOS runner is arm64.
       - name: Install nasm
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm
@@ -207,18 +204,14 @@ jobs:
           path: dist/staged
           if-no-files-found: error
 
-  # The only job that sees a certificate, on a runner of its own: it takes the
-  # built programs as they are and runs nothing but the systems' tools and this
-  # repository's own Python, so no dependency's code runs beside a secret.
-  # Without certificates it passes the programs on unsigned and says so.
+  # The only job that sees a certificate, on a runner of its own: no dependency's
+  # code runs beside a secret. Without one the programs stay unsigned.
   sign-serve:
     name: sign-serve-${{ matrix.os }}
     needs: build-serve
     # By hand, every system that was built goes on and the run still fails; a
     # pushed tag publishes nothing unless all three passed.
-    if: >-
-      ${{ !cancelled() && needs.build-serve.result != 'skipped' &&
-      (github.event_name != 'push' || needs.build-serve.result == 'success') }}
+    if: ${{ !cancelled() && needs.build-serve.result != 'skipped' && (github.event_name != 'push' || needs.build-serve.result == 'success') }}
     outputs:
       sha256_linux: ${{ steps.pack.outputs.sha256_linux }}
       sha256_macos: ${{ steps.pack.outputs.sha256_macos }}
@@ -233,14 +226,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     # `release-signing` holds the secrets (ticket 0094); other runs get an empty one.
-    environment: >-
-      ${{ ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
-      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
-      && 'release-signing' || 'release-unsigned' }}
+    environment: ${{ ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && 'release-signing' || 'release-unsigned' }}
     env:
-      SIGNING_ALLOWED: >-
-        ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
-        || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
+      SIGNING_ALLOWED: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
     defaults:
       run:
         shell: bash
@@ -283,9 +271,7 @@ jobs:
   test-serve:
     name: test-serve-${{ matrix.os }}
     needs: sign-serve
-    if: >-
-      ${{ !cancelled() && needs.sign-serve.result != 'skipped' &&
-      (github.event_name != 'push' || needs.sign-serve.result == 'success') }}
+    if: ${{ !cancelled() && needs.sign-serve.result != 'skipped' && (github.event_name != 'push' || needs.sign-serve.result == 'success') }}
     strategy:
       fail-fast: false
       matrix:
@@ -370,8 +356,7 @@ jobs:
       - name: Stop unless these are the archives that were signed
         run: >-
           python3 torviello-serve/packaging/package_serve.py expect artifacts
-          linux=${{ needs.sign-serve.outputs.sha256_linux }}
-          macos=${{ needs.sign-serve.outputs.sha256_macos }}
+          linux=${{ needs.sign-serve.outputs.sha256_linux }} macos=${{ needs.sign-serve.outputs.sha256_macos }}
           windows=${{ needs.sign-serve.outputs.sha256_windows }}
       - uses: sigstore/cosign-installer@f713795cb21599bc4e5c4b58cbad1da852d7eeb9 # v3
       - run: (cd artifacts && sha256sum *.tar.gz *.zip *.msi) > artifacts/checksums.txt
@@ -461,7 +446,7 @@ jobs:
 
   release:
     name: release
-    needs: [sign, container]
+    needs: [sign-serve, sign, container]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -493,6 +478,21 @@ jobs:
       - name: Flatten the downloaded artifacts
         run: find artifacts -mindepth 2 -type f -exec mv -t artifacts {} + && find artifacts -mindepth 1 -type d -empty -delete
       - run: python3 torviello-serve/packaging/package_serve.py require artifacts
+      # Everything is checked once more, here where it is published.
+      - run: >-
+          python3 torviello-serve/packaging/package_serve.py expect artifacts
+          linux=${{ needs.sign-serve.outputs.sha256_linux }} macos=${{ needs.sign-serve.outputs.sha256_macos }}
+          windows=${{ needs.sign-serve.outputs.sha256_windows }}
+      - uses: sigstore/cosign-installer@f713795cb21599bc4e5c4b58cbad1da852d7eeb9 # v3
+      - run: >-
+          cosign verify-blob --bundle artifacts/checksums.txt.bundle artifacts/checksums.txt
+          --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/release.yml@$GITHUB_REF"
+          --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      # Every listed file as it was signed, and no archive beside the list.
+      - run: |
+          cd artifacts
+          sha256sum -c --strict checksums.txt
+          sha256sum -- *.tar.gz *.zip *.msi | diff checksums.txt -
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" artifacts/* --generate-notes --title "$GITHUB_REF_NAME"

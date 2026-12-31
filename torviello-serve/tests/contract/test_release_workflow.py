@@ -175,11 +175,54 @@ def test_the_signed_archive_is_pinned_from_job_to_job():
     assert tested["steps"][first]["env"]["DIGEST"] == (
         "${{ needs.sign-serve.outputs[format('sha256_{0}', matrix.system)] }}")
 
-    runs = [flat(s.get("run", "")) for s in JOBS["sign"]["steps"]]
-    (before,) = [n for n, run in enumerate(runs) if "package_serve.py expect artifacts" in run]
-    assert all("sha256sum" not in run and "cosign" not in run for run in runs[:before])
-    for system in SYSTEMS:
-        assert f"{system}=${{{{ needs.sign-serve.outputs.sha256_{system} }}}}" in runs[before]
+    for name in ("sign", "release"):
+        assert "sign-serve" in JOBS[name]["needs"], name
+        runs = [flat(s.get("run", "")) for s in JOBS[name]["steps"]]
+        (before,) = [n for n, run in enumerate(runs) if "package_serve.py expect artifacts" in run]
+        assert all("sha256sum" not in run and "cosign" not in run and "gh release" not in run
+                   for run in runs[:before]), name
+        for system in SYSTEMS:
+            assert f"{system}=${{{{ needs.sign-serve.outputs.sha256_{system} }}}}" in runs[before], name
+
+    # `release` publishes: everything is checked before that, in this order.
+    runs = [flat(s.get("run", "")) for s in JOBS["release"]["steps"]]
+    order = [next(n for n, run in enumerate(runs) if needed in run) for needed in
+             ("expect artifacts", "cosign verify-blob", "sha256sum -c", "gh release create")]
+    assert order == sorted(order), runs
+    verify = runs[order[1]]
+    assert ('--certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/release.yml@$GITHUB_REF"'
+            in verify)
+    assert "--certificate-oidc-issuer https://token.actions.githubusercontent.com" in verify
+    assert "--bundle artifacts/checksums.txt.bundle artifacts/checksums.txt" in verify
+
+
+@pytest.mark.skipif(not shutil.which("sha256sum"), reason="the step is run with sha256sum")
+def test_release_refuses_an_archive_that_is_changed_missing_or_not_listed(tmp_path):
+    (step,) = [s for s in JOBS["release"]["steps"] if "sha256sum -c" in s.get("run", "")]
+    folder = tmp_path / "artifacts"
+    folder.mkdir()
+    archives = ["a.tar.gz", "b.zip", "c.msi"]
+    for name in archives:
+        (folder / name).write_text(name)
+
+    def bash(script):
+        return subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], cwd=tmp_path, check=False,
+                              capture_output=True).returncode
+
+    (sums,) = [s["run"] for s in JOBS["sign"]["steps"] if "> artifacts/checksums.txt" in s.get("run", "")]
+    assert bash(sums) == 0
+    # What a release holds that the list cannot: itself, its bundle and the rest.
+    for name in ["checksums.txt.bundle", "a.tar.gz.sha256", "a.tar.gz.manifest.json", "sbom.cdx.json"]:
+        (folder / name).write_text("not listed")
+    assert bash(step["run"]) == 0
+    (folder / "a.tar.gz").write_text("changed")
+    assert bash(step["run"]) != 0
+    (folder / "a.tar.gz").write_text("a.tar.gz")
+    (folder / "b.zip").unlink()
+    assert bash(step["run"]) != 0
+    (folder / "b.zip").write_text("b.zip")
+    (folder / "d.zip").write_text("never listed")
+    assert bash(step["run"]) != 0
 
 
 def test_a_failed_system_hides_no_other_by_hand_and_blocks_a_tag():
