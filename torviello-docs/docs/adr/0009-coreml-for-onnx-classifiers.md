@@ -34,15 +34,24 @@ where the graph asks for the mean. The benchmark model has fixed sizes, so the p
 
 - Every open axis of the input is pinned to the size for one image before compiling; a model with an axis that stays open does
   not use CoreML. Compiled models are kept per asset digest and input size, so that nothing 1.3.0 compiled is used again.
-- The provider is not trusted on its own: fixed pictures go through CoreML and the CPU, and a score more than 0.1 apart keeps
-  the model off CoreML. The scores are compared as a person gets them. The raw outputs' difference is logged and decides
-  nothing: a head with two classes has too little spread to judge by.
+- The provider is not trusted on its own: three fixed pictures go through CoreML and the CPU. A score more than 0.1 apart,
+  taken as a person gets it, keeps the model off CoreML. Scores can only show a fault where they can move: when the CPU's top
+  score is below 0.5 on all three pictures and the head has three classes or more, the outputs (the logs of probabilities),
+  each answer less its own mean, must also stay within 0.08 of their spread over all three pictures. Outputs that do not move
+  at all cannot be judged (`check_failed`). Two-class heads are judged by scores alone.
 - The verdict holds for the graphs that were compared, with the engine version, ONNX Runtime, macOS build and chip it was
   reached with. Anything else is compared again.
 
-Measured on one Apple M4 with the catalog's classifiers: fp16 kept scores within 0.04, also for 1,000 random two-class and
-100 random ten-class cuts of each, and with the outputs scaled, offset or turned into probabilities. Pooling one pixel moved a
-score by at least 0.4, swapped channels by at least 0.4.
+Measured on one Apple M4, only on the catalog's two classifiers and on heads derived from them, with the three pictures
+(score difference; output difference in brackets):
+
+- fp16, healthy: at most 0.016 as published, 0.036 with outputs scaled up (0.0063 and less for the outputs). Cuts to 2, 3,
+  10 and 100 classes: at most 0.017 (0.018). The cuts were taken from the full models' outputs; one two-class cut of each
+  was also compiled. A head with very large outputs can differ by more.
+- Pooling one pixel: scores as published 0.75 and more. With scores flattened (outputs scaled by 0.01, or probabilities at
+  temperature 20) the scores moved by 0.001 or less, and only the outputs show it (0.57 and more).
+- Swapped colour channels: at least 0.42 in the scores as published; flat heads are caught by the outputs (0.19 and more).
+- Not caught: either fault in a two-class head whose scores are flat.
 
 Only gross faults are caught. A last layer rounded to 5, 6 or 8 bits stays under the limit (4 bits do not). The comparison is
 of three made-up pictures: it guards against a graph compiled wrongly and does not measure accuracy.

@@ -247,6 +247,22 @@ pub(super) mod on_a_mac {
 
     /// The fault this engine shipped with, put back by leaving the sizes open:
     /// the comparison at load has to see it on its own.
+    /// The same fault in a model whose scores hardly move whatever it sees.
+    #[test]
+    fn wrong_answers_behind_flat_scores_are_found_too() {
+        let dir = Dir::new();
+        let path = dir.model("tiny-conv-flat");
+        let mut request = Request::new(&path, "sha256:flat", false);
+        request.unpinned = true;
+        let (loaded, events) = capture(|| load_with(&path, &request));
+        assert_eq!(loaded.expect("cpu fallback").backend(), "cpu");
+        let checked = fields(&events, "coreml_answers_checked");
+        assert!(checked[0]["difference"].as_f64().expect("number") <= f64::from(LIMIT));
+        assert_eq!(checked[0]["agrees"], false);
+        let healthy = load(&path, "sha256:flat2", true).expect("coreml");
+        assert_eq!(healthy.backend(), "coreml");
+    }
+
     #[test]
     fn wrong_answers_are_found_at_load_and_the_processor_answers() {
         let dir = Dir::new();

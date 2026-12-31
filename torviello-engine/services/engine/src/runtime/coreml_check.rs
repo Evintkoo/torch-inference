@@ -12,24 +12,76 @@ use super::ImageSpec;
 use crate::runtime::output::softmax_in_place;
 
 /// The largest difference of one score, from 0 to 1, that still counts as the
-/// same answer. On the catalog's classifiers and cuts of them to two and ten
-/// classes fp16 gave at most 0.04; pooling one pixel, as 1.3.0 did, or swapped
-/// channels gave at least 0.4.
+/// same answer. On the catalog's classifiers and cuts of them fp16 gave at most
+/// 0.04; pooling one pixel, as 1.3.0 did, or swapped channels gave at least 0.4.
 pub(super) const LIMIT: f32 = 0.1;
+/// Below this top score on every picture the scores may hardly move whatever
+/// the graph does, and the outputs behind them decide as well. A broken graph
+/// passed the scores alone with top scores up to 0.05.
+const FLAT: f32 = 0.5;
+/// The largest difference of one output, against the spread of the processor's
+/// outputs over all pictures. Healthy classifiers and cuts of them to three or
+/// more classes gave at most 0.02; the two faults at least 0.19.
+const OUTPUT_LIMIT: f32 = 0.08;
 
 /// How far a session is from the processor, the worst over the pictures.
 pub(super) struct Difference {
-    /// Of one score, as a person gets it: this alone decides.
+    /// Of one score, as a person gets it.
     pub(super) score: f32,
-    /// Of one raw output, against the spread of the processor's. For the log: a
-    /// head with few classes has too little spread to judge by.
+    /// Of one output (the log of a probability), each answer taken from its own
+    /// mean.
     pub(super) logit: f32,
+    /// The processor's highest score on any picture.
+    pub(super) top: f32,
 }
 
 impl Difference {
+    /// Two classes never count as flat, one of them scoring a half or more:
+    /// their outputs have too little spread to judge by.
     pub(super) fn agrees(&self) -> bool {
-        self.score <= LIMIT
+        let outputs_decide = self.top < FLAT;
+        self.score <= LIMIT && !(outputs_decide && self.logit > OUTPUT_LIMIT)
     }
+}
+
+/// `None` when nothing can be told: answers that are not numbers, or flat scores
+/// over outputs that do not move at all.
+fn judge(expected: &[Vec<f32>; 3], got: &[Vec<f32>; 3]) -> Option<Difference> {
+    let mut worst = Difference {
+        score: 0.0,
+        logit: 0.0,
+        top: 0.0,
+    };
+    let (mut low, mut high, mut apart) = (f32::MAX, f32::MIN, 0.0_f32);
+    for (expected, got) in expected.iter().zip(got) {
+        if !expected.iter().all(|value| value.is_finite()) {
+            return None;
+        }
+        worst.score = worst.score.max(score_distance(expected, got));
+        let probabilities = are_probabilities(expected);
+        let top = scores(expected, probabilities)
+            .into_iter()
+            .fold(0.0, f32::max);
+        worst.top = worst.top.max(top);
+        let (ours, theirs) = (
+            centred(expected, probabilities),
+            centred(got, probabilities),
+        );
+        if ours.len() != theirs.len() || theirs.iter().any(|value| !value.is_finite()) {
+            apart = f32::INFINITY;
+        }
+        for (a, b) in ours.iter().zip(&theirs) {
+            (low, high) = (low.min(*a), high.max(*a));
+            apart = apart.max((a - b).abs());
+        }
+    }
+    let spread = high - low;
+    let moves = spread > 1e-5;
+    if !moves && worst.top < FLAT && worst.score <= LIMIT {
+        return None;
+    }
+    worst.logit = apart / spread.max(1e-5);
+    Some(worst)
 }
 
 /// `None` when the two could not be compared.
@@ -43,20 +95,13 @@ pub(super) fn difference(
         .ok()?
         .commit_from_file(asset)
         .ok()?;
-    let mut worst = Difference {
-        score: 0.0,
-        logit: 0.0,
-    };
-    for picture in pictures(image) {
-        let expected = answer(&mut reference, image, &picture)?;
-        if !expected.iter().all(|value| value.is_finite()) {
-            return None;
-        }
-        let got = answer(session, image, &picture)?;
-        worst.score = worst.score.max(score_distance(&expected, &got));
-        worst.logit = worst.logit.max(logit_distance(&expected, &got));
+    let mut expected: [Vec<f32>; 3] = Default::default();
+    let mut got: [Vec<f32>; 3] = Default::default();
+    for (number, picture) in pictures(image).iter().enumerate() {
+        expected[number] = answer(&mut reference, image, picture)?;
+        got[number] = answer(session, image, picture)?;
     }
-    Some(worst)
+    judge(&expected, &got)
 }
 
 fn answer(session: &mut Session, image: ImageSpec, picture: &[f32]) -> Option<Vec<f32>> {
@@ -73,41 +118,49 @@ fn answer(session: &mut Session, image: ImageSpec, picture: &[f32]) -> Option<Ve
     Some(values.to_vec())
 }
 
-/// The largest difference of one score. A model that answers in probabilities is
-/// compared by them; any other by the softmax of its outputs, as the engine
-/// answers. Infinite for another length or a value that is not a number.
+fn are_probabilities(values: &[f32]) -> bool {
+    values.iter().all(|value| (0.0..=1.0).contains(value))
+        && (values.iter().sum::<f32>() - 1.0).abs() < 1e-3
+}
+
+/// A model that answers in probabilities is taken at its word; any other output
+/// is read by its softmax, as the engine answers.
+fn scores(values: &[f32], probabilities: bool) -> Vec<f32> {
+    let mut scores = values.to_vec();
+    if !probabilities {
+        softmax_in_place(&mut scores);
+    }
+    scores
+}
+
+/// The outputs, or the logs of the probabilities, less their mean: what decides
+/// which class wins, however small. Below a millionth a probability is noise.
+#[allow(clippy::cast_precision_loss)]
+fn centred(values: &[f32], probabilities: bool) -> Vec<f32> {
+    let mut out: Vec<f32> = values.to_vec();
+    if probabilities {
+        for value in &mut out {
+            *value = value.max(1e-6).ln();
+        }
+    }
+    let mean = out.iter().sum::<f32>() / out.len().max(1) as f32;
+    for value in &mut out {
+        *value -= mean;
+    }
+    out
+}
+
+/// The largest difference of one score. Infinite for another length or a value
+/// that is not a number.
 fn score_distance(expected: &[f32], got: &[f32]) -> f32 {
     if expected.len() != got.len() || !got.iter().all(|value| value.is_finite()) {
         return f32::INFINITY;
     }
-    let (mut ours, mut theirs) = (expected.to_vec(), got.to_vec());
-    let probabilities = expected.iter().all(|value| (0.0..=1.0).contains(value))
-        && (expected.iter().sum::<f32>() - 1.0).abs() < 1e-3;
-    if !probabilities {
-        softmax_in_place(&mut ours);
-        softmax_in_place(&mut theirs);
-    }
-    ours.iter()
-        .zip(&theirs)
+    let probabilities = are_probabilities(expected);
+    scores(expected, probabilities)
+        .iter()
+        .zip(&scores(got, probabilities))
         .map(|(a, b)| (a - b).abs())
-        .fold(0.0, f32::max)
-}
-
-fn logit_distance(expected: &[f32], got: &[f32]) -> f32 {
-    if expected.len() != got.len() || !got.iter().all(|value| value.is_finite()) {
-        return f32::INFINITY;
-    }
-    let (low, high) = expected
-        .iter()
-        .fold((f32::MAX, f32::MIN), |(low, high), &value| {
-            (low.min(value), high.max(value))
-        });
-    // A flat answer has no spread to measure against.
-    let scale = (high - low).max(0.05 * high.abs().max(low.abs())).max(1e-3);
-    expected
-        .iter()
-        .zip(got)
-        .map(|(a, b)| (a - b).abs() / scale)
         .fold(0.0, f32::max)
 }
 
@@ -161,7 +214,7 @@ fn pictures(image: ImageSpec) -> [Vec<f32>; 3] {
 
 #[cfg(test)]
 mod tests {
-    use super::{Difference, ImageSpec, LIMIT, pictures, score_distance};
+    use super::{ImageSpec, LIMIT, judge, pictures, score_distance};
 
     /// A flat picture, or one that starts at its mean in every channel, would give the right
     /// answer with one pixel pooled instead of all.
@@ -181,11 +234,66 @@ mod tests {
         }
     }
 
+    /// Whether three pictures' answers agree; `None` when that cannot be told.
+    fn agreed(expected: &[&[f32]; 3], got: &[&[f32]; 3]) -> Option<bool> {
+        let owned = |rows: &[&[f32]; 3]| rows.map(<[f32]>::to_vec);
+        judge(&owned(expected), &owned(got)).map(|difference| difference.agrees())
+    }
+
+    /// Scores that stay near a third whatever the picture cannot show a broken
+    /// graph; the outputs behind them can.
     #[test]
-    fn the_logits_alone_refuse_nothing() {
-        let judged = |score, logit| Difference { score, logit }.agrees();
-        assert!(judged(0.01, 0.9));
-        assert!(!judged(0.5, 0.0));
+    fn flat_scores_are_judged_by_the_outputs_too() {
+        let logits: [&[f32]; 3] = [
+            &[0.01, 0.02, 0.03],
+            &[0.03, 0.01, 0.02],
+            &[0.02, 0.03, 0.01],
+        ];
+        let near: [&[f32]; 3] = [
+            &[0.0101, 0.02, 0.03],
+            &[0.03, 0.01, 0.02],
+            &[0.02, 0.03, 0.01],
+        ];
+        let broken: [&[f32]; 3] = [&[0.02, 0.02, 0.02]; 3];
+        assert_eq!(agreed(&logits, &near), Some(true));
+        assert_eq!(agreed(&logits, &broken), Some(false));
+        let probabilities: [&[f32]; 3] = [
+            &[0.34, 0.33, 0.33],
+            &[0.33, 0.34, 0.33],
+            &[0.33, 0.33, 0.34],
+        ];
+        let uniform: [&[f32]; 3] = [&[0.333_333, 0.333_334, 0.333_333]; 3];
+        assert_eq!(agreed(&probabilities, &probabilities), Some(true));
+        assert_eq!(agreed(&probabilities, &uniform), Some(false));
+    }
+
+    /// The log of a probability is the output it came from: a class moved from
+    /// a hundredth to a thousandth shows there and nowhere else.
+    #[test]
+    fn flat_probabilities_are_compared_by_their_logs() {
+        let said: [&[f32]; 3] = [&[0.4, 0.3, 0.29, 0.01]; 3];
+        let got: [&[f32]; 3] = [&[0.4, 0.3, 0.299, 0.001]; 3];
+        assert_eq!(agreed(&said, &got), Some(false));
+    }
+
+    /// A head with two classes has too little spread, and a confident one shows
+    /// every fault that matters in its scores.
+    #[test]
+    fn two_classes_and_confident_heads_are_judged_by_the_scores() {
+        let two: [&[f32]; 3] = [&[0.01, 0.02], &[0.02, 0.01], &[0.01, 0.02]];
+        let other: [&[f32]; 3] = [&[0.02, 0.01], &[0.01, 0.02], &[0.02, 0.01]];
+        assert_eq!(agreed(&two, &other), Some(true));
+        let sure: [&[f32]; 3] = [&[9.0, 0.0, 0.0], &[0.0, 9.0, 0.0], &[0.0, 0.0, 9.0]];
+        let behind: [&[f32]; 3] = [&[9.0, 2.0, 0.0], &[0.0, 9.0, 2.0], &[2.0, 0.0, 9.0]];
+        assert_eq!(agreed(&sure, &behind), Some(true));
+    }
+
+    /// The same answer to every picture, with nothing to set one class apart,
+    /// says nothing about the graph.
+    #[test]
+    fn a_head_that_says_nothing_cannot_be_judged() {
+        let level: [&[f32]; 3] = [&[1.0, 1.0, 1.0]; 3];
+        assert_eq!(agreed(&level, &level), None);
     }
 
     /// A two-class head has no spread to speak of: its logits, 0.2 apart, may

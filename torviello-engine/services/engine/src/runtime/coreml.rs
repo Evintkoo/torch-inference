@@ -151,6 +151,7 @@ fn compare(
         model_id,
         difference = difference.score,
         logit_difference = difference.logit,
+        top_score = difference.top,
         agrees,
         check_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         "compared CoreML with the processor"

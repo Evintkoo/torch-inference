@@ -177,8 +177,9 @@ feature or provider exists, so enabling one fails startup with
 Set `coreml = true` under `[accelerators]` to run ONNX image classifiers on the
 Neural Engine. It needs a macOS build with the `onnx` feature, which the
 downloadable engine has. It is off by default because it computes in fp16:
-scores differ slightly from the CPU, and two classes that the CPU scores almost
-alike can change places. Check your own model before you rely on it.
+on the classifiers of our catalog, scores differ from the CPU by a few hundredths
+at most (a head with very large outputs can differ more), and two classes that the
+CPU scores almost alike can change places. Check your own model before you rely on it.
 
 **Version 1.3.0 gave wrong answers here.** With `coreml = true` on macOS, an
 ONNX classifier whose input has an open height and width (as most public exports
@@ -195,9 +196,13 @@ was every model with `coreml` off. Until you have updated, leave
 - What CoreML compiled is compared with the CPU before it is first used: a few
   fixed pictures go through both, and the scores are compared as you get them
   (after softmax; a model that answers in probabilities, by those). A score more
-  than 0.1 apart keeps the model off CoreML (`answers_differ`). This finds a
-  graph that was compiled wrongly. It does not find small losses of precision,
-  and does not show that the two agree on your pictures.
+  than 0.1 apart keeps the model off CoreML (`answers_differ`). Where scores
+  hardly move (the CPU's top score is below 0.5 on every picture) and there are
+  three classes or more, the outputs behind them are compared too. This finds
+  gross faults, such as a graph that pools one pixel or swaps colour channels.
+  With two classes only the scores are compared, so a head of two classes whose
+  scores hardly move can hide such a fault. It does not find small losses of
+  precision, and does not show that the two agree on your pictures.
 - A comparison that cannot be made (the CPU gives a value that is not a number,
   or either side cannot run the pictures) is `check_failed`: the model does not
   use CoreML this time, nothing is kept, and the next load tries again.
@@ -207,7 +212,8 @@ was every model with `coreml` off. Until you have updated, leave
   changes or another graph appears (a model folder that moved gets one); after a
   change of the first four the model is compiled anew. The event is
   `coreml_answers_checked` (`difference`, the largest difference of a score;
-  `logit_difference`, of a raw output, for information; `agrees`; `check_ms`).
+  `logit_difference`, of an output against the spread of all of them;
+  `top_score`, the CPU's highest score on the pictures; `agrees`; `check_ms`).
 - The first load compiles the model and keeps the result next to the asset, in a
   folder named `.coreml-` plus the asset's digest, under the input size. Later
   loads reuse it. You can delete the folder; the next load builds it again. What
