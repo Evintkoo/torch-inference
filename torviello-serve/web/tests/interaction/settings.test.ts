@@ -43,14 +43,16 @@ test("each setting says what it changes and its range; only those of the contrac
   ]);
   expect(about("Port")).toContain("From 1,024 to 65,535.");
   expect(about("Model folder")).toContain("moves no files");
+  type("Threads", "2");
   await page.press("Save settings");
   await until(() => server.sent("PUT /api/settings").length, "a save");
-  expect(saved()).toEqual(settings());
+  expect(saved()).toEqual(settings({ threads: 2 }));
 });
 
 test("a computer without a Neural Engine has no switch for it", async () => {
   await start({ settings: settings({ neural_engine: null }), active: settings({ neural_engine: null }) });
   expect(form().querySelector('[role="switch"]')).toBeNull();
+  type("Threads", "2");
   await page.press("Save settings");
   await until(() => server.sent("PUT /api/settings").length, "a save");
   expect(saved().neural_engine).toBeNull();

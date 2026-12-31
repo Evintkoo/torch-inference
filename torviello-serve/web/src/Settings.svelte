@@ -36,15 +36,18 @@
   let draft = $state<Draft | null>(null);
   let errors = $state.raw<Partial<Record<string, string>>>({});
   let failed = $state("");
-  let said = $state("");
+  /** What became of the last press, and the fields it was about. */
+  let told = $state.raw<{ about: string; words: string; done: boolean } | null>(null);
   let saving = $state(false);
-  /** What was saved last, as typed: the same is not sent again. */
-  let savedAs = "";
+  /** The saves that went through: a question asked before one is out of date. */
+  let writes = 0;
   let restarting = $state(false);
   let poller: ReturnType<typeof poll> | undefined;
 
   const changed = $derived(!!got && !!draft && differs(draft as Settings, got.settings).length > 0);
   $effect(() => void (dirty = changed));
+  const said = $derived(told && told.about === JSON.stringify(draft) && !(told.done && changed) ? told.words : changed ? "Not saved yet." : "");
+  const tell = (words: string, done = false) => (told = { about: JSON.stringify(draft), words, done });
 
   /** Saved, and not yet in use. */
   const later = $derived(got ? differs(got.settings, got.active) : []);
@@ -63,17 +66,28 @@
     const limit = got?.limits[name];
     return limit ? ` From ${limit.min.toLocaleString("en-US")} to ${limit.max.toLocaleString("en-US")}.` : "";
   };
-  const moved = $derived(typeof draft?.port === "number" && got && draft.port !== got.active.port ? addressOf(draft.port) : "");
+  // a port outside the range leads nowhere, so no address is named for it
+  const moved = $derived.by(() => {
+    const port = draft?.port;
+    const limit = got?.limits.port;
+    const usable = typeof port === "number" && (!limit || (port >= limit.min && port <= limit.max));
+    return usable && got && port !== got.active.port ? addressOf(port) : "";
+  });
 
-  /** Takes a new answer without touching what the person has typed. */
-  function take(answer: SettingsAnswer): void {
-    if (!changed) draft = { ...answer.settings };
+  /** Takes a new answer. A field still holding `before` follows it; one that was typed in stays. */
+  function take(answer: SettingsAnswer, before: Draft | undefined = got?.settings): void {
+    const next: Draft = { ...answer.settings };
+    for (const { name } of FIELDS) if (draft && before && draft[name] !== before[name]) next[name] = draft[name];
+    draft = next;
     got = answer;
   }
 
   async function ask(): Promise<void> {
+    const asked = writes;
     try {
-      take(await api.settings());
+      const answer = await api.settings();
+      if (asked !== writes) return;
+      take(answer);
       failed = "";
     } catch (error) {
       failed = readFailure(error);
@@ -92,28 +106,29 @@
 
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (saving || !draft || !got || JSON.stringify(draft) === savedAs) return;
-    said = "";
+    if (saving || !draft || !got) return;
     const empty = Object.fromEntries(
       fields.filter((f) => f.name !== "model_dir" && draft![f.name] === null && got!.settings[f.name] !== null).map((f) => [f.name, "Enter a number."]),
     );
+    if (!changed && !Object.keys(empty).length) return void (said || tell("Nothing has changed.", true));
     errors = {};
+    told = null;
     if (Object.keys(empty).length) {
-      said = "Nothing was saved. Correct the marked fields.";
+      tell("Nothing was saved. Correct the marked fields.");
       return refuse(empty);
     }
     saving = true;
+    const sent = { ...draft };
     try {
-      const answer = await api.saveSettings(draft as Settings);
-      got = answer;
-      draft = { ...answer.settings };
-      savedAs = JSON.stringify(draft);
-      said = differs(answer.settings, answer.active).length ? "Saved. Restart the engine to use it." : "Saved.";
+      const answer = await api.saveSettings(sent as Settings);
+      writes++;
+      take(answer, sent);
+      tell(differs(answer.settings, answer.active).length ? "Saved. Restart the engine to use it." : "Saved.", true);
       failed = "";
     } catch (error) {
       const reasons = error instanceof ApiError ? error.fields : {};
       void refuse(reasons);
-      said = Object.keys(reasons).length ? "Nothing was saved. Correct the marked fields." : `Nothing was saved. ${(error as Error).message}`;
+      tell(Object.keys(reasons).length ? "Nothing was saved. Correct the marked fields." : `Nothing was saved. ${(error as Error).message}`);
     }
     saving = false;
   }
@@ -177,9 +192,9 @@
         <div class="save">
           <Button label="Save settings" type="submit" size="compact" />
           {#if changed}
-            <Button label="Discard changes" variant="quiet" size="compact" onclick={() => ((draft = { ...got!.settings }), (errors = {}), (said = ""))} />
+            <Button label="Discard changes" variant="quiet" size="compact" onclick={() => ((draft = { ...got!.settings }), (errors = {}), (told = null))} />
           {/if}
-          <p role="status" data-next>{said || (changed ? "Not saved yet." : "")}</p>
+          <p role="status" data-next>{said}</p>
         </div>
       </form>
     {:else if !failed}
@@ -230,7 +245,13 @@
     display: none;
   }
 
+  /* what became of a save is in view wherever the form is scrolled to */
   .save {
+    position: sticky;
+    bottom: 0;
+    padding: var(--tv-space-3) 0;
+    border-top: 1px solid var(--tv-border-glass);
+    background: var(--tv-surface-base);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
