@@ -34,3 +34,10 @@ processor, and so did every model with `coreml` off, which is the default.
 
 For the engine: models can be added and deleted while it runs, a download can be cancelled, a model can ask for Pillow's
 preparation of pictures, and it can use D-FINE and RT-DETR detectors.
+
+What changes if you use the engine alone:
+
+A model server that cannot be reached is now `model.source_unreachable`; `model.source_unavailable` is what you get when
+the server answers with an error. A full disk is `model.storage_full` (status 507). The `device` of `GET /system` is what
+the engine would choose, no longer that of a loaded model; `GET /models` gives the `backend` of each loaded one. At start
+the engine deletes the unfinished downloads that an earlier run left in `<model_root>/.staging/`.
