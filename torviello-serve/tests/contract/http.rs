@@ -163,6 +163,15 @@ fn paths() -> Vec<&'static str> {
     paths
 }
 
+/// The foreign-page rule knows a call by its first segment: a route of Serve's
+/// own under another one would be guarded as a file of the page.
+#[test]
+fn every_route_of_serve_is_under_api() {
+    for path in api_paths() {
+        assert!(path.starts_with("/api/"), "{path}");
+    }
+}
+
 #[tokio::test]
 async fn a_wrong_host_is_refused_on_every_route_and_method() {
     let server = Server::start().await;

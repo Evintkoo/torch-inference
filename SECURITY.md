@@ -13,7 +13,9 @@ minor release. End-of-life dates are recorded in
 Torviello Serve listens on `127.0.0.1` only. It refuses a request that names
 another host, and one that another web page made (`Origin`, `Sec-Fetch-Site`);
 a link to it still opens its page. It asks for no password: every program on the
-computer may call it.
+computer may call it. Browsers send `Sec-Fetch-Site` from Chrome 76, Firefox 90
+and Safari 16.4. In an older one, another page's image tag can still make Serve
+ask for the model list; that page cannot see the answer, and nothing changes.
 
 ## Reporting a vulnerability
 
