@@ -11,7 +11,9 @@ CATALOG = Path(__file__).resolve().parents[2] / "catalog"
 sys.path.insert(0, str(CATALOG))
 import rules  # noqa: E402
 
-ENTRY = 'id = "a"\nmemory_bytes = 1\nspeed_ms = 2.0\nmeasured_on = "x"\npassed = true\nname = "n"\n\n'
+ENTRY = (
+    'id = "a"\nmemory_bytes = 1\nspeed_ms = 2.0\nmeasured_on = "x"\npassed = true\nname = "n"\n\n'
+)
 
 
 def test_the_digest_leaves_out_what_was_measured():
@@ -25,7 +27,8 @@ def test_the_digest_leaves_out_what_was_measured():
 
 def test_the_photo_digest_ignores_comments():
     assert rules.photos_digest("# a\none\ttwo\n\nthree\tfour\n") == (
-        "29d1f66f38b175c408949a6d3743e9f5429261315f5cabe29768fd1a3cea4169")
+        "29d1f66f38b175c408949a6d3743e9f5429261315f5cabe29768fd1a3cea4169"
+    )
 
 
 def test_every_returned_score_is_judged():
@@ -42,7 +45,11 @@ def test_every_returned_score_is_judged():
 
 def test_the_neural_engine_may_differ_by_its_own_limit_and_only_swap_a_near_tie():
     reference = {"cat": 0.40, "dog": 0.38, "eel": 0.1}
-    judged = lambda *said: rules.judge_neural([{"label": name, "score": value} for name, value in said], reference)[1]
+
+    def judged(*said):
+        answer = [{"label": name, "score": value} for name, value in said]
+        return rules.judge_neural(answer, reference)[1]
+
     assert rules.T_SCORE_NE == 0.03 and rules.T_SCORE == 0.02
     assert judged(("cat", 0.425), ("dog", 0.355)) is None
     assert "cat off by" in judged(("cat", 0.44), ("dog", 0.38))
@@ -54,13 +61,19 @@ def test_the_neural_engine_may_differ_by_its_own_limit_and_only_swap_a_near_tie(
 
 
 def box(x, confidence=0.9):
-    return {"label": "cup", "confidence": confidence, "box": {"x": x, "y": 0, "width": 10, "height": 10}}
+    return {
+        "label": "cup",
+        "confidence": confidence,
+        "box": {"x": x, "y": 0, "width": 10, "height": 10},
+    }
 
 
 def test_each_object_is_matched_once():
     worst, unmatched, off = rules.judge_boxes([box(0), box(50)], [box(50), box(0)])
     assert (worst, unmatched, off) == (0.0, [], [])
-    assert rules.judge_boxes([box(0), box(0)], [box(0)])[1] == ["cup 0.900 is in the reference only"]
+    assert rules.judge_boxes([box(0), box(0)], [box(0)])[1] == [
+        "cup 0.900 is in the reference only"
+    ]
     assert rules.judge_boxes([box(0)], [box(0), box(0)])[1] == ["cup 0.900 is in the engine only"]
     near = rules.CONFIDENCE + rules.T_SCORE / 2
     assert rules.judge_boxes([box(0, near)], [])[1] == []
@@ -81,24 +94,64 @@ def test_scores_are_compared_for_one_box_only():
 MEAN, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
 
 
-@pytest.mark.parametrize("config, wanted", [
-    ({"do_resize": True, "do_center_crop": True, "crop_size": {"height": 224, "width": 224},
-      "size": {"shortest_edge": 256}, "resample": 3, "do_normalize": True, "image_mean": MEAN, "image_std": STD},
-     (224, 256, "bicubic", MEAN, STD)),
-    ({"crop_pct": 0.875, "size": 224, "resample": 3, "do_normalize": True, "image_mean": MEAN, "image_std": STD},
-     (224, 256, "bicubic", MEAN, STD)),
-    ({"do_resize": True, "size": {"height": 640, "width": 640}, "resample": 2, "do_normalize": False,
-      "image_mean": MEAN, "image_std": STD},
-     (640, 0, "triangle", [], [])),
-])
+@pytest.mark.parametrize(
+    "config, wanted",
+    [
+        (
+            {
+                "do_resize": True,
+                "do_center_crop": True,
+                "crop_size": {"height": 224, "width": 224},
+                "size": {"shortest_edge": 256},
+                "resample": 3,
+                "do_normalize": True,
+                "image_mean": MEAN,
+                "image_std": STD,
+            },
+            (224, 256, "bicubic", MEAN, STD),
+        ),
+        (
+            {
+                "crop_pct": 0.875,
+                "size": 224,
+                "resample": 3,
+                "do_normalize": True,
+                "image_mean": MEAN,
+                "image_std": STD,
+            },
+            (224, 256, "bicubic", MEAN, STD),
+        ),
+        (
+            {
+                "do_resize": True,
+                "size": {"height": 640, "width": 640},
+                "resample": 2,
+                "do_normalize": False,
+                "image_mean": MEAN,
+                "image_std": STD,
+            },
+            (640, 0, "triangle", [], []),
+        ),
+    ],
+)
 def test_the_makers_preparation_is_read(config, wanted):
     size, shorter, resize_filter, mean, std = wanted
     read = rules.maker(config)
-    assert read == {"size": size, "resize_shorter": shorter, "resize_filter": resize_filter,
-                    "image_mean": mean, "image_std": std}
+    assert read == {
+        "size": size,
+        "resize_shorter": shorter,
+        "resize_filter": resize_filter,
+        "image_mean": mean,
+        "image_std": std,
+    }
     assert rules.differences(read, read) is None
-    for name, other in [("size", size + 1), ("resize_shorter", shorter + 1), ("resize_filter", "nearest"),
-                        ("image_mean", [0.5] * 3), ("image_std", [0.5] * 3)]:
+    for name, other in [
+        ("size", size + 1),
+        ("resize_shorter", shorter + 1),
+        ("resize_filter", "nearest"),
+        ("image_mean", [0.5] * 3),
+        ("image_std", [0.5] * 3),
+    ]:
         assert name in rules.differences({**read, name: other}, read)
     left_out = {name: value for name, value in read.items() if value not in (0, [])}
     assert rules.differences(left_out, read) is None
@@ -110,10 +163,16 @@ def test_a_missing_or_changed_photo_stops_the_check(tmp_path):
     folder = tmp_path / "photos"
     folder.mkdir()
     (folder / "b.jpg").write_bytes(b"b")
-    sha = lambda text: hashlib.sha256(text).hexdigest()
+
+    def sha(text):
+        return hashlib.sha256(text).hexdigest()
+
     listed = f"sub/a.jpg\thttps://x\tCC0-1.0\t{sha(b'a')}\nb.jpg\thttps://y\tCC0-1.0\t{sha(b'b')}\n"
     found = rules.photo_files(listed, tmp_path / "root", folder)
-    assert [(path.name, licence) for path, licence in found] == [("a.jpg", "CC0-1.0"), ("b.jpg", "CC0-1.0")]
+    assert [(path.name, licence) for path, licence in found] == [
+        ("a.jpg", "CC0-1.0"),
+        ("b.jpg", "CC0-1.0"),
+    ]
     (folder / "b.jpg").write_bytes(b"c")
     with pytest.raises(ValueError, match="b.jpg"):
         rules.photo_files(listed, tmp_path / "root", folder)
@@ -123,13 +182,26 @@ def test_a_missing_or_changed_photo_stops_the_check(tmp_path):
 
 
 def test_a_release_asks_for_a_check_of_this_entry_and_these_photos():
-    block = ('id = "a"\npassed = true\nmemory_bytes = 1\nspeed_ms = 2.0\nmeasured_on = "x"\nlabels = "l"\n'
-             f'[model.licence]\nurl = "https://x"\n[[model.files]]\nsha256 = "{"0" * 64}"\n')
+    block = (
+        'id = "a"\npassed = true\nmemory_bytes = 1\nspeed_ms = 2.0\n'
+        'measured_on = "x"\nlabels = "l"\n'
+        f'[model.licence]\nurl = "https://x"\n[[model.files]]\nsha256 = "{"0" * 64}"\n'
+    )
     catalog = "# head\n[[model]]\n" + block
     photos = "a\tb\tc\td\n"
-    result = {"id": "a", "passed": True, "entry_sha256": rules.entry_digest(block, b"one\n"), "photos": [{}] * 20,
-              "memory_bytes": 1, "speed_ms": 2.0}
-    facts = {"t_score": rules.T_SCORE, "photos_sha256": rules.photos_digest(photos), "results": [result]}
+    result = {
+        "id": "a",
+        "passed": True,
+        "entry_sha256": rules.entry_digest(block, b"one\n"),
+        "photos": [{}] * 20,
+        "memory_bytes": 1,
+        "speed_ms": 2.0,
+    }
+    facts = {
+        "t_score": rules.T_SCORE,
+        "photos_sha256": rules.photos_digest(photos),
+        "results": [result],
+    }
     labels = {"l": b"one\n"}
     assert rules.release_gaps(catalog, facts, photos, labels) == []
     for changed_catalog, changed_facts, changed_photos in [
@@ -151,18 +223,39 @@ def test_a_release_asks_for_a_check_of_this_entry_and_these_photos():
 
 
 def test_a_release_asks_a_classifier_for_the_neural_engines_answers_too():
-    block = ('id = "a"\ntask = "classification"\npassed = true\nmemory_bytes = 1\nspeed_ms = 2.0\n'
-             'measured_on = "x"\nlabels = "l"\n[model.licence]\nurl = "https://x"\n'
-             f'[[model.files]]\nsha256 = "{"0" * 64}"\n')
+    block = (
+        'id = "a"\ntask = "classification"\npassed = true\nmemory_bytes = 1\nspeed_ms = 2.0\n'
+        'measured_on = "x"\nlabels = "l"\n[model.licence]\nurl = "https://x"\n'
+        f'[[model.files]]\nsha256 = "{"0" * 64}"\n'
+    )
     neural = {"passed": True, "backend": "coreml", "photos": [{}] * 20}
-    result = {"id": "a", "passed": True, "entry_sha256": rules.entry_digest(block, b"one\n"), "photos": [{}] * 20,
-              "memory_bytes": 1, "speed_ms": 2.0, "neural_engine": neural}
-    facts = {"t_score": rules.T_SCORE, "t_score_ne": rules.T_SCORE_NE,
-             "photos_sha256": rules.photos_digest(""), "results": [result]}
-    gaps = lambda changed: rules.release_gaps("[[model]]\n" + block, changed, "", {"l": b"one\n"})
+    result = {
+        "id": "a",
+        "passed": True,
+        "entry_sha256": rules.entry_digest(block, b"one\n"),
+        "photos": [{}] * 20,
+        "memory_bytes": 1,
+        "speed_ms": 2.0,
+        "neural_engine": neural,
+    }
+    facts = {
+        "t_score": rules.T_SCORE,
+        "t_score_ne": rules.T_SCORE_NE,
+        "photos_sha256": rules.photos_digest(""),
+        "results": [result],
+    }
+
+    def gaps(changed):
+        return rules.release_gaps("[[model]]\n" + block, changed, "", {"l": b"one\n"})
+
     assert gaps(facts) == []
     assert gaps({**facts, "t_score_ne": 0.5})
-    for wrong in [None, {**neural, "passed": False}, {**neural, "backend": "cpu"}, {**neural, "photos": [{}] * 19}]:
+    for wrong in [
+        None,
+        {**neural, "passed": False},
+        {**neural, "backend": "cpu"},
+        {**neural, "photos": [{}] * 19},
+    ]:
         assert gaps({**facts, "results": [{**result, "neural_engine": wrong}]}), wrong
 
 
@@ -182,10 +275,27 @@ def test_a_time_is_kept_only_for_the_same_entry_on_the_same_computer():
 def test_a_release_offers_at_least_one_model_and_every_entry():
     """Serve lists only entries marked passed: an empty list must not ship."""
     assert rules.release_gaps("# nothing\n", None, "", {}) == ["the catalog has no entry"]
-    block = ('id = "a"\nmemory_bytes = 1\nspeed_ms = 2.0\nmeasured_on = "x"\nlabels = "l"\n'
-             f'[model.licence]\nurl = "https://x"\n[[model.files]]\nsha256 = "{"0" * 64}"\n')
-    facts = {"t_score": rules.T_SCORE, "photos_sha256": rules.photos_digest(""), "results": [
-        {"id": "a", "passed": True, "entry_sha256": rules.entry_digest(block, b"one\n"), "photos": [{}] * 20,
-         "memory_bytes": 1, "speed_ms": 2.0}]}
-    assert rules.release_gaps("[[model]]\n" + block, facts, "", {"l": b"one\n"}) == ["a: passed = true"]
-    assert rules.release_gaps("[[model]]\npassed = true\n" + block, facts, "", {"l": b"one\n"}) == []
+    block = (
+        'id = "a"\nmemory_bytes = 1\nspeed_ms = 2.0\nmeasured_on = "x"\nlabels = "l"\n'
+        f'[model.licence]\nurl = "https://x"\n[[model.files]]\nsha256 = "{"0" * 64}"\n'
+    )
+    facts = {
+        "t_score": rules.T_SCORE,
+        "photos_sha256": rules.photos_digest(""),
+        "results": [
+            {
+                "id": "a",
+                "passed": True,
+                "entry_sha256": rules.entry_digest(block, b"one\n"),
+                "photos": [{}] * 20,
+                "memory_bytes": 1,
+                "speed_ms": 2.0,
+            }
+        ],
+    }
+    assert rules.release_gaps("[[model]]\n" + block, facts, "", {"l": b"one\n"}) == [
+        "a: passed = true"
+    ]
+    assert (
+        rules.release_gaps("[[model]]\npassed = true\n" + block, facts, "", {"l": b"one\n"}) == []
+    )

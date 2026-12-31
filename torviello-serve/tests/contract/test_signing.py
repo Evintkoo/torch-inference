@@ -65,7 +65,9 @@ def test_the_secrets_are_taken_out_of_the_environment():
     """Nothing that is started afterwards, the programs under test included,
     may see them."""
     environment = {"PATH": "p", **secrets(), "APPLE_API_KEY_ID": ""}
-    assert signing.take(environment) == {k: v for k, v in secrets().items() if k != "APPLE_API_KEY_ID"}
+    assert signing.take(environment) == {
+        k: v for k, v in secrets().items() if k != "APPLE_API_KEY_ID"
+    }
     assert environment == {"PATH": "p"}
 
 
@@ -94,7 +96,9 @@ def test_with_the_secrets_the_programs_are_signed_and_verified(tmp_path, monkeyp
     record = signing.apply(MACOS, [signed], secrets(), tmp_path, signers={"apple": adhoc})
     assert record == {"signed": True, "notarized": False, "how": "ad-hoc"}
     signing.verify_macos([signed])
-    shown = subprocess.run(["codesign", "-dv", signed], capture_output=True, text=True, check=True).stderr
+    shown = subprocess.run(
+        ["codesign", "-dv", signed], capture_output=True, text=True, check=True
+    ).stderr
     assert "runtime" in shown, shown
     assert "signed" in summary.read_text()
     # A check that cannot fail proves nothing: one byte of the code changed.
@@ -124,18 +128,25 @@ def test_without_the_secrets_nothing_changes_and_it_is_said(tmp_path, monkeypatc
 def test_a_failing_tool_never_shows_a_secret():
     echo = "import sys; sys.exit('bad password ' + sys.argv[1])"
     with pytest.raises(signing.SigningError) as failed:
-        signing.run("import", [sys.executable, "-c", echo, "s3cret-value"], {"PASSWORD": "s3cret-value"})
+        signing.run(
+            "import", [sys.executable, "-c", echo, "s3cret-value"], {"PASSWORD": "s3cret-value"}
+        )
     assert "s3cret-value" not in str(failed.value) and "bad password" in str(failed.value)
 
 
 @on_macos
 def test_a_certificate_that_cannot_be_read_fails_without_its_password(tmp_path):
-    given = {**secrets(), "MACOS_CERTIFICATE_P12": "bm90IGEgY2VydGlmaWNhdGU=",
-             "MACOS_CERTIFICATE_PASSWORD": "s3cret-value"}
+    given = {
+        **secrets(),
+        "MACOS_CERTIFICATE_P12": "bm90IGEgY2VydGlmaWNhdGU=",
+        "MACOS_CERTIFICATE_PASSWORD": "s3cret-value",
+    }
     with pytest.raises(signing.SigningError) as failed:
         signing.apply(MACOS, [program(tmp_path)], given, tmp_path)
     assert "import" in str(failed.value) and "s3cret-value" not in str(failed.value)
-    listed = subprocess.run(["security", "list-keychains"], capture_output=True, text=True, check=True).stdout
+    listed = subprocess.run(
+        ["security", "list-keychains"], capture_output=True, text=True, check=True
+    ).stdout
     assert str(tmp_path) not in listed
 
 

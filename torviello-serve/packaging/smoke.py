@@ -45,16 +45,25 @@ def seed(data: Path) -> None:
     (models / "tiny").mkdir(parents=True)
     shutil.copyfile(TINY, models / "tiny" / "asset.bin")
     digest = "sha256:" + hashlib.sha256(TINY.read_bytes()).hexdigest()
-    manifest = {"model_id": "tiny", "digest": digest, "size_bytes": TINY.stat().st_size, "activated_at": 0}
+    manifest = {
+        "model_id": "tiny",
+        "digest": digest,
+        "size_bytes": TINY.stat().st_size,
+        "activated_at": 0,
+    }
     (models / "tiny" / "manifest.json").write_text(json.dumps(manifest))
     (models / "user-models.toml").write_text(
         '[[models]]\nid = "tiny"\nversion = "1"\ntask = "classification"\nformat = "onnx"\n'
         f'content_hash = "{digest}"\nsource_url = ""\nlabels = ["one", "two", "three"]\n'
-        'input_height = 16\ninput_width = 16\nresample = "pillow"\n')
+        'input_height = 16\ninput_width = 16\nresample = "pillow"\n'
+    )
 
 
 def ask(url: str, *, post: bool = False) -> tuple[int, str]:
-    request = urllib.request.Request(url, data=b"" if post else None, method="POST" if post else "GET")
+    # the address of the Serve this check started, on 127.0.0.1
+    request = urllib.request.Request(  # noqa: S310
+        url, data=b"" if post else None, method="POST" if post else "GET"
+    )
     # A proxy of the shell must not stand between this and the program.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:

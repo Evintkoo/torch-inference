@@ -70,18 +70,35 @@ def page(web: Path) -> str:
 
 def cargo(unit: Path, *arguments: str) -> str:
     command = ["cargo", *arguments, "--locked", "--offline"]
-    return subprocess.run(command, cwd=unit, check=True, capture_output=True, encoding="utf-8").stdout  # noqa: S603
+    # cargo metadata on this repository's own manifests
+    return subprocess.run(  # noqa: S603
+        command, cwd=unit, check=True, capture_output=True, encoding="utf-8"
+    ).stdout  # noqa: S603
 
 
 def crates(unit: Path, package: str, features: list[str], target: str) -> list[dict]:
     """What `cargo` links into `package` for `target`, as `cargo metadata` tells it."""
     selected = ["--no-default-features", "--features", ",".join(features)] if features else []
-    tree = cargo(unit, "tree", "-p", package, "-e", "normal", "--target", target,
-                 "--prefix", "none", "-f", "{p}", *selected)
+    tree = cargo(
+        unit,
+        "tree",
+        "-p",
+        package,
+        "-e",
+        "normal",
+        "--target",
+        target,
+        "--prefix",
+        "none",
+        "-f",
+        "{p}",
+        *selected,
+    )
     linked = {tuple(line.split()[:2]) for line in tree.splitlines() if line}
     enabled = ["--features", ",".join(f"{package}/{f}" for f in features)] if features else []
-    told = json.loads(cargo(unit, "metadata", "--format-version", "1",
-                            "--filter-platform", target, *enabled))
+    told = json.loads(
+        cargo(unit, "metadata", "--format-version", "1", "--filter-platform", target, *enabled)
+    )
     known = {(p["name"], f"v{p['version']}"): p for p in told["packages"]}
     return [known[key] for key in sorted(linked) if known[key]["source"]]
 
@@ -101,7 +118,9 @@ def crate_texts(found: list[dict]) -> str:
         else:
             raise NoticeError(f"missing licence file of the crate {name} ({crate['license']})")
     ordered = sorted(texts.items(), key=lambda item: sorted(item[1]))
-    return "".join(section(f"Rust crates: {', '.join(sorted(names))}", text) for text, names in ordered)
+    return "".join(
+        section(f"Rust crates: {', '.join(sorted(names))}", text) for text, names in ordered
+    )
 
 
 def turbojpeg(found: list[dict]) -> str:
@@ -110,7 +129,8 @@ def turbojpeg(found: list[dict]) -> str:
         if crate["name"] == "turbojpeg-sys":
             source = Path(crate["manifest_path"]).parent / "libjpeg-turbo"
             return section("libjpeg-turbo", f"{IJG}\n\n{read(source / 'LICENSE.md')}") + section(
-                "libjpeg-turbo: README.ijg", read(source / "README.ijg"))
+                "libjpeg-turbo: README.ijg", read(source / "README.ijg")
+            )
     raise NoticeError("the engine links no libjpeg-turbo: it was not built with turbojpeg")
 
 
@@ -118,20 +138,26 @@ def onnxruntime(root: Path, folder: Path) -> str:
     locked = (root / "torviello-engine" / "Cargo.lock").read_text(encoding="utf-8")
     if f'name = "ort-sys"\nversion = "{ORT_SYS}"' not in locked.replace("\r\n", "\n"):
         raise NoticeError(f"ort-sys is no longer {ORT_SYS}: name the ONNX Runtime it downloads")
-    return "".join(section(f"ONNX Runtime {ONNXRUNTIME}: {name}", read(folder / name))
-                   for name in ("LICENSE", "ThirdPartyNotices.txt"))
+    return "".join(
+        section(f"ONNX Runtime {ONNXRUNTIME}: {name}", read(folder / name))
+        for name in ("LICENSE", "ThirdPartyNotices.txt")
+    )
 
 
 def document(root: Path, *, features: list[str], target: str, page_notices: Path, ort: Path) -> str:
     engine = crates(root / "torviello-engine", "torviello-engine", features, target)
     serve = crates(root / "torviello-serve", "torviello-serve", [], target)
     both = {(c["name"], c["version"]): c for c in [*engine, *serve]}
-    return "".join([
-        "The work of others that is built into torviello-serve and torviello-engine.\n\n",
-        read(page_notices),
-        section("In the engine: Scalar API reference",
-                read(root / "torviello-engine/services/engine/assets/scalar.LICENSE.txt")),
-        onnxruntime(root, ort),
-        turbojpeg(engine),
-        crate_texts([both[key] for key in sorted(both)]),
-    ])
+    return "".join(
+        [
+            "The work of others that is built into torviello-serve and torviello-engine.\n\n",
+            read(page_notices),
+            section(
+                "In the engine: Scalar API reference",
+                read(root / "torviello-engine/services/engine/assets/scalar.LICENSE.txt"),
+            ),
+            onnxruntime(root, ort),
+            turbojpeg(engine),
+            crate_texts([both[key] for key in sorted(both)]),
+        ]
+    )

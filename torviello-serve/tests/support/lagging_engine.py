@@ -70,7 +70,7 @@ def pump(source, sink, asking):
 
 
 listener = socket.create_server(("127.0.0.1", 0))
-sys.stdout.write('{"fields":{%s,"port":%d}}\n' % (LISTENING, listener.getsockname()[1]))
+sys.stdout.write(f'{{"fields":{{{LISTENING},"port":{listener.getsockname()[1]}}}}}\n')
 sys.stdout.flush()
 threading.Thread(target=relay, daemon=True).start()
 while True:

@@ -40,7 +40,8 @@ RESIZES = {
 
 def noise(mode, size, name):
     bands = len(mode)
-    return Image.frombytes(mode, size, random.Random(name).randbytes(size[0] * size[1] * bands))
+    noise = random.Random(name)  # noqa: S311 (the same test pixels every run, not a secret)
+    return Image.frombytes(mode, size, noise.randbytes(size[0] * size[1] * bands))
 
 
 def blocks(size):
@@ -56,11 +57,14 @@ def blocks(size):
 
 def photo(size):
     """Smooth ramps, hard shapes and grain, so that JPEG decoders disagree."""
-    ramps = Image.merge("RGB", [
-        Image.linear_gradient("L").resize(size),
-        Image.radial_gradient("L").resize(size),
-        Image.linear_gradient("L").rotate(90).resize(size),
-    ])
+    ramps = Image.merge(
+        "RGB",
+        [
+            Image.linear_gradient("L").resize(size),
+            Image.radial_gradient("L").resize(size),
+            Image.linear_gradient("L").rotate(90).resize(size),
+        ],
+    )
     draw = ImageDraw.Draw(ramps)
     draw.ellipse((8, 6, 40, 38), fill=(230, 40, 20))
     draw.line((0, 47, 63, 2), fill=(10, 240, 250), width=2)
@@ -71,12 +75,12 @@ def flaws(data):
     """Files as some cameras write them, which Pillow reads all the same."""
     jfif = data.index(b"JFIF\0") + 5
     scan = data.index(b"\xff\xda")
-    spectral_end = scan + 2 + int.from_bytes(data[scan + 2:scan + 4]) - 2
+    spectral_end = scan + 2 + int.from_bytes(data[scan + 2 : scan + 4]) - 2
     second = 4 + int.from_bytes(data[4:6])  # the marker after the first segment
     assert data[spectral_end] == 63 and data[second] == 0xFF and data.endswith(b"\xff\xd9")
 
     def changed(at, byte):
-        return data[:at] + bytes([byte]) + data[at + 1:]
+        return data[:at] + bytes([byte]) + data[at + 1 :]
 
     def profile(*chunks):
         """The file with colour profile segments, each (its number, how many there are)."""

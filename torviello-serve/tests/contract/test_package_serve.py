@@ -17,7 +17,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location(
-    "package_serve", ROOT / "torviello-serve/packaging/package_serve.py")
+    "package_serve", ROOT / "torviello-serve/packaging/package_serve.py"
+)
 packer = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(packer)
 driver, notices = packer.driver, packer.notices
@@ -56,7 +57,9 @@ def test_the_archive_holds_both_programs_the_licences_and_nothing_else(tmp_path)
     modes = listed(archive)
     assert sorted(modes) == FILES == packer.names("")
     assert {name for name, mode in modes.items() if mode == 0o755} == set(FILES[-2:])
-    assert [name for name, _, _ in packer.entries(b"s", b"e", "x", suffix=".exe")] == packer.names(".exe")
+    assert [name for name, _, _ in packer.entries(b"s", b"e", "x", suffix=".exe")] == packer.names(
+        ".exe"
+    )
 
 
 @pytest.mark.parametrize("gone", sorted(packer.TEXTS.values()))
@@ -78,8 +81,13 @@ def test_the_notices_need_every_licence(tmp_path):
     with pytest.raises(notices.NoticeError, match="page's package"):
         notices.page(tmp_path)
     (tmp_path / "crate").mkdir()
-    crate = {"name": "a", "version": "1", "license": "Apache-2.0", "authors": [],
-             "manifest_path": str(tmp_path / "crate/Cargo.toml")}
+    crate = {
+        "name": "a",
+        "version": "1",
+        "license": "Apache-2.0",
+        "authors": [],
+        "manifest_path": str(tmp_path / "crate/Cargo.toml"),
+    }
     with pytest.raises(notices.NoticeError, match="crate a 1"):
         notices.crate_texts([crate])
     with pytest.raises(notices.NoticeError, match="not built with turbojpeg"):
@@ -96,11 +104,17 @@ def engine_archive(folder: Path, features: list[str], version: str | None = None
     archive = folder / "engine.tar.gz"
     driver.write_tar_gz(archive, [("bin/torviello-engine", b"engine", 0o755)], 0)
     manifest = folder / "engine.tar.gz.manifest.json"
-    manifest.write_text(json.dumps({
-        "artifact": {"name": archive.name, "sha256": driver.sha256_file(archive)},
-        "features": features, "target": "aarch64-apple-darwin",
-        "version": version or driver.product_version(driver.load_manifest()),
-        "files": [{"path": "bin/torviello-engine"}]}))
+    manifest.write_text(
+        json.dumps(
+            {
+                "artifact": {"name": archive.name, "sha256": driver.sha256_file(archive)},
+                "features": features,
+                "target": "aarch64-apple-darwin",
+                "version": version or driver.product_version(driver.load_manifest()),
+                "files": [{"path": "bin/torviello-engine"}],
+            }
+        )
+    )
     return manifest
 
 
@@ -126,7 +140,9 @@ def test_the_packed_programs_are_the_signed_ones(tmp_path):
 
     given = {name: "x" for name in packer.signing.SECRETS["apple"]}
     programs = {"torviello-serve": unsigned, "torviello-engine": unsigned}
-    packed, record = packer.signed("aarch64-apple-darwin", programs, given, signers={"apple": adhoc})
+    packed, record = packer.signed(
+        "aarch64-apple-darwin", programs, given, signers={"apple": adhoc}
+    )
     assert record["signed"] and len(packed) == 2
     for number, data in enumerate(packed):
         assert data != unsigned
@@ -143,9 +159,18 @@ def staged_folder(folder: Path) -> Path:
     for name, data in programs.items():
         (staged / name).write_bytes(data)
     (staged / packer.NOTICES).write_text("their licences\n")
-    (staged / "staged.json").write_text(json.dumps({
-        "target": "aarch64-apple-darwin", "engine_version": "1.0.0", "engine_features": ["turbojpeg"],
-        "programs": {name: packer.hashlib.sha256(data).hexdigest() for name, data in programs.items()}}))
+    (staged / "staged.json").write_text(
+        json.dumps(
+            {
+                "target": "aarch64-apple-darwin",
+                "engine_version": "1.0.0",
+                "engine_features": ["turbojpeg"],
+                "programs": {
+                    name: packer.hashlib.sha256(data).hexdigest() for name, data in programs.items()
+                },
+            }
+        )
+    )
     return staged
 
 
@@ -194,14 +219,28 @@ def test_a_release_without_one_download_fails(tmp_path, name):
 
 # The engine's files of release v1.3.0 as GitHub lists them, and what Serve adds.
 PUBLISHED = [
-    "checksums.txt", "checksums.txt.bundle", "sbom.cdx.json",
-    *[f"torviello-engine-1.3.0-engine-{archive}{more}"
-      for archive in ["aarch64-apple-darwin.tar.gz", "x86_64-pc-windows-msvc.zip", "x86_64-unknown-linux-gnu.tar.gz"]
-      for more in ["", ".manifest.json", ".sha256"]],
-    "torviello-engine-1.3.0-x86_64-pc-windows-msvc.msi", "torviello-engine-linux-x86_64.tar.gz",
-    "torviello-engine-macos-arm64.tar.gz", "torviello-engine-windows-x86_64.msi",
+    "checksums.txt",
+    "checksums.txt.bundle",
+    "sbom.cdx.json",
+    *[
+        f"torviello-engine-1.3.0-engine-{archive}{more}"
+        for archive in [
+            "aarch64-apple-darwin.tar.gz",
+            "x86_64-pc-windows-msvc.zip",
+            "x86_64-unknown-linux-gnu.tar.gz",
+        ]
+        for more in ["", ".manifest.json", ".sha256"]
+    ],
+    "torviello-engine-1.3.0-x86_64-pc-windows-msvc.msi",
+    "torviello-engine-linux-x86_64.tar.gz",
+    "torviello-engine-macos-arm64.tar.gz",
+    "torviello-engine-windows-x86_64.msi",
     "torviello-engine-windows-x86_64.zip",
-    *[f"{name}{more}" for name in packer.ARCHIVES.values() for more in [".manifest.json", ".sha256"]],
+    *[
+        f"{name}{more}"
+        for name in packer.ARCHIVES.values()
+        for more in [".manifest.json", ".sha256"]
+    ],
 ]
 
 
@@ -213,9 +252,18 @@ def test_a_release_takes_its_own_files(tmp_path):
     assert packer.require(argparse.Namespace(folder=str(tmp_path))) == 0
 
 
-@pytest.mark.parametrize("added", [
-    "setup.exe", "install.sh", "torviello-serve-macos-arm64.tar.gz.sh", "torviello-engine-macos-arm64.tar.gz.exe",
-    "torviello-engine-setup.msi", "torviello-engine-1.3.0-engine-evil.tar.gz", "torviello-serve-setup.zip"])
+@pytest.mark.parametrize(
+    "added",
+    [
+        "setup.exe",
+        "install.sh",
+        "torviello-serve-macos-arm64.tar.gz.sh",
+        "torviello-engine-macos-arm64.tar.gz.exe",
+        "torviello-engine-setup.msi",
+        "torviello-engine-1.3.0-engine-evil.tar.gz",
+        "torviello-serve-setup.zip",
+    ],
+)
 def test_a_release_with_a_file_it_does_not_expect_fails(tmp_path, added):
     release_folder(tmp_path)
     (tmp_path / added).write_bytes(b"x")
@@ -229,9 +277,19 @@ def test_the_built_archive():
     assert archive.name in packer.ARCHIVES.values()
     suffix = ".exe" if archive.suffix == ".zip" else ""
     assert sorted(listed(archive)) == packer.names(suffix)
-    record = json.loads(archive.with_name(f"{archive.name}.manifest.json").read_text(encoding="utf-8"))
+    record = json.loads(
+        archive.with_name(f"{archive.name}.manifest.json").read_text(encoding="utf-8")
+    )
     assert isinstance(record["signing"]["signed"], bool) and record["signing"]["how"]
     third_party = packer.member(archive, "torviello-serve/THIRD_PARTY_LICENSES.txt").decode()
-    for needed in [notices.IJG, "libjpeg-turbo", f"ONNX Runtime {notices.ONNXRUNTIME}", "SIL OPEN FONT LICENSE",
-                   "In the page: svelte", "Scalar", "axum ", "ort-sys "]:
+    for needed in [
+        notices.IJG,
+        "libjpeg-turbo",
+        f"ONNX Runtime {notices.ONNXRUNTIME}",
+        "SIL OPEN FONT LICENSE",
+        "In the page: svelte",
+        "Scalar",
+        "axum ",
+        "ort-sys ",
+    ]:
         assert needed in third_party, needed

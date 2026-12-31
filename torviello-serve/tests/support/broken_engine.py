@@ -20,7 +20,7 @@ import time
 die_on, marker = sys.argv[1], sys.argv[2]
 listener = socket.create_server(("127.0.0.1", 0))
 port = listener.getsockname()[1]
-sys.stdout.write('{"fields":{"event":"listening","port":%d}}\n' % port)
+sys.stdout.write(f'{{"fields":{{"event":"listening","port":{port}}}}}\n')
 sys.stdout.flush()
 described = checked = 0
 
@@ -71,7 +71,7 @@ while True:
         die_holding(connection)
     if die_on == "record" and "/download" in path:
         head, _, body = request.partition("\r\n\r\n")
-        length = [l for l in head.split("\r\n") if l.lower().startswith("content-length:")]
+        length = [h for h in head.split("\r\n") if h.lower().startswith("content-length:")]
         while length and len(body) < int(length[0].split(":")[1]):
             body += connection.recv(65536).decode("latin-1")
         with open(marker, "w") as kept:
@@ -92,8 +92,9 @@ while True:
         continue
     connection.sendall(
         b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n"
-        b"content-length: %d\r\n" % len(body) +
-        b"set-cookie: a=b\r\naccess-control-allow-origin: *\r\nx-request-id: 7\r\n"
+        b"content-length: %d\r\n"
+        % len(body)
+        + b"set-cookie: a=b\r\naccess-control-allow-origin: *\r\nx-request-id: 7\r\n"
         b"connection: close\r\n\r\n" + body
     )
     connection.close()

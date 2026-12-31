@@ -15,7 +15,6 @@ from a file.
 """
 
 import argparse
-import datetime
 import hashlib
 import json
 import os
@@ -34,10 +33,10 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime
-from PIL import Image
-
+import report
 import rules
-from rules import CONFIDENCE, PHOTOS_NEEDED, T_SCORE, T_SCORE_NE
+from PIL import Image
+from rules import CONFIDENCE, PHOTOS_NEEDED
 
 CATALOG = Path(__file__).resolve().parent
 UNIT = CATALOG.parent
@@ -69,8 +68,10 @@ def maker_config(entry, folder):
     """The maker's preprocessor_config.json of the pinned revision."""
     path = folder / entry["id"] / "preprocessor_config.json"
     if not path.is_file():
-        url = (f"https://huggingface.co/{entry['repository']}/resolve/{entry['revision']}/"
-               "preprocessor_config.json")
+        url = (
+            f"https://huggingface.co/{entry['repository']}/resolve/{entry['revision']}/"
+            "preprocessor_config.json"
+        )
         path.parent.mkdir(parents=True, exist_ok=True)
         say(f"fetching {url}")
         with urllib.request.urlopen(url, timeout=60) as answer:
@@ -121,7 +122,7 @@ def reference_boxes(logits, boxes, size, labels):
     """One box per query with its best class, in the photo's pixels."""
     scores = 1.0 / (1.0 + np.exp(-logits))
     found = []
-    for row, box in zip(scores, boxes):
+    for row, box in zip(scores, boxes, strict=True):
         best = int(row.argmax())
         if row[best] < CONFIDENCE:
             continue
@@ -138,12 +139,12 @@ def compare(task, wanted, session, labels, photo, answer, judge=rules.judge_scor
     """(worst score difference, what is wrong or None, unmatched objects) for one photo."""
     inputs = {session.get_inputs()[0].name: prepared(wanted, photo)}
     names = [output.name for output in session.get_outputs()]
-    outputs = dict(zip(names, session.run(None, inputs)))
+    outputs = dict(zip(names, session.run(None, inputs), strict=True))
     if task == "classification":
         logits = outputs[names[0]][0].astype(np.float64)
         shares = np.exp(logits - logits.max())
         shares /= shares.sum()
-        reference = {label: float(share) for label, share in zip(labels, shares)}
+        reference = {label: float(share) for label, share in zip(labels, shares, strict=True)}
         return (*judge(answer["data"][0]["predictions"], reference), [])
     with Image.open(photo) as picture:
         size = picture.size
@@ -163,8 +164,12 @@ class Serve:
         folder = self.data / "models" / entry["id"]
         folder.mkdir(parents=True)
         shutil.copyfile(file, folder / "asset.bin")
-        manifest = {"model_id": entry["id"], "digest": f"sha256:{entry['files'][0]['sha256']}",
-                    "size_bytes": file.stat().st_size, "activated_at": 0}
+        manifest = {
+            "model_id": entry["id"],
+            "digest": f"sha256:{entry['files'][0]['sha256']}",
+            "size_bytes": file.stat().st_size,
+            "activated_at": 0,
+        }
         (folder / "manifest.json").write_text(json.dumps(manifest))
         block = rules.blocks((CATALOG / "catalog.toml").read_text())[entry["id"]]
         block = "".join(line for line in block.splitlines(True) if not line.startswith("passed "))
@@ -173,9 +178,22 @@ class Serve:
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
-        command = [args.serve, "--no-open", "--data-dir", self.data, "--port", str(port),
-                   "--engine", args.engine, "--catalog", catalog]
-        self.process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        command = [
+            args.serve,
+            "--no-open",
+            "--data-dir",
+            self.data,
+            "--port",
+            str(port),
+            "--engine",
+            args.engine,
+            "--catalog",
+            catalog,
+        ]
+        # the two programs named on the command line of this developer tool
+        self.process = subprocess.Popen(  # noqa: S603
+            command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True
+        )
         said = self.process.stdout.readline()
         port = re.search(r"127\.0\.0\.1:(\d+)/", said)
         if not port:
@@ -191,18 +209,27 @@ class Serve:
 
     def call(self, path, body=None, kind=None):
         headers = {"content-type": kind} if kind else {}
-        request = urllib.request.Request(self.url + path, data=body, headers=headers,
-                                         method="GET" if body is None else "POST")
-        with urllib.request.urlopen(request, timeout=600) as answer:
+        # the address of the Serve started above, on 127.0.0.1
+        request = urllib.request.Request(  # noqa: S310
+            self.url + path, data=body, headers=headers, method="GET" if body is None else "POST"
+        )
+        with urllib.request.urlopen(request, timeout=600) as answer:  # noqa: S310
             return answer.read()
 
     def ask(self, entry, photo):
-        route, field = ("classify", "images") if entry["task"] == "classification" else ("detect", "image")
+        route, field = (
+            ("classify", "images") if entry["task"] == "classification" else ("detect", "image")
+        )
         body = (
-            f'--part\r\ncontent-disposition: form-data; name="model_id"\r\n\r\n{entry["id"]}\r\n'
-            f'--part\r\ncontent-disposition: form-data; name="{field}"; filename="a.jpg"\r\n'
-            "content-type: image/jpeg\r\n\r\n"
-        ).encode() + photo.read_bytes() + b"\r\n--part--\r\n"
+            (
+                '--part\r\ncontent-disposition: form-data; name="model_id"\r\n\r\n'
+                f"{entry['id']}\r\n"
+                f'--part\r\ncontent-disposition: form-data; name="{field}"; filename="a.jpg"\r\n'
+                "content-type: image/jpeg\r\n\r\n"
+            ).encode()
+            + photo.read_bytes()
+            + b"\r\n--part--\r\n"
+        )
         return json.loads(self.call(f"/engine/{route}", body, "multipart/form-data; boundary=part"))
 
     def load(self, entry):
@@ -214,7 +241,8 @@ class Serve:
     def engine_memory(self):
         lines = (self.data / "serve.log").read_text().splitlines()
         pid = [json.loads(line) for line in lines if '"engine_started"' in line][-1]["pid"]
-        kilobytes = subprocess.check_output(["ps", "-o", "rss=", "-p", str(pid)], text=True)
+        # a fixed program; the number is the engine's own
+        kilobytes = subprocess.check_output(["/bin/ps", "-o", "rss=", "-p", str(pid)], text=True)  # noqa: S603
         return int(kilobytes) * 1024
 
     def close(self):
@@ -246,11 +274,12 @@ def speed(serve, entry, photo, args):
 
 def computer():
     def asked(*command):
-        return subprocess.check_output(command, text=True).strip()
+        # only the fixed commands below
+        return subprocess.check_output(command, text=True).strip()  # noqa: S603
 
     if sys.platform == "darwin":
-        chip = asked("sysctl", "-n", "machdep.cpu.brand_string")
-        memory = int(asked("sysctl", "-n", "hw.memsize")) // 2**30
+        chip = asked("/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string")
+        memory = int(asked("/usr/sbin/sysctl", "-n", "hw.memsize")) // 2**30
         return f"{chip}, {memory} GB, macOS {platform.mac_ver()[0]}"
     return f"{platform.machine()}, {platform.system()} {platform.release()}"
 
@@ -263,8 +292,15 @@ def ask_all(serve, entry, listed, reference, judge=rules.judge_scores, first=Non
         backends.add(answer["meta"]["backend"])
         worst, wrong, unmatched = compare(entry["task"], *reference, photo, answer, judge)
         name = str(photo.relative_to(ROOT)) if photo.is_relative_to(ROOT) else photo.name
-        rows.append({"photo": name, "licence": licence, "worst_score_difference": round(float(worst), 5),
-                     "wrong": wrong, "unmatched": unmatched})
+        rows.append(
+            {
+                "photo": name,
+                "licence": licence,
+                "worst_score_difference": round(float(worst), 5),
+                "wrong": wrong,
+                "unmatched": unmatched,
+            }
+        )
     return rows, "+".join(sorted(backends))
 
 
@@ -285,8 +321,14 @@ def neural_run(args, entry, file, listed, reference):
     failures = wrong_rows(rows)
     if backend != "coreml":
         failures.append(f"answered by {backend}, not by CoreML")
-    return {"passed": not failures, "failures": failures, "backend": backend, "photos": rows,
-            "first_load_ms": first_load_ms, "second_load_ms": second_load_ms}
+    return {
+        "passed": not failures,
+        "failures": failures,
+        "backend": backend,
+        "photos": rows,
+        "first_load_ms": first_load_ms,
+        "second_load_ms": second_load_ms,
+    }
 
 
 def check(entry, args, listed):
@@ -313,9 +355,17 @@ def check(entry, args, listed):
         failures.append(f"preparation: {differs}")
     if len(listed) < PHOTOS_NEEDED:
         failures.append(f"only {len(listed)} photos, {PHOTOS_NEEDED} are needed")
-    result = {"id": entry["id"], "entry_sha256": digest, "failures": failures, "photos": rows,
-              "memory_bytes": memory, "speed_ms": speed_ms, "speed_not_recorded": unrecorded,
-              "engine_version": version, "load_ms": load_ms}
+    result = {
+        "id": entry["id"],
+        "entry_sha256": digest,
+        "failures": failures,
+        "photos": rows,
+        "memory_bytes": memory,
+        "speed_ms": speed_ms,
+        "speed_not_recorded": unrecorded,
+        "engine_version": version,
+        "load_ms": load_ms,
+    }
     if entry["task"] == "classification":
         result["neural_engine"] = neural_run(args, entry, file, listed, reference)
         failures += [f"Neural Engine: {failure}" for failure in result["neural_engine"]["failures"]]
@@ -323,113 +373,42 @@ def check(entry, args, listed):
     return result
 
 
-def record(result, measured_on):
-    """Writes the measured values into the entry; an unknown one is left out."""
-    path = CATALOG / "catalog.toml"
-    blocks = path.read_text().split("[[model]]\n")
-    for number, block in enumerate(blocks):
-        if f'id = "{result["id"]}"\n' not in block:
-            continue
-        block = re.sub(r"^(memory_bytes|speed_ms|measured_on|passed) = .*\n", "", block, flags=re.M)
-        # Serve offers an entry only with `passed`, which also needs a speed.
-        values = "passed = true\n" if result["passed"] and result["speed_ms"] is not None else ""
-        values += f"memory_bytes = {result['memory_bytes']}\n"
-        if result["speed_ms"] is not None:
-            values += f"speed_ms = {result['speed_ms']}\n"
-        values += f"measured_on = {json.dumps(measured_on)}\n"
-        blocks[number] = block.replace("\n[model.licence]", f"{values}\n[model.licence]", 1)
-    path.write_text("[[model]]\n".join(blocks))
-
-
-def report(results, measured_on, args):
-    folder = UNIT / "evaluations" / "reports" / f"{datetime.date.today()}-catalog"
-    folder.mkdir(parents=True, exist_ok=True)
-    facts = {"date": str(datetime.date.today()), "computer": measured_on, "t_score": T_SCORE,
-             "t_score_ne": T_SCORE_NE,
-             "photos_sha256": rules.photos_digest((CATALOG / "photos.txt").read_text()),
-             "onnxruntime": onnxruntime.__version__, "pillow": Image.__version__,
-             "engine_version": next((r["engine_version"] for r in results if "engine_version" in r), None),
-             "engine_build": "release" if "release" in Path(args.engine).resolve().parts else "debug",
-             "results": results}
-    (folder / "results.json").write_text(json.dumps(facts, indent=2) + "\n")
-    lines = [
-        "# Catalog check, as run",
-        "",
-        "Written by `check.py`; what people add belongs in README.md, which a run leaves alone.",
-        "",
-        f"Command: `catalog/check.py measure`. Computer: {measured_on}. Engine build: {facts['engine_build']}.",
-        f"Reference: ONNX Runtime {facts['onnxruntime']}, Pillow {facts['pillow']}. `T_SCORE` {T_SCORE}.",
-        f"Engine: {facts['engine_version']}.",
-        f"With the Neural Engine on: `T_SCORE_NE` {T_SCORE_NE}; another top class passes only when the reference",
-        "has it less than that behind its first.",
-        "Per-photo differences and licences: [results.json](results.json).",
-        "",
-        "| Model | Outcome | Photos | Worst score difference | Memory (bytes) | Speed (ms) |",
-        "| --- | --- | --- | --- | --- | --- |",
-    ]
-    for result in results:
-        rows = result.get("photos", [])
-        worst = max((row["worst_score_difference"] for row in rows), default="not measured")
-        timed = result.get("speed_ms") or f"open: {result.get('speed_not_recorded', 'not measured')}"
-        if since := result.get("speed_from"):
-            timed = (f"{timed}, kept from {since['date']} (engine {since['engine_version']}): "
-                     f"{result['speed_not_recorded']}")
-        lines.append(f"| {result['id']} | {'passed' if result['passed'] else 'NOT passed'} | {len(rows)} "
-                     f"| {worst} | {result.get('memory_bytes', 'not measured')} | {timed} |")
-    neural = [result for result in results if "neural_engine" in result]
-    if neural:
-        lines += ["", "With the Neural Engine on:", "",
-                  "| Model | Outcome | Answered by | Worst score difference | First load (ms) | Next load (ms) |",
-                  "| --- | --- | --- | --- | --- | --- |"]
-    for result in neural:
-        run = result["neural_engine"]
-        worst = max(row["worst_score_difference"] for row in run["photos"])
-        lines.append(f"| {result['id']} | {'passed' if run['passed'] else 'NOT passed'} | {run['backend']} "
-                     f"| {worst} | {run['first_load_ms']} (processor {result['load_ms']}) "
-                     f"| {run['second_load_ms']} |")
-    for result in results:
-        lines += ["", f"## {result['id']}", ""]
-        lines += [f"Failed: {failure}." for failure in result["failures"]] or ["Every check held."]
-    (folder / "check.md").write_text("\n".join(lines) + "\n")
-    return folder
-
-
-def last_report():
-    reports = sorted((UNIT / "evaluations" / "reports").glob("*-catalog/results.json"))
-    return json.loads(reports[-1].read_text()) if reports else None
-
-
 def measure(args):
     listed = photos(args.photos_dir)
     measured_on = computer()
-    before = last_report()
+    before = report.last_report()
     results = []
     for entry in entries():
         try:
             result = check(entry, args, listed)
             if result["speed_ms"] is None:
                 # A busy computer: an earlier time of the same entry stays, said to be earlier.
-                speed_ms, since = rules.earlier_speed(before, measured_on, entry["id"], result["entry_sha256"])
+                speed_ms, since = rules.earlier_speed(
+                    before, measured_on, entry["id"], result["entry_sha256"]
+                )
                 if since:
                     result.update(speed_ms=speed_ms, speed_from=since)
         except (ValueError, OSError, KeyError) as error:
             result = {"id": entry["id"], "passed": False, "failures": [str(error)]}
         results.append(result)
-        say(f"{result['id']}: {'passed' if result['passed'] else 'NOT passed'}, "
+        say(
+            f"{result['id']}: {'passed' if result['passed'] else 'NOT passed'}, "
             f"memory {result.get('memory_bytes')}, speed {result.get('speed_ms')}; "
-            f"{'; '.join(result['failures'])}")
+            f"{'; '.join(result['failures'])}"
+        )
         if args.record and "memory_bytes" in result:
-            record(result, measured_on)
-    say(f"report: {report(results, measured_on, args)}")
+            report.record(result, measured_on)
+    say(f"report: {report.write(results, measured_on, args)}")
     return 0 if all(result["passed"] for result in results) else 1
 
 
 def release(_args):
     """Every entry has its facts and a passed check of itself on file (FR-8)."""
-    facts = last_report()
+    facts = report.last_report()
     labels = {name: labels_bytes(name) for name in LABELS}
-    gaps = rules.release_gaps((CATALOG / "catalog.toml").read_text(), facts,
-                              (CATALOG / "photos.txt").read_text(), labels)
+    gaps = rules.release_gaps(
+        (CATALOG / "catalog.toml").read_text(), facts, (CATALOG / "photos.txt").read_text(), labels
+    )
     for line in gaps:
         say(f"not releasable: {line}")
     return 1 if gaps else 0
@@ -440,14 +419,22 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     measuring = commands.add_parser("measure")
     measuring.add_argument("--serve", type=Path, default=UNIT / "target/debug/torviello-serve")
-    measuring.add_argument("--engine", type=Path,
-                           default=ROOT / "torviello-engine/target/release/torviello-engine")
-    measuring.add_argument("--models", type=Path, default=Path.home() / ".cache/torviello/serve-catalog")
-    measuring.add_argument("--configs", type=Path, default=Path.home() / ".cache/torviello/serve-mock/cfg")
-    measuring.add_argument("--photos-dir", type=Path,
-                           default=Path.home() / ".cache/torviello/serve-catalog/photos")
+    measuring.add_argument(
+        "--engine", type=Path, default=ROOT / "torviello-engine/target/release/torviello-engine"
+    )
+    measuring.add_argument(
+        "--models", type=Path, default=Path.home() / ".cache/torviello/serve-catalog"
+    )
+    measuring.add_argument(
+        "--configs", type=Path, default=Path.home() / ".cache/torviello/serve-mock/cfg"
+    )
+    measuring.add_argument(
+        "--photos-dir", type=Path, default=Path.home() / ".cache/torviello/serve-catalog/photos"
+    )
     measuring.add_argument("--wait-minutes", type=float, default=15)
-    measuring.add_argument("--record", action="store_true", help="write the values into catalog.toml")
+    measuring.add_argument(
+        "--record", action="store_true", help="write the values into catalog.toml"
+    )
     commands.add_parser("release")
     args = parser.parse_args()
     return measure(args) if args.command == "measure" else release(args)

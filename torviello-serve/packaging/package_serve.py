@@ -41,7 +41,8 @@ import signing  # noqa: E402
 import smoke  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location(
-    "torviello_package", ROOT / "torviello-engine" / "packaging" / "torviello_package.py")
+    "torviello_package", ROOT / "torviello-engine" / "packaging" / "torviello_package.py"
+)
 driver = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(driver)
 
@@ -67,7 +68,8 @@ ENGINE_FILES = re.compile(
     r"torviello-engine-((linux-x86_64|macos-arm64)\.tar\.gz|windows-x86_64\.(zip|msi))"
     r"|torviello-engine-\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?-(x86_64-pc-windows-msvc\.msi"
     r"|engine-(aarch64-apple-darwin\.tar\.gz|x86_64-unknown-linux-gnu\.tar\.gz|x86_64-pc-windows-msvc\.zip)"
-    r"(\.sha256|\.manifest\.json)?)")
+    r"(\.sha256|\.manifest\.json)?)"
+)
 EVIDENCE = ("checksums.txt", "checksums.txt.bundle", "sbom.cdx.json")
 
 
@@ -77,9 +79,13 @@ def names(suffix: str) -> list[str]:
     return sorted(f"{FOLDER}/{name}" for name in [*programs, *TEXTS, NOTICES])
 
 
-def entries(serve: bytes, engine: bytes, third_party: str, *, suffix: str,
-            root: Path = ROOT) -> list[tuple[str, bytes, int]]:
-    packed = [(f"torviello-serve{suffix}", serve, 0o755), (f"torviello-engine{suffix}", engine, 0o755)]
+def entries(
+    serve: bytes, engine: bytes, third_party: str, *, suffix: str, root: Path = ROOT
+) -> list[tuple[str, bytes, int]]:
+    packed = [
+        (f"torviello-serve{suffix}", serve, 0o755),
+        (f"torviello-engine{suffix}", engine, 0o755),
+    ]
     for name, source in TEXTS.items():
         if not (root / source).is_file():
             raise driver.PackagingError(f"missing licence file or README: {source}")
@@ -105,10 +111,13 @@ def engine_of(manifest_path: Path) -> tuple[dict, bytes]:
     if "turbojpeg" not in manifest["features"]:
         raise driver.PackagingError(
             "the engine was built without turbojpeg, which the catalog's models need: "
-            "build the serve profile")
+            "build the serve profile"
+        )
     version = driver.product_version(driver.load_manifest())
     if manifest["version"] != version:
-        raise driver.PackagingError(f"the engine is {manifest['version']}, this source is {version}")
+        raise driver.PackagingError(
+            f"the engine is {manifest['version']}, this source is {version}"
+        )
     (binary,) = [f for f in manifest["files"] if f["path"].startswith("bin/")]
     data = member(manifest_path.parent / manifest["artifact"]["name"], binary["path"])
     return manifest, data
@@ -126,10 +135,17 @@ def stage(args: argparse.Namespace) -> int:
     if target not in ARCHIVES:
         raise driver.PackagingError(f"no download is offered for {target}")
     third_party = notices.document(
-        ROOT, features=manifest["features"], target=target,
-        page_notices=Path(args.page_notices), ort=Path(args.onnxruntime))
+        ROOT,
+        features=manifest["features"],
+        target=target,
+        page_notices=Path(args.page_notices),
+        ort=Path(args.onnxruntime),
+    )
     suffix = suffix_of(target)
-    programs = {f"torviello-serve{suffix}": Path(args.serve).read_bytes(), f"torviello-engine{suffix}": engine}
+    programs = {
+        f"torviello-serve{suffix}": Path(args.serve).read_bytes(),
+        f"torviello-engine{suffix}": engine,
+    }
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     for name, data in programs.items():
@@ -146,8 +162,14 @@ def stage(args: argparse.Namespace) -> int:
     return 0
 
 
-def signed(target: str, programs: dict[str, bytes], given: dict[str, str], *,
-           allowed: bool = True, signers=None) -> tuple[list[bytes], dict]:
+def signed(
+    target: str,
+    programs: dict[str, bytes],
+    given: dict[str, str],
+    *,
+    allowed: bool = True,
+    signers=None,
+) -> tuple[list[bytes], dict]:
     """The programs' bytes, signed where the certificates are there."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
         folder = Path(temporary)
@@ -156,8 +178,14 @@ def signed(target: str, programs: dict[str, bytes], given: dict[str, str], *,
             (folder / name).chmod(0o755)
         work = folder / "work"
         work.mkdir(mode=0o700)
-        record = signing.apply(target, [folder / name for name in programs], given, work,
-                               allowed=allowed, signers=signers)
+        record = signing.apply(
+            target,
+            [folder / name for name in programs],
+            given,
+            work,
+            allowed=allowed,
+            signers=signers,
+        )
         return [(folder / name).read_bytes() for name in programs], record
 
 
@@ -198,8 +226,15 @@ def pack(args: argparse.Namespace) -> int:
         "source_revision": driver.source_revision(),
         "source_state": driver.source_state(),
         "artifact": {"name": archive.name, "sha256": digest, "bytes": archive.stat().st_size},
-        "files": [{"path": name, "sha256": hashlib.sha256(data).hexdigest(),
-                   "bytes": len(data), "mode": f"0{mode:o}"} for name, data, mode in packed],
+        "files": [
+            {
+                "path": name,
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "bytes": len(data),
+                "mode": f"0{mode:o}",
+            }
+            for name, data, mode in packed
+        ],
     }
     written = output / f"{archive.name}.manifest.json"
     written.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -223,7 +258,9 @@ def expect(args: argparse.Namespace) -> int:
         system, _, digest = wanted.partition("=")
         archive = Path(args.folder) / names.get(system, f"no archive for {system}")
         if not digest or not archive.is_file() or driver.sha256_file(archive) != digest:
-            raise driver.PackagingError(f"{archive.name} is not what the signing job wrote: digest {digest!r}")
+            raise driver.PackagingError(
+                f"{archive.name} is not what the signing job wrote: digest {digest!r}"
+            )
     driver.emit(f"as signed: {', '.join(args.digests)}")
     return 0
 
@@ -249,10 +286,16 @@ def require(args: argparse.Namespace) -> int:
     """A release holds every system's download, its checksums cover them, and it
     holds no file that is not expected."""
     folder = Path(args.folder)
-    ours = {f"{name}{more}" for name in ARCHIVES.values() for more in ("", ".sha256", ".manifest.json")}
-    strangers = sorted(path.name for path in folder.iterdir()
-                       if path.name not in ours and path.name not in EVIDENCE
-                       and not ENGINE_FILES.fullmatch(path.name))
+    ours = {
+        f"{name}{more}" for name in ARCHIVES.values() for more in ("", ".sha256", ".manifest.json")
+    }
+    strangers = sorted(
+        path.name
+        for path in folder.iterdir()
+        if path.name not in ours
+        and path.name not in EVIDENCE
+        and not ENGINE_FILES.fullmatch(path.name)
+    )
     if strangers:
         raise driver.PackagingError(f"not expected in a release: {', '.join(strangers)}")
     listing = folder / "checksums.txt"
@@ -272,17 +315,25 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    collect = commands.add_parser("page-notices", help="collect the licences of what is in the page")
+    collect = commands.add_parser(
+        "page-notices", help="collect the licences of what is in the page"
+    )
     collect.add_argument("--out", required=True)
-    collect.add_argument("--web", default=str(ROOT / "torviello-serve" / "web"),
-                         help="the page's folder, with its node_modules")
+    collect.add_argument(
+        "--web",
+        default=str(ROOT / "torviello-serve" / "web"),
+        help="the page's folder, with its node_modules",
+    )
     collect.set_defaults(handler=page_notices)
     staging = commands.add_parser("stage", help="put this system's programs and licences together")
     staging.add_argument("--engine-manifest", required=True, help="of the driver's `serve` profile")
     staging.add_argument("--serve", required=True, help="the built torviello-serve")
     staging.add_argument("--page-notices", required=True)
-    staging.add_argument("--onnxruntime", required=True,
-                         help=f"the onnxruntime folder of the {notices.ONNXRUNTIME} wheel")
+    staging.add_argument(
+        "--onnxruntime",
+        required=True,
+        help=f"the onnxruntime folder of the {notices.ONNXRUNTIME} wheel",
+    )
     staging.add_argument("--out", required=True)
     staging.set_defaults(handler=stage)
     packing = commands.add_parser("pack", help="sign what was staged and write the download")

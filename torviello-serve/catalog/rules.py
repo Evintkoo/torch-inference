@@ -77,8 +77,12 @@ def neural_gap(written, facts, result):
     if written.get("task") != "classification":
         return None
     run = result.get("neural_engine") or {}
-    checked = (run.get("passed") and run.get("backend") == "coreml"
-               and len(run.get("photos", [])) >= PHOTOS_NEEDED and facts.get("t_score_ne") == T_SCORE_NE)
+    checked = (
+        run.get("passed")
+        and run.get("backend") == "coreml"
+        and len(run.get("photos", [])) >= PHOTOS_NEEDED
+        and facts.get("t_score_ne") == T_SCORE_NE
+    )
     return None if checked else "passed check with the Neural Engine on"
 
 
@@ -97,10 +101,13 @@ def judge_boxes(expected, said):
     answers for one of the other side only, those with like scores first. A
     score is compared within such a pair and nowhere else."""
     pairs = sorted(
-        ((abs(one["confidence"] - other["confidence"]) <= T_SCORE, shared, i, j)
-         for i, one in enumerate(expected) for j, other in enumerate(said)
-         if one["label"] == other["label"]
-         and (shared := overlap(one["box"], other["box"])) >= SAME_BOX),
+        (
+            (abs(one["confidence"] - other["confidence"]) <= T_SCORE, shared, i, j)
+            for i, one in enumerate(expected)
+            for j, other in enumerate(said)
+            if one["label"] == other["label"]
+            and (shared := overlap(one["box"], other["box"])) >= SAME_BOX
+        ),
         reverse=True,
     )
     used, worst, off = [set(), set()], 0.0, []
@@ -112,7 +119,9 @@ def judge_boxes(expected, said):
         difference = abs(expected[i]["confidence"] - said[j]["confidence"])
         worst = max(worst, difference)
         if difference > T_SCORE:
-            off.append(f"{expected[i]['label']} {expected[i]['confidence']:.3f} off by {difference:.4f}")
+            off.append(
+                f"{expected[i]['label']} {expected[i]['confidence']:.3f} off by {difference:.4f}"
+            )
     unmatched = [
         f"{one['label']} {one['confidence']:.3f} is in the {where} only"
         for side, objects, where in [(0, expected, "reference"), (1, said, "engine")]
@@ -148,8 +157,11 @@ def maker(config):
 def differences(written, read):
     """Where the catalog's preparation is not the maker's, or None."""
     absent = {"resize_shorter": 0, "image_mean": [], "image_std": []}
-    wrong = [f"{name}: catalog {written.get(name, absent.get(name))}, maker {value}"
-             for name, value in read.items() if written.get(name, absent.get(name)) != value]
+    wrong = [
+        f"{name}: catalog {written.get(name, absent.get(name))}, maker {value}"
+        for name, value in read.items()
+        if written.get(name, absent.get(name)) != value
+    ]
     return "; ".join(wrong) or None
 
 
@@ -159,7 +171,11 @@ def earlier_speed(facts, computer, entry, digest):
     if not facts or facts.get("computer") != computer:
         return None, None
     for result in facts.get("results", []):
-        if result["id"] == entry and result.get("entry_sha256") == digest and result.get("speed_ms") is not None:
+        if (
+            result["id"] == entry
+            and result.get("entry_sha256") == digest
+            and result.get("speed_ms") is not None
+        ):
             when = {"date": facts.get("date"), "engine_version": facts.get("engine_version")}
             return result["speed_ms"], result.get("speed_from", when)
     return None, None
@@ -175,19 +191,33 @@ def release_gaps(catalog_text, facts, photos_text, labels):
     gaps = [] if entries else ["the catalog has no entry"]
     for entry, block in blocks(catalog_text).items():
         written = entries[entry]
-        missing = [name for name in ("memory_bytes", "speed_ms", "measured_on") if name not in written]
+        missing = [
+            name for name in ("memory_bytes", "speed_ms", "measured_on") if name not in written
+        ]
         if not written.get("licence", {}).get("url", "").startswith("https://"):
             missing.append("licence link")
         if written.get("passed") is not True:
             missing.append("passed = true")
-        if not all(re.fullmatch("[0-9a-f]{64}", one.get("sha256", "")) for one in written.get("files", [{}])):
+        if not all(
+            re.fullmatch("[0-9a-f]{64}", one.get("sha256", ""))
+            for one in written.get("files", [{}])
+        ):
             missing.append("sha256")
         result = checked.get(entry, {})
-        if any(written[name] != result.get(name) for name in ("memory_bytes", "speed_ms") if name in written):
+        if any(
+            written[name] != result.get(name)
+            for name in ("memory_bytes", "speed_ms")
+            if name in written
+        ):
             missing.append("measures as the run wrote them")
         digest = entry_digest(block, labels[written["labels"]])
-        if not (result.get("passed") and len(result.get("photos", [])) >= PHOTOS_NEEDED
-                and result.get("entry_sha256") == digest and same_photos and same_threshold):
+        if not (
+            result.get("passed")
+            and len(result.get("photos", [])) >= PHOTOS_NEEDED
+            and result.get("entry_sha256") == digest
+            and same_photos
+            and same_threshold
+        ):
             missing.append("passed check of this entry and these photos")
         if gap := neural_gap(written, facts, result):
             missing.append(gap)

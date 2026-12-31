@@ -56,11 +56,18 @@ def decide(target: str, given: dict[str, str], *, allowed: bool = True) -> str |
     """Why the programs stay unsigned, or `None` when they are to be signed."""
     system = system_of(target)
     if system == "linux":
-        return "Linux programs carry no code signature; the release's checksums are signed with cosign"
+        return (
+            "Linux programs carry no code signature; the release's checksums are signed with cosign"
+        )
     if system == "windows":
-        return "Windows signing is not set up: a signing service has to be chosen first (ticket 0094)"
+        return (
+            "Windows signing is not set up: a signing service has to be chosen first (ticket 0094)"
+        )
     if not allowed:
-        return "this run may not use the signing secrets: only a pushed version tag or a run by hand on main may"
+        return (
+            "this run may not use the signing secrets: "
+            "only a pushed version tag or a run by hand on main may"
+        )
     missing = [name for name in SECRETS[system] if not given.get(name)]
     if not missing:
         return None
@@ -71,8 +78,14 @@ def decide(target: str, given: dict[str, str], *, allowed: bool = True) -> str |
 
 
 def run(step: str, command: list, given: dict[str, str]) -> str:
-    result = subprocess.run([str(part) for part in command], capture_output=True, text=True,  # noqa: S603
-                            errors="replace", check=False)
+    # the signing tools of the system, with the arguments built in this file
+    result = subprocess.run(  # noqa: S603
+        [str(part) for part in command],
+        capture_output=True,
+        text=True,  # noqa: S603
+        errors="replace",
+        check=False,
+    )
     if result.returncode == 0:
         return result.stdout
     lines = (result.stderr.strip() or result.stdout.strip()).splitlines()
@@ -96,7 +109,11 @@ def sign_macos(programs: list[Path], identity: str, keychain: Path | None = None
 
 def verify_macos(programs: list[Path]) -> None:
     for program in programs:
-        run("codesign verify", ["codesign", "--verify", "--strict", "--all-architectures", "--verbose=2", program], {})
+        run(
+            "codesign verify",
+            ["codesign", "--verify", "--strict", "--all-architectures", "--verbose=2", program],
+            {},
+        )
 
 
 def secret_file(work: Path, name: str, data: bytes) -> Path:
@@ -114,8 +131,10 @@ def accepted(answer: str) -> None:
         told = {}
     if told.get("status") != "Accepted":
         raise SigningError(
-            f"notarisation of submission {told.get('id', 'unknown')} ended with {told.get('status')!r}: "
-            "read `xcrun notarytool log <id>`")
+            f"notarisation of submission {told.get('id', 'unknown')} "
+            f"ended with {told.get('status')!r}: "
+            "read `xcrun notarytool log <id>`"
+        )
 
 
 def notarise(programs: list[Path], given: dict[str, str], work: Path) -> None:
@@ -127,10 +146,27 @@ def notarise(programs: list[Path], given: dict[str, str], work: Path) -> None:
             archive.write(program, program.name)
     key = secret_file(work, "key.p8", given["APPLE_API_KEY_P8"].encode())
     try:
-        answer = run("notarytool", [
-            "xcrun", "notarytool", "submit", packed, "--key", key,
-            "--key-id", given["APPLE_API_KEY_ID"], "--issuer", given["APPLE_API_ISSUER_ID"],
-            "--wait", "--timeout", "30m", "--output-format", "json"], given)
+        answer = run(
+            "notarytool",
+            [
+                "xcrun",
+                "notarytool",
+                "submit",
+                packed,
+                "--key",
+                key,
+                "--key-id",
+                given["APPLE_API_KEY_ID"],
+                "--issuer",
+                given["APPLE_API_ISSUER_ID"],
+                "--wait",
+                "--timeout",
+                "30m",
+                "--output-format",
+                "json",
+            ],
+            given,
+        )
     except SigningError as failed:
         if '"id"' not in failed.output:
             raise
@@ -145,36 +181,86 @@ def apple(programs: list[Path], given: dict[str, str], work: Path) -> dict:
     keychain = work / "signing.keychain-db"
     password = token_hex(24)
     hidden = {**given, "keychain": password}
-    certificate = secret_file(work, "certificate.p12", base64.b64decode(given["MACOS_CERTIFICATE_P12"]))
+    certificate = secret_file(
+        work, "certificate.p12", base64.b64decode(given["MACOS_CERTIFICATE_P12"])
+    )
     listed = None
     try:
         run("create-keychain", ["security", "create-keychain", "-p", password, keychain], hidden)
         run("unlock-keychain", ["security", "unlock-keychain", "-p", password, keychain], hidden)
-        run("import", ["security", "import", certificate, "-k", keychain, "-f", "pkcs12",
-                       "-P", given["MACOS_CERTIFICATE_PASSWORD"], "-T", "/usr/bin/codesign"], hidden)
-        run("set-key-partition-list", ["security", "set-key-partition-list", "-S", "apple-tool:,apple:",
-                                       "-s", "-k", password, keychain], hidden)
-        found = run("find-identity", ["security", "find-identity", "-v", "-p", "codesigning", keychain], hidden)
-        identities = [line.split()[1] for line in found.splitlines() if "Developer ID Application" in line]
+        run(
+            "import",
+            [
+                "security",
+                "import",
+                certificate,
+                "-k",
+                keychain,
+                "-f",
+                "pkcs12",
+                "-P",
+                given["MACOS_CERTIFICATE_PASSWORD"],
+                "-T",
+                "/usr/bin/codesign",
+            ],
+            hidden,
+        )
+        run(
+            "set-key-partition-list",
+            [
+                "security",
+                "set-key-partition-list",
+                "-S",
+                "apple-tool:,apple:",
+                "-s",
+                "-k",
+                password,
+                keychain,
+            ],
+            hidden,
+        )
+        found = run(
+            "find-identity",
+            ["security", "find-identity", "-v", "-p", "codesigning", keychain],
+            hidden,
+        )
+        identities = [
+            line.split()[1] for line in found.splitlines() if "Developer ID Application" in line
+        ]
         if not identities:
             raise SigningError("the certificate holds no valid Developer ID Application identity")
         before = run("list-keychains", ["security", "list-keychains", "-d", "user"], hidden)
         listed = [line.strip().strip('"') for line in before.splitlines() if line.strip()]
-        run("list-keychains", ["security", "list-keychains", "-d", "user", "-s", keychain, *listed], hidden)
+        run(
+            "list-keychains",
+            ["security", "list-keychains", "-d", "user", "-s", keychain, *listed],
+            hidden,
+        )
         sign_macos(programs, identities[0], keychain)
         verify_macos(programs)
         notarise(programs, given, work)
     finally:
         certificate.unlink()
         if listed is not None:
-            run("list-keychains", ["security", "list-keychains", "-d", "user", "-s", *listed], hidden)
+            run(
+                "list-keychains",
+                ["security", "list-keychains", "-d", "user", "-s", *listed],
+                hidden,
+            )
         if keychain.exists():
             run("delete-keychain", ["security", "delete-keychain", keychain], hidden)
     return {"notarized": True, "how": "Developer ID, hardened runtime, notarised (not stapled)"}
 
 
-def apply(target: str, programs: list[Path], given: dict[str, str], work: Path, *,
-          allowed: bool = True, signers=None) -> dict:
+def apply(
+    target: str,
+    programs: list[Path],
+    given: dict[str, str],
+    work: Path,
+    *,
+    allowed: bool = True,
+    signers=None,
+) -> dict:
     """Signs or leaves the programs, says which in the job's summary, and gives
     what the manifest records."""
     reason = decide(target, given, allowed=allowed)
