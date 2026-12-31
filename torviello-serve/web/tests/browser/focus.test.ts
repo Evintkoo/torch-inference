@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Torviello.
 // Pressed by keyboard, a control that goes away hands the focus to what took
 // its place. It never falls to the body.
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
 import { CLASSIFIER, onnx } from "../onnx-bytes";
 import { engine, model, serve, type State, type TestServer } from "../server";
-import { build, launch, watched } from "./built";
+import { build, launch, watched, test } from "./built";
 
 const SLOW = 180_000;
 let built: Awaited<ReturnType<typeof build>>;

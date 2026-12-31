@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Torviello.
 // The built app in a real browser, served by the test server under the strict
 // Content-Security-Policy.
+import { test as bunTest } from "bun:test";
+import childProcess, { type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,7 +17,80 @@ export async function build(): Promise<{ folder: string; remove: () => void }> {
   return { folder, remove: () => rmSync(folder, { recursive: true, force: true }) };
 }
 
-export const launch = (): Promise<Browser> => chromium.launch({ channel: "chrome" });
+// A Chrome that dies under a test does not always close its pipe under Bun, and
+// Playwright rejects a pending call only when the pipe closes: the call would
+// wait out the test's whole time limit. So the process itself is watched.
+interface Watched {
+  process: ChildProcess;
+  /** Rejects when Chrome exits without being asked to. */
+  died: Promise<never>;
+  /** Why it exited, once it has. */
+  why: Error | null;
+}
+let chrome: Watched | null = null;
+
+export async function launch(): Promise<Browser> {
+  // Playwright keeps the process it starts to itself, so it is taken as it starts
+  const spawn = childProcess.spawn;
+  let started: ChildProcess | undefined;
+  let said = "";
+  childProcess.spawn = ((...args: Parameters<typeof spawn>) => {
+    const child = spawn(...args);
+    if (/chrome/i.test(String(args[0]))) {
+      started = child;
+      child.stderr?.on("data", (data) => (said = (said + data).slice(-1500)));
+    }
+    return child;
+  }) as typeof spawn;
+  let browser: Browser;
+  try {
+    browser = await chromium.launch({ channel: "chrome" });
+  } finally {
+    childProcess.spawn = spawn;
+  }
+  const ran = started as ChildProcess | undefined;
+  if (!ran) throw new Error("the Chrome process could not be watched");
+
+  let asked = false;
+  const watched = { process: ran, why: null } as Watched;
+  watched.died = new Promise<never>((_, reject) =>
+    ran.once("exit", (code, signal) => {
+      if (asked) return;
+      watched.why = new Error(`Chrome exited during the test: code ${code}, signal ${signal}.\nIts last words:\n${said.trim() || "(none)"}`);
+      reject(watched.why);
+    }));
+  watched.died.catch(() => {});
+  chrome = watched;
+
+  const close = browser.close.bind(browser);
+  browser.close = async (options) => {
+    asked = true;
+    // closing a browser that is gone can wait for ever
+    if (!watched.why) await close(options);
+  };
+  return browser;
+}
+
+/** The process id of the Chrome under test. */
+export const chromePid = (): number => chrome!.process.pid!;
+
+/** Runs `body`, and fails at once, saying why, if Chrome exits under it. */
+export async function alive(body: () => unknown): Promise<void> {
+  const watched = chrome;
+  if (watched?.why) throw watched.why;
+  const run = Promise.resolve(body());
+  run.catch(() => {});
+  try {
+    await (watched ? Promise.race([run, watched.died]) : run);
+  } catch (error) {
+    // the pipe may report the loss first, in words that leave out why
+    if (watched && !watched.why) await Promise.race([watched.died, Bun.sleep(500)]).catch(() => {});
+    throw watched?.why ?? error;
+  }
+}
+
+/** bun's `test`, for a test that drives the browser. */
+export const test = (name: string, body: () => unknown, timeout?: number): void => bunTest(name, () => alive(body), timeout);
 
 /** A page that records what it must never do: errors, policy breaks, other hosts. */
 export async function watched(browser: Browser, url: string, width = 1440) {

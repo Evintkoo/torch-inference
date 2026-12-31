@@ -2,12 +2,12 @@
 // Typing never closes what is typed in, never moves the focus and never sends:
 // a model whose file does not say how many answers it gives, with every field
 // of the block filled by keyboard.
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
 import { CLASSIFIER, DETR, onnx, type Described } from "../onnx-bytes";
 import { model, serve } from "../server";
-import { build, launch, watched } from "./built";
+import { build, launch, watched, test } from "./built";
 
 const SLOW = 180_000;
 let built: Awaited<ReturnType<typeof build>>;

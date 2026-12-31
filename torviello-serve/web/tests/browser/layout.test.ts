@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Torviello.
 // What only a layout shows: what wraps, what is cut and what is left out.
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
 import { detector, model, serve, type State, type TestServer } from "../server";
-import { addPhoto, build, launch, picture, watched } from "./built";
+import { addPhoto, build, launch, picture, watched, test } from "./built";
 
 const SLOW = 180_000;
 let built: Awaited<ReturnType<typeof build>>;

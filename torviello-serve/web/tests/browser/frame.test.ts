@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Torviello.
 // T-APP-1 to 6 and 9: the frame, marking, the limit, the strip, the search, the
 // memory bar and how fast an answer shows, in a real browser.
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
 import { jpegWith, pngWith } from "../exif";
 import { declaredJpeg } from "../jpeg-bytes";
 import { detector, engine, model, serve, type State, type TestServer } from "../server";
-import { addPhoto, build, launch, picture, sideways, watched } from "./built";
+import { addPhoto, build, launch, picture, sideways, watched, test } from "./built";
 
 const SLOW = 120_000;
 let built: Awaited<ReturnType<typeof build>>;

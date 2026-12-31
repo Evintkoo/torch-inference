@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Torviello.
 // T-WEB-3 and what only a real browser shows: turning, pixels, the policy,
 // widths and the keyboard.
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
 import { jpegWith } from "../exif";
 import { detector, model, serve } from "../server";
-import { addPhoto, build, launch, picture, sideways, watched } from "./built";
+import { addPhoto, build, launch, picture, sideways, watched, test } from "./built";
 
 const SLOW = 120_000;
 let built: Awaited<ReturnType<typeof build>>;

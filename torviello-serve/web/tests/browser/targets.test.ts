@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Torviello.
 // T-APP-8: at 1440 and 390 px, every state has targets large enough and text
 // and parts that can be seen.
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
 import { DETR, onnx } from "../onnx-bytes";
 import { detector, engine, model, serve, type State, type TestServer } from "../server";
-import { addPhoto, build, launch, picture, watched } from "./built";
+import { addPhoto, build, launch, picture, watched, test } from "./built";
 import { misses, trackContrast } from "./measure";
 
 const SLOW = 180_000;
