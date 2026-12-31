@@ -4,13 +4,16 @@
 
 use std::error::Error;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use axum::body::{Body, HttpBody};
 use axum::extract::{Request, State};
+use axum::http::response::Parts;
 use axum::http::{HeaderMap, HeaderName, StatusCode, header};
 use axum::response::Response;
-use http_body_util::{LengthLimitError, Limited};
+use http_body_util::{BodyExt, LengthLimitError, Limited};
+use hyper::body::Incoming;
 use hyper_util::client::legacy::Client as HyperClient;
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::TokioExecutor;
@@ -18,6 +21,7 @@ use serde_json::Value;
 
 use super::http::{App, problem};
 use super::log::now_ms;
+use crate::application::engine_process::Upstream;
 use crate::domain::history::{Sample, Task};
 use crate::domain::route::{Call, listed};
 
@@ -81,16 +85,118 @@ pub fn forwardable(headers: &HeaderMap) -> HeaderMap {
     })
 }
 
-/// Whether sending failed because the body passed Serve's limit.
-fn too_large(error: &(dyn Error + 'static)) -> bool {
-    let mut cause = Some(error);
-    while let Some(error) = cause {
-        if error.is::<LengthLimitError>() {
-            return true;
+/// What of the engine's headers goes back to the caller. Serve alone says who
+/// may read an answer, and it says nobody else.
+#[must_use]
+pub fn answer_headers(headers: &HeaderMap) -> HeaderMap {
+    end_to_end(headers, |name| {
+        name == "set-cookie" || name.starts_with("access-control-")
+    })
+}
+
+/// Why a call got no answer from the engine.
+enum Failed {
+    TooLarge,
+    /// The caller stopped sending.
+    CallerLeft,
+    Engine,
+}
+
+impl Failed {
+    fn of(error: &(dyn Error + 'static), caller_left: &AtomicBool) -> Self {
+        let mut cause = Some(error);
+        while let Some(error) = cause {
+            if error.is::<LengthLimitError>() {
+                return Self::TooLarge;
+            }
+            cause = error.source();
         }
-        cause = error.source();
+        if caller_left.load(Ordering::Relaxed) {
+            Self::CallerLeft
+        } else {
+            Self::Engine
+        }
     }
-    false
+}
+
+fn call_word(call: Call) -> &'static str {
+    match call {
+        Call::Classify => "classify",
+        Call::Detect => "detect",
+        Call::Model => "model",
+    }
+}
+
+/// Sends the call on to the engine, under Serve's token.
+async fn send(
+    app: &App,
+    engine: &Upstream,
+    request: Request,
+    path: &str,
+) -> Result<axum::http::Response<Incoming>, Failed> {
+    let uri = request.uri();
+    let query = uri
+        .query()
+        .map_or_else(String::new, |query| format!("?{query}"));
+    let url = format!("http://127.0.0.1:{}{path}{query}", engine.port);
+    let method = request.method().clone();
+    let (parts, body) = request.into_parts();
+    let caller_left = Arc::new(AtomicBool::new(false));
+    let left = Arc::clone(&caller_left);
+    let body = Limited::new(body, app.engine.max_body_bytes()).map_err(move |error| {
+        if !error.is::<LengthLimitError>() {
+            left.store(true, Ordering::Relaxed);
+        }
+        error
+    });
+    // The engine reads the first `Authorization`. Serve's comes after the
+    // caller's headers, so one of theirs that got through would be refused.
+    let mut onward = axum::http::Request::builder().method(method).uri(url);
+    for (name, value) in &forwardable(&parts.headers) {
+        onward = onward.header(name, value);
+    }
+    let onward = onward
+        .header(header::AUTHORIZATION, format!("Bearer {}", engine.token))
+        // The engine hangs up on a larger body while it is still being sent,
+        // and its refusal is then lost. So Serve stops at the same size itself.
+        .body(Body::new(body));
+    match onward {
+        Ok(onward) => {
+            let sent = app.client.request(onward).await;
+            sent.map_err(|error| Failed::of(&error, &caller_left))
+        }
+        Err(_) => Err(Failed::Engine),
+    }
+}
+
+/// The engine's answer as it goes back, and the title of its refusal.
+async fn relay(answer: axum::http::Response<Incoming>) -> (Parts, Body, Option<String>) {
+    let (mut parts, body) = answer.into_parts();
+    parts.headers = answer_headers(&parts.headers);
+    let refused = parts.status.is_client_error() || parts.status.is_server_error();
+    let mut error = parts
+        .status
+        .canonical_reason()
+        .filter(|_| refused)
+        .map(str::to_owned);
+    let mut body = Body::new(body);
+    let small = body
+        .size_hint()
+        .upper()
+        .is_some_and(|size| size <= PROBLEM_LIMIT);
+    if refused && small {
+        if let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await {
+            let problem: Option<Value> = serde_json::from_slice(&bytes).ok();
+            if let Some(title) = problem.as_ref().and_then(|p| p["title"].as_str()) {
+                error = Some(title.to_owned());
+            }
+            body = Body::from(bytes);
+        } else {
+            body = Body::empty();
+            parts.headers.remove(header::CONTENT_LENGTH);
+        }
+    }
+    (parts, body, error)
 }
 
 pub(super) async fn forward(State(app): State<Arc<App>>, request: Request) -> Response {
@@ -115,29 +221,7 @@ pub(super) async fn forward(State(app): State<Arc<App>>, request: Request) -> Re
     };
     let _running = task.map(|_| app.history.begin());
     let begun = Instant::now();
-    let query = uri
-        .query()
-        .map_or_else(String::new, |query| format!("?{query}"));
-    let url = format!("http://127.0.0.1:{}{path}{query}", engine.port);
-    let (parts, body) = request.into_parts();
-    // The engine reads the first `Authorization`. Serve's comes after the
-    // caller's headers, so one of theirs that got through would be refused.
-    let mut onward = axum::http::Request::builder().method(method).uri(url);
-    for (name, value) in &forwardable(&parts.headers) {
-        onward = onward.header(name, value);
-    }
-    let onward = onward
-        .header(header::AUTHORIZATION, format!("Bearer {}", engine.token))
-        // The engine hangs up on a larger body while it is still being sent,
-        // and its refusal is then lost. So Serve stops at the same size itself.
-        .body(Body::new(Limited::new(body, app.engine.max_body_bytes())));
-    let answer = match onward {
-        Ok(onward) => {
-            let sent = app.client.request(onward).await;
-            sent.map_err(|error| too_large(&error))
-        }
-        Err(_) => Err(false),
-    };
+    let sent = send(&app, &engine, request, path).await;
     let record = |status: StatusCode, headers: &HeaderMap, error: Option<String>| {
         let Some(route) = task else { return };
         let word = |name| Some(headers.get(name)?.to_str().ok()?.to_owned());
@@ -151,49 +235,31 @@ pub(super) async fn forward(State(app): State<Arc<App>>, request: Request) -> Re
             error,
         });
     };
-    let answer = match answer {
+    let answer = match sent {
         Ok(answer) => answer,
-        Err(too_large) => {
-            let (status, code, detail) = if too_large {
-                let detail = "The request is larger than the engine takes.";
-                (StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", detail)
-            } else {
-                let detail = "The engine did not answer.";
-                (StatusCode::BAD_GATEWAY, "engine_failed", detail)
+        Err(failed) => {
+            let (status, code, detail) = match failed {
+                Failed::TooLarge => {
+                    let detail = "The request is larger than the engine takes.";
+                    (StatusCode::PAYLOAD_TOO_LARGE, "payload_too_large", detail)
+                }
+                Failed::CallerLeft => {
+                    // Nothing was asked of the engine, so nothing is counted.
+                    let detail = "The request ended before it was whole.";
+                    return problem(StatusCode::BAD_REQUEST, "bad_request", detail);
+                }
+                Failed::Engine => {
+                    app.log.engine_call_failed(call_word(call), "no_answer");
+                    let detail = "The engine did not answer.";
+                    (StatusCode::BAD_GATEWAY, "engine_failed", detail)
+                }
             };
             let title = status.canonical_reason().map(str::to_owned);
             record(status, &HeaderMap::new(), title);
             return problem(status, code, detail);
         }
     };
-    let (mut parts, body) = answer.into_parts();
-    // Serve alone says who may read an answer, and it says nobody else.
-    parts.headers = end_to_end(&parts.headers, |name| {
-        name == "set-cookie" || name.starts_with("access-control-")
-    });
-    let refused = parts.status.is_client_error() || parts.status.is_server_error();
-    let mut error = parts
-        .status
-        .canonical_reason()
-        .filter(|_| refused)
-        .map(str::to_owned);
-    let mut body = Body::new(body);
-    let small = body
-        .size_hint()
-        .upper()
-        .is_some_and(|size| size <= PROBLEM_LIMIT);
-    if refused && small {
-        if let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await {
-            let problem: Option<Value> = serde_json::from_slice(&bytes).ok();
-            if let Some(title) = problem.as_ref().and_then(|p| p["title"].as_str()) {
-                error = Some(title.to_owned());
-            }
-            body = Body::from(bytes);
-        } else {
-            body = Body::empty();
-            parts.headers.remove(header::CONTENT_LENGTH);
-        }
-    }
+    let (parts, body, error) = relay(answer).await;
     record(parts.status, &parts.headers, error);
     Response::from_parts(parts, body)
 }

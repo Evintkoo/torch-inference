@@ -814,6 +814,7 @@ dependencies = [
  "axum",
  "getrandom 0.4.3",
  "http-body-util",
+ "hyper",
  "hyper-util",
  "jsonwebtoken",
  "reqwest",

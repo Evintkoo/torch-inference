@@ -128,3 +128,50 @@ fn the_log_is_readable_by_its_user_only() {
         .mode();
     assert_eq!(mode & 0o777, 0o600);
 }
+
+/// Takes its time, as a pipe read slowly does.
+struct Slow(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Slow {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        sleep(Duration::from_millis(2));
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn lines_for_standard_error_are_written_before_the_log_goes() {
+    let folder = tempfile::tempdir().unwrap();
+    let written = std::sync::Arc::default();
+    let echo = Box::new(Slow(std::sync::Arc::clone(&written)));
+    let log = Log::with_echo(folder.path(), 1_000_000, true, echo).unwrap();
+    for _ in 0..30 {
+        log.step("port_bound");
+    }
+    drop(log);
+    let text = String::from_utf8(written.lock().unwrap().clone()).unwrap();
+    let lines = text.lines().count();
+    assert_eq!(lines, 30);
+}
+
+#[test]
+fn a_pipe_nobody_reads_does_not_hold_the_end() {
+    let folder = tempfile::tempdir().unwrap();
+    let (_unread, pipe) = std::io::pipe().unwrap();
+    let log = Log::with_echo(folder.path(), 100_000_000, true, Box::new(pipe)).unwrap();
+    for _ in 0..5_000 {
+        log.step("port_bound");
+    }
+    let asked = std::time::Instant::now();
+    drop(log);
+    assert!(
+        asked.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        asked.elapsed()
+    );
+}

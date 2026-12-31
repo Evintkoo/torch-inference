@@ -52,6 +52,15 @@ pub struct Line {
     pub text: String,
 }
 
+/// The port of the engine's `listening` line.
+#[must_use]
+pub fn listening_port(line: &str) -> Option<u16> {
+    let line: Value = serde_json::from_str(line).ok()?;
+    let fields = &line["fields"];
+    let port = u16::try_from(fields["port"].as_u64()?).ok()?;
+    (fields["event"] == "listening" && port != 0).then_some(port)
+}
+
 #[derive(Default)]
 pub struct EngineLog {
     lines: VecDeque<Line>,
@@ -105,6 +114,8 @@ impl EngineLog {
     /// to ask with next.
     #[must_use]
     pub fn query(&self, after: u64, level: Level, model: Option<&str>) -> (Vec<Line>, u64) {
+        // A number this log never gave is from before Serve started again.
+        let after = if after > self.seq { 0 } else { after };
         let skip = self.lines.partition_point(|line| line.seq <= after);
         let found: Vec<Line> = self
             .lines

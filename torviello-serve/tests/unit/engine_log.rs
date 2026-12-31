@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Torviello.
 
-use torviello_serve::domain::engine_log::{EngineLog, Level};
+use torviello_serve::domain::engine_log::{EngineLog, Level, listening_port};
 
 #[test]
 fn a_json_line_gives_level_event_model_and_text() {
@@ -66,4 +66,31 @@ fn a_text_is_cut_at_four_kilobytes_and_the_newest_lines_are_kept() {
     assert_eq!((lines.len(), lines[0].seq, next), (1_000, 1_002, 2_001));
     let (newest, next) = log.query(5_001, Level::Info, None);
     assert_eq!((newest.len(), next), (1_000, 6_001));
+}
+
+#[test]
+fn a_number_from_before_a_restart_of_serve_skips_no_line() {
+    let mut log = EngineLog::default();
+    for n in 0..3 {
+        log.push(n, "x");
+    }
+    let (lines, next) = log.query(99, Level::Debug, None);
+    assert_eq!((lines.len(), next), (3, 3));
+}
+
+#[test]
+fn only_the_engines_listening_line_names_a_port() {
+    let line = |event: &str, port: &str| {
+        format!(r#"{{"level":"INFO","fields":{{"event":"{event}","port":{port}}}}}"#)
+    };
+    assert_eq!(listening_port(&line("listening", "8000")), Some(8000));
+    for other in [
+        line("startup", "8000"),
+        line("listening", "0"),
+        line("listening", "65536"),
+        line("listening", r#""8000""#),
+        "listening port=8000".to_owned(),
+    ] {
+        assert_eq!(listening_port(&other), None, "{other}");
+    }
 }

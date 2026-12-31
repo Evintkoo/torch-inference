@@ -263,3 +263,13 @@ fn an_unknown_option_is_refused_before_anything_starts() {
     assert!(err.contains("--no-open"), "{err}");
     assert!(!data.exists());
 }
+
+#[test]
+fn engine_files_that_cannot_be_written_are_named_in_the_log() {
+    let (_root, data) = folder();
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("engine"), "in the way").unwrap();
+    let (ok, _, err) = run(command(&data, free_port()));
+    assert!(!ok && err.contains("engine"), "{err}");
+    assert_logged_failure(&data, "engine_files");
+}

@@ -115,3 +115,44 @@ fn requests_are_the_newest_thousand_with_rising_numbers() {
         Some(format!("id-{}", NOW + 501).as_str())
     );
 }
+
+#[test]
+fn a_number_from_before_a_restart_of_serve_skips_nothing() {
+    let history = History::default();
+    assert_eq!(history.requests(Some(7), 200).1, 0);
+    for n in 1..=3 {
+        history.record(sample(NOW + n, "a", 1.0, 200));
+    }
+    let (found, next) = history.requests(Some(5_000), 200);
+    assert_eq!((found.len(), next), (3, 3));
+}
+
+#[test]
+fn gauges_stay_bounded_when_the_clock_is_set_back() {
+    let history = History::default();
+    history.gauge(NOW, Some(1), 0);
+    for _ in 0..3_000 {
+        history.gauge(NOW - 7_200_000, Some(2), 0);
+    }
+    let last = history.series(NOW, 60, None).pop().unwrap();
+    assert_eq!(last.memory_bytes, None, "the oldest was to go");
+}
+
+#[test]
+fn points_narrower_than_the_sampling_show_no_false_gaps() {
+    let history = History::default();
+    for n in 0..=30 {
+        history.gauge(NOW - 60_000 + n * 2_000, Some(n), 1);
+    }
+    for point in history.series(NOW, 1, None) {
+        assert!(
+            point.memory_bytes.is_some() && point.queue.is_some(),
+            "{point:?}"
+        );
+    }
+    let history = History::default();
+    history.gauge(NOW - 30_000, Some(1), 1);
+    let points = history.series(NOW, 1, None);
+    assert_eq!(points[29].memory_bytes, Some(1));
+    assert_eq!(points[40].memory_bytes, None, "a real gap stays one");
+}

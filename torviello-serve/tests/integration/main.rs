@@ -2,6 +2,8 @@
 //! The program itself, started as a person starts it, but never with a browser.
 
 mod engine_process;
+#[cfg(unix)]
+mod engine_start;
 mod start;
 #[path = "../support/mod.rs"]
 mod support;

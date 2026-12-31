@@ -9,6 +9,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 const KEPT_MS: u64 = 3_600_000;
 const SAMPLE_LIMIT: usize = 100_000;
 const REQUEST_LIMIT: usize = 1_000;
+/// An hour of one every 2 s, with room. Also the bound when the clock is set
+/// back and nothing looks old.
+const GAUGE_LIMIT: usize = 2_000;
+/// How long a gauge stands for the points after it that have none.
+const GAUGE_HOLD_MS: u64 = 5_000;
 const POINTS: u64 = 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,7 +133,9 @@ impl History {
     pub fn gauge(&self, at: u64, memory: Option<u64>, queue: u64) {
         let mut kept = self.kept();
         let oldest = at.saturating_sub(KEPT_MS);
-        while kept.gauges.front().is_some_and(|first| first.at < oldest) {
+        while kept.gauges.len() >= GAUGE_LIMIT
+            || kept.gauges.front().is_some_and(|first| first.at < oldest)
+        {
             kept.gauges.pop_front();
         }
         kept.gauges.push_back(Gauge { at, memory, queue });
@@ -151,6 +158,7 @@ impl History {
             })
             .collect();
         let mut times = vec![Vec::new(); points.len()];
+        // Sorted after the lock is let go: recording a request waits for it.
         let kept = self.kept();
         for sample in &kept.samples {
             if model.is_some_and(|model| sample.model.as_deref() != Some(model)) {
@@ -167,6 +175,17 @@ impl History {
                 points[i].queue = points[i].queue.max(Some(gauge.queue));
             }
         }
+        for point in points.iter_mut().filter(|point| point.queue.is_none()) {
+            let held = kept
+                .gauges
+                .iter()
+                .rev()
+                .find(|gauge| gauge.at <= point.at && point.at - gauge.at < GAUGE_HOLD_MS);
+            if let Some(gauge) = held {
+                (point.memory_bytes, point.queue) = (gauge.memory, Some(gauge.queue));
+            }
+        }
+        drop(kept);
         for (point, mut times) in points.iter_mut().zip(times) {
             times.sort_by(f64::total_cmp);
             #[allow(clippy::cast_precision_loss)]
@@ -183,21 +202,27 @@ impl History {
     #[must_use]
     pub fn models(&self, now: u64, minutes: u64) -> Vec<ModelTotals> {
         let start = now.saturating_sub(minutes.clamp(1, KEPT_MS / 60_000) * 60_000);
-        let mut found: BTreeMap<&str, (Vec<f64>, u64)> = BTreeMap::new();
+        let mut found: BTreeMap<String, (Vec<f64>, u64)> = BTreeMap::new();
         let kept = self.kept();
         for sample in kept.samples.iter().filter(|s| s.at > start && s.at <= now) {
-            if let Some(model) = sample.model.as_deref() {
-                let (times, errors) = found.entry(model).or_default();
+            if let Some(model) = &sample.model {
+                if !found.contains_key(model) {
+                    found.insert(model.clone(), Default::default());
+                }
+                let Some((times, errors)) = found.get_mut(model) else {
+                    continue;
+                };
                 times.push(sample.millis);
                 *errors += u64::from(sample.status >= 400);
             }
         }
+        drop(kept);
         found
             .into_iter()
             .map(|(id, (mut times, errors))| {
                 times.sort_by(f64::total_cmp);
                 ModelTotals {
-                    id: id.to_owned(),
+                    id,
                     requests: times.len() as u64,
                     errors,
                     p50_ms: percentile(&times, 50),
@@ -213,6 +238,8 @@ impl History {
     pub fn requests(&self, after: Option<u64>, limit: usize) -> (Vec<Request>, u64) {
         let limit = limit.min(REQUEST_LIMIT);
         let kept = self.kept();
+        // A number never given is from before Serve started again.
+        let after = after.filter(|after| *after <= kept.seq);
         let skip = match after {
             Some(after) => kept
                 .requests

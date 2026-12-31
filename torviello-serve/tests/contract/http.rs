@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Torviello.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use torviello_serve::application::engine_process::{EngineProcess, Settings};
 use torviello_serve::domain::history::History;
-use torviello_serve::infrastructure::http::{App, listen, router};
+use torviello_serve::infrastructure::http::{App, api_paths, listen, router};
 use torviello_serve::infrastructure::log::Log;
 use torviello_serve::infrastructure::proxy;
 use torviello_serve::infrastructure::web::Asset;
@@ -55,6 +56,7 @@ impl Server {
                 data: folder.path().to_path_buf(),
                 max_upload_mb: 1,
                 debug: false,
+                start_limit: Duration::from_secs(1),
                 log,
                 history: Arc::clone(&history),
             })
@@ -130,20 +132,30 @@ impl Answer {
 }
 
 const METHODS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
-const PATHS: [&str; 6] = [
-    "/",
-    "/assets/app-0a1b2c3d.js",
-    "/api/status",
-    "/api/models",
-    "/engine/classify",
-    "/nothing",
-];
+/// The page, every route of Serve's own, every call it passes to the engine,
+/// and addresses it has nothing at.
+fn paths() -> Vec<&'static str> {
+    let mut paths = vec![
+        "/",
+        "/assets/app-0a1b2c3d.js",
+        "/api/models",
+        "/engine/classify",
+        "/engine/detect",
+        "/engine/models/x/download",
+        "/engine/models/x/load",
+        "/engine/models/x/unload",
+        "/engine/api/v1/models/x",
+        "/nothing",
+    ];
+    paths.extend(api_paths());
+    paths
+}
 
 #[tokio::test]
 async fn a_wrong_host_is_refused_on_every_route_and_method() {
     let server = Server::start().await;
     for method in METHODS {
-        for path in PATHS {
+        for path in paths() {
             let line = format!("{method} {path} HTTP/1.1");
             let answer = server.send(&line, &["Host: evil.test"]).await;
             assert_eq!(answer.status, 403, "{line}");
@@ -157,7 +169,7 @@ async fn a_foreign_origin_is_refused_on_every_route_and_method() {
     let server = Server::start().await;
     let own = server.own();
     for method in METHODS {
-        for path in PATHS {
+        for path in paths() {
             for origin in ["Origin: http://evil.test", "Origin: null"] {
                 let line = format!("{method} {path} HTTP/1.1");
                 let answer = server.send(&line, &[&own, origin]).await;
@@ -218,7 +230,7 @@ async fn no_answer_carries_a_cors_header_or_repeats_a_credential() {
     let own = server.own();
     let origin = format!("Origin: http://localhost:{}", server.port);
     for method in METHODS {
-        for path in PATHS {
+        for path in paths() {
             let line = format!("{method} {path} HTTP/1.1");
             let headers = [
                 own.as_str(),

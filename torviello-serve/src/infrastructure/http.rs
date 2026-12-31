@@ -11,7 +11,7 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{MethodRouter, get, post};
 use serde_json::json;
 use tokio::net::{TcpListener, TcpStream};
 
@@ -62,17 +62,40 @@ pub async fn stop_asked() {
 
 /// Every answer, a refusal included, passes through both layers.
 pub fn router(app: Arc<App>) -> Router {
-    Router::new()
-        .route("/api/status", get(api::status))
-        .route("/api/engine/restart", post(api::restart))
-        .route("/api/activity", get(api::activity))
-        .route("/api/logs", get(api::logs))
-        .route("/api/requests", get(api::requests))
+    api_routes()
+        .into_iter()
+        .fold(Router::new(), |router, (path, calls)| {
+            router.route(path, calls)
+        })
         .fallback(other)
         .method_not_allowed_fallback(wrong_method)
         .layer(middleware::from_fn_with_state(Arc::clone(&app), guard))
         .layer(middleware::from_fn(secure))
         .with_state(app)
+}
+
+type Route = (&'static str, MethodRouter<Arc<App>>);
+
+fn route(path: &'static str, calls: MethodRouter<Arc<App>>) -> Route {
+    (path, calls)
+}
+
+/// Every address Serve answers itself, apart from the page. The test of the
+/// `Host` and `Origin` rule asks each of [`api_paths`], so a route added here
+/// cannot be left out of it.
+fn api_routes() -> [Route; 5] {
+    [
+        route("/api/status", get(api::status)),
+        route("/api/engine/restart", post(api::restart)),
+        route("/api/activity", get(api::activity)),
+        route("/api/logs", get(api::logs)),
+        route("/api/requests", get(api::requests)),
+    ]
+}
+
+#[must_use]
+pub fn api_paths() -> Vec<&'static str> {
+    api_routes().into_iter().map(|(path, _)| path).collect()
 }
 
 /// The first free port from `first` on, on the loopback address only.

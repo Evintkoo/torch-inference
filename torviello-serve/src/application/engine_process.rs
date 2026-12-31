@@ -4,32 +4,26 @@
 //! which the system does however Serve ends.
 
 use std::io;
-use std::net::{Ipv4Addr, TcpListener};
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, ChildStdin, Command};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{Notify, oneshot, watch};
 use tokio::time::{interval, sleep, timeout};
 
-use super::engine_setup;
-use crate::domain::engine_log::{EngineLog, Level, Line};
+use super::{engine_output, engine_setup};
+use crate::domain::engine_log::{EngineLog, Level, Line, listening_port};
 use crate::domain::history::History;
 use crate::domain::restart::Restarts;
 use crate::infrastructure::log::{Log, now_ms};
 use crate::infrastructure::memory;
 
-/// How long a start may take before it counts as failed.
-const START_LIMIT: Duration = Duration::from_mins(1);
 /// The engine ends itself within 4.5 s of its input closing.
 const STOP_LIMIT: Duration = Duration::from_millis(4_800);
 const SAMPLE_EVERY: Duration = Duration::from_secs(2);
-/// A longer line of the engine is cut while it is read.
-const LINE_LIMIT: usize = 64 * 1024;
 
 pub struct Settings {
     /// The engine's program.
@@ -39,6 +33,8 @@ pub struct Settings {
     /// The largest request body the engine takes.
     pub max_upload_mb: u64,
     pub debug: bool,
+    /// How long a start may take before it counts as failed.
+    pub start_limit: Duration,
     pub log: Arc<Log>,
     pub history: Arc<History>,
 }
@@ -114,15 +110,18 @@ impl Shared {
     }
 }
 
+#[derive(Clone, Copy)]
 enum Order {
     Restart,
-    Stop(oneshot::Sender<()>),
+    Stop,
 }
 
 pub struct EngineProcess {
     shared: Arc<Shared>,
     max_body_bytes: usize,
-    commands: mpsc::UnboundedSender<Order>,
+    /// Holds one wake-up at most, so that waiting restarts are one.
+    restart: Arc<Notify>,
+    stop: watch::Sender<bool>,
 }
 
 impl EngineProcess {
@@ -144,19 +143,22 @@ impl EngineProcess {
             shared.set(Phase::Stopped, Some("The engine program is missing."));
         }
         let max_body_bytes = engine_setup::max_body_bytes(&settings);
-        let (commands, receiver) = mpsc::unbounded_channel();
+        let restart = Arc::new(Notify::new());
+        let (stop, stopping) = watch::channel(false);
         let supervisor = Supervisor {
             settings,
             folder,
             client,
             shared: Arc::clone(&shared),
-            commands: receiver,
+            restart: Arc::clone(&restart),
+            stop: stopping,
         };
         tokio::spawn(supervisor.run(present));
         Ok(Self {
             shared,
             max_body_bytes,
-            commands,
+            restart,
+            stop,
         })
     }
 
@@ -183,15 +185,14 @@ impl EngineProcess {
 
     /// Starts the engine anew, whether it runs or not.
     pub fn restart(&self) {
-        let _ = self.commands.send(Order::Restart);
+        self.restart.notify_one();
     }
 
     /// Ends the engine and waits until it has gone.
     pub async fn stop(&self) {
-        let (done, wait) = oneshot::channel();
-        if self.commands.send(Order::Stop(done)).is_ok() {
-            let _ = wait.await;
-        }
+        let _ = self.stop.send(true);
+        // The supervisor holds the only receiver, until it has ended the engine.
+        self.stop.closed().await;
     }
 }
 
@@ -200,45 +201,77 @@ struct Supervisor {
     folder: PathBuf,
     client: reqwest::Client,
     shared: Arc<Shared>,
-    commands: mpsc::UnboundedReceiver<Order>,
+    restart: Arc<Notify>,
+    stop: watch::Receiver<bool>,
 }
 
 /// How one run of the engine ended.
 enum End {
-    Exited { code: Option<i32>, uptime_ms: u64 },
+    Exited {
+        code: Option<i32>,
+        uptime_ms: u64,
+        /// It had answered.
+        ready: bool,
+    },
     CannotRun,
     Asked(Order),
 }
 
+/// Resolves when Serve asks for the end, or is gone.
+async fn stopped(stop: &mut watch::Receiver<bool>) {
+    let _ = stop.wait_for(|stop| *stop).await;
+}
+
 impl Supervisor {
+    /// The next thing asked for; the end comes first.
+    async fn order(&mut self) -> Order {
+        tokio::select! {
+            biased;
+            () = stopped(&mut self.stop) => Order::Stop,
+            () = self.restart.notified() => Order::Restart,
+        }
+    }
+
     async fn run(mut self, mut go: bool) {
         let mut restarts = Restarts::default();
         let mut phase = Phase::Starting;
         loop {
             if !go {
-                match self.commands.recv().await {
-                    Some(Order::Restart) => {
+                match self.order().await {
+                    Order::Restart => {
                         restarts.reset();
                         (go, phase) = (true, Phase::Starting);
                     }
-                    Some(Order::Stop(done)) => {
-                        let _ = done.send(());
-                        return;
-                    }
-                    None => return,
+                    Order::Stop => break,
                 }
             }
+            if *self.stop.borrow() {
+                break;
+            }
             match self.once(phase).await {
-                End::Exited { code, uptime_ms } => {
-                    let again = restarts.allow(Instant::now());
+                End::Exited {
+                    code,
+                    uptime_ms,
+                    ready,
+                } => {
+                    let now = Instant::now();
+                    let exits = if restarts.recent(now) { 2 } else { 1 };
+                    let again = restarts.allow(now, ready);
                     self.settings.log.engine_exited(code, uptime_ms, again);
                     if again {
                         phase = Phase::Restarting;
                         self.shared.set(phase, None);
                     } else {
                         go = false;
-                        self.settings.log.engine_gave_up(2);
-                        let reason = "The engine stopped twice within a minute.";
+                        let (word, reason) = if ready {
+                            ("crashed_twice", "The engine stopped twice within a minute.")
+                        } else {
+                            (
+                                "not_ready",
+                                "The engine was started again and did not become ready.",
+                            )
+                        };
+                        self.settings.log.engine_gave_up(exits, word);
                         self.shared.set(Phase::Stopped, Some(reason));
                     }
                 }
@@ -252,13 +285,10 @@ impl Supervisor {
                     restarts.reset();
                     phase = Phase::Restarting;
                 }
-                End::Asked(Order::Stop(done)) => {
-                    self.shared.set(Phase::Stopped, Some("Serve is closing."));
-                    let _ = done.send(());
-                    return;
-                }
+                End::Asked(Order::Stop) => break,
             }
         }
+        self.shared.set(Phase::Stopped, Some("Serve is closing."));
     }
 
     /// Starts the engine and stays with it until it ends or is to be ended.
@@ -266,29 +296,35 @@ impl Supervisor {
         self.shared.set(phase, None);
         let begun = Instant::now();
         let millis = |from: Instant| u64::try_from(from.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let Ok((mut child, input, upstream)) = self.spawn() else {
+        let Ok((mut child, input, mut announced, token)) = self.spawn() else {
             return End::CannotRun;
         };
         let pid = child.id().unwrap_or_default();
         self.settings.log.engine_started(pid, millis(begun));
-        let exited = |status: io::Result<std::process::ExitStatus>| End::Exited {
+        let exited = |status: io::Result<std::process::ExitStatus>, ready| End::Exited {
             code: status.ok().and_then(|status| status.code()),
             uptime_ms: millis(begun),
+            ready,
         };
-        loop {
+        let mut port = None;
+        let upstream = loop {
             tokio::select! {
-                status = child.wait() => return exited(status),
-                Some(command) = self.commands.recv() => return end(child, input, command).await,
+                status = child.wait() => return exited(status, false),
+                order = self.order() => return end(child, input, order).await,
                 () = sleep(Duration::from_millis(50)) => {}
             }
-            if self.healthy(upstream.port).await {
-                break;
+            // Nothing is sent anywhere before the engine has named its port.
+            port = port.or_else(|| announced.try_recv().ok());
+            if let Some(port) = port
+                && self.healthy(port).await
+            {
+                break Upstream { port, token };
             }
-            if begun.elapsed() > START_LIMIT {
+            if begun.elapsed() > self.settings.start_limit {
                 let _ = child.kill().await;
-                return exited(child.wait().await);
+                return exited(child.wait().await, false);
             }
-        }
+        };
         let described = self.describe(&upstream).await;
         let memory = memory::resident_bytes(pid).await;
         {
@@ -309,27 +345,23 @@ impl Supervisor {
             tokio::select! {
                 status = child.wait() => {
                     self.shared.set(Phase::Restarting, None);
-                    return exited(status);
+                    return exited(status, true);
                 }
-                Some(command) = self.commands.recv() => {
+                order = self.order() => {
                     self.shared.set(Phase::Restarting, None);
-                    return end(child, input, command).await;
+                    return end(child, input, order).await;
                 }
                 _ = ticks.tick() => self.sample(pid, &upstream).await,
             }
         }
     }
 
-    fn spawn(&self) -> io::Result<(Child, Option<ChildStdin>, Upstream)> {
-        // Taken and let go at once: the engine takes it next. A port that is
-        // lost in between ends the start, and the next one picks another.
-        let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
-            .local_addr()?
-            .port();
+    /// The child, its input, the port it will name and the token it takes.
+    fn spawn(&self) -> io::Result<(Child, Option<ChildStdin>, oneshot::Receiver<u16>, String)> {
         let secret = engine_setup::new_secret()?;
         let token = engine_setup::token(&secret)?;
         let mut command = Command::new(std::path::absolute(&self.settings.program)?);
-        engine_setup::environment(&mut command, &self.folder, &self.settings, port, &secret);
+        engine_setup::environment(&mut command, &self.folder, &self.settings, &secret);
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -341,15 +373,30 @@ impl Supervisor {
         #[cfg(windows)]
         command.creation_flags(0x0000_0200);
         let mut child = command.spawn()?;
+        let (announce, announced) = oneshot::channel();
         if let Some(out) = child.stdout.take() {
-            tokio::spawn(collect(out, Arc::clone(&self.shared)));
+            let shared = Arc::clone(&self.shared);
+            let mut announce = Some(announce);
+            // Only here: the engine reports on standard output, its first line
+            // of this kind, before it has taken any request.
+            tokio::spawn(engine_output::lines(out, move |line| {
+                shared.lines().push(now_ms(), line);
+                if let Some(port) = listening_port(line)
+                    && let Some(announce) = announce.take()
+                {
+                    let _ = announce.send(port);
+                }
+            }));
         }
         if let Some(err) = child.stderr.take() {
-            tokio::spawn(collect(err, Arc::clone(&self.shared)));
+            let shared = Arc::clone(&self.shared);
+            tokio::spawn(engine_output::lines(err, move |line| {
+                shared.lines().push(now_ms(), line);
+            }));
         }
         // Held here: `Child::wait` would close it, and the engine would end.
         let input = child.stdin.take();
-        Ok((child, input, Upstream { port, token }))
+        Ok((child, input, announced, token))
     }
 
     async fn healthy(&self, port: u16) -> bool {
@@ -398,40 +445,10 @@ impl Supervisor {
 }
 
 /// Ends a running engine by closing its input, and by force if that takes long.
-async fn end(mut child: Child, input: Option<ChildStdin>, command: Order) -> End {
+async fn end(mut child: Child, input: Option<ChildStdin>, order: Order) -> End {
     drop(input);
     if timeout(STOP_LIMIT, child.wait()).await.is_err() {
         let _ = child.kill().await;
     }
-    End::Asked(command)
-}
-
-/// Keeps the engine's lines until it closes the stream.
-async fn collect(from: impl AsyncRead + Unpin, shared: Arc<Shared>) {
-    let mut from = BufReader::new(from);
-    let mut line = Vec::new();
-    loop {
-        let Ok(chunk) = from.fill_buf().await else {
-            return;
-        };
-        let (ended, used) = match chunk.iter().position(|byte| *byte == b'\n') {
-            Some(at) => (true, at + 1),
-            None => (chunk.is_empty(), chunk.len()),
-        };
-        let text = &chunk[..used - usize::from(ended && used > 0 && chunk[used - 1] == b'\n')];
-        let room = LINE_LIMIT.saturating_sub(line.len()).min(text.len());
-        line.extend_from_slice(&text[..room]);
-        let closed = chunk.is_empty();
-        from.consume(used);
-        if ended {
-            if !line.is_empty() {
-                let text = String::from_utf8_lossy(&line);
-                shared.lines().push(now_ms(), text.trim_end_matches('\r'));
-                line.clear();
-            }
-            if closed {
-                return;
-            }
-        }
-    }
+    End::Asked(order)
 }

@@ -6,7 +6,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::mpsc::{SyncSender, TrySendError, sync_channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -19,14 +19,22 @@ pub const FILE_LIMIT: u64 = 10 * 1024 * 1024;
 const OLDER_FILES: [&str; 2] = ["serve.log.1", "serve.log.2"];
 /// Lines that may wait for standard error before the next ones are left out.
 const WAITING: usize = 1024;
+/// How long the end waits for standard error to take what is left.
+const FLUSH_LIMIT: Duration = Duration::from_secs(1);
 
 pub struct Log {
     debug: bool,
     state: Mutex<State>,
     /// To the thread that writes standard error: a reader that stopped reading
     /// holds up that thread and nobody else.
-    echo: SyncSender<String>,
+    echo: SyncSender<Echo>,
     dropped: AtomicU64,
+}
+
+enum Echo {
+    Line(String),
+    /// Answered once everything before it is written.
+    Written(SyncSender<()>),
 }
 
 struct State {
@@ -88,10 +96,13 @@ impl Log {
     }
 
     fn with(file: Option<LogFile>, debug: bool, mut to: Box<dyn Write + Send>) -> Self {
-        let (echo, lines) = sync_channel::<String>(WAITING);
+        let (echo, lines) = sync_channel(WAITING);
         std::thread::spawn(move || {
-            for line in lines {
-                let _ = to.write_all(line.as_bytes());
+            for next in lines {
+                match next {
+                    Echo::Line(line) => drop(to.write_all(line.as_bytes())),
+                    Echo::Written(done) => drop(done.send(())),
+                }
             }
         });
         Self {
@@ -161,9 +172,16 @@ impl Log {
         self.write("warn", "engine_exited", &fields);
     }
 
-    pub fn engine_gave_up(&self, exits_in_minute: u32) {
-        let fields = json!({ "exits_in_minute": exits_in_minute });
+    /// `reason` is a fixed word.
+    pub fn engine_gave_up(&self, exits_in_minute: u32, reason: &'static str) {
+        let fields = json!({ "exits_in_minute": exits_in_minute, "reason": reason });
         self.write("error", "engine_gave_up", &fields);
+    }
+
+    /// A call Serve had to answer itself; both are fixed words.
+    pub fn engine_call_failed(&self, route: &'static str, reason: &'static str) {
+        let fields = json!({ "route": route, "reason": reason });
+        self.write("warn", "engine_call_failed", &fields);
     }
 
     /// The program is missing or cannot be run; `reason` is a fixed word.
@@ -190,7 +208,9 @@ impl Log {
         if let Some(file) = state.file.as_mut() {
             let _ = file.add(line.as_bytes());
         }
-        if self.echo.try_send(line).is_err() && self.dropped.fetch_add(1, Ordering::Relaxed) == 0 {
+        if self.echo.try_send(Echo::Line(line)).is_err()
+            && self.dropped.fetch_add(1, Ordering::Relaxed) == 0
+        {
             // Said once, in the file, which gets every line.
             if let Some(file) = state.file.as_mut() {
                 let line = self::line("warn", "stderr_lines_dropped", &json!({}));
@@ -206,6 +226,23 @@ fn line(level: &str, event: &str, fields: &Value) -> String {
         line.extend(fields.clone());
     }
     format!("{line}\n")
+}
+
+/// Lines still on their way to standard error get a short time.
+impl Drop for Log {
+    fn drop(&mut self) {
+        let (done, written) = sync_channel(1);
+        let until = Instant::now() + FLUSH_LIMIT;
+        let mut marker = Echo::Written(done);
+        while let Err(TrySendError::Full(back)) = self.echo.try_send(marker) {
+            if Instant::now() >= until {
+                return;
+            }
+            marker = back;
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let _ = written.recv_timeout(until.saturating_duration_since(Instant::now()));
+    }
 }
 
 impl LogFile {

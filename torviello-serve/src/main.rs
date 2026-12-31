@@ -116,18 +116,24 @@ async fn run(options: Options) -> Result<(), String> {
     log.serve_started(port, data_dir_ok);
 
     let history = Arc::new(History::default());
+    let program = match options.engine {
+        Some(program) => program,
+        None => beside_serve()
+            .map_err(|error| format!("the engine's place cannot be found ({error})"))?,
+    };
     let engine = EngineProcess::start(Settings {
-        program: options
-            .engine
-            .map_or_else(beside_serve, Ok)
-            .map_err(failed)?,
+        program,
         data: data.clone(),
         max_upload_mb: UPLOAD_MB,
         debug,
+        start_limit: Duration::from_mins(1),
         log: Arc::clone(&log),
         history: Arc::clone(&history),
     })
-    .map_err(|error| format!("the engine's files cannot be written ({error})"))?;
+    .map_err(|error| {
+        log.serve_start_failed("engine_files");
+        format!("the engine's files cannot be written ({error})")
+    })?;
     let app = App {
         port,
         page: web::EMBEDDED,

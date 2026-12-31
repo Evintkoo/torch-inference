@@ -64,13 +64,7 @@ pub(super) fn max_body_bytes(settings: &Settings) -> usize {
     usize::try_from(settings.max_upload_mb << 20).unwrap_or(usize::MAX)
 }
 
-pub(super) fn environment(
-    command: &mut Command,
-    folder: &Path,
-    settings: &Settings,
-    port: u16,
-    secret: &str,
-) {
+pub(super) fn environment(command: &mut Command, folder: &Path, settings: &Settings, secret: &str) {
     // What the person's shell holds for another engine does not reach this one.
     for (name, _) in env::vars_os() {
         let theirs = name
@@ -85,7 +79,9 @@ pub(super) fn environment(
         .current_dir(folder)
         .env("TORCH_CONFIG", "config.toml")
         .env("TORCH_HOST", "127.0.0.1")
-        .env("TORCH_PORT", port.to_string())
+        // The system chooses the port and the engine says which, so no other
+        // program can stand where Serve sends its token.
+        .env("TORCH_PORT", "0")
         .env("TORCH_AUTH_JWT_SECRET", secret)
         .env("TORCH_EXIT_ON_STDIN_CLOSE", "true")
         .env("TORCH_MODEL_REGISTRY", "registry.toml")

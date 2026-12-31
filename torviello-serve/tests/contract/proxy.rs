@@ -3,6 +3,7 @@
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -247,4 +248,101 @@ fn what_passes_through_is_shown_in_requests_activity_and_logs() {
             .map(Vec::len),
         Some(0)
     );
+}
+
+/// Asked directly, without Serve's token, the engine answers its health check
+/// and nothing else.
+#[test]
+fn the_engine_answers_only_its_health_check_without_the_token() {
+    let (_root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    let logs = serve.fetch("/api/logs");
+    let port: u16 = logs["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|line| line["event"] == "listening")
+        .find_map(|line| line["text"].as_str()?.split_once("port=")?.1.parse().ok())
+        .unwrap_or_else(|| panic!("{logs}"));
+    assert_eq!(call(port, "GET", "/health/live", &[], b"").status, 200);
+    for (method, path) in [
+        ("POST", "/classify"),
+        ("GET", "/system"),
+        ("GET", "/metrics"),
+    ] {
+        let answer = call(port, method, path, &[], b"");
+        assert_eq!(answer.status, 401, "{method} {path}: {}", answer.body);
+    }
+}
+
+/// Sends the head of a `classify` and the start of its body.
+fn begin_upload(port: u16) -> TcpStream {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stream.set_read_timeout(Some(PATIENCE)).unwrap();
+    let head = format!(
+        "POST /engine/classify HTTP/1.1\r\nhost: localhost:{port}\r\ncontent-type: {FORM}\r\n\
+         content-length: 1000\r\n\r\n--next-part"
+    );
+    stream.write_all(head.as_bytes()).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    stream
+}
+
+fn log_of(data: &std::path::Path) -> String {
+    std::fs::read_to_string(data.join("serve.log")).unwrap()
+}
+
+#[test]
+fn a_caller_that_gives_up_its_upload_is_not_a_failure_of_the_engine() {
+    let (_root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    let mut upload = begin_upload(serve.port);
+    upload.shutdown(std::net::Shutdown::Write).unwrap();
+    let _ = upload.read_to_end(&mut Vec::new());
+    drop(upload);
+    std::thread::sleep(Duration::from_millis(500));
+    let requests = serve.fetch("/api/requests");
+    assert_eq!(
+        requests["requests"].as_array().map(Vec::len),
+        Some(0),
+        "{requests}"
+    );
+    assert!(
+        !log_of(&data).contains("engine_call_failed"),
+        "{}",
+        log_of(&data)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn an_engine_that_breaks_off_a_call_is_answered_with_502_and_logged() {
+    let (_root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    let mut upload = begin_upload(serve.port);
+    let started = log_of(&data);
+    let line = started
+        .lines()
+        .find(|line| line.contains("engine_started"))
+        .unwrap();
+    let line: Value = serde_json::from_str(line).unwrap();
+    let pid = line["pid"].as_u64().unwrap().to_string();
+    let killed = std::process::Command::new("kill")
+        .args(["-KILL", &pid])
+        .status()
+        .unwrap();
+    assert!(killed.success());
+    let mut answer = [0; 12];
+    upload.read_exact(&mut answer).unwrap();
+    assert_eq!(&answer, b"HTTP/1.1 502");
+    let log = log_of(&data);
+    let line = log
+        .lines()
+        .find(|line| line.contains(r#""event":"engine_call_failed""#))
+        .unwrap_or_else(|| panic!("{log}"));
+    assert!(
+        line.contains(r#""route":"classify""#) && line.contains(r#""reason":"#),
+        "{line}"
+    );
+    assert!(!log.contains("next-part"), "no content");
 }
