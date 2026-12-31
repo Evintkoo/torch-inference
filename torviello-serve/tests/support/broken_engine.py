@@ -1,9 +1,10 @@
 # Copyright (c) 2026 Torviello.
 """Stands where the engine is and misbehaves in ways the real one cannot be
-asked to. Arguments: the path on which it dies, or "describe" to die when first
-asked what it is, or "none", or "flaky" to leave
-every second health check unanswered, or "record" to keep what a download asks;
-and the file it writes then. Every answer carries headers Serve must not pass on.
+asked to. Arguments: the path on which it dies ("/system" only once the file
+<marker>.now is there), or "describe" to die when first asked what it is, or
+"none", or "flaky" to leave every second health check unanswered, or "record" to
+keep what a download asks; and the file it writes then. Every answer carries
+headers Serve must not pass on.
 It ends when its standard input closes, as the engine does, and after two minutes
 at the latest, so that no test leaves it behind."""
 
@@ -19,6 +20,11 @@ port = listener.getsockname()[1]
 sys.stdout.write('{"fields":{"event":"listening","port":%d}}\n' % port)
 sys.stdout.flush()
 described = checked = 0
+
+
+def told_to_die():
+    """A check after the first description, once the test has said so."""
+    return described > 1 and os.path.exists(marker + ".now")
 
 
 def end_with_input():
@@ -56,7 +62,7 @@ while True:
     path = request.split(" ")[1] if " " in request else ""
     described += path == "/system"
     # The first description is asked for when the engine became ready.
-    if (path == die_on and (path != "/system" or described == 2)) or (
+    if (path == die_on and (path != "/system" or told_to_die())) or (
         die_on == "describe" and path == "/system"
     ):
         die_holding(connection)

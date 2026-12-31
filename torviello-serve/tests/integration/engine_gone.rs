@@ -56,6 +56,8 @@ async fn the_address_of_a_dead_engine_is_withdrawn_at_once() {
     )
     .await;
     let upstream = engine.upstream().unwrap();
+    // Not before the address is taken, which lasts until it dies.
+    std::fs::write(root.path().join("died.now"), "").unwrap();
     // The check that runs when it dies is left without an answer.
     until("dead", || died.exists(), Duration::from_secs(30)).await;
     until(
