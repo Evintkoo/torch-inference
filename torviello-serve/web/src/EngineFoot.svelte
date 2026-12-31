@@ -4,7 +4,7 @@
   import StatusPill from "@torviello/design/src/ui/molecules/StatusPill.svelte";
 
   import type { Status } from "./api";
-  import { bytes } from "./format";
+  import { device, memory } from "./format";
 
   let { engine, unreachable, waited }: { engine: Status["engine"] | null; unreachable: boolean; waited: boolean } = $props();
 
@@ -22,8 +22,8 @@
   {#if engine || unreachable || waited}<StatusPill state={shown[0]} label={shown[1]} bare />{/if}
   {#if !unreachable && engine?.state === "running"}
     <dl>
-      <div><dt class="tv-type-muted">Runs on</dt><dd>{engine.device ?? "not known"}</dd></div>
-      <div><dt class="tv-type-muted">Memory</dt><dd>{bytes(engine.memory_bytes)}</dd></div>
+      <div><dt class="tv-type-muted">Runs on</dt><dd>{device(engine.device)}</dd></div>
+      <div><dt class="tv-type-muted">Memory</dt><dd>{memory(engine.memory_bytes)}</dd></div>
     </dl>
   {/if}
 </div>

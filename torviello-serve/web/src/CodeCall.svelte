@@ -49,15 +49,16 @@
     align-items: center;
   }
 
-  h2 {
-    margin-right: auto;
-  }
-
   h2,
   p {
     margin: 0;
     font-size: var(--tv-size-sm);
     overflow-wrap: anywhere;
+  }
+
+  /* after the rule above, whose margin would undo it */
+  h2 {
+    margin-right: auto;
   }
 
   p:empty {

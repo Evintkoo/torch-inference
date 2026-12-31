@@ -8,7 +8,7 @@
   import type { Model } from "./api";
   import type { Controls, ModelCall } from "./controls";
   import Downloading from "./Downloading.svelte";
-  import { bytes, ms } from "./format";
+  import { bytes, memory, ms } from "./format";
   import Licence from "./Licence.svelte";
   import TakingLong from "./TakingLong.svelte";
   import { actionsFor, type Action } from "./models";
@@ -48,10 +48,10 @@
     const needs = model.memory_bytes;
     if (model.state === "loaded" || needs === null) return "";
     if (computer !== null && needs > computer) {
-      return `This model needs ${bytes(needs)} of memory, more than this computer has (${bytes(computer)}).`;
+      return `This model needs ${memory(needs)} of memory, more than this computer has (${memory(computer)}).`;
     }
     return left !== null && needs > left
-      ? `This model needs ${bytes(needs)} of memory and about ${bytes(left)} is left. ${others ? "Unload another model" : "Close other programs"} first.`
+      ? `This model needs ${memory(needs)} of memory and about ${memory(left)} is left. ${others ? "Unload another model" : "Close other programs"} first.`
       : "";
   });
 
@@ -127,7 +127,7 @@
   <dl>
     <div><dt class="tv-type-muted">Task</dt><dd>{model.task === "detection" ? "Detect" : "Classify"}</dd></div>
     <div><dt class="tv-type-muted">Download</dt><dd class="tv-mono">{bytes(model.size_bytes)}</dd></div>
-    <div><dt class="tv-type-muted">Memory when loaded</dt><dd class="tv-mono">{bytes(model.memory_bytes)}</dd></div>
+    <div><dt class="tv-type-muted">Memory when loaded</dt><dd class="tv-mono">{memory(model.memory_bytes)}</dd></div>
     <div><dt class="tv-type-muted">Speed</dt><dd class="tv-mono">{model.speed_ms === null ? "not known" : ms(model.speed_ms)}</dd></div>
     {#if model.measured_on}<div><dt class="tv-type-muted">Measured on</dt><dd>{model.measured_on}</dd></div>{/if}
     <div><dt class="tv-type-muted">From</dt><dd>{model.source === "user" ? "Your file" : model.recommended ? "Catalog, recommended" : "Catalog"}</dd></div>

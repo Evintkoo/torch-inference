@@ -13,7 +13,7 @@
   import { clock, shortClock } from "@torviello/design/src/lib/clock";
 
   import { AWAY, readFailure, type Activity, type ActivityPoint, type Api, type Model, type RequestEntry } from "./api";
-  import { ms } from "./format";
+  import { MEMORY_MB, ms } from "./format";
   import { poll } from "./poll";
   import { address } from "./route";
   import SearchButton from "./SearchButton.svelte";
@@ -72,7 +72,7 @@
     ["Errors", "", "errors", 1],
     ["Middle latency: half were faster", "ms", "p50_ms", 1],
     ["Slowest 1% latency: 99 in 100 were faster", "ms", "p99_ms", 1],
-    ["Memory used by the engine", "MB", "memory_bytes", 1e6],
+    ["Memory used by the engine", "MB", "memory_bytes", MEMORY_MB],
     ["Requests waiting in the queue", "", "queue", 1],
   ];
 

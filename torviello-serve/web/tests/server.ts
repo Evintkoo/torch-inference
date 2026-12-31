@@ -11,15 +11,19 @@ export const model = (over: Partial<Model> = {}): Model => ({
   id: "mobilenet", name: "MobileNetV4 small", task: "classification", description: "Names what is in a photo.",
   source: "catalog", size_bytes: 15_086_122,
   licence: { name: "Apache-2.0", url: "https://www.apache.org/licenses/LICENSE-2.0", note: "Trained on ImageNet." },
-  memory_bytes: 90_000_000, speed_ms: 4, measured_on: "Apple M4", recommended: true,
+  memory_bytes: 90 * 1024 ** 2, speed_ms: 4, measured_on: "Apple M4", recommended: true,
   state: "absent", downloaded_bytes: null, error: null, ...over,
 });
 
 export const detector = (over: Partial<Model> = {}): Model =>
   model({ id: "dfine", name: "D-FINE small", task: "detection", size_bytes: 41_535_197, ...over });
 
+/** Memory is counted in these; sizes of files are not. */
+const MB = 1024 ** 2;
+const GB = 1024 ** 3;
+
 export const engine = (over: Partial<Status["engine"]> = {}): Status["engine"] => ({
-  state: "running", version: "1.4.0", device: "Neural Engine", memory_bytes: 1_200_000_000,
+  state: "running", version: "1.4.0", device: "coreml", memory_bytes: 1200 * MB,
   started_at: 1_798_600_000_000, reason: null, ...over,
 });
 
@@ -36,7 +40,7 @@ const LIMITS: SettingsAnswer["limits"] = {
 export const points = (rps: (number | null)[], now = 1_798_600_000_000): Activity["points"] =>
   rps.map((value, i) => ({
     at: now - (rps.length - 1 - i) * 60_000, rps: value, p50_ms: value ? 12 : null, p99_ms: value ? 48 : null,
-    errors: 0, memory_bytes: 1_200_000_000, queue: 0,
+    errors: 0, memory_bytes: 1200 * MB, queue: 0,
   }));
 
 export const line = (seq: number, over: Partial<LogLine> = {}): LogLine => ({
@@ -91,7 +95,7 @@ const envelope = (data: unknown, id: string, request: string) =>
 
 export function serve(start: Partial<State> = {}, files?: string) {
   const state: State = {
-    engine: engine(), models: [model()], refuse: {}, requests: [], computerMemory: 16_000_000_000, availableMemory: 8_000_000_000,
+    engine: engine(), models: [model()], refuse: {}, requests: [], computerMemory: 16 * GB, availableMemory: 8 * GB,
     startedAt: 1_798_500_000_000, slow: {}, garbled: {},
     points: [], perModel: [], logs: [], settings: settings(), active: settings(),
     predictions: [{ label: "tabby cat", score: 0.82 }, { label: "tiger cat", score: 0.114 }],

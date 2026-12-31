@@ -41,7 +41,7 @@ const loaded = () => [model({ state: "loaded" })];
 const EMPTY = "No requests to list.";
 
 test("a chart's words give the readings, not the floor of its axis", async () => {
-  const series = points([null, null, 3, null]).map((p) => ({ ...p, memory_bytes: 1_200_000_000 }));
+  const series = points([null, null, 3, null]).map((p) => ({ ...p, memory_bytes: 1200 * 1024 ** 2 }));
   await at({ points: series }, "/#/activity", async (page) => {
     await page.locator(".tv-chart__summary").first().waitFor({ state: "attached" });
     const said = await page.locator(".tv-chart__summary").allTextContents();

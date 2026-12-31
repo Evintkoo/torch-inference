@@ -1,12 +1,23 @@
 // Copyright (c) 2026 Torviello.
 import { expect, test } from "bun:test";
 
-import { bytes, ms, percent, webAddress } from "../../src/format";
+import { bytes, device, memory, ms, percent, webAddress } from "../../src/format";
 import { address, parse } from "../../src/route";
 
 test("sizes are decimal, and unknown is said, never 0", () => {
   expect([bytes(15_086_122), bytes(1_200_000_000), bytes(2_400_000), bytes(900), bytes(null)])
     .toEqual(["15 MB", "1.2 GB", "2.4 MB", "1 KB", "not known"]);
+});
+
+test("memory is 1,024-based, as the computer is sold", () => {
+  expect([memory(25_769_803_776), memory(8_582_299_648), memory(59_768_832), memory(900), memory(null)])
+    .toEqual(["24 GB", "8 GB", "57 MB", "1 KB", "not known"]);
+  expect(bytes(25_769_803_776)).toBe("26 GB");
+});
+
+test("a device is named in plain words, an unknown one as it is", () => {
+  expect(["cpu", "coreml", "metal", "vulkan", "npu9", "constructor", null].map(device))
+    .toEqual(["Processor", "Neural Engine", "Graphics processor", "Graphics processor", "npu9", "constructor", "not known"]);
 });
 
 test("shares and times", () => {

@@ -174,3 +174,12 @@ test("the API screen says each call's heading once", async () => {
     await page.getByRole("heading", { name: "Call it from your code" }).waitFor();
   });
 }, SLOW);
+
+test("the code block's heading starts where the answer's does", async () => {
+  await at({ models: [model({ state: "loaded" })] }, 1440, "/#/playground", async (page) => {
+    const left = async (name: string) => (await page.getByText(name, { exact: true }).boundingBox())!.x;
+    await page.getByRole("button", { name: "Try a sample photo" }).click();
+    await page.getByText("Best matches", { exact: true }).waitFor();
+    expect(Math.abs((await left("Call it from your code")) - (await left("Best matches")))).toBeLessThanOrEqual(1);
+  });
+}, SLOW);

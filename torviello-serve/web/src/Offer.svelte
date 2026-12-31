@@ -7,7 +7,7 @@
   import type { Model } from "./api";
   import type { Controls } from "./controls";
   import Downloading from "./Downloading.svelte";
-  import { bytes } from "./format";
+  import { bytes, memory } from "./format";
   import Licence from "./Licence.svelte";
 
   let { title, model, controls }: { title: string; model: Model; controls: Controls } = $props();
@@ -24,7 +24,7 @@
   <p class="tv-type-muted">{model.description}</p>
   <dl>
     <div><dt class="tv-type-muted">Download</dt><dd class="tv-mono">{bytes(model.size_bytes)}</dd></div>
-    <div><dt class="tv-type-muted">Memory when loaded</dt><dd class="tv-mono">{bytes(model.memory_bytes)}</dd></div>
+    <div><dt class="tv-type-muted">Memory when loaded</dt><dd class="tv-mono">{memory(model.memory_bytes)}</dd></div>
     <div><dt class="tv-type-muted">Licence</dt><dd><Licence licence={model.licence} /></dd></div>
   </dl>
   {#if model.licence?.note}<p class="tv-type-muted">{model.licence.note}</p>{/if}
