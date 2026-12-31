@@ -10,7 +10,7 @@ use crate::support::program;
 use crate::support::{
     Answer, FORM, Serve, add_tiny_model, call, command, engine_program, folder, free_port,
 };
-use crate::uploads::{Form, files, finish};
+use crate::uploads::{Form, files, finish, own};
 
 fn put(serve: &Serve, settings: &Value) -> Answer {
     let kind = "content-type: application/json";
@@ -225,9 +225,9 @@ fn models_are_added_to_the_chosen_folder_after_a_restart() {
     assert_eq!(added.status, 201, "{}", added.body);
     assert_eq!(files(&chosen), ["there/asset.bin", "there/manifest.json"]);
     assert_eq!(files(&data.join("models")), Vec::<String>::new());
-    let listed = serve.fetch("/api/models");
-    assert_eq!(listed["models"][0]["id"], "there", "{listed}");
-    assert_eq!(listed["models"][0]["state"], "ready", "{listed}");
+    let listed = own(&serve);
+    assert_eq!(listed[0]["id"], "there", "{listed:?}");
+    assert_eq!(listed[0]["state"], "ready", "{listed:?}");
 }
 
 /// A link named like a file Serve tries the folder with leads to a file of the

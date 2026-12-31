@@ -138,6 +138,13 @@ pub fn nothing_stayed(serve: &Serve, data: &Path) {
     assert_eq!(files(&models), Vec::<String>::new());
     assert_eq!(listed_on_disk(&models), Vec::<String>::new());
     assert!(!data.join("import-pending.json").exists());
+    assert_eq!(own(serve), Vec::<Value>::new());
+}
+
+/// The person's own models in the list; the catalog's are there besides.
+pub fn own(serve: &Serve) -> Vec<Value> {
     let listed = serve.fetch("/api/models");
-    assert_eq!(listed["models"], json!([]), "{listed}");
+    let models = listed["models"].as_array().unwrap().iter();
+    let own = models.filter(|model| model["source"] == "user");
+    own.cloned().collect()
 }

@@ -14,7 +14,7 @@ use crate::support::{
     engine_program, folder, free_port, png,
 };
 use crate::uploads::{
-    DETR, Form, answer, files, finish, give_up, listed_on_disk, nothing_stayed, plain,
+    DETR, Form, answer, files, finish, give_up, listed_on_disk, nothing_stayed, own, plain,
 };
 
 fn labels(serve: &Serve, id: &str) -> Vec<String> {
@@ -295,8 +295,8 @@ fn an_import_serve_did_not_finish_is_removed_at_the_next_start() {
         ["import/mine.onnx", "tiny/asset.bin", "tiny/manifest.json"]
     );
     assert!(!data.join("import-pending.json").exists());
-    let listed = serve.fetch("/api/models");
-    assert_eq!(listed["models"].as_array().unwrap().len(), 1, "{listed}");
+    let listed = own(&serve);
+    assert_eq!(listed.len(), 1, "{listed:?}");
 }
 
 #[test]

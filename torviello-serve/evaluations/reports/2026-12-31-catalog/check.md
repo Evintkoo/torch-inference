@@ -9,9 +9,9 @@ Per-photo differences and licences: [results.json](results.json).
 
 | Model | Outcome | Photos | Worst score difference | Memory (bytes) | Speed (ms) |
 | --- | --- | --- | --- | --- | --- |
-| mobilenetv4-small | passed | 24 | 0.0 | 58769408 | open: load stayed above 5.0 (now 10.7) |
-| resnet-50 | passed | 24 | 0.0 | 172818432 | open: load stayed above 5.0 (now 11.9) |
-| dfine-small | passed | 24 | 0.0 | 225640448 | open: load stayed above 5.0 (now 6.1) |
+| mobilenetv4-small | passed | 24 | 0.0 | 59899904 | 5.0 |
+| resnet-50 | passed | 24 | 0.0 | 169066496 | 15.0 |
+| dfine-small | passed | 24 | 0.0 | 226951168 | 81.5 |
 
 ## mobilenetv4-small
 

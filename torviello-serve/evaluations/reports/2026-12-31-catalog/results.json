@@ -183,9 +183,9 @@
           "unmatched": []
         }
       ],
-      "memory_bytes": 58769408,
-      "speed_ms": null,
-      "speed_not_recorded": "load stayed above 5.0 (now 10.7)",
+      "memory_bytes": 59899904,
+      "speed_ms": 5.0,
+      "speed_not_recorded": null,
       "engine_version": "1.3.0"
     },
     {
@@ -363,9 +363,9 @@
           "unmatched": []
         }
       ],
-      "memory_bytes": 172818432,
-      "speed_ms": null,
-      "speed_not_recorded": "load stayed above 5.0 (now 11.9)",
+      "memory_bytes": 169066496,
+      "speed_ms": 15.0,
+      "speed_not_recorded": null,
       "engine_version": "1.3.0"
     },
     {
@@ -543,9 +543,9 @@
           "unmatched": []
         }
       ],
-      "memory_bytes": 225640448,
-      "speed_ms": null,
-      "speed_not_recorded": "load stayed above 5.0 (now 6.1)",
+      "memory_bytes": 226951168,
+      "speed_ms": 81.5,
+      "speed_not_recorded": null,
       "engine_version": "1.3.0"
     }
   ]
