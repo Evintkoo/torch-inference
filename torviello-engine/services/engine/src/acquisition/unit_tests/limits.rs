@@ -59,3 +59,13 @@ async fn a_source_that_goes_silent_is_given_up() {
         assert!(begun.elapsed() < Duration::from_millis(1500));
     }
 }
+
+#[tokio::test]
+async fn a_download_past_the_whole_limit_says_it_ran_out_of_time() {
+    // Still sending when the time is up, and never a first line.
+    let pause = Duration::from_millis(100);
+    for url in [slow(12, 12, pause), slow(0, 0, pause)] {
+        let ended = fetch(&url, 400, 10_000).await;
+        assert!(matches!(ended, Err(AppError::Timeout)), "{ended:?}");
+    }
+}

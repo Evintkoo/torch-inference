@@ -53,6 +53,18 @@ async fn a_saved_job_comes_back_with_its_progress_and_error_code() {
 }
 
 #[tokio::test]
+async fn a_download_that_ran_out_of_time_keeps_its_reason() {
+    let (store, root) = open().await;
+    let history = History::durable(store);
+    let mut failed = job("task-1", DownloadState::Failed, 5, 10);
+    failed.error_code = Some("timeout");
+    history.save(&failed).await;
+    let back = history.latest("demo").await.expect("saved job");
+    assert_eq!(back.error_code, Some("timeout"));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
 async fn a_forgotten_model_has_no_job_left() {
     let (store, root) = open().await;
     let history = History::durable(store);

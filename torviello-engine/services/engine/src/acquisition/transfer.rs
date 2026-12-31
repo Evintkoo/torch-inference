@@ -41,7 +41,7 @@ pub(super) async fn download_to_staging(
             if error.is_redirect() || error.is_builder() {
                 AppError::SourceUnavailable
             } else {
-                AppError::SourceUnreachable
+                unfinished(&error)
             }
         })?;
     if !response.status().is_success() {
@@ -60,7 +60,7 @@ pub(super) async fn download_to_staging(
     let mut written: u64 = 0;
     while let Some(chunk) = in_time(limits.idle, response.chunk())
         .await?
-        .map_err(|_| AppError::SourceUnreachable)?
+        .map_err(|error| unfinished(&error))?
     {
         written = written.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
         if written > store.max_bytes() {
@@ -79,6 +79,15 @@ pub(super) async fn download_to_staging(
     }
     file.flush().map_err(|error| write_failed(&error))?;
     Ok(staging)
+}
+
+/// A transfer that ended early: past the limit of the whole download, or cut off.
+fn unfinished(error: &reqwest::Error) -> AppError {
+    if error.is_timeout() {
+        AppError::Timeout
+    } else {
+        AppError::SourceUnreachable
+    }
 }
 
 /// What `coming` brings, unless the source stays silent past the idle limit.
