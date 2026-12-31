@@ -35,7 +35,7 @@ fn load_reason(code: Option<&str>) -> &'static str {
     match code {
         Some("model.capacity_exceeded") => {
             "The model was not loaded: as many models as the limit allows are loaded already. \
-             Start Torviello Serve again, then load it."
+             Unload one, then load it."
         }
         Some("model.backend_unavailable") => "The engine could not run this model.",
         Some("model.digest_mismatch") => {
@@ -72,11 +72,25 @@ fn reason(summary: &Value, job: Option<&Value>, load_error: Option<&str>) -> &'s
     }
 }
 
+/// What kind of failure it was, which decides what can be done about it: the
+/// download is made again, the load is tried again, a damaged or missing file
+/// is replaced.
+fn failure(summary: &Value, load_error: Option<&str>) -> &'static str {
+    if summary["load_state"] != "failed" {
+        return "download";
+    }
+    match load_error {
+        Some("model.digest_mismatch" | "model.not_ready") => "file",
+        _ => "load",
+    }
+}
+
 /// What is known of one model at this moment.
 struct Now {
     state: &'static str,
     downloaded_bytes: Option<u64>,
     error: Option<&'static str>,
+    failure: Option<&'static str>,
     /// What a loaded model runs on, as the engine names it.
     runs_on: Option<String>,
 }
@@ -112,6 +126,13 @@ fn now(
                 reason(summary, job, seen.load_error(id))
             }
         }),
+        failure: (state == "failed").then(|| {
+            if lost {
+                "download"
+            } else {
+                failure(summary, seen.load_error(id))
+            }
+        }),
         runs_on: summary["backend"]
             .as_str()
             .filter(|_| state == "loaded")
@@ -127,6 +148,7 @@ fn catalog_model(entry: &Entry, now: &Now) -> Value {
         "memory_bytes": entry.memory_bytes, "speed_ms": entry.speed_ms,
         "measured_on": entry.measured_on, "recommended": entry.recommended,
         "state": now.state, "downloaded_bytes": now.downloaded_bytes, "error": now.error,
+        "failure": now.failure,
         "runs_on": now.runs_on,
     })
 }
@@ -139,6 +161,7 @@ fn user_model(summary: &Value, id: &str, now: &Now) -> Value {
         "licence": null, "memory_bytes": null, "speed_ms": null,
         "measured_on": null, "recommended": false,
         "state": now.state, "downloaded_bytes": now.downloaded_bytes, "error": now.error,
+        "failure": now.failure,
         "runs_on": now.runs_on,
     })
 }
@@ -156,6 +179,7 @@ pub fn added(id: &str, name: &str, detection: bool, size_bytes: u64) -> Value {
         state: "ready",
         downloaded_bytes: None,
         error: None,
+        failure: None,
         runs_on: None,
     };
     user_model(&summary, id, &now)

@@ -5,15 +5,15 @@
         {
           "errors": 0,
           "id": "tiny",
-          "p50_ms": 1.006375,
-          "p99_ms": 1.006375,
+          "p50_ms": 4.015666,
+          "p99_ms": 4.015666,
           "requests": 1
         }
       ],
-      "now": 1798744098468,
+      "now": 1798744232735,
       "points": [
         {
-          "at": 1798740558468,
+          "at": 1798740692735,
           "errors": null,
           "memory_bytes": null,
           "p50_ms": null,
@@ -22,11 +22,11 @@
           "rps": null
         },
         {
-          "at": 1798744098468,
+          "at": 1798744232735,
           "errors": 3,
-          "memory_bytes": 21643264,
-          "p50_ms": 0.358417,
-          "p99_ms": 15.234417,
+          "memory_bytes": 21708800,
+          "p50_ms": 0.390708,
+          "p99_ms": 16.523,
           "queue": 0,
           "rps": 0.06666666666666667
         }
@@ -37,7 +37,7 @@
     {
       "lines": [
         {
-          "at": 1798744098365,
+          "at": 1798744232603,
           "event": "accelerator_selected",
           "level": "info",
           "model": null,
@@ -45,7 +45,7 @@
           "text": "a line of the engine"
         },
         {
-          "at": 1798744098444,
+          "at": 1798744232707,
           "event": "onnx_sessions_ready",
           "level": "info",
           "model": "tiny",
@@ -62,14 +62,15 @@
   ],
   "models": [
     {
-      "available_memory_bytes": 9711403008,
+      "available_memory_bytes": 9417359360,
       "computer_memory_bytes": 25769803776,
-      "disk_free_bytes": 13689380864,
+      "disk_free_bytes": 13683236864,
       "models": [
         {
           "description": "Names what is in a photo. Small and quick.",
           "downloaded_bytes": null,
           "error": null,
+          "failure": null,
           "id": "mobilenetv4-small",
           "licence": {
             "name": "Apache-2.0",
@@ -91,6 +92,7 @@
           "description": "Finds objects in a photo and draws a box around each.",
           "downloaded_bytes": null,
           "error": null,
+          "failure": null,
           "id": "dfine-small",
           "licence": {
             "name": "Apache-2.0",
@@ -112,6 +114,7 @@
           "description": "",
           "downloaded_bytes": null,
           "error": null,
+          "failure": null,
           "id": "tiny",
           "licence": null,
           "measured_on": null,
@@ -128,14 +131,15 @@
       ]
     },
     {
-      "available_memory_bytes": 9698328576,
+      "available_memory_bytes": 9461481472,
       "computer_memory_bytes": 25769803776,
-      "disk_free_bytes": 13689110528,
+      "disk_free_bytes": 13681868800,
       "models": [
         {
           "description": "Names what is in a photo. Small and quick.",
           "downloaded_bytes": null,
           "error": null,
+          "failure": null,
           "id": "mobilenetv4-small",
           "licence": {
             "name": "Apache-2.0",
@@ -157,6 +161,7 @@
           "description": "Finds objects in a photo and draws a box around each.",
           "downloaded_bytes": null,
           "error": null,
+          "failure": null,
           "id": "dfine-small",
           "licence": {
             "name": "Apache-2.0",
@@ -178,6 +183,7 @@
           "description": "",
           "downloaded_bytes": null,
           "error": "The model was not loaded: its file is missing or not whole.",
+          "failure": "file",
           "id": "tiny",
           "licence": null,
           "measured_on": null,
@@ -194,7 +200,7 @@
       ]
     },
     {
-      "available_memory_bytes": 9688645632,
+      "available_memory_bytes": 9468428288,
       "computer_memory_bytes": 25769803776,
       "disk_free_bytes": null,
       "models": [
@@ -202,6 +208,7 @@
           "description": "Names what is in a photo. Small and quick.",
           "downloaded_bytes": null,
           "error": null,
+          "failure": null,
           "id": "mobilenetv4-small",
           "licence": {
             "name": "Apache-2.0",
@@ -223,6 +230,7 @@
           "description": "Finds objects in a photo and draws a box around each.",
           "downloaded_bytes": null,
           "error": null,
+          "failure": null,
           "id": "dfine-small",
           "licence": {
             "name": "Apache-2.0",
@@ -248,28 +256,28 @@
       "next": 4,
       "requests": [
         {
-          "at": 1798744098446,
+          "at": 1798744232712,
           "error": null,
           "model": "tiny",
-          "ms": 1.006375,
-          "request_id": "28e3d585-7dcb-4bfb-aeef-9d55128dd029",
+          "ms": 4.015666,
+          "request_id": "e568870e-ac65-4803-a7c3-4e0a2d7433d7",
           "seq": 1,
           "task": "classification"
         },
         {
-          "at": 1798744098447,
+          "at": 1798744232713,
           "error": "invalid model name",
           "model": null,
-          "ms": 0.3205,
-          "request_id": "007eb3a9-3ce8-4507-88ff-abf408c5b5d5",
+          "ms": 0.34083399999999997,
+          "request_id": "19c1bc1c-8007-4fcc-86c8-9f41e3678643",
           "seq": 2,
           "task": "classification"
         },
         {
-          "at": 1798744098463,
+          "at": 1798744232730,
           "error": "The request is larger than the engine takes.",
           "model": null,
-          "ms": 15.234417,
+          "ms": 16.523,
           "request_id": null,
           "seq": 4,
           "task": "classification"
@@ -288,7 +296,7 @@
         "max_upload_mb": 32,
         "model_dir": "/models",
         "neural_engine": false,
-        "port": 58596,
+        "port": 59646,
         "sessions": 0,
         "threads": 0
       },
@@ -320,7 +328,7 @@
         "max_upload_mb": 32,
         "model_dir": "/models",
         "neural_engine": false,
-        "port": 58596,
+        "port": 59646,
         "sessions": 0,
         "threads": 0
       }
@@ -330,14 +338,14 @@
     {
       "engine": {
         "device": "cpu",
-        "memory_bytes": 21643264,
+        "memory_bytes": 21708800,
         "reason": null,
-        "started_at": 1798744098415,
+        "started_at": 1798744232642,
         "state": "running",
         "version": "1.4.0"
       },
-      "port": 58596,
-      "serve_started_at": 1798744098354,
+      "port": 59646,
+      "serve_started_at": 1798744232531,
       "serve_version": "1.4.0"
     },
     {
@@ -349,8 +357,8 @@
         "state": "stopped",
         "version": null
       },
-      "port": 58629,
-      "serve_started_at": 1798744098556,
+      "port": 59680,
+      "serve_started_at": 1798744232812,
       "serve_version": "1.4.0"
     }
   ]

@@ -97,7 +97,7 @@ fn a_model_that_could_not_be_loaded_says_why() {
         (
             "model.capacity_exceeded",
             "The model was not loaded: as many models as the limit allows are loaded already. \
-             Start Torviello Serve again, then load it.",
+             Unload one, then load it.",
         ),
         (
             "model.backend_unavailable",
@@ -137,4 +137,36 @@ fn a_model_says_what_it_runs_on_only_while_it_is_loaded() {
     ] {
         assert_eq!(shown(&other, None, true).get("runs_on"), Some(&Value::Null));
     }
+}
+
+/// What the page offers depends on it: a download that failed is downloaded
+/// again, a load that failed is tried again, a damaged file is replaced.
+#[test]
+fn a_failed_model_says_what_kind_of_failure_it_is() {
+    let download = json!({"download_state": "failed", "load_state": "unloaded"});
+    assert_eq!(shown(&download, None, false)["failure"], "download");
+    let load = json!({"locally_available": true, "load_state": "failed"});
+    // Also while the engine's word about it has not been read.
+    assert_eq!(shown(&load, None, true)["failure"], "load");
+    for (code, kind) in [
+        ("model.capacity_exceeded", "load"),
+        ("model.backend_unavailable", "load"),
+        ("model.too_large", "load"),
+        ("model.digest_mismatch", "file"),
+        ("model.not_ready", "file"),
+    ] {
+        let mut outcomes = Outcomes::default();
+        outcomes.load_failed("own", code);
+        assert_eq!(
+            seen(&load, None, true, &outcomes)["failure"],
+            kind,
+            "{code}"
+        );
+    }
+    let mut outcomes = Outcomes::default();
+    outcomes.download_started("own", std::path::Path::new("models"));
+    outcomes.engine_gone(|_, _| false);
+    let absent = json!({"locally_available": false, "load_state": "unloaded"});
+    assert_eq!(seen(&absent, None, false, &outcomes)["failure"], "download");
+    assert_eq!(shown(&absent, None, false)["failure"], Value::Null);
 }
