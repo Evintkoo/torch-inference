@@ -94,7 +94,8 @@ export interface LogLine {
   seq: number;
   at: number;
   level: Level;
-  event: string;
+  /** Null for a line the engine wrote without one. */
+  event: string | null;
   model: string | null;
   text: string;
 }

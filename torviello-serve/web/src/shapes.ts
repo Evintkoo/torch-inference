@@ -60,7 +60,7 @@ export const activity = shape({
 
 export const logs = shape({
   next: num,
-  lines: list(shape({ seq: num, at: num, level: oneOf("error", "warn", "info", "debug"), event: str, model: orNull(str), text: str })),
+  lines: list(shape({ seq: num, at: num, level: oneOf("error", "warn", "info", "debug"), event: orNull(str), model: orNull(str), text: str })),
 });
 
 const values = shape({
