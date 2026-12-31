@@ -77,3 +77,16 @@ export const detected = shape({
   meta,
   data: shape({ detections: list(shape({ label: str, confidence: num, box: shape({ x: num, y: num, width: num, height: num }) })) }),
 });
+
+/** What a refusal says, taking only the parts that are of the contract's shape. */
+export function refusal(body: unknown): { why: string; requestId: string | null; fields: Record<string, string> } {
+  const problem = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const errors = problem.errors;
+  const named = typeof errors === "object" && errors !== null && !Array.isArray(errors) ? Object.entries(errors) : [];
+  return {
+    why: text(problem.detail) || text(problem.title),
+    requestId: text(problem.request_id) || null,
+    fields: Object.fromEntries(named.filter(([, why]) => str(why))) as Record<string, string>,
+  };
+}

@@ -12,7 +12,7 @@
   import SelectField from "@torviello/design/src/ui/molecules/SelectField.svelte";
   import { clock, shortClock } from "@torviello/design/src/lib/clock";
 
-  import { readFailure, type Activity, type ActivityPoint, type Api, type Model, type RequestEntry } from "./api";
+  import { AWAY, readFailure, type Activity, type ActivityPoint, type Api, type Model, type RequestEntry } from "./api";
   import { ms } from "./format";
   import { poll } from "./poll";
   import { address } from "./route";
@@ -41,11 +41,15 @@
   let got = $state.raw<{ model: string; data: Activity } | null>(null);
   let failed = $state("");
   /** The requests as they were when the screen was paused. */
-  let held = $state.raw<readonly RequestEntry[] | null>(null);
+  let held = $state.raw<{ requests: readonly RequestEntry[] | null; error: string } | null>(null);
   let poller: ReturnType<typeof poll> | undefined;
 
   const data = $derived(got?.model === model ? got.data : null);
-  const list = $derived((held ?? requests ?? []).filter((r) => !model || r.model === model).toReversed());
+  const listed = $derived(held ? held.requests : requests);
+  const listError = $derived(held ? held.error : requestsError);
+  // the same words for the charts and the list are said once, above
+  const repeated = $derived(listError === AWAY && failed === AWAY);
+  const list = $derived((listed ?? []).filter((r) => !model || r.model === model).toReversed());
   const nameOf = (id: string) => models?.find((m) => m.id === id)?.name ?? id;
   // every model that is here or was asked in the hour
   const choices = $derived.by(() => {
@@ -79,22 +83,22 @@
   const requestRows = $derived(list.map((r) => ({ id: r.request_id, request: r })));
 
   async function ask(): Promise<void> {
-    if (paused && data) return;
+    if (paused) return;
     const of = model;
     try {
       const answer = await api.activity(of);
       // paused while it was on its way: what is shown stays
-      if (paused && data) return;
+      if (paused) return;
       if (of === model) [got, failed] = [{ model: of, data: answer }, ""];
     } catch (error) {
-      failed = readFailure(error);
+      if (!paused) failed = readFailure(error);
     }
   }
 
-  // the held list is taken once, as the pause begins; continuing jumps to now
+  // what is shown is taken once, as the pause begins, "not yet listed" included
   $effect.pre(() => {
     if (!paused) held = null;
-    else untrack(() => (held ??= requests));
+    else untrack(() => (held ??= { requests, error: requestsError }));
   });
 
   $effect(() => {
@@ -161,12 +165,12 @@
     {/if}
     <div class="latest">
       <!-- the table's caption is the heading; without a table it is written here -->
-      {#if !requestRows.length && (requests === null || requestsError)}
+      {#if !requestRows.length && (listed === null || listError) && !repeated}
         <h2 class="tv-size-md tv-semibold">Latest requests</h2>
       {/if}
-      {#if requests === null && !requestsError}
+      {#if listed === null && !listError}
         <Waiting label="Fetching the latest requests…" />
-      {:else if requestRows.length || !requestsError}
+      {:else if requestRows.length || !listError}
         <DataTable caption="Latest requests" rowKey="id" rows={requestRows} cell={requestCell} empty="No requests to list."
           columns={[
             { key: "at", label: "Time" },
@@ -176,7 +180,7 @@
             { key: "open", label: "Sent by" },
           ]} />
       {/if}
-      <p class="tv-alert" role="alert">{requestsError}</p>
+      <p class="tv-alert" role="alert">{repeated ? "" : listError}</p>
     </div>
   </div>
 </AppScreen>

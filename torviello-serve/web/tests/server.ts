@@ -76,7 +76,8 @@ export interface State {
   /** Milliseconds to wait before answering "METHOD /path". */
   slow: Record<string, number>;
   /** Answer the next call to this "METHOD /path" with a problem. */
-  refuse: Record<string, { status: number; detail: string }>;
+  /** Refuses one "METHOD /path" once; `body` replaces the problem that is sent. */
+  refuse: Record<string, { status: number; detail: string; body?: string }>;
 }
 
 const problem = (status: number, detail: string) =>
@@ -123,6 +124,7 @@ export function serve(start: Partial<State> = {}, files?: string) {
     const refusal = state.refuse[call];
     if (refusal) {
       delete state.refuse[call];
+      if (refusal.body !== undefined) return new Response(refusal.body, { status: refusal.status });
       return problem(refusal.status, refusal.detail);
     }
     const garbled = state.garbled[call];
@@ -203,6 +205,8 @@ export function serve(start: Partial<State> = {}, files?: string) {
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
+    // a delayed answer must not have its connection dropped, or Chrome may send the call again
+    idleTimeout: 255,
     async fetch(request) {
       const { pathname: path, searchParams } = new URL(request.url);
       if (path.startsWith("/api/") || path.startsWith("/engine/")) {

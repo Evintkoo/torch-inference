@@ -161,7 +161,8 @@
     failure = null;
     const wait = (inFlight = new AbortController());
     long = false;
-    const timer = setTimeout(() => (long = true), api.patience);
+    // an earlier photo's timer says nothing about this one
+    const timer = setTimeout(() => (long ||= inFlight === wait), api.patience);
     try {
       const none = { predictions: [], detections: [] };
       const got = on.task === "detection" ? await api.detect(on.id, of.file, wait.signal) : await api.classify(on.id, of.file, wait.signal);

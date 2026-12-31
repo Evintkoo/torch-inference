@@ -39,7 +39,7 @@
   // a 9px bar and the space beside it
   const SLOT = 13;
   let width = $state(0);
-  let frozen = $state.raw<readonly Request[] | null>(null);
+  let frozen = $state.raw<{ requests: readonly Request[]; empty: string } | null>(null);
   let picked = $state("");
   let hovered = $state("");
   let focused = $state(false);
@@ -50,12 +50,12 @@
   let listing = $state(false);
   let tipAt = $state(0);
 
-  const all = $derived(frozen ?? requests);
+  const all = $derived(frozen?.requests ?? requests);
 
   // taken as the pause begins, whoever began it
   $effect.pre(() => {
     if (!paused) frozen = null;
-    else untrack(() => (frozen ??= [...requests]));
+    else untrack(() => (frozen ??= { requests: [...requests], empty }));
   });
   const shown = $derived(width ? all.slice(-Math.max(1, Math.floor(width / SLOT))) : all);
   const at = $derived.by(() => {
@@ -161,7 +161,7 @@
         </span>
       {/each}
     </div>
-    {#if !shown.length}<p class="tv-strip__empty tv-type-muted">{empty}</p>{/if}
+    {#if !shown.length}<p class="tv-strip__empty tv-type-muted">{frozen ? frozen.empty : empty}</p>{/if}
     {#if about}
       <div class="tv-strip__tip" data-tip style:left="clamp(100px, {tipAt}px, calc(100% - 100px))">
         <span>{about.name}</span>

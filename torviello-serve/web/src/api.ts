@@ -132,11 +132,14 @@ export class ApiError extends Error {
 /** A call whose answer did not come: what it did is not known. */
 export class Unanswered extends ApiError {}
 
+export const AWAY = "Nothing new can be shown until Torviello Serve answers.";
+
 /** What a screen says when it could not fetch what it shows. */
 export const readFailure = (error: unknown): string =>
-  error instanceof ApiError && error.status === null ? "Nothing new can be shown until Torviello Serve answers." : (error as Error).message;
+  error instanceof ApiError && error.status === null ? AWAY : (error as Error).message;
 
 const UNREADABLE = "Serve sent an answer this page cannot read.";
+const LATE = "Serve did not answer in time.";
 const SILENT = "Serve did not answer in time, so it is not known whether this was done.";
 
 interface Asked {
@@ -158,18 +161,15 @@ export function createApi(base = "", patience = 30_000) {
     const timer = quick ? setTimeout(() => ((late = true), control.abort()), patience) : undefined;
     signal?.addEventListener("abort", () => control.abort());
     const gone = () =>
-      late ? new Unanswered(SILENT) : signal?.aborted ? new Unanswered("Stopped waiting.") : new ApiError("Torviello Serve is not answering.");
+      late ? new Unanswered(method === "GET" ? LATE : SILENT) : signal?.aborted ? new Unanswered("Stopped waiting.") : new ApiError("Torviello Serve is not answering.");
     try {
       const headers = typeof body === "string" ? { "content-type": "application/json" } : undefined;
       const response = await fetch(base + path, { method, body, headers, signal: control.signal }).catch(() => {
         throw gone();
       });
       if (response.ok) return await use(response);
-      const problem = (await response.json().catch(() => null)) as
-        | { detail?: string; title?: string; request_id?: string; errors?: Record<string, string> }
-        | null;
-      const why = problem?.detail || problem?.title || `The request failed with status ${response.status}.`;
-      throw new ApiError(why, problem?.request_id ?? null, response.status, problem?.errors);
+      const { why, requestId, fields } = shapes.refusal(await response.json().catch(() => null));
+      throw new ApiError(why || `The request failed with status ${response.status}.`, requestId, response.status, fields);
     } finally {
       clearTimeout(timer);
     }

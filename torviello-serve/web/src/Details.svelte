@@ -43,7 +43,7 @@
         })),
   );
   const title = $derived(!detects ? "Best matches" : `${found.length} ${found.length === 1 ? "object" : "objects"} found`);
-  const said = $derived(answer ? `${title}${rows[0] ? `, first ${rows[0].name} ${rows[0].text}` : ""}` : "");
+  const said = $derived(answer && (detects || rows.length) ? `${title}${rows[0] ? `, first ${rows[0].name} ${rows[0].text}` : ""}` : "");
 </script>
 
 <!-- where the focus goes when what was pressed here gives way to the answer -->
@@ -52,6 +52,8 @@
   {#if failed}
     <p class="tv-alert" role="alert">{failed.why} {failed.advice}</p>
     {#if failed.again}<Button label="Try again" variant="quiet" size="compact" onclick={onretry} />{/if}
+  {:else if answer && !detects && !rows.length}
+    <p>The model gave no answer for this photo.</p>
   {:else if answer}
     <ShareMeter {title} limit={ms(answer.ms)} shares={rows} {marked} {onmark} />
     {#if detects && !all}

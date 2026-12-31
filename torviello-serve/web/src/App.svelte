@@ -111,7 +111,7 @@
     const words = trouble;
     untrack(() => {
       const state = status?.engine.state;
-      const read = pressed && (state === "starting" || state === "restarting");
+      const read = pressed && !unreachable && (state === "starting" || state === "restarting");
       if (lastTrouble && said === lastTrouble) said = "";
       lastTrouble = words;
       if (words && !read) said = words;
@@ -232,6 +232,8 @@
         // later trouble is nobody's press
         if (engineWas === "running") pressed = false;
       }
+      // the error of a press belongs to the engine as it was then
+      if (now !== engineWas) restartError = "";
       engineWas = now;
     }
     // asked beside the models, which must not wait for it
