@@ -135,8 +135,7 @@ jobs:
             dist/page-notices.txt
           if-no-files-found: error
 
-  # Serve's programs per system, the engine built again with the `serve` profile
-  # (torviello-serve/packaging). No secret here.
+  # Serve's programs, per system (torviello-serve/packaging). No secret here.
   build-serve:
     name: build-serve-${{ matrix.os }}
     needs: [test, serve-page]
@@ -204,13 +203,11 @@ jobs:
           path: dist/staged
           if-no-files-found: error
 
-  # The only job that sees a certificate, on a runner of its own: no dependency's
-  # code runs beside a secret. Without one the programs stay unsigned.
+  # The only job with a certificate, on its own runner and with no dependency's code.
   sign-serve:
     name: sign-serve-${{ matrix.os }}
     needs: build-serve
-    # By hand, every system that was built goes on and the run still fails; a
-    # pushed tag publishes nothing unless all three passed.
+    # By hand the systems that built go on; a tag needs all three.
     if: ${{ !cancelled() && needs.build-serve.result != 'skipped' && (github.event_name != 'push' || needs.build-serve.result == 'success') }}
     outputs:
       sha256_linux: ${{ steps.pack.outputs.sha256_linux }}
@@ -304,8 +301,7 @@ jobs:
         env:
           TORVIELLO_SERVE_PACKAGE: ${{ github.workspace }}/dist/${{ matrix.archive }}
         run: uv run --directory torviello-serve --locked pytest tests/contract/test_package_serve.py
-      # First start to first answer in a real browser, with the model fetched
-      # from its maker as a person's own computer would.
+      # In a real browser, with the model fetched from its maker.
       - name: Test the download in a browser
         timeout-minutes: 15
         env:
@@ -360,9 +356,14 @@ jobs:
           windows=${{ needs.sign-serve.outputs.sha256_windows }}
       - uses: sigstore/cosign-installer@f713795cb21599bc4e5c4b58cbad1da852d7eeb9 # v3
       - run: (cd artifacts && sha256sum *.tar.gz *.zip *.msi) > artifacts/checksums.txt
-      # A release without one of Serve's downloads is not signed.
+      # Not signed with a download missing or a file that is not expected.
       - run: python3 torviello-serve/packaging/package_serve.py require artifacts
       - run: cosign sign-blob --yes --bundle artifacts/checksums.txt.bundle artifacts/checksums.txt
+      # As `release` checks it, so that a run by hand proves the command.
+      - run: >-
+          cosign verify-blob --bundle artifacts/checksums.txt.bundle artifacts/checksums.txt
+          --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/release.yml@$GITHUB_REF"
+          --certificate-oidc-issuer https://token.actions.githubusercontent.com
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-evidence

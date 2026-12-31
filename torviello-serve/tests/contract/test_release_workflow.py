@@ -242,3 +242,12 @@ def test_the_signing_job_says_when_its_python_is_too_old():
     assert all("package_serve.py" not in run for run in runs[:check])
     command = runs[check].replace("${{ matrix.python }}", shlex.quote(sys.executable))
     assert subprocess.run(["bash", "-e", "-c", command], check=False, capture_output=True).returncode == 0
+
+
+def test_a_run_by_hand_proves_the_signature_check():
+    """`release` never runs by hand, so `sign` runs the same command."""
+    signing_runs = [flat(s.get("run", "")) for s in JOBS["sign"]["steps"]]
+    (signed,) = [n for n, run in enumerate(signing_runs) if "cosign sign-blob" in run]
+    (checked,) = [flat(s["run"]) for s in JOBS["release"]["steps"] if "cosign verify-blob" in s.get("run", "")]
+    assert signing_runs[signed + 1] == checked
+    assert "if" not in JOBS["sign"]["steps"][signed + 1]

@@ -26,6 +26,7 @@ import importlib.util
 import json
 import logging
 import os
+import re
 import sys
 import tarfile
 import tempfile
@@ -60,6 +61,14 @@ TEXTS = {
     "README.txt": "torviello-serve/packaging/README.txt",
 }
 NOTICES = "THIRD_PARTY_LICENSES.txt"
+# Every other file a release may hold: the engine's downloads under their
+# versioned and stable names, the lists beside the archives, and the evidence.
+ENGINE_FILES = re.compile(
+    r"torviello-engine-((linux-x86_64|macos-arm64)\.tar\.gz|windows-x86_64\.(zip|msi))"
+    r"|torviello-engine-\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?-(x86_64-pc-windows-msvc\.msi"
+    r"|engine-(aarch64-apple-darwin\.tar\.gz|x86_64-unknown-linux-gnu\.tar\.gz|x86_64-pc-windows-msvc\.zip)"
+    r"(\.sha256|\.manifest\.json)?)")
+EVIDENCE = ("checksums.txt", "checksums.txt.bundle", "sbom.cdx.json")
 
 
 def names(suffix: str) -> list[str]:
@@ -237,8 +246,15 @@ def page_notices(args: argparse.Namespace) -> int:
 
 
 def require(args: argparse.Namespace) -> int:
-    """A release holds every system's download, and its checksums cover them."""
+    """A release holds every system's download, its checksums cover them, and it
+    holds no file that is not expected."""
     folder = Path(args.folder)
+    ours = {f"{name}{more}" for name in ARCHIVES.values() for more in ("", ".sha256", ".manifest.json")}
+    strangers = sorted(path.name for path in folder.iterdir()
+                       if path.name not in ours and path.name not in EVIDENCE
+                       and not ENGINE_FILES.fullmatch(path.name))
+    if strangers:
+        raise driver.PackagingError(f"not expected in a release: {', '.join(strangers)}")
     listing = folder / "checksums.txt"
     if not listing.is_file():
         raise driver.PackagingError("checksums.txt is missing")

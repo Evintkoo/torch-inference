@@ -192,6 +192,37 @@ def test_a_release_without_one_download_fails(tmp_path, name):
         packer.require(args)
 
 
+# The engine's files of release v1.3.0 as GitHub lists them, and what Serve adds.
+PUBLISHED = [
+    "checksums.txt", "checksums.txt.bundle", "sbom.cdx.json",
+    *[f"torviello-engine-1.3.0-engine-{archive}{more}"
+      for archive in ["aarch64-apple-darwin.tar.gz", "x86_64-pc-windows-msvc.zip", "x86_64-unknown-linux-gnu.tar.gz"]
+      for more in ["", ".manifest.json", ".sha256"]],
+    "torviello-engine-1.3.0-x86_64-pc-windows-msvc.msi", "torviello-engine-linux-x86_64.tar.gz",
+    "torviello-engine-macos-arm64.tar.gz", "torviello-engine-windows-x86_64.msi",
+    "torviello-engine-windows-x86_64.zip",
+    *[f"{name}{more}" for name in packer.ARCHIVES.values() for more in [".manifest.json", ".sha256"]],
+]
+
+
+def test_a_release_takes_its_own_files(tmp_path):
+    release_folder(tmp_path)
+    for name in PUBLISHED:
+        if not (tmp_path / name).exists():
+            (tmp_path / name).write_bytes(b"x")
+    assert packer.require(argparse.Namespace(folder=str(tmp_path))) == 0
+
+
+@pytest.mark.parametrize("added", [
+    "setup.exe", "install.sh", "torviello-serve-macos-arm64.tar.gz.sh", "torviello-engine-macos-arm64.tar.gz.exe",
+    "torviello-engine-setup.msi", "torviello-engine-1.3.0-engine-evil.tar.gz", "torviello-serve-setup.zip"])
+def test_a_release_with_a_file_it_does_not_expect_fails(tmp_path, added):
+    release_folder(tmp_path)
+    (tmp_path / added).write_bytes(b"x")
+    with pytest.raises(driver.PackagingError, match="not expected"):
+        packer.require(argparse.Namespace(folder=str(tmp_path)))
+
+
 @pytest.mark.skipif("TORVIELLO_SERVE_PACKAGE" not in os.environ, reason="no built archive named")
 def test_the_built_archive():
     archive = Path(os.environ["TORVIELLO_SERVE_PACKAGE"])
