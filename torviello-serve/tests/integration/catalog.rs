@@ -154,7 +154,30 @@ fn a_download_that_cannot_be_made_is_shown_as_failed_and_leaves_nothing() {
         assert!(since.elapsed() < PATIENCE, "{shown}");
         std::thread::sleep(Duration::from_millis(50));
     };
-    assert_eq!(shown["error"], "The download failed.");
+    let words = "The download failed: no connection to the model's server. Check the internet \
+                 connection and download it again.";
+    assert_eq!(shown["error"], words);
+    // Why is kept: on the Logs screen, and in Serve's file for after it ends.
+    let logs = serve.fetch("/api/logs?level=warn").to_string();
+    assert!(logs.contains("download_failed"), "{logs}");
+    let file = data.join("serve.log");
+    let since = Instant::now();
+    let kept = loop {
+        let text = std::fs::read_to_string(&file).unwrap();
+        let mut lines = text.lines().filter(|line| line.contains("download_failed"));
+        if let Some(line) = lines.next() {
+            assert_eq!(lines.next(), None, "{text}");
+            break line.to_owned();
+        }
+        assert!(since.elapsed() < PATIENCE, "{text}");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert!(kept.contains(&format!(r#""model":"{id}""#)), "{kept}");
+    assert!(kept.contains(r#""reason":"network""#), "{kept}");
+    assert!(
+        !kept.contains("huggingface") && !kept.contains('?'),
+        "{kept}"
+    );
     let heard = heard.lock().unwrap();
     assert!(!heard.is_empty());
     for line in heard.iter() {

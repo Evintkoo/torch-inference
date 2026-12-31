@@ -82,11 +82,7 @@ pub fn load_failure(line: &str) -> Option<LoadFailure> {
     let line: Value = serde_json::from_str(line).ok()?;
     let fields = &line["fields"];
     let source = SOURCES.into_iter().find(|name| fields["event"] == *name)?;
-    let word = |name: &str| {
-        let plain = |c: char| c.is_ascii_alphanumeric() || c == '.' || c == '_';
-        let value = fields[name].as_str()?;
-        (value.len() <= 64 && value.chars().all(plain)).then(|| value.to_owned())
-    };
+    let word = |name: &str| plain(&fields[name], "._");
     Some(LoadFailure {
         source,
         stage: word("stage"),
@@ -166,4 +162,38 @@ impl EngineLog {
         };
         (found, next)
     }
+}
+
+/// A download the engine could not finish: which catalog model, and why in one
+/// word.
+#[derive(Debug, PartialEq, Eq)]
+pub struct DownloadFailure {
+    pub model: String,
+    pub reason: String,
+}
+
+/// What one of the engine's lines says about a download that failed.
+#[must_use]
+pub fn download_failure(line: &str) -> Option<DownloadFailure> {
+    // Most lines are not of this kind, and are not read twice.
+    if !line.contains("download_failed") {
+        return None;
+    }
+    let line: Value = serde_json::from_str(line).ok()?;
+    let fields = &line["fields"];
+    if fields["event"] != "download_failed" {
+        return None;
+    }
+    Some(DownloadFailure {
+        model: plain(&fields["model_id"], "._-")?,
+        reason: plain(&fields["reason"], "")?,
+    })
+}
+
+/// A short word of letters, digits and `also`: nothing that could be a path or
+/// an address.
+fn plain(value: &Value, also: &str) -> Option<String> {
+    let value = value.as_str()?;
+    let allowed = |c: char| c.is_ascii_alphanumeric() || also.contains(c);
+    (value.len() <= 64 && value.chars().all(allowed)).then(|| value.to_owned())
 }

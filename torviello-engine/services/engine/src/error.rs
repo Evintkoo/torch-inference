@@ -63,6 +63,9 @@ pub enum AppError {
     BackendRefused(&'static str),
     #[error("model source unavailable")]
     SourceUnavailable,
+    /// No answer from the source: no connection, or one that broke off.
+    #[error("model source unreachable")]
+    SourceUnreachable,
     #[error("model artifact too large")]
     ModelTooLarge,
     /// Invalid input with the plain reason, shown as the problem's `detail`.
@@ -110,7 +113,7 @@ impl AppError {
             Self::TooManyRequests { .. } => 429,
             Self::Timeout => 504,
             Self::Unavailable | Self::BackendUnavailable | Self::BackendRefused(_) => 503,
-            Self::SourceUnavailable => 502,
+            Self::SourceUnavailable | Self::SourceUnreachable => 502,
             Self::NotImplemented => 501,
             Self::Internal => 500,
             Self::DigestMismatch
@@ -155,6 +158,7 @@ impl AppError {
             Self::DownloadInProgress => "model.download_in_progress",
             Self::BackendUnavailable | Self::BackendRefused(_) => "model.backend_unavailable",
             Self::SourceUnavailable => "model.source_unavailable",
+            Self::SourceUnreachable => "model.source_unreachable",
             Self::ModelTooLarge => "model.too_large",
         }
     }
@@ -189,6 +193,7 @@ impl AppError {
             Self::DownloadInProgress => "Download already in progress",
             Self::BackendUnavailable | Self::BackendRefused(_) => "Model backend unavailable",
             Self::SourceUnavailable => "Model source unavailable",
+            Self::SourceUnreachable => "Model source unreachable",
             Self::ModelTooLarge => "Model artifact too large",
         }
     }
@@ -211,7 +216,7 @@ impl AppError {
             | Self::MethodNotAllowed
             | Self::NotImplemented => "not_found",
             Self::TooManyRequests { .. } => "limit",
-            Self::Timeout | Self::SourceUnavailable => "upstream",
+            Self::Timeout | Self::SourceUnavailable | Self::SourceUnreachable => "upstream",
             Self::Unavailable
             | Self::BackendUnavailable
             | Self::BackendRefused(_)
@@ -264,6 +269,7 @@ impl AppError {
                 "https://torviello.local/problems/model-backend-unavailable"
             }
             Self::SourceUnavailable => "https://torviello.local/problems/model-source-unavailable",
+            Self::SourceUnreachable => "https://torviello.local/problems/model-source-unreachable",
             Self::ModelTooLarge => "https://torviello.local/problems/model-too-large",
         }
     }
@@ -278,6 +284,7 @@ impl AppError {
                 | Self::BackendUnavailable
                 | Self::BackendRefused(_)
                 | Self::SourceUnavailable
+                | Self::SourceUnreachable
         )
     }
 
@@ -370,6 +377,7 @@ mod tests {
             AppError::BackendUnavailable,
             AppError::BackendRefused("why"),
             AppError::SourceUnavailable,
+            AppError::SourceUnreachable,
             AppError::ModelTooLarge,
             AppError::Refused("task must be named".to_owned()),
             AppError::ModelExists,

@@ -18,7 +18,7 @@ use super::engine_child::{self, Spawned};
 use super::engine_state::Shared;
 pub use super::engine_state::{EngineStatus, Phase, Upstream};
 use super::{engine_probe, engine_setup};
-use crate::domain::engine_log::{Level, Line, load_failure};
+use crate::domain::engine_log::{Level, Line, download_failure, load_failure};
 use crate::domain::health::{HealthRule, PROBE_LIMIT};
 use crate::domain::history::History;
 use crate::domain::restart::{Restarts, give_up};
@@ -257,6 +257,9 @@ impl Supervisor {
             shared.lines().push(now_ms(), line);
             if let Some(failure) = load_failure(line) {
                 log.engine_load_failed(&failure);
+            }
+            if let Some(failure) = download_failure(line) {
+                log.download_failed(&failure);
             }
         });
         let Ok(Spawned {

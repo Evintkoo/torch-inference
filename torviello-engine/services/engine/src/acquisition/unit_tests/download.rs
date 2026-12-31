@@ -266,7 +266,7 @@ async fn streamed_download_writes_progress_and_rejects_failures() {
             std::time::Duration::from_millis(20)
         )
         .await,
-        Err(AppError::SourceUnavailable)
+        Err(AppError::SourceUnreachable)
     ));
     assert!(
         download_to_staging(

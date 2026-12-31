@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Torviello.
 
-use torviello_serve::domain::engine_log::{EngineLog, Level, listening_port, load_failure};
+use torviello_serve::domain::engine_log::{
+    EngineLog, Level, download_failure, listening_port, load_failure,
+};
 
 #[test]
 fn a_json_line_gives_level_event_model_and_text() {
@@ -107,4 +109,19 @@ fn a_load_failure_is_read_without_the_model_or_anything_free_form() {
     let other = r#"{"fields":{"event":"listening","message":"model_load_failed"}}"#;
     assert_eq!(load_failure(other), None);
     assert_eq!(load_failure("model_load_failed"), None);
+}
+
+#[test]
+fn a_failed_download_is_read_as_the_model_and_a_plain_word() {
+    let line = r#"{"level":"WARN","fields":{"event":"download_failed","model_id":"resnet-50","reason":"network"}}"#;
+    let found = download_failure(line).unwrap();
+    assert_eq!(
+        (found.model.as_str(), found.reason.as_str()),
+        ("resnet-50", "network")
+    );
+    let address =
+        r#"{"fields":{"event":"download_failed","model_id":"m","reason":"https://h/f?t=1"}}"#;
+    assert_eq!(download_failure(address), None);
+    let other = r#"{"fields":{"event":"listening","message":"download_failed"}}"#;
+    assert_eq!(download_failure(other), None);
 }

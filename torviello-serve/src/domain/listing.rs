@@ -27,17 +27,21 @@ pub fn state(summary: &Value) -> &'static str {
     }
 }
 
-/// Why a model failed, in words for the page.
+/// Why a model failed and what to do, as the page shows it.
 fn reason(summary: &Value, job: Option<&Value>) -> &'static str {
     if summary["load_state"] == "failed" {
-        return "The model could not be loaded.";
+        return "The model could not be loaded. Download it again.";
     }
     match job.and_then(|job| job["error_code"].as_str()) {
         Some("model.digest_mismatch") => {
-            "The file did not match the catalog, so nothing was installed."
+            "The file did not match the catalog, so nothing was installed. Download it again."
         }
-        Some("model.storage_full") => "There is not enough disk space.",
-        _ => "The download failed.",
+        Some("model.storage_full") => "There is not enough disk space. Download it again.",
+        Some("model.source_unreachable") => {
+            "The download failed: no connection to the model's server. Check the internet \
+             connection and download it again."
+        }
+        _ => "The download failed. Download it again.",
     }
 }
 

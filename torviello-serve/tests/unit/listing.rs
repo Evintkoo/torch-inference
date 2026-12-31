@@ -50,17 +50,34 @@ fn a_download_that_just_ended_is_not_shown_as_absent() {
 fn a_failure_says_what_went_wrong() {
     let failed = json!({"download_state": "failed", "load_state": "unloaded"});
     for (code, words) in [
-        ("model.digest_mismatch", "did not match"),
-        ("model.storage_full", "disk space"),
-        ("internal", "download failed"),
+        (
+            "model.digest_mismatch",
+            "The file did not match the catalog, so nothing was installed. Download it again.",
+        ),
+        (
+            "model.storage_full",
+            "There is not enough disk space. Download it again.",
+        ),
+        (
+            "model.source_unreachable",
+            "The download failed: no connection to the model's server. Check the internet \
+             connection and download it again.",
+        ),
+        (
+            "model.source_unavailable",
+            "The download failed. Download it again.",
+        ),
+        ("internal", "The download failed. Download it again."),
     ] {
         let model = shown(&failed, Some(json!({"error_code": code})), false);
-        let error = model["error"].as_str().unwrap();
-        assert!(error.contains(words), "{code}: {error}");
+        assert_eq!(model["error"], words, "{code}");
     }
     let unloadable = json!({"locally_available": true, "load_state": "failed"});
     let model = shown(&unloadable, None, true);
-    assert_eq!(model["error"], "The model could not be loaded.");
+    assert_eq!(
+        model["error"],
+        "The model could not be loaded. Download it again."
+    );
 }
 
 #[test]

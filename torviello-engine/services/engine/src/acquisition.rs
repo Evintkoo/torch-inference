@@ -350,8 +350,27 @@ fn installed_job(model_id: &str, size: u64) -> DownloadJob {
     }
 }
 
+/// The word in the log for why a download failed. No address: it may carry a
+/// token.
+fn reason(code: &str) -> &'static str {
+    match code {
+        "model.source_unreachable" => "network",
+        "model.source_unavailable" => "status",
+        "model.digest_mismatch" => "digest",
+        "model.storage_full" => "disk",
+        "model.too_large" => "size",
+        _ => "other",
+    }
+}
+
 async fn fail(job: &JobRef, history: &History, code: &'static str) {
     let mut current = job.write().await;
+    tracing::warn!(
+        event = "download_failed",
+        model_id = %current.model_id,
+        reason = reason(code),
+        "the download failed"
+    );
     current.state = DownloadState::Failed;
     current.error_code = Some(code);
     current.safe_message = Some(types::safe_message(code));

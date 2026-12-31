@@ -22,7 +22,14 @@ pub(super) async fn download_to_staging(
         .timeout(timeout)
         .send()
         .await
-        .map_err(|_| AppError::SourceUnavailable)?;
+        // A redirect the allowlist refuses is an answer; the rest is none.
+        .map_err(|error| {
+            if error.is_redirect() || error.is_builder() {
+                AppError::SourceUnavailable
+            } else {
+                AppError::SourceUnreachable
+            }
+        })?;
     if !response.status().is_success() {
         return Err(AppError::SourceUnavailable);
     }
@@ -40,7 +47,7 @@ pub(super) async fn download_to_staging(
     while let Some(chunk) = response
         .chunk()
         .await
-        .map_err(|_| AppError::SourceUnavailable)?
+        .map_err(|_| AppError::SourceUnreachable)?
     {
         written = written.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
         if written > store.max_bytes() {

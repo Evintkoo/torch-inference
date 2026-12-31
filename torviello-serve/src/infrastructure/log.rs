@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
-use crate::domain::engine_log::LoadFailure;
+use crate::domain::engine_log::{DownloadFailure, LoadFailure};
 use crate::domain::origin::Refused;
 
 /// The largest one of the three files grows.
@@ -225,6 +225,11 @@ impl Log {
             "error_code": failure.error_code,
         });
         self.write("warn", "engine_load_failed", &fields);
+    }
+
+    pub fn download_failed(&self, failure: &DownloadFailure) {
+        let fields = json!({ "model": failure.model, "reason": failure.reason });
+        self.write("warn", "download_failed", &fields);
     }
 
     /// A refused model that could not be removed; the next start removes it.

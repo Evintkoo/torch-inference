@@ -284,6 +284,7 @@ fn states_have_wire_names_and_progress_events() {
 mod cancel;
 mod download;
 mod gaps;
+mod reasons;
 mod remote;
 mod storage;
 
