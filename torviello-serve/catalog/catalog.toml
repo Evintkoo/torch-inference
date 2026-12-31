@@ -15,8 +15,8 @@ repository = "onnx-community/mobilenetv4_conv_small.e2400_r224_in1k"
 revision = "3ba07f12712fa58fd6b3d661f9909c9e332c5005"
 labels = "imagenet-1k"
 passed = true
-memory_bytes = 59572224
-speed_ms = 5.0
+memory_bytes = 59293696
+speed_ms = 13.0
 measured_on = "Apple M4, 24 GB, macOS 26.6.2"
 
 [model.licence]
@@ -47,8 +47,8 @@ repository = "onnx-community/resnet-50-ONNX"
 revision = "b6ef686fe842388c9449c7acb7269d02c69bacfb"
 labels = "imagenet-1k"
 passed = true
-memory_bytes = 169082880
-speed_ms = 15.0
+memory_bytes = 168476672
+speed_ms = 39.0
 measured_on = "Apple M4, 24 GB, macOS 26.6.2"
 
 [model.licence]
@@ -79,8 +79,8 @@ repository = "onnx-community/dfine_s_coco-ONNX"
 revision = "a3cf03147a9b86c78475139115c8ac142577352d"
 labels = "coco-80"
 passed = true
-memory_bytes = 226672640
-speed_ms = 81.5
+memory_bytes = 225083392
+speed_ms = 61.0
 measured_on = "Apple M4, 24 GB, macOS 26.6.2"
 
 [model.licence]

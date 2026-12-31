@@ -183,11 +183,11 @@
           "unmatched": []
         }
       ],
-      "memory_bytes": 59572224,
-      "speed_ms": 5.0,
-      "speed_not_recorded": "load stayed above 5.0 (now 6.5)",
+      "memory_bytes": 59293696,
+      "speed_ms": 13.0,
+      "speed_not_recorded": null,
       "engine_version": "1.4.0",
-      "load_ms": 138,
+      "load_ms": 25,
       "neural_engine": {
         "passed": true,
         "failures": [],
@@ -362,14 +362,10 @@
             "unmatched": []
           }
         ],
-        "first_load_ms": 769,
-        "second_load_ms": 199
+        "first_load_ms": 787,
+        "second_load_ms": 143
       },
-      "passed": true,
-      "speed_from": {
-        "date": "2026-12-31",
-        "engine_version": "1.3.0"
-      }
+      "passed": true
     },
     {
       "id": "resnet-50",
@@ -545,11 +541,11 @@
           "unmatched": []
         }
       ],
-      "memory_bytes": 169082880,
-      "speed_ms": 15.0,
-      "speed_not_recorded": "load stayed above 5.0 (now 5.5)",
+      "memory_bytes": 168476672,
+      "speed_ms": 39.0,
+      "speed_not_recorded": null,
       "engine_version": "1.4.0",
-      "load_ms": 308,
+      "load_ms": 256,
       "neural_engine": {
         "passed": true,
         "failures": [],
@@ -724,14 +720,10 @@
             "unmatched": []
           }
         ],
-        "first_load_ms": 3959,
-        "second_load_ms": 299
+        "first_load_ms": 2603,
+        "second_load_ms": 371
       },
-      "passed": true,
-      "speed_from": {
-        "date": "2026-12-31",
-        "engine_version": "1.3.0"
-      }
+      "passed": true
     },
     {
       "id": "dfine-small",
@@ -907,15 +899,15 @@
           "unmatched": []
         }
       ],
-      "memory_bytes": 226672640,
-      "speed_ms": 81.5,
-      "speed_not_recorded": "load rose to 9.3 while measuring",
+      "memory_bytes": 225083392,
+      "speed_ms": 61.0,
+      "speed_not_recorded": "load rose to 7.3 while measuring",
       "engine_version": "1.4.0",
-      "load_ms": 406,
+      "load_ms": 301,
       "passed": true,
       "speed_from": {
         "date": "2026-12-31",
-        "engine_version": "1.3.0"
+        "engine_version": "1.4.0"
       }
     }
   ]
