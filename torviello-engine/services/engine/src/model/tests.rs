@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Torviello.
 use super::{
-    ModelRecord, ModelRegistry, activation_requires_checksum, download_url, image_prep_refusal,
-    sha256_hex, valid_model_id, valid_sha256, validate_model_id, verify_integrity,
+    ModelRecord, ModelRegistry, Origin, activation_requires_checksum, download_url,
+    image_prep_refusal, refusal, sha256_hex, valid_model_id, valid_sha256, validate_model_id,
+    verify_integrity,
 };
 use crate::api::classify::prep::Resample;
 use crate::api::classify::prep::ResizeFilter;
@@ -448,5 +449,36 @@ fn resample_pillow_is_read_and_only_for_one_or_three_channels() {
     for channels in [2, 4] {
         let keys = format!("resample = \"pillow\"\ninput_channels = {channels}");
         assert_refused(224, 224, &keys, CHANNELS);
+    }
+}
+
+/// Windows keeps no folder under a device name, with or without an ending, and
+/// drops a trailing dot. An added model gets its folder from its id.
+#[test]
+fn an_added_model_cannot_take_a_name_windows_cannot_keep() {
+    let refused = |id: &str, origin| {
+        let mut model = record(id);
+        if origin == Origin::User {
+            model.source_url.clear();
+        }
+        refusal(&model, origin)
+    };
+    for id in [
+        "con",
+        "PRN",
+        "Aux",
+        "nul.onnx",
+        "com0",
+        "COM9",
+        "lpt1.v2.bin",
+        "model.",
+    ] {
+        let why = refused(id, Origin::User).expect(id);
+        assert!(why.contains("Windows"), "{id}: {why}");
+        // A shipped entry is the operator's own and is left as it is.
+        assert_eq!(refused(id, Origin::Shipped), None, "{id}");
+    }
+    for id in ["console", "com10", "lpt", "nul-1", "a.con", "m.v2", "null"] {
+        assert_eq!(refused(id, Origin::User), None, "{id}");
     }
 }

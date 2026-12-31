@@ -225,6 +225,10 @@ pub(crate) fn refusal(record: &ModelRecord, origin: Origin) -> Option<&'static s
             .any(|name| name.eq_ignore_ascii_case(&record.id))
     {
         Some("id is a name the engine keeps for itself")
+    } else if origin == Origin::User && windows_cannot_keep(&record.id) {
+        Some(
+            "id cannot name a folder on Windows: a device name such as con or nul, or a trailing dot",
+        )
     } else if record.version.is_empty() {
         Some("version must not be empty")
     } else if record.task.is_empty() {
@@ -341,6 +345,22 @@ fn valid_model_id(id: &str) -> bool {
         && id
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+}
+
+/// Windows keeps the device names for itself, whatever ending follows, and drops
+/// a trailing dot from a name. Refused on every system, so that a model folder
+/// can be moved between them.
+fn windows_cannot_keep(id: &str) -> bool {
+    let stem = id
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let numbered = stem
+        .strip_prefix("com")
+        .or_else(|| stem.strip_prefix("lpt"))
+        .is_some_and(|number| number.len() == 1 && number.bytes().all(|b| b.is_ascii_digit()));
+    id.ends_with('.') || numbered || matches!(stem.as_str(), "con" | "prn" | "aux" | "nul")
 }
 
 fn valid_sha256(value: &str) -> bool {
