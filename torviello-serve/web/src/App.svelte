@@ -234,9 +234,10 @@
       }
       engineWas = now;
     }
-    await askRequests();
+    // asked beside the models, which must not wait for it
+    const listed = askRequests();
     listError = list.status === "rejected" ? (list.reason as Error).message : refused?.message ?? "";
-    if (list.status === "rejected") return;
+    if (list.status === "rejected") return listed;
     models = list.value.models;
     announce(models);
     diskFree = list.value.disk_free_bytes;
@@ -251,6 +252,7 @@
       if (route.tab === "playground") choose(id);
       void run(id, "load");
     }
+    await listed;
   }
 
   /** Good news goes after a while, but not from under the focus. */

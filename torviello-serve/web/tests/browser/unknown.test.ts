@@ -160,3 +160,9 @@ test("a page that never saw the engine running does not say it runs again", asyn
     expect(await page.getByText("running again").count()).toBe(0);
   });
 }, SLOW);
+
+test("a slow request list does not hold the models back", async () => {
+  await at({ models: loaded(), slow: { "GET /api/requests": 20_000 } }, "/#/models", async (page) => {
+    await screen(page, "Models").getByText("MobileNetV4 small").first().waitFor({ timeout: 5_000 });
+  });
+}, SLOW);
