@@ -6,6 +6,9 @@
 
 const CONTROLS = "button, a[href], input, select, textarea, [tabindex='0']";
 
+/** Typing may remove or replace things; the next key must not press anything. */
+const TYPED = "textarea, input:not([type=button], [type=submit], [type=checkbox], [type=radio], [type=range], [type=file])";
+
 const shown = (e: Element): boolean => e.isConnected && !e.closest("[hidden]") && (e.checkVisibility?.() ?? true);
 const usable = (e: Element): boolean => shown(e) && !e.matches(":disabled");
 
@@ -40,14 +43,14 @@ export function keepFocus(root: HTMLElement) {
     const at = document.activeElement;
     if (holder && at === holder) {
       if (usable(last)) last.focus();
-      else if (!shown(last)) next(holder)?.focus();
+      else if (!shown(last) && !last.matches(TYPED)) next(holder)?.focus();
       return;
     }
     // the focus is somewhere sensible, or what had it still can
     if ((at !== last && at !== document.body) || usable(last)) return;
     const region = regions.find(shown) ?? root;
     // only disabled for a while: wait in its area, not on a neighbour
-    const instead = shown(last) ? undefined : next(region);
+    const instead = shown(last) || last.matches(TYPED) ? undefined : next(region);
     if (instead) return instead.focus();
     holder = region;
     region.focus();

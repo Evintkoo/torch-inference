@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Torviello.
-// T-DSN-1: a state never shows by colour alone and its change is announced.
+// T-DSN-1: a state never shows by colour alone. The page announces a change,
+// so that it is said once, and the pill does not.
 import { expect, test } from "bun:test";
 import { render } from "svelte/server";
 

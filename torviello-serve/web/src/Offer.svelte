@@ -13,7 +13,9 @@
   let { title, model, controls }: { title: string; model: Model; controls: Controls } = $props();
 
   const off = $derived(!controls.up || !!controls.pending[model.id]);
-  const why = $derived(controls.errors[model.id] || (model.state === "failed" && model.error ? `${model.error} Download it again.` : ""));
+  const refused = $derived(controls.errors[model.id] ?? "");
+  // the page's status region says this one aloud
+  const failed = $derived(!refused && model.state === "failed" && model.error ? `${model.error} Download it again.` : "");
 </script>
 
 <section class="offer" aria-label={title} tabindex="-1" data-region>
@@ -26,7 +28,8 @@
     <div><dt class="tv-type-muted">Licence</dt><dd><Licence licence={model.licence} /></dd></div>
   </dl>
   {#if model.licence?.note}<p class="tv-type-muted">{model.licence.note}</p>{/if}
-  <p class="why" role="alert">{why}</p>
+  <p class="why" role="alert">{refused}</p>
+  {#if failed}<p class="why">{failed}</p>{/if}
   <div class="act" data-next>
     {#if model.state === "absent"}
       <Button label="Download" size="compact" disabled={off} onclick={() => controls.run(model.id, "download")} />

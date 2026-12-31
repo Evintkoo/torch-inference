@@ -45,6 +45,8 @@
   let sending = $state(false);
   let why = $state("");
   let unread = $state("");
+  /** The count whose usual names could not be fetched. */
+  let lost = $state(0);
   let input = $state<HTMLInputElement>();
   let turn = 0;
 
@@ -63,18 +65,25 @@
   const shown = $derived(facts ? lines(facts, names) : []);
   const guessed = $derived(shown.filter((line) => line.guess).length);
   // the count waits for the usual names, so that it is said once
-  const naming = $derived(!!wanted && known?.count !== wanted && !unread);
+  const naming = $derived(!!wanted && known?.count !== wanted && lost !== wanted);
   const sent = $derived(facts ? labelsOf(facts, names) : null);
   const usable = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 4096;
   const sizeError = $derived(sizeText === undefined || usable(sizeText) ? "" : "Enter a whole number from 1 to 4096.");
 
+  // Fields that have been shown never close by themselves: typing a name may
+  // make the model addable, and the field must stay under the person's hands.
+  const needed = $derived(!!facts && !sent);
+  $effect(() => {
+    if (needed) open = true;
+  });
+
   $effect(() => {
     const count = wanted;
-    if (!count || known?.count === count) return;
+    if (!count || known?.count === count || lost === count) return;
     void fetch(count === 80 ? usual.coco : usual.imagenet)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error())))
       .then((text) => (known = { count, names: text.trim().split("\n") }))
-      .catch(() => (unread = "The usual names could not be loaded."));
+      .catch(() => (lost = count));
   });
 
   function forget(): void {
@@ -119,19 +128,22 @@
     if (mine !== turn) return;
     reading = false;
     unread = failed.join(" ");
+    lost = 0;
+    // another model starts afresh; config files chosen before the first one stay
+    const together = { ...(model && picked ? {} : configs), ...read };
     // a config can show that the picture cannot be prepared
     const next = info ?? picked?.info;
     if (!refused && next) {
-      const whole = describeModel(next, { ...configs, ...read }["config.json"], { ...configs, ...read }["preprocessor_config.json"]);
+      const whole = describeModel(next, together["config.json"], together["preprocessor_config.json"]);
       if ("refused" in whole) refused = whole.refused;
     }
-    why = refused;
-    if (refused) return forget();
+    // another model that is refused leaves the earlier one as it was; config files
+    // that make this model unusable take it with them
+    why = refused && model && picked ? `${model.name} is not used. ${refused}` : refused;
+    if (refused) return model ? undefined : forget();
     if (model) {
-      // another model starts afresh; config files chosen before the first one stay
-      const before = picked ? {} : configs;
       forget();
-      configs = { ...before, ...read };
+      configs = together;
       picked = { file: model, info: info! };
     } else {
       configs = { ...configs, ...read };
@@ -179,11 +191,13 @@
 <section class="add" aria-label="Add your own" tabindex="-1" data-region>
   <div class="section">
     <div class="top">
-      <h2>{facts ? name : "Add your own"}</h2>
+      <h2 tabindex="-1" data-next={facts ? true : undefined}>{facts ? name : "Add your own"}</h2>
       <Button label="Close" variant="quiet" size="compact" onclick={onclose} />
     </div>
     {#if facts}
-      <span class="act" data-next><Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading} onclick={add} /></span>
+      <span class="act"><Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading} onclick={add} /></span>
+      {#if !open && sizeError}<p class="why">Side of the picture: {sizeError}</p>{/if}
+      {#if !sent}<p class="why">Add the names, one per line, to add this model.</p>{/if}
       <p class="tv-type-muted" role="status">
         {#if sending}Adding the model and trying it once…
         {:else if naming}
@@ -197,7 +211,7 @@
       </div>
     {/if}
     <input bind:this={input} data-files type="file" accept=".onnx,.json" multiple hidden disabled={!up || sending} {onchange} />
-    <p class="why" role="alert">{[why, unread, facts?.problem].filter(Boolean).join(" ")}</p>
+    <p class="why" role="alert">{[why, unread, wanted && lost === wanted ? "The usual names could not be loaded." : "", facts?.problem].filter(Boolean).join(" ")}</p>
     {#if reading}<p class="soon tv-type-muted" role="status">Reading the file…</p>{/if}
   </div>
   {#if facts}
@@ -211,10 +225,10 @@
     </div>
     <div class="section">
       <div class="more">
-        <TextButton tone="plain" aria-expanded={open || !sent} onclick={() => (open = !open)}>{open ? "Hide the details" : "Change something"}</TextButton>
+        <TextButton tone="plain" aria-expanded={open} onclick={() => (open = !open)}>{open ? "Hide the details" : "Change something"}</TextButton>
         <TextButton tone="plain" onclick={() => input?.click()}>Add its config files</TextButton>
       </div>
-      {#if open || !sent}
+      {#if open}
         <div class="fields">
           <TextField label="Name" bind:value={() => typed ?? name, (v) => (typed = String(v ?? ""))} />
           <SelectField id="add-task" label="What it does" options={TASKS} value={facts.task.v} onchange={(v) => change({ task: v as Task })} />

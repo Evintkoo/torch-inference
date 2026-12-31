@@ -41,6 +41,7 @@
   import { firstOffer, onDisk, recommended } from "./models";
   import Offer from "./Offer.svelte";
   import { prepare } from "./picture";
+  import { adviceFor } from "./advice";
   import SearchButton from "./SearchButton.svelte";
   import { address } from "./route";
 
@@ -79,8 +80,8 @@
   let several = $state("");
   let answer = $state.raw<Answer | null>(null);
   let requestId = $state("");
-  /** `again`: asking once more, or loading the model again, can help. */
-  let failure = $state.raw<{ key: string; why: string; again: boolean } | null>(null);
+  /** `advice`: what to do about it; `again`: whether the same photo can be sent once more. */
+  let failure = $state.raw<{ key: string; why: string; advice: string; again: boolean } | null>(null);
   let limit = $state(50);
   let marked = $state<number | null>(null);
   let slow = $state(false);
@@ -163,9 +164,7 @@
       onrequest(got.request_id, { photo: of, model: on.id, answer: given });
     } catch (error) {
       const status = error instanceof ApiError ? error.status : null;
-      // a picture that is refused stays refused
-      const again = status === null || status >= 500 || status === 404 || status === 409;
-      if (mine === asked) failure = { key: mine, why: (error as Error).message, again };
+      if (mine === asked) failure = { key: mine, why: (error as Error).message, ...adviceFor(status) };
       onrequest(error instanceof ApiError ? error.requestId : null, null);
     }
   }

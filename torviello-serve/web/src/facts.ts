@@ -152,7 +152,7 @@ function configColour(pre: Record<string, unknown>): { colour: Colour | null; pr
   const stated = pre.do_normalize === false || normalizes;
   if (!(times > 0 && Number.isFinite(times)) || (!plain && !stated)) {
     const problem = "The config files have a colour scale of their own, which could not be used.";
-    return { colour: null, problem: pre.rescale_factor !== undefined || offset ? problem : "" };
+    return { colour: null, problem: pre.rescale_factor !== undefined || offset || !rescales ? problem : "" };
   }
   if (!stated) return { colour: null, problem: "" };
   if (!normalizes && plain) return { colour: { image_mean: [], image_std: [] }, problem: "" };

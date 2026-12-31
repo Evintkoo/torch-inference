@@ -22,7 +22,9 @@ afterAll(async () => {
   built.remove();
 }, SLOW);
 
-async function walk(state: Partial<State>, width: number, hash: string, body: (page: Page, server: TestServer) => Promise<void>): Promise<void> {
+async function walk(state: Partial<State>, width: number, hash: string, body: (page: Page, server: TestServer) => Promise<void>,
+  /** The refusals a test asks for, which the browser logs. */
+  refused: number[] = []): Promise<void> {
   const server = serve(state, built.folder);
   const { page, wrong } = await watched(browser, server.url, width);
   try {
@@ -31,7 +33,7 @@ async function walk(state: Partial<State>, width: number, hash: string, body: (p
     page.on("filechooser", () => {});
     await page.goto(server.url + hash);
     await body(page, server);
-    expect(wrong).toEqual([]);
+    expect(wrong.filter((w) => !refused.some((status) => w.includes(`status of ${status} `)))).toEqual([]);
   } finally {
     await page.close();
     server.stop();
@@ -107,8 +109,9 @@ for (const width of [1440, 390]) {
       await page.keyboard.press("Enter");
       await (await chooser).setFiles({ name: "pets.onnx", mimeType: "application/octet-stream", buffer: Buffer.from(onnx(CLASSIFIER)) });
       await page.getByRole("button", { name: "Add model" }).waitFor();
-      expect(await focused(page, "choose a file")).toBe("Add model");
-      await page.keyboard.press("Enter");
+      // on the model's name, not on a button that would send it
+      expect(await focused(page, "choose a file")).toBe("pets");
+      await press(page, "Add model");
       await page.getByRole("button", { name: "Try it" }).waitFor();
       expect(await focused(page, "add model")).toBe("Try it");
       await press(page, "Delete");
@@ -124,3 +127,22 @@ for (const width of [1440, 390]) {
     });
   }, SLOW);
 }
+
+test("Try again lands on the answer, and a refused delete goes back to Delete", async () => {
+  await walk({ models: [model({ state: "loaded" })] }, 1440, "", async (page, server) => {
+    server.state.refuse["POST /engine/classify"] = { status: 503, detail: "Busy." };
+    await press(page, "Try a sample photo");
+    await press(page, "Try again");
+    await page.locator(".tv-share__row").first().waitFor();
+    expect(await focused(page, "try again")).toContain("Answer");
+    server.set("mobilenet", { state: "ready" });
+    server.state.refuse["DELETE /engine/api/v1/models/mobilenet"] = { status: 409, detail: "It is in use." };
+    server.state.slow["DELETE /engine/api/v1/models/mobilenet"] = 300;
+    await page.goto(server.url + "/#/models/mobilenet");
+    await press(page, "Delete");
+    await press(page, "Delete MobileNetV4 small");
+    await page.getByText("It is in use.").filter({ visible: true }).first().waitFor();
+    await page.waitForTimeout(300);
+    expect(await focused(page, "refused delete")).toBe("Delete");
+  }, [503, 409]);
+}, SLOW);

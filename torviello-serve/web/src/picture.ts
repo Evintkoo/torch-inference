@@ -20,6 +20,27 @@ export function kindOf(data: Uint8Array): "jpeg" | "png" | "other" {
   return "other";
 }
 
+/** Above this a picture that will not open is taken to be too large for the browser. */
+const LARGE = 50_000_000;
+
+/** The pixels a JPEG or PNG says it has; 0 when it does not say. */
+export function pixels(data: Uint8Array): number {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  try {
+    if (kindOf(data) === "png") {
+      return String.fromCharCode(...data.subarray(12, 16)) === "IHDR" ? view.getUint32(16) * view.getUint32(20) : 0;
+    }
+    for (let at = 2; view.getUint8(at) === 0xff && view.getUint8(at + 1) !== 0xda; at += 2 + view.getUint16(at + 2)) {
+      const marker = view.getUint8(at + 1);
+      // the start of a frame: C0 to CF, but for the three that are tables
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return view.getUint16(at + 5) * view.getUint16(at + 7);
+    }
+  } catch {
+    // cut short: it does not say
+  }
+  return 0;
+}
+
 /** The Exif orientation, 1 to 8; 1 (upright) when there is none to read. */
 export function orientation(data: Uint8Array): number {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -75,9 +96,9 @@ export async function prepare(source: File): Promise<Prepared> {
   const data = new Uint8Array(await source.arrayBuffer());
   const kind = kindOf(data);
   if (kind !== "other" && orientation(data) === 1) return { file: source, note: "" };
-  // a JPEG or PNG that cannot be opened is most often one too large to open
+  // a JPEG or PNG that cannot be opened is broken, unless it says it is very large
   const file = await redraw(source, kind === "jpeg" ? "image/jpeg" : "image/png", kind === "other" ? "converted" : "upright",
-    kind === "other" ? REFUSED : TOO_LARGE);
+    pixels(data) > LARGE ? TOO_LARGE : REFUSED);
   const why = kind === "other" ? "This picture is not a JPEG or PNG, so it was converted before sending."
     : "This picture was stored turned, so it was turned upright before sending.";
   return { file, note: why };

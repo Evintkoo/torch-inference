@@ -21,5 +21,7 @@ layout and colour in their own styles.
 control is removed, hidden or disabled, the focus goes to what stands in its
 place. An area that may take it has `data-region` and `tabindex="-1"`; inside
 one, `data-next` marks what is tried first.
+When what went away was being typed in, the focus stays on the area and goes to
+no control, so that the next key presses nothing.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

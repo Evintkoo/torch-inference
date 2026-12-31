@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
-import { jpegWith } from "../exif";
+import { jpegWith, pngWith } from "../exif";
 import { declaredJpeg } from "../jpeg-bytes";
 import { detector, engine, model, serve, type State, type TestServer } from "../server";
 import { addPhoto, build, launch, picture, sideways, watched } from "./built";
@@ -204,6 +204,19 @@ test("a picture too large to turn upright is said to be too large", async () => 
   await withPage({ models: [model({ state: "loaded" })] }, async (page, server) => {
     await addPhoto(page, "huge.jpg", jpegWith(declaredJpeg(65_500, 65_500), 6));
     await page.getByText("too large").waitFor();
+    expect(server.sent("POST /engine/classify")).toHaveLength(0);
+  });
+}, SLOW);
+
+test("a broken turned picture is said to be unreadable, not too large", async () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, 0xff, 0xd9]);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0]);
+  await withPage({ models: [model({ state: "loaded" })] }, async (page, server) => {
+    for (const [name, bytes] of [["a.jpg", jpegWith(jpeg, 6)], ["b.png", pngWith(png, 6)]] as const) {
+      await addPhoto(page, name, bytes);
+      await page.getByText("not a picture the app can read").waitFor();
+      expect(await page.getByText("too large").count()).toBe(0);
+    }
     expect(server.sent("POST /engine/classify")).toHaveLength(0);
   });
 }, SLOW);

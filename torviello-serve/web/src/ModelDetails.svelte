@@ -20,11 +20,13 @@
     computer: number | null;
     /** Memory the system can give now; null when it is not known. */
     left: number | null;
+    /** Another model is loaded, so unloading it would free memory. */
+    others: boolean;
     /** Just added here, so a try is offered. */
     fresh?: boolean;
   }
 
-  let { model, controls, computer, left, fresh = false }: Props = $props();
+  let { model, controls, computer, left, others, fresh = false }: Props = $props();
 
   const BUTTONS: Record<Action, [string, ModelCall | null]> = {
     download: ["Download", "download"],
@@ -48,7 +50,7 @@
       return `This model needs ${bytes(needs)} of memory, more than this computer has (${bytes(computer)}).`;
     }
     return left !== null && needs > left
-      ? `This model needs ${bytes(needs)} of memory and about ${bytes(left)} is left. Unload another model first.`
+      ? `This model needs ${bytes(needs)} of memory and about ${bytes(left)} is left. ${others ? "Unload another model" : "Close other programs"} first.`
       : "";
   });
 
@@ -72,9 +74,16 @@
     void focusOn("[data-delete] button");
   }
 
-  function remove(): void {
+  async function remove(): Promise<void> {
+    const id = model.id;
+    const pane = root?.closest("[data-region]");
     confirming = "";
-    controls.run(model.id, "remove");
+    await controls.run(id, "remove");
+    await tick();
+    // refused: back to the button that asked, unless the person has moved on
+    if (controls.errors[id] && model.id === id && (document.activeElement === document.body || pane?.contains(document.activeElement))) {
+      void focusOn("[data-delete] button");
+    }
   }
 
   function onkeydown(event: KeyboardEvent): void {

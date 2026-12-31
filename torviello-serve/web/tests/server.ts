@@ -151,6 +151,11 @@ export function serve(start: Partial<State> = {}, files?: string) {
         return answer(request.method, path, sent, searchParams);
       }
       // the page's own label files, as the built page would send them
+      const gone = path.startsWith("/labels/") ? state.refuse[`GET ${path}`] : undefined;
+      if (gone) {
+        delete state.refuse[`GET ${path}`];
+        return problem(gone.status, gone.detail);
+      }
       if (path.startsWith("/labels/")) return new Response(Bun.file(join(import.meta.dir, "../../catalog", path)));
       const file = files ? Bun.file(join(files, path === "/" ? "index.html" : path)) : null;
       if (!file || !(await file.exists())) return new Response("Not found", { status: 404 });

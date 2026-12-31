@@ -122,15 +122,16 @@ test("T-ADD-5: a refused file says why and leaves no name or value for the next 
   await until(() => said().includes("3 names: cat, dog, cow"), "the names");
   await page.press("Change something");
   set("Name", "Kept by mistake");
+  const before = lines();
   await give(file("yolo.onnx", YOLO8));
-  await until(() => said().includes("YOLOv8 layout"), "the refusal");
-  expect(lines()).toEqual([]);
-  expect(said()).not.toContain("Kept by mistake");
+  await until(() => said().includes("yolo.onnx is not used. This detector answers in the YOLOv8 layout"), "the refusal");
+  // the refused choice leaves the earlier one as it was
+  expect(lines()).toEqual(before);
+  expect(panel().querySelector("h2")!.textContent).toBe("Kept by mistake");
   await give(new File(["not a model"], "text.onnx"));
   await until(() => said().includes("This is not a complete ONNX file."), "the refusal");
   await give(file("second.onnx", CLASSIFIER));
-  await until(() => lines().length, "the description");
-  expect(panel().querySelector("h2")!.textContent).toBe("second");
+  await until(() => panel().querySelector("h2")!.textContent === "second", "the next model, afresh");
   expect(said()).not.toContain("cat, dog");
   expect(said()).not.toContain("YOLOv8");
   expect(server.sent("POST /api/models/import")).toHaveLength(0);
@@ -187,4 +188,35 @@ test("a config that makes the model unusable is refused with its reason", async 
   await give(json("preprocessor_config.json", { size: { height: 480, width: 640 } }));
   await until(() => said().includes("square"), "the reason");
   expect(lines()).toEqual([]);
+});
+
+test("the next model is checked without the earlier one's config files", async () => {
+  await start();
+  await give(file("first.onnx", CLASSIFIER), json("preprocessor_config.json", { size: { height: 480, width: 640 } }));
+  await until(() => lines().length, "the first");
+  await give(file("second.onnx", DETR));
+  await until(() => panel().querySelector("h2")!.textContent === "second", "the second");
+  expect(said()).not.toContain("square");
+});
+
+test("the reason Add model is off stays visible with the details hidden", async () => {
+  await start();
+  await give(file("pets.onnx", CLASSIFIER));
+  await until(() => lines().length, "the description");
+  await page.press("Change something");
+  set("Side of the picture it reads, in pixels", "5000");
+  await page.press("Hide the details");
+  await until(() => !panel().querySelector(".fields"), "the hidden fields");
+  expect(said()).toContain("Enter a whole number from 1 to 4096.");
+  expect((page.button("Add model") as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("usual names that failed to load are asked for again with the next files", async () => {
+  await start();
+  server.state.refuse["GET /labels/coco-80.txt"] = { status: 503, detail: "Away." };
+  await give(file("model.onnx", DETR));
+  await until(() => said().includes("The usual names could not be loaded."), "the reason");
+  await give(json("config.json", { model_type: "d_fine" }));
+  await until(() => said().includes("80 names: person, bicycle, car"), "the names");
+  expect(said()).not.toContain("could not be loaded");
 });

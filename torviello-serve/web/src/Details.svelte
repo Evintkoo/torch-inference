@@ -22,7 +22,7 @@
     onmark: (row: number | null) => void;
     /** What stands in place of an answer. */
     waiting: string;
-    failed: { why: string; again: boolean } | null;
+    failed: { why: string; advice: string; again: boolean } | null;
     onretry: () => void;
     /** The sent picture's name, its address, and whether it is the person's own file. */
     photo: { name: string; url: string; own: boolean } | null;
@@ -43,10 +43,11 @@
   const said = $derived(answer ? `${title}${rows[0] ? `, first ${rows[0].name} ${rows[0].text}` : ""}` : "");
 </script>
 
-<div class="section">
+<!-- where the focus goes when what was pressed here gives way to the answer -->
+<div class="section" role="group" aria-label="Answer" tabindex="-1" data-next>
   <p class="sr" role="status">{said}</p>
   {#if failed}
-    <p class="why" role="alert">{failed.why} {failed.again ? "Try again, or load the model again." : "Try another photo."}</p>
+    <p class="why" role="alert">{failed.why} {failed.advice}</p>
     {#if failed.again}<Button label="Try again" variant="quiet" size="compact" onclick={onretry} />{/if}
   {:else if answer}
     <ShareMeter {title} limit={ms(answer.ms)} shares={rows} {marked} {onmark} />

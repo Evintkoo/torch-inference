@@ -176,3 +176,10 @@ test("the label files hold 1,000 and 80 different names", async () => {
     expect([names.length, new Set(names).size]).toEqual([count, count]);
   }
 });
+
+test("a config that only turns rescaling off has a scale that is not used, and says so", () => {
+  const got = describeModel({ inputs: [{ name: "x", shape: [null, 3, 224, 224] }], outputs: [{ name: "logits", shape: [null, 3] }], meta: {} }, null, { do_rescale: false });
+  if ("refused" in got) throw new Error(got.refused);
+  expect(got.prep.colour).toBe("guess");
+  expect(got.problem).toBe("The config files have a colour scale of their own, which could not be used.");
+});

@@ -10,5 +10,5 @@ export interface Controls {
   errors: Readonly<Record<string, string>>;
   /** A call on the model is on its way. */
   pending: Readonly<Record<string, boolean>>;
-  run(id: string, call: ModelCall): void;
+  run(id: string, call: ModelCall): Promise<void>;
 }

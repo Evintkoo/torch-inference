@@ -127,7 +127,7 @@
     {#if adding}
       <AddModel {api} up={controls.up} usual={labels} onadded={add} onclose={() => (adding = false)} />
     {:else if selected}
-      {#key selected.id}<ModelDetails model={selected} {controls} computer={computerMemory} left={availableMemory} fresh={selected.id === added} />{/key}
+      {#key selected.id}<ModelDetails model={selected} {controls} computer={computerMemory} left={availableMemory} others={!!models?.some((m) => m.state === "loaded" && m.id !== selected.id)} fresh={selected.id === added} />{/key}
     {:else}
       <p class="none tv-type-muted">{models ? "Select a model to see it here." : ""}</p>
     {/if}

@@ -26,7 +26,7 @@ const listen = () => {
   new MutationObserver(() => heard.push(region().textContent!)).observe(region(), { subtree: true, childList: true, characterData: true });
 };
 const says = (words: string) => until(() => heard.includes(words), `${words}, heard ${heard.join(" / ")}`);
-const live = () => [...page.target.querySelectorAll('[role="status"], [aria-live]')].map((e) => e.textContent!.replace(/\s+/g, " ").trim()).filter(Boolean);
+const live = () => [...page.target.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].map((e) => e.textContent!.replace(/\s+/g, " ").trim()).filter(Boolean);
 
 test("one region says what became of a model, and nothing on a poll that changes nothing", async () => {
   start({ models: [model()] });
@@ -48,6 +48,9 @@ test("one region says what became of a model, and nothing on a poll that changes
   await says("MobileNetV4 small: loaded");
   server.set("mobilenet", { state: "failed", error: "No space left." });
   await says("MobileNetV4 small: failed: No space left.");
+  // on the page it stands; only one place says it aloud
+  await page.shows("No space left. Download it again.");
+  expect(live().filter((words) => words.includes("No space left."))).toHaveLength(1);
 });
 
 test("a stopped engine is said once", async () => {
@@ -75,6 +78,49 @@ test("a picture that cannot be read asks for another, not for the model again", 
   await page.shows("The picture could not be read. Try another photo.");
   expect(page.text()).not.toContain("load the model again");
   expect(page.button("Try again")).toBeUndefined();
+});
+
+test("a busy engine asks to try again: the photo is not at fault", async () => {
+  start({ models: [model({ state: "loaded" })] });
+  server.state.refuse["POST /engine/classify"] = { status: 429, detail: "Too many requests." };
+  await page.choose(jpeg());
+  await page.shows("Too many requests. Try again.");
+  expect(page.text()).not.toContain("another photo");
+  await page.press("Try again");
+  await page.shows("tabby cat");
+});
+
+for (const status of [400, 413, 415, 422]) {
+  test(`a picture refused with ${status} asks for another`, async () => {
+    start({ models: [model({ state: "loaded" })] });
+    server.state.refuse["POST /engine/classify"] = { status, detail: "No." };
+    await page.choose(jpeg());
+    await page.shows("No. Try another photo.");
+    expect(page.button("Try again")).toBeUndefined();
+  });
+}
+
+test("a cancelled download and a deleted model are each said once, by name", async () => {
+  const own = model({ id: "mine", name: "pets", state: "ready", source: "user" });
+  start({ models: [model({ state: "downloading", downloaded_bytes: 1 }), detector({ state: "ready" }), own] }, "#/models");
+  await page.shows("pets");
+  listen();
+  server.set("mobilenet", { state: "absent", downloaded_bytes: null });
+  await says("MobileNetV4 small: download cancelled");
+  server.set("dfine", { state: "absent" });
+  await says("D-FINE small: deleted");
+  server.state.models = server.state.models.filter((m) => m.id !== "mine");
+  await says("pets: deleted");
+  await Bun.sleep(100);
+  expect(heard.filter((words) => words.includes("deleted"))).toEqual(["D-FINE small: deleted", "pets: deleted"]);
+});
+
+test("the memory warning asks to unload only when a model is loaded", async () => {
+  const big = model({ state: "ready", memory_bytes: 12_000_000_000 });
+  start({ models: [big] }, "#/models/mobilenet");
+  await page.shows("This model needs 12 GB of memory and about 8 GB is left. Close other programs first.");
+  server.state.models = [big, detector({ state: "loaded" })];
+  await page.shows("about 8 GB is left. Unload another model first.");
 });
 
 test("no detections say so without a note about percents", async () => {

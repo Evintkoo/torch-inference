@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Torviello.
 // T-DSN-1, in a DOM: the parts of the local app's frame. Run with the client
 // compiler: SVELTE_COMPILE_MODE=client bun test tests/app-frame-interaction.test.ts
+import { keepFocus } from "@torviello/design/src/lib/keep-focus";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { expect, test } from "bun:test";
 
@@ -46,6 +47,23 @@ function show(component: unknown, props: Record<string, unknown>) {
 
 const screens = (n: number) => ["playground", "models", "activity", "logs", "api", "settings"].slice(0, n)
   .map((id, i) => ({ id, label: id[0]!.toUpperCase() + id.slice(1), href: `#/${id}`, current: i === 0 }));
+
+test("a removed text field hands the focus to its area, never to a button", async () => {
+  const root = document.createElement("div");
+  root.innerHTML = '<div data-region tabindex="-1"><input type="text"><span data-next><button>Add</button></span></div>';
+  document.body.appendChild(root);
+  const keeper = keepFocus(root);
+  root.querySelector("input")!.focus();
+  root.querySelector("input")!.remove();
+  await Bun.sleep(10);
+  expect(document.activeElement).toBe(root.firstElementChild);
+  // and it stays there when the page changes again
+  root.firstElementChild!.appendChild(document.createElement("p"));
+  await Bun.sleep(10);
+  expect(document.activeElement).toBe(root.firstElementChild);
+  keeper.destroy();
+  root.remove();
+});
 
 test("UI-9: up to five screens are links; more leave four and put the rest under More", () => {
   const two = show(AppFrame, { name: "Serve", screens: screens(2) });

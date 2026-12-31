@@ -51,7 +51,7 @@
   let waited = $state(false);
   /** The last thing that happened to a model, said once. */
   let said = $state("");
-  const before = new Map<string, string>();
+  const before = new Map<string, { now: string; name: string }>();
   let requests = $state.raw<RequestEntry[]>([]);
   let kept = $state(0);
   let viewing = $state("");
@@ -129,16 +129,23 @@
     const words = list.flatMap((m) => {
       const step = m.state === "downloading" && m.size_bytes ? Math.floor(((m.downloaded_bytes ?? 0) / m.size_bytes) * 4) * 25 : "";
       const now = `${m.state} ${step}`;
-      const was = before.get(m.id);
-      before.set(m.id, now);
+      const was = before.get(m.id)?.now;
+      before.set(m.id, { now, name: m.name });
       if (was === undefined || was === now) return [];
       const what = m.state === "downloading" ? `downloading, ${step || 0}%`
         : m.state === "loading" || m.state === "loaded" ? m.state
         : m.state === "failed" ? `failed: ${m.error ?? "no reason was given"}`
         : m.state === "ready" && !was.startsWith("loaded") && !was.startsWith("loading") ? "downloaded"
+        : m.state === "absent" ? (was.startsWith("downloading") ? "download cancelled" : "deleted")
         : "";
       return [what && `${m.name}: ${what}`];
     });
+    // a model of the person's own leaves the list when it is deleted
+    for (const [id, gone] of before) {
+      if (list.some((m) => m.id === id)) continue;
+      before.delete(id);
+      words.push(`${gone.name}: deleted`);
+    }
     if (words.length) said = words.filter(Boolean).join(". ");
   }
 
@@ -202,7 +209,7 @@
     },
     errors,
     pending,
-    run: (id, call) => void run(id, call),
+    run: (id, call) => run(id, call),
   };
 
   function choose(model: string): void {
