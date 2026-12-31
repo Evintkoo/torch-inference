@@ -38,6 +38,6 @@ export const serveCopy = {
     { id: "linux", label: "Linux", command: unix("torviello-serve-linux-x86_64.tar.gz", "sha256sum") },
     { id: "windows", label: "Windows", command: windows },
   ],
-  limits: "This version works with images only: no chat and no speech. It needs a Mac with Apple silicon, or Linux or Windows on x86-64. Linux and Windows will be tested by machine at each release; no person has tried them. The Windows and Linux programs are not signed, and the macOS ones only if the release's notes say so. Use the command: macOS and Windows can hold back a copy that a web browser downloads.",
+  limits: "This version works with images only: no chat and no speech. It needs a Mac with Apple silicon, or Linux or Windows on x86-64. Linux and Windows will be tested by machine at each release; no person has tried them. The macOS programs may not be signed, and the Windows and Linux programs are not. Start them with the command above: macOS and Windows can hold back a copy that a web browser downloads.",
   guide: { label: "Read the install guide", href: `${links.install}#torviello-serve` },
 } as const;
