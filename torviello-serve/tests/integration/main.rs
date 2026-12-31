@@ -11,6 +11,8 @@ mod engine_rules;
 mod engine_start;
 mod fixtures;
 mod import;
+#[cfg(unix)]
+mod import_restart;
 mod settings;
 mod start;
 #[path = "../support/mod.rs"]

@@ -6,6 +6,9 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+#[cfg(unix)]
+use crate::support::{engine_program, program};
+
 /// The catalog with every entry marked as passed, as a file for `--catalog`.
 pub fn passed_catalog(folder: &Path) -> (PathBuf, String) {
     let text = include_str!("../../catalog/catalog.toml")
@@ -36,4 +39,17 @@ pub fn dead_end() -> (u16, Arc<Mutex<Vec<String>>>) {
         }
     });
     (port, heard)
+}
+
+/// The real engine behind `lagging_engine.py`, as a program in `folder`.
+#[cfg(unix)]
+pub fn lagging_engine(folder: &Path, what: &str, marker: &Path) -> PathBuf {
+    let door = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/support/lagging_engine.py");
+    let script = format!(
+        "exec python3 '{}' '{}' {what} '{}'",
+        door.display(),
+        engine_program().display(),
+        marker.display()
+    );
+    program(folder, &script)
 }

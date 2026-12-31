@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::paths;
+use super::settings::Store;
 use crate::application::engine_process::{EngineProcess, Phase};
 use crate::application::import::Engine;
 use crate::domain::import::made_id;
@@ -159,22 +160,20 @@ pub async fn clear(data: &Path, models: &Path) {
 }
 
 /// Removes the noted model, through the engine that holds it while there is one.
-/// `in_use` is the engine's model folder. `false` when the model is still there.
-pub(super) async fn forget(data: &Path, engine: &EngineProcess, in_use: &Path) -> bool {
+/// `false` when the model is still there.
+pub(super) async fn forget(data: &Path, engine: &EngineProcess, kept: &Store) -> bool {
     let Some((models, id)) = noted(data) else {
         return true;
     };
     let begun = Instant::now();
     // An engine that the file made crash is waited for.
     while begun.elapsed() < Duration::from_mins(2) {
-        // No engine holds a folder that the running one does not use.
-        let removed = if models != in_use || engine.status().state == Phase::Stopped {
-            remove(&models, &id).is_ok()
-        } else {
-            match Engine::new(engine) {
-                Some(running) => running.remove(&id).await,
-                None => false,
-            }
+        let removed = match Engine::new(engine) {
+            // Asked after the engine is in hand, so that the folder is its own.
+            // One that works on another folder knows nothing of the model.
+            Some(running) if kept.models() == models => running.remove(&id).await,
+            Some(_) => remove(&models, &id).is_ok(),
+            None => engine.status().state == Phase::Stopped && remove(&models, &id).is_ok(),
         };
         if removed {
             sweep(&models);

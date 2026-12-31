@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 #[cfg(unix)]
-use crate::support::program;
+use crate::fixtures::lagging_engine;
 use crate::support::{
     FORM, PATIENCE, Serve, TINY, TINY_SHA256, add_tiny_model, classify_body, command,
     engine_program, folder, free_port, png,
@@ -326,14 +326,9 @@ fn an_upload_that_stalls_is_ended_and_the_next_one_runs() {
 #[test]
 fn a_model_that_is_kept_is_answered_for_though_the_list_does_not_come() {
     let (root, data) = folder();
-    let door = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/support/lagging_engine.py");
-    let script = format!(
-        "exec python3 '{}' '{}'",
-        door.display(),
-        engine_program().display()
-    );
+    let engine = lagging_engine(root.path(), "list", &root.path().join("done"));
     let mut command = command(&data, free_port());
-    command.arg("--engine").arg(program(root.path(), &script));
+    command.arg("--engine").arg(engine);
     let serve = Serve::spawn(command);
     serve.wait_for("running");
     serve.fetch("/api/models");

@@ -217,7 +217,7 @@ async fn admit(
         detail: "Another model is being added. Try again when it is done.".to_owned(),
     })?;
     // What an earlier import could not remove goes first.
-    if !leftovers::forget(&app.imports.data, &app.engine, models).await {
+    if !leftovers::forget(&app.imports.data, &app.engine, &app.kept).await {
         return Err(Refusal::away());
     }
     let most = app.imports.most;
@@ -329,11 +329,11 @@ async fn add(
     let tried = engine.import(&id, asked.detection, &registration).await;
     if let Err(failed) = tried {
         drop(scratch);
-        let in_use = app.kept.models();
-        if !leftovers::forget(&app.imports.data, &app.engine, &in_use).await {
+        if !leftovers::forget(&app.imports.data, &app.engine, &app.kept).await {
             app.log.import_left_over();
         }
-        if in_use != models {
+        // Read after the removal, which waited for the engine that is there now.
+        if app.kept.models() != models {
             return Err(Refusal::restarted());
         }
         return Err(match failed {

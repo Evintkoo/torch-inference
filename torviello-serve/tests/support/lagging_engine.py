@@ -1,15 +1,20 @@
 # Copyright (c) 2026 Torviello.
-"""The real engine behind a door that keeps one answer back: once a model has
-been unloaded, the question for the list of models gets none. Arguments: the
-engine's program."""
+"""The real engine behind a door that misbehaves once. Arguments: the engine's
+program, what to do, and the file written when it is done. "list": once a model
+has been unloaded, the question for the list of models gets no answer. "hold":
+the trial run gets none. "die": the trial run ends the engine. It ends with the
+engine, and after two minutes at the latest, so that no test leaves it behind."""
 
 import os
+import signal
 import socket
 import subprocess
 import sys
 import threading
 
 LISTENING = '"event":"listening"'
+what, marker = sys.argv[2], sys.argv[3]
+signal.alarm(120)
 engine = subprocess.Popen([sys.argv[1]], stdout=subprocess.PIPE, text=True)
 lagging = threading.Event()
 
@@ -26,17 +31,28 @@ there = port_named()
 
 
 def relay():
-    for line in engine.stdout:
-        sys.stdout.write(line)
-        sys.stdout.flush()
-    os._exit(engine.wait())
+    try:
+        for line in engine.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+    finally:
+        # Also when whoever read these lines is gone.
+        engine.kill()
+        os._exit(engine.wait() & 0xFF)
 
 
 def pump(source, sink, asking):
     while data := source.recv(65536):
-        if asking and b"/unload " in data:
+        if asking and what == "list" and b"/unload " in data:
             lagging.set()
         if asking and lagging.is_set() and data.startswith(b"GET /models "):
+            continue
+        # Once: the next engine finds the file written and does none of it.
+        trial = asking and data.startswith(b"POST /classify ")
+        if trial and what in ("hold", "die") and not os.path.exists(marker):
+            open(marker, "w").close()
+            if what == "die":
+                engine.kill()
             continue
         sink.sendall(data)
     sink.shutdown(socket.SHUT_WR)

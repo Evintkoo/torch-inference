@@ -7,12 +7,15 @@ use std::time::Duration;
 
 use reqwest::{Client, Method, StatusCode, header};
 use serde_json::Value;
+use tokio::time::timeout;
 
 use super::engine_process::{EngineProcess, Upstream};
 use crate::domain::listing;
 
 /// Hashing and loading a large file take a while.
 const LIMIT: Duration = Duration::from_mins(5);
+/// How long the end of an engine may take to be seen.
+const NOTICED: Duration = Duration::from_secs(2);
 /// A black picture of 1 by 1 pixel; the engine brings it to the model's size.
 const PICTURE: &[u8] =
     b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x01\x00\x00\
@@ -72,7 +75,7 @@ impl<'a> Engine<'a> {
         method: Method,
         path: &str,
         body: Option<(&str, Vec<u8>)>,
-    ) -> Option<Answer> {
+    ) -> Result<Answer, Failed> {
         let url = format!("http://127.0.0.1:{}{path}", self.upstream.port);
         let mut request = self
             .client
@@ -89,11 +92,15 @@ impl<'a> Engine<'a> {
             Some(Answer { status, body })
         };
         let mut gone = self.upstream.gone.clone();
-        tokio::select! {
+        let answer = tokio::select! {
             biased;
             // Nothing goes to a port the engine no longer has.
             _ = gone.changed() => None,
             answer = asked => answer,
+        };
+        match answer {
+            Some(answer) => Ok(answer),
+            None => Err(self.lost().await),
         }
     }
 
@@ -127,8 +134,7 @@ impl<'a> Engine<'a> {
                 "/api/v1/models",
                 Some(("application/json", body)),
             )
-            .await
-            .ok_or_else(|| self.lost())?;
+            .await?;
         if registered.status != StatusCode::CREATED {
             // The engine's words for what it refuses are written for people.
             let told = [
@@ -144,8 +150,7 @@ impl<'a> Engine<'a> {
         }
         let loaded = self
             .send(Method::POST, &format!("/models/{id}/load"), None)
-            .await
-            .ok_or_else(|| self.lost())?;
+            .await?;
         if !loaded.status.is_success() {
             // Another was loaded since the file was taken.
             let detail = if loaded.body["code"] == "model.capacity_exceeded" {
@@ -157,8 +162,7 @@ impl<'a> Engine<'a> {
         }
         self.run(id, detection).await?;
         self.send(Method::POST, &format!("/models/{id}/unload"), None)
-            .await
-            .ok_or_else(|| self.lost())?;
+            .await?;
         Ok(())
     }
 
@@ -179,10 +183,7 @@ impl<'a> Engine<'a> {
         body.extend_from_slice(PICTURE);
         body.extend_from_slice(b"\r\n--part--\r\n");
         let kind = "multipart/form-data; boundary=part";
-        let answer = self
-            .send(Method::POST, route, Some((kind, body)))
-            .await
-            .ok_or_else(|| self.lost())?;
+        let answer = self.send(Method::POST, route, Some((kind, body))).await?;
         if answer.status == StatusCode::OK {
             return Ok(());
         }
@@ -193,8 +194,10 @@ impl<'a> Engine<'a> {
     }
 
     /// A call without an answer: the engine went, which the file may have done.
-    fn lost(&self) -> Failed {
-        if self.upstream.gone.has_changed().is_err() {
+    /// A broken connection is seen before the process is, which is waited for.
+    async fn lost(&self) -> Failed {
+        let mut gone = self.upstream.gone.clone();
+        if timeout(NOTICED, gone.changed()).await.is_ok() {
             return Failed::Refused("The engine stopped while it tried this model.".to_owned());
         }
         Failed::NoEngine
@@ -206,7 +209,7 @@ impl<'a> Engine<'a> {
         let _ = self.send(Method::POST, &unload, None).await;
         let delete = format!("/api/v1/models/{id}");
         let answer = self.send(Method::DELETE, &delete, None).await;
-        answer.is_some_and(|answer| {
+        answer.is_ok_and(|answer| {
             answer.status.is_success() || answer.body["code"] == "model.not_found"
         })
     }
