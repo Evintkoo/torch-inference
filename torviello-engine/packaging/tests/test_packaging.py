@@ -25,7 +25,7 @@ def test_validate_reads_the_committed_definition() -> None:
     expected = re.search(r"\[workspace\.package\]\s+version = \"([^\"]+)\"", cargo)
     assert expected, "the workspace declares a version"
     assert package.validate(data) == expected.group(1)
-    assert set(data["profiles"]) == {"engine", "full"}
+    assert set(data["profiles"]) == {"engine", "full", "serve"}
 
 
 def test_unknown_profile_is_rejected() -> None:
@@ -47,6 +47,13 @@ def test_plan_resolves_features_and_target() -> None:
     assert resolved["target"] == "x86_64-unknown-linux-gnu"
     assert resolved["profile"] == "engine"
     assert "torviello-docs/docs/INSTALL.md" in resolved["include"]
+
+
+def test_the_serve_profile_is_the_engine_profile_with_turbojpeg() -> None:
+    data = package.load_manifest()
+    engine = package.profile(data, "engine")["features"]
+    assert engine == ["engine", "onnx"], "the engine-only download is unchanged"
+    assert package.profile(data, "serve")["features"] == [*engine, "turbojpeg"]
 
 
 def test_profile_without_features_is_rejected() -> None:

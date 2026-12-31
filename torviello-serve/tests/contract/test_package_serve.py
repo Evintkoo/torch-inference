@@ -1,0 +1,137 @@
+# Copyright (c) 2026 Torviello.
+"""T-PKG-1: what the one download holds, and what stops it from being packed or
+released. With `TORVIELLO_SERVE_PACKAGE` set, a built archive is read too."""
+
+import argparse
+import importlib.util
+import json
+import os
+import shutil
+import tarfile
+import zipfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+SPEC = importlib.util.spec_from_file_location(
+    "package_serve", ROOT / "torviello-serve/packaging/package_serve.py")
+packer = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(packer)
+driver, notices = packer.driver, packer.notices
+
+FILES = [
+    "torviello-serve/COMMERCIAL_LICENSE.md",
+    "torviello-serve/LICENSE",
+    "torviello-serve/NOTICE",
+    "torviello-serve/README.txt",
+    "torviello-serve/THIRD_PARTY_LICENSES.txt",
+    "torviello-serve/torviello-engine",
+    "torviello-serve/torviello-serve",
+]
+
+
+def listed(archive: Path) -> dict[str, int]:
+    """Name and permission bits of every file of an archive."""
+    if archive.suffix == ".zip":
+        with zipfile.ZipFile(archive) as packed:
+            return {i.filename: i.external_attr >> 16 & 0o777 for i in packed.infolist()}
+    with tarfile.open(archive) as packed:
+        return {i.name: i.mode for i in packed.getmembers()}
+
+
+def test_the_archive_holds_both_programs_the_licences_and_nothing_else(tmp_path):
+    packed = packer.entries(b"serve", b"engine", "their licences\n", suffix="")
+    archive = tmp_path / "a.tar.gz"
+    driver.write_tar_gz(archive, packed, 0)
+    modes = listed(archive)
+    assert sorted(modes) == FILES == packer.names("")
+    assert {name for name, mode in modes.items() if mode == 0o755} == set(FILES[-2:])
+    assert [name for name, _, _ in packer.entries(b"s", b"e", "x", suffix=".exe")] == packer.names(".exe")
+
+
+@pytest.mark.parametrize("gone", sorted(packer.TEXTS.values()))
+def test_a_missing_licence_file_stops_the_packing(tmp_path, gone):
+    for source in packer.TEXTS.values():
+        (tmp_path / source).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / source, tmp_path / source)
+    (tmp_path / gone).unlink()
+    with pytest.raises(driver.PackagingError, match="missing licence file"):
+        packer.entries(b"s", b"e", "x", suffix="", root=tmp_path)
+    with pytest.raises(driver.PackagingError, match="missing licence file"):
+        packer.entries(b"s", b"e", "", suffix="")
+
+
+def test_the_notices_need_every_licence(tmp_path):
+    (tmp_path / "LICENSE").write_text("onnx\n")
+    with pytest.raises(notices.NoticeError, match="ThirdPartyNotices"):
+        notices.onnxruntime(ROOT, tmp_path)
+    with pytest.raises(notices.NoticeError, match="page's package"):
+        notices.page(tmp_path)
+    (tmp_path / "crate").mkdir()
+    crate = {"name": "a", "version": "1", "license": "Apache-2.0", "authors": [],
+             "manifest_path": str(tmp_path / "crate/Cargo.toml")}
+    with pytest.raises(notices.NoticeError, match="crate a 1"):
+        notices.crate_texts([crate])
+    with pytest.raises(notices.NoticeError, match="not built with turbojpeg"):
+        notices.turbojpeg([crate])
+
+
+def test_every_package_of_the_page_is_named():
+    package = json.loads((ROOT / "torviello-serve/web/package.json").read_text(encoding="utf-8"))
+    assert set(package["dependencies"]) <= set(notices.PAGE_PACKAGES)
+
+
+def engine_archive(folder: Path, features: list[str], version: str | None = None) -> Path:
+    """An archive and manifest as the release driver writes them."""
+    archive = folder / "engine.tar.gz"
+    driver.write_tar_gz(archive, [("bin/torviello-engine", b"engine", 0o755)], 0)
+    manifest = folder / "engine.tar.gz.manifest.json"
+    manifest.write_text(json.dumps({
+        "artifact": {"name": archive.name, "sha256": driver.sha256_file(archive)},
+        "features": features, "target": "aarch64-apple-darwin",
+        "version": version or driver.product_version(driver.load_manifest()),
+        "files": [{"path": "bin/torviello-engine"}]}))
+    return manifest
+
+
+def test_an_engine_without_turbojpeg_or_of_another_version_is_refused(tmp_path):
+    good = ["engine", "onnx", "turbojpeg"]
+    assert packer.engine_of(engine_archive(tmp_path, good))[1] == b"engine"
+    with pytest.raises(driver.PackagingError, match="without turbojpeg"):
+        packer.engine_of(engine_archive(tmp_path, ["engine", "onnx"]))
+    with pytest.raises(driver.PackagingError, match="this source is"):
+        packer.engine_of(engine_archive(tmp_path, good, "0.0.1"))
+
+
+def release_folder(folder: Path) -> None:
+    lines = []
+    for name in packer.ARCHIVES.values():
+        (folder / name).write_bytes(name.encode())
+        lines.append(f"{driver.sha256_file(folder / name)}  {name}\n")
+    (folder / "checksums.txt").write_text("".join(lines))
+
+
+@pytest.mark.parametrize("name", sorted(packer.ARCHIVES.values()))
+def test_a_release_without_one_download_fails(tmp_path, name):
+    release_folder(tmp_path)
+    args = argparse.Namespace(folder=str(tmp_path))
+    assert packer.require(args) == 0
+    (tmp_path / name).write_bytes(b"other")
+    with pytest.raises(driver.PackagingError, match="does not cover"):
+        packer.require(args)
+    (tmp_path / name).unlink()
+    with pytest.raises(driver.PackagingError, match="missing"):
+        packer.require(args)
+
+
+@pytest.mark.skipif("TORVIELLO_SERVE_PACKAGE" not in os.environ, reason="no built archive named")
+def test_the_built_archive():
+    archive = Path(os.environ["TORVIELLO_SERVE_PACKAGE"])
+    assert archive.name in packer.ARCHIVES.values()
+    suffix = ".exe" if archive.suffix == ".zip" else ""
+    assert sorted(listed(archive)) == packer.names(suffix)
+    third_party = packer.member(archive, "torviello-serve/THIRD_PARTY_LICENSES.txt").decode()
+    for needed in [notices.IJG, "libjpeg-turbo", f"ONNX Runtime {notices.ONNXRUNTIME}", "SIL OPEN FONT LICENSE",
+                   "In the page: svelte", "Scalar", "axum ", "ort-sys "]:
+        assert needed in third_party, needed

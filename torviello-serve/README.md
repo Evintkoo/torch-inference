@@ -22,7 +22,31 @@ root-hygiene section and root `AGENTS.md`.
 
 ## Packaging
 
-Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packaging.md), this unit is packageable as an independent, versioned artifact (serving distribution and deployment bundle); its packaging manifest, version, and build command live inside this unit, never at the repository root. Status: shape only — no packaging manifest or package evidence exists yet.
+Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packaging.md), this unit is packageable as an independent, versioned artifact (serving distribution and deployment bundle); its packaging manifest, version, and build command live inside this unit, never at the repository root. Status: [packaging](packaging/README.md) builds one download per system with Serve and its engine; only the macOS one has been built, and none is released.
+
+## Install
+
+Once a release holds the download. `curl` sets no quarantine flag, so macOS starts the programs; nothing is run with
+`sudo` and no protection is switched off. A file that a browser downloaded stays as the system marked it.
+
+```sh
+# macOS with Apple silicon; on Linux x86_64 put linux-x86_64 for macos-arm64, and sha256sum for shasum -a 256
+base=https://github.com/Evintkoo/torch-inference/releases/latest/download
+curl -fLO $base/torviello-serve-macos-arm64.tar.gz && curl -fLO $base/checksums.txt \
+  && grep ' torviello-serve-macos-arm64.tar.gz$' checksums.txt | shasum -a 256 -c - \
+  && tar -xzf torviello-serve-macos-arm64.tar.gz -C "$HOME" && "$HOME/torviello-serve/torviello-serve"
+```
+
+```powershell
+# Windows x86_64
+$base = "https://github.com/Evintkoo/torch-inference/releases/latest/download"
+$zip = "torviello-serve-windows-x86_64.zip"
+curl.exe -fLO "$base/$zip"; curl.exe -fLO "$base/checksums.txt"
+$sum = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+if (Select-String -Quiet -SimpleMatch "$sum  $zip" checksums.txt) {
+  tar.exe -xf $zip -C $HOME; & "$HOME\torviello-serve\torviello-serve.exe"
+} else { "The download does not match its checksum." }
+```
 
 ## Validation
 
@@ -90,7 +114,7 @@ A debug build of Serve takes another catalog file with `--catalog <file>`.
 ## Status
 
 Self-hosted deployment support and the first part of the local app; no managed
-service. The local app is not packaged or released. The image and the
+service. The local app is not released. The image and the
 manifests exist and the manifest tests pass. The image was built and run
 locally on arm64 (ticket 0083). Nothing has been deployed to a cloud VM or a
 Kubernetes cluster, the amd64 image was not built, no image is published, and
