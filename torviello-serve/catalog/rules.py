@@ -133,8 +133,10 @@ def differences(written, read):
 
 def release_gaps(catalog_text, facts, photos_text, labels):
     """What keeps each entry from a release; `labels` holds the files by name."""
-    checked = {result["id"]: result for result in (facts or {}).get("results", [])}
-    same_photos = bool(facts) and facts.get("photos_sha256") == photos_digest(photos_text)
+    facts = facts or {}
+    checked = {result["id"]: result for result in facts.get("results", [])}
+    same_photos = facts.get("photos_sha256") == photos_digest(photos_text)
+    same_threshold = facts.get("t_score") == T_SCORE
     gaps = []
     for entry, block in blocks(catalog_text).items():
         missing = [name for name in ("memory_bytes", "speed_ms", "measured_on")
@@ -144,9 +146,12 @@ def release_gaps(catalog_text, facts, photos_text, labels):
         if not re.search(r'^sha256 = "[0-9a-f]{64}"', block, re.M):
             missing.append("sha256")
         result = checked.get(entry, {})
+        figures = dict(re.findall(r"^(memory_bytes|speed_ms) *= *([0-9.]+)$", block, re.M))
+        if any(float(value) != result.get(name) for name, value in figures.items()):
+            missing.append("measures as the run wrote them")
         digest = entry_digest(block, labels[re.search(r'^labels = "([^"]+)"', block, re.M)[1]])
         if not (result.get("passed") and len(result.get("photos", [])) >= PHOTOS_NEEDED
-                and result.get("entry_sha256") == digest and same_photos):
+                and result.get("entry_sha256") == digest and same_photos and same_threshold):
             missing.append("passed check of this entry and these photos")
         if missing:
             gaps.append(f"{entry}: {', '.join(missing)}")

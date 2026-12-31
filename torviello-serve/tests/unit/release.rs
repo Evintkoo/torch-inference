@@ -16,6 +16,8 @@ const PHOTOS: &str = include_str!("../../catalog/photos.txt");
 const IMAGENET: &str = include_str!("../../catalog/labels/imagenet-1k.txt");
 const COCO: &str = include_str!("../../catalog/labels/coco-80.txt");
 const PHOTOS_NEEDED: usize = 20;
+/// As `catalog/rules.py`: a run that allowed more proves nothing.
+const T_SCORE: f64 = 0.02;
 
 fn hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
@@ -101,7 +103,10 @@ fn gaps(catalog: &str, results: &Value, photos: &str) -> Vec<String> {
                         .is_some_and(|photos| photos.len() >= PHOTOS_NEEDED)
             })
         });
-        if !checked || results["photos_sha256"] != photos_digest(photos) {
+        if !checked
+            || results["photos_sha256"] != photos_digest(photos)
+            || results["t_score"] != json!(T_SCORE)
+        {
             missing.push("passed check of this entry and these photos");
         }
         if !missing.is_empty() {
@@ -166,13 +171,17 @@ fn a_change_after_the_check_is_found() {
         "id": id, "passed": true, "entry_sha256": entry_digest(&block, IMAGENET),
         "photos": vec![0; PHOTOS_NEEDED], "memory_bytes": 1, "speed_ms": 2.0,
     });
-    let results = json!({"photos_sha256": photos_digest(photos), "results": [result]});
+    let results =
+        json!({"t_score": T_SCORE, "photos_sha256": photos_digest(photos), "results": [result]});
     assert_eq!(gaps(&catalog, &results, photos), Vec::<String>::new());
     let other = catalog.replace("size = 224", "size = 225");
     assert_ne!(other, catalog);
     assert_eq!(gaps(&other, &results, photos).len(), 1);
     assert_eq!(gaps(&catalog, &results, "e\tf\tg\th\n").len(), 1);
     assert_eq!(gaps(&catalog, &Value::Null, photos).len(), 1);
+    let mut looser = results.clone();
+    looser["t_score"] = json!(0.5);
+    assert_eq!(gaps(&catalog, &looser, photos).len(), 1);
     let slow = catalog.replace("speed_ms = 2.0\n", "");
     assert_eq!(gaps(&slow, &results, photos).len(), 1);
     // A measured value that no run wrote.

@@ -114,8 +114,9 @@ def test_a_release_asks_for_a_check_of_this_entry_and_these_photos():
              f'[model.licence]\nurl = "https://x"\n[[model.files]]\nsha256 = "{"0" * 64}"\n')
     catalog = "# head\n[[model]]\n" + block
     photos = "a\tb\tc\td\n"
-    result = {"id": "a", "passed": True, "entry_sha256": rules.entry_digest(block, b"one\n"), "photos": [{}] * 20}
-    facts = {"photos_sha256": rules.photos_digest(photos), "results": [result]}
+    result = {"id": "a", "passed": True, "entry_sha256": rules.entry_digest(block, b"one\n"), "photos": [{}] * 20,
+              "memory_bytes": 1, "speed_ms": 2.0}
+    facts = {"t_score": rules.T_SCORE, "photos_sha256": rules.photos_digest(photos), "results": [result]}
     labels = {"l": b"one\n"}
     assert rules.release_gaps(catalog, facts, photos, labels) == []
     for changed_catalog, changed_facts, changed_photos in [
@@ -126,5 +127,10 @@ def test_a_release_asks_for_a_check_of_this_entry_and_these_photos():
         (catalog, {**facts, "results": [{**result, "photos": [{}] * 19}]}, photos),
         (catalog.replace("speed_ms = 2.0\n", ""), facts, photos),
         (catalog.replace("https://x", "http://x"), facts, photos),
+        # A looser threshold, or none written, and figures that no run wrote.
+        (catalog, {**facts, "t_score": 0.5}, photos),
+        (catalog, {name: value for name, value in facts.items() if name != "t_score"}, photos),
+        (catalog.replace("speed_ms = 2.0\n", "speed_ms = 1.0\n"), facts, photos),
+        (catalog.replace("memory_bytes = 1\n", "memory_bytes = 2\n"), facts, photos),
     ]:
         assert rules.release_gaps(changed_catalog, changed_facts, changed_photos, labels)
