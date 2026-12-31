@@ -47,10 +47,11 @@ impl Drop for Import {
         let import = self.store.root().join(IMPORT_DIR);
         let id = uuid::Uuid::new_v4().simple().to_string();
         if let Err(error) = return_to_import(&held, &import, name, &id) {
+            let reason = error.kind();
             tracing::error!(
                 event = "import_not_returned",
                 model_id = %self.model_id,
-                reason = %error.kind(),
+                %reason,
                 "a refused import could not be returned to the import folder"
             );
         }
@@ -136,11 +137,14 @@ fn give_back(path: &Path, held: &str, import: &Path) {
             event = "staging_import_returned",
             "a file whose check was cut short is back in the import folder"
         ),
-        Err(error) => tracing::warn!(
-            event = "staging_import_kept",
-            reason = %error.kind(),
-            "a file whose check was cut short stays in the staging folder"
-        ),
+        Err(error) => {
+            let reason = error.kind();
+            tracing::warn!(
+                event = "staging_import_kept",
+                %reason,
+                "a file whose check was cut short stays in the staging folder"
+            );
+        }
     }
 }
 
@@ -184,11 +188,14 @@ fn clear_parts(staging: &Path, import: &Path) {
         }
         match fs::remove_file(&path) {
             Ok(()) => tracing::info!(event = "staging_leftover_removed"),
-            Err(error) => tracing::warn!(
-                event = "staging_leftover_kept",
-                reason = %error.kind(),
-                "a file of an earlier run could not be removed"
-            ),
+            Err(error) => {
+                let reason = error.kind();
+                tracing::warn!(
+                    event = "staging_leftover_kept",
+                    %reason,
+                    "a file of an earlier run could not be removed"
+                );
+            }
         }
     }
 }
@@ -372,10 +379,11 @@ impl AssetStore {
     fn reported(model_id: &str, removed: std::io::Result<()>) -> AppResult<()> {
         match removed {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                let reason = error.kind();
                 tracing::error!(
                     event = "model_files_not_removed",
                     model_id,
-                    reason = %error.kind(),
+                    %reason,
                     "model files could not be removed"
                 );
                 Err(AppError::Internal)

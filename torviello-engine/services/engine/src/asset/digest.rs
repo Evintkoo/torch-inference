@@ -64,11 +64,8 @@ pub fn digest_backend() -> &'static str {
 /// T-LOG-01: one info event at startup naming the asset hash backend, so a
 /// slow model load on a host without SHA instructions is explained by the log.
 pub fn announce_digest() {
-    tracing::info!(
-        event = "digest_impl",
-        algorithm = "sha256",
-        backend = digest_backend()
-    );
+    let backend = digest_backend();
+    tracing::info!(event = "digest_impl", algorithm = "sha256", backend);
 }
 
 pub fn digest_file(path: &Path) -> AppResult<(String, u64)> {

@@ -181,12 +181,13 @@ pub async fn infer(
         .await?;
     // Q3: the work inside each blocking step; the rest of `total_us` is the
     // hand-offs between them (and the audit, when persistence is on).
+    let total_us = micros_since(admitted);
     tracing::debug!(
         event = "infer_steps",
         parse_us,
         infer_us,
         encode_us,
-        total_us = micros_since(admitted)
+        total_us
     );
     let content_type = if protobuf {
         wire::PROTOBUF

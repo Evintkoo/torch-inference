@@ -94,3 +94,12 @@ async fn a_server_that_cannot_be_connected_to_is_unreachable() {
     );
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[tokio::test]
+async fn an_address_that_is_none_says_the_source_is_unavailable() {
+    let ended = fetch("http://", 1000, 1000).await;
+    assert!(
+        matches!(ended, Err(AppError::SourceUnavailable)),
+        "{ended:?}"
+    );
+}

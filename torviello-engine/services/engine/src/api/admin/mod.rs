@@ -156,11 +156,12 @@ fn actor(context: &RequestContext) -> &str {
 
 /// The event `model.registration_denied` of the contract.
 pub(super) fn denied(actor: &str, model_id: Option<&str>, error: &AppError) {
+    let error_code = error.code();
     tracing::warn!(
         event = "model.registration_denied",
         actor,
         model_id,
-        error_code = error.code(),
+        error_code,
         "model registration denied"
     );
 }
@@ -200,11 +201,13 @@ async fn registration(
     let registry = state.registry.snapshot();
     let record = registry.find(&id).ok_or(AppError::ModelNotFound)?;
     let descriptor = serde_json::to_vec(record).map_err(|_| AppError::Internal)?;
+    let actor = actor(&context);
+    let descriptor_digest = sha256_hex(&descriptor);
     tracing::info!(
         event = "model.registered",
         model_id = %id,
-        actor = actor(&context),
-        descriptor_digest = %sha256_hex(&descriptor),
+        actor,
+        %descriptor_digest,
         "model registered"
     );
     let detail = ModelDetail::from_record(record, summary(&state, record).await);
@@ -225,10 +228,11 @@ pub async fn delete_model(
         let result = crate::admin::delete(&parts(&state), &model_id).await;
         finish_audit(&state, audit_id, result.as_ref().err()).await;
         result?;
+        let actor = actor(&context);
         tracing::info!(
             event = "model_deleted",
             model_id = %model_id,
-            actor = actor(&context),
+            actor,
             "model deleted"
         );
         Ok(StatusCode::NO_CONTENT)

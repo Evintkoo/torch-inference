@@ -168,9 +168,10 @@ impl SharedRegistry {
     fn publish(&self, user: &mut Vec<ModelRecord>, next: Vec<ModelRecord>) -> AppResult<()> {
         let path = self.path.as_deref().ok_or(AppError::Internal)?;
         write(path, &next).map_err(|error| {
+            let reason = error.kind();
             tracing::error!(
                 event = "user_registry_unwritable",
-                reason = %error.kind(),
+                %reason,
                 "the user models could not be saved"
             );
             AppError::Internal

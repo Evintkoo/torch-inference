@@ -99,9 +99,10 @@ impl ModelRegistry {
 
     pub(crate) fn read(path: &Path, origin: Origin) -> AppResult<Self> {
         let text = std::fs::read_to_string(path).map_err(|error| {
+            let reason = error.kind();
             tracing::error!(
                 event = "registry_unreadable",
-                reason = %error.kind(),
+                %reason,
                 "model registry could not be read"
             );
             AppError::InvalidInput
@@ -112,9 +113,10 @@ impl ModelRegistry {
                 .span()
                 .and_then(|span| text.get(..span.start))
                 .map(|before| before.matches('\n').count() + 1);
+            let reason = error.message();
             tracing::error!(
                 event = "registry_unreadable",
-                reason = %error.message(),
+                %reason,
                 line,
                 "model registry could not be read"
             );

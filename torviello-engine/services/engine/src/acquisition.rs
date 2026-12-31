@@ -370,10 +370,11 @@ fn reason(code: &str) -> &'static str {
 
 async fn fail(job: &JobRef, history: &History, code: &'static str) {
     let mut current = job.write().await;
+    let reason = reason(code);
     tracing::warn!(
         event = "download_failed",
         model_id = %current.model_id,
-        reason = reason(code),
+        reason,
         "the download failed"
     );
     current.state = DownloadState::Failed;
