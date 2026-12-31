@@ -63,10 +63,15 @@ pub(super) fn reject_symlink_components(root: &Path, relative: &Path) -> AppResu
     Ok(())
 }
 
+/// A disk that takes no more, or a quota that is used up.
+pub(crate) fn is_full(error: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{QuotaExceeded, StorageFull};
+    matches!(error.kind(), StorageFull | QuotaExceeded)
+}
+
 /// What a failed write means: a full disk is named, so the user can act on it.
 pub(crate) fn write_failed(error: &std::io::Error) -> AppError {
-    use std::io::ErrorKind::{QuotaExceeded, StorageFull};
-    if matches!(error.kind(), StorageFull | QuotaExceeded) {
+    if is_full(error) {
         AppError::StorageFull
     } else {
         AppError::Internal

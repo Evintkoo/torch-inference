@@ -122,7 +122,7 @@ pub(super) fn disk_full(dir: &Path) -> bool {
     let probe = there.join(format!(".space-{}", uuid::Uuid::new_v4().simple()));
     let written = fs::write(&probe, vec![0_u8; 1 << 16]);
     let _ = fs::remove_file(probe);
-    written.is_err_and(|error| error.kind() == std::io::ErrorKind::StorageFull)
+    written.is_err_and(|error| crate::asset::is_full(&error))
 }
 
 /// Put what `work` holds in place of `dir`. When another engine got there first,

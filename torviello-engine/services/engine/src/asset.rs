@@ -21,7 +21,7 @@ pub mod variant;
 pub use admin::{IMPORT_DIR, Import};
 pub(crate) use digest::hex_digest;
 pub use digest::{announce_digest, digest_asset, digest_backend, digest_file};
-pub(crate) use guard::{create_anew, write_bounded, write_failed};
+pub(crate) use guard::{create_anew, is_full, write_bounded, write_failed};
 use guard::{ensure_child, ensure_contained, is_symlink, reject_symlink_components, relative_path};
 pub use variant::VariantAsset;
 
