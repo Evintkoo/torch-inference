@@ -24,11 +24,12 @@ export async function until<T>(found: () => T, what = "the page"): Promise<NonNu
   throw new Error(`timed out waiting for ${what}: ${document.body.textContent?.replace(/\s+/g, " ")}`);
 }
 
-export function open(base: string, hash = "#/playground", sample = "") {
+/** `patience` is how long the page waits for an answer before it says so. */
+export function open(base: string, hash = "#/playground", sample = "", patience?: number) {
   location.hash = hash;
   const target = document.createElement("div");
   document.body.appendChild(target);
-  const app = mount(App, { target, props: { base, sample, labels: { imagenet: `${base}/labels/imagenet-1k.txt`, coco: `${base}/labels/coco-80.txt` }, pace: { busy: 15, idle: 30 } } });
+  const app = mount(App, { target, props: { base, sample, labels: { imagenet: `${base}/labels/imagenet-1k.txt`, coco: `${base}/labels/coco-80.txt` }, pace: { busy: 15, idle: 30 }, patience } });
   flushSync();
 
   const text = () => target.textContent!.replace(/\s+/g, " ");

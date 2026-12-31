@@ -99,7 +99,7 @@
 
 {#snippet bar()}
   <h1>Models</h1>
-  <span class="space"></span>
+  <span class="tv-screen__space"></span>
   <SearchButton onclick={onsearch} />
   <span data-opens="add"><Button label="Add your own" variant="quiet" size="compact" onclick={() => ((adding = true), void bring())} /></span>
 {/snippet}
@@ -134,7 +134,7 @@
   </div>
 {/snippet}
 
-<AppScreen label="Models" {bar} details={models?.length || adding ? details : undefined}>
+<AppScreen label="Models" workLabel="Models list" {bar} details={models?.length || adding ? details : undefined}>
   <div class="list">
     {#if models}<MemoryBar total={computerMemory} {parts} format={bytes} />{/if}
     <DataTable caption="Catalog and your own models" {columns} {rows} rowKey="id" {cell} compact selected={selected?.id}
@@ -144,15 +144,6 @@
 </AppScreen>
 
 <style>
-  h1 {
-    margin: 0;
-    font-size: var(--tv-size-base);
-  }
-
-  .space {
-    margin-left: auto;
-  }
-
   .list {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

@@ -13,13 +13,14 @@
   import { describeModel, modelName, type Changes, type Json, type Told } from "./facts";
   import { PRESETS, type Preset } from "./models";
   import { readOnnx, type OnnxInfo } from "./onnx";
+  import TakingLong from "./TakingLong.svelte";
 
   interface Props {
     api: Api;
     up: boolean;
     /** Addresses of the usual names, fetched when a model needs them. */
     usual: { imagenet: string; coco: string };
-    onadded: (model: Model) => void;
+    onadded: (model: Model) => Promise<void>;
     onclose: () => void;
   }
 
@@ -43,6 +44,8 @@
   let open = $state(false);
   let reading = $state(false);
   let sending = $state(false);
+  /** The import has taken longer than usual; it runs on, so it cannot be left. */
+  let long = $state(false);
   let why = $state("");
   let unread = $state("");
   /** The count whose usual names could not be fetched. */
@@ -86,6 +89,10 @@
       .then((text) => (known = { count, names: text.trim().split("\n") }))
       .catch(() => (lost = count));
   });
+
+  /** The form as it was when it was added: the same is not added twice. */
+  const inputs = $derived([picked, configs, changes, typed]);
+  let addedAs = $state.raw<unknown>(null);
 
   function forget(): void {
     picked = null;
@@ -157,14 +164,19 @@
   }
 
   async function add(): Promise<void> {
-    if (!picked || !facts || !sent || sizeError || sending) return;
+    if (!picked || !facts || !sent || sizeError || sending || addedAs === inputs) return;
     sending = true;
     why = "";
+    const timer = setTimeout(() => (long = true), api.patience);
     try {
-      onadded(await api.importModel(importForm(picked.file, name, facts, sent)));
+      const added = await api.importModel(importForm(picked.file, name, facts, sent));
+      addedAs = inputs;
+      await onadded(added);
     } catch (error) {
       why = (error as Error).message;
     }
+    clearTimeout(timer);
+    long = false;
     sending = false;
   }
 
@@ -196,15 +208,16 @@
       <span data-close="add"><Button label="Close" variant="quiet" size="compact" onclick={onclose} /></span>
     </div>
     {#if facts}
-      <span class="act"><Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading} onclick={add} /></span>
-      {#if !open && sizeError}<p class="why">Side of the picture: {sizeError}</p>{/if}
-      {#if !sent}<p class="why">Add the names, one per line, to add this model.</p>{/if}
+      <span class="act"><Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading || addedAs === inputs} onclick={add} /></span>
+      {#if !open && sizeError}<p class="tv-alert">Side of the picture: {sizeError}</p>{/if}
+      {#if !sent}<p class="tv-alert">Add the names, one per line, to add this model.</p>{/if}
       <p class="tv-type-muted" role="status">
         {#if sending}Adding the model and trying it once…
         {:else if naming}
         {:else if guessed}{guessed} {guessed === 1 ? "answer is a guess" : "answers are guesses"}. Serve tries the model once before adding it, but a wrong guess can still give wrong answers. Check them with one photo.
         {:else}Nothing is guessed. Serve tries the model once before adding it.{/if}
       </p>
+      {#if long}<TakingLong />{/if}
     {:else}
       <div class="files">
         <FileDrop label="Choose a model file" accept=".onnx,.json" multiple disabled={!up} onfiles={take}
@@ -212,7 +225,7 @@
       </div>
     {/if}
     <input bind:this={input} data-files type="file" accept=".onnx,.json" multiple hidden disabled={!up || sending} {onchange} />
-    <p class="why" role="alert">{[why, unread, wanted && lost === wanted ? "The usual names could not be loaded." : "", facts?.problem].filter(Boolean).join(" ")}</p>
+    <p class="tv-alert" role="alert">{[why, unread, wanted && lost === wanted ? "The usual names could not be loaded." : "", facts?.problem].filter(Boolean).join(" ")}</p>
     {#if reading}<p class="soon tv-type-muted" role="status">Reading the file…</p>{/if}
   </div>
   {#if facts}
@@ -287,14 +300,6 @@
   h2 {
     min-width: 0;
     font-size: var(--tv-size-base);
-  }
-
-  .why {
-    color: var(--tv-accent-orange-light);
-  }
-
-  .why:empty {
-    display: none;
   }
 
   .act {

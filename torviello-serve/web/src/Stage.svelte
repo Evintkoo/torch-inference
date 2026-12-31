@@ -44,7 +44,7 @@
     <div class="stage__empty">
       <FileDrop label="Add a photo" hint="JPEG or PNG. Drop it here, choose it, or paste it." {accept} {disabled} {onfile} />
     </div>
-    <p class="why" role="alert">{refusal}</p>
+    <p class="tv-alert" role="alert">{refusal}</p>
     {#if sample}<Button label="Try a sample photo" variant="quiet" size="compact" {disabled} onclick={onsample} />{/if}
   </div>
 {/if}
@@ -66,12 +66,6 @@
 
   .stage p:empty {
     display: none;
-  }
-
-  .why {
-    min-width: 0;
-    color: var(--tv-accent-orange-light);
-    overflow-wrap: anywhere;
   }
 
   .stage__picture {

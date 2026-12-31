@@ -13,7 +13,12 @@ import { flushSync, mount, unmount } from "../node_modules/svelte/src/index-clie
 import { proxy } from "../node_modules/svelte/src/internal/client/index.js";
 
 import Button from "@torviello/design/src/ui/atoms/Button.svelte";
+import ConfirmDialog from "@torviello/design/src/ui/molecules/ConfirmDialog.svelte";
 import DataTable from "@torviello/design/src/ui/molecules/DataTable.svelte";
+import LineChart from "@torviello/design/src/ui/molecules/LineChart.svelte";
+import LogList from "@torviello/design/src/ui/molecules/LogList.svelte";
+import SelectField from "@torviello/design/src/ui/molecules/SelectField.svelte";
+import SwitchField from "@torviello/design/src/ui/molecules/SwitchField.svelte";
 import FileDrop from "@torviello/design/src/ui/molecules/FileDrop.svelte";
 import PictureBoxes from "@torviello/design/src/ui/molecules/PictureBoxes.svelte";
 import ShareMeter from "@torviello/design/src/ui/molecules/ShareMeter.svelte";
@@ -338,4 +343,73 @@ test("a drop zone that takes several files passes all it accepts", () => {
   expect(got).toEqual([["m.onnx", "config.json"]]);
   expect(drop.words(drop.target)).toContain("cat.png was not added. This file type is not accepted.");
   drop.close();
+});
+
+test("a log follows until scrolled up, and Copy takes what is chosen", () => {
+  const lines = proxy([{ seq: 1, at: 0, level: "warn", event: "a", model: null, text: "one" }]);
+  const log = show(LogList, { label: "Log", get lines() { return lines; }, empty: "Nothing." });
+  const list = log.all("[role='listbox']")[0]!;
+  expect(log.words(log.all("[data-level='warn']")[0]!)).toContain("warning a one");
+  expect(log.words(log.target)).toContain("Following the newest line.");
+  // a box 100 high holding 500, moved up from the end
+  Object.defineProperties(list, { scrollHeight: { value: 500 }, clientHeight: { value: 100 }, scrollTop: { value: 400, writable: true, configurable: true } });
+  list.dispatchEvent(new Event("scroll"));
+  list.scrollTop = 100;
+  list.dispatchEvent(new Event("scroll"));
+  flushSync();
+  expect(log.words(log.target)).toContain("Follow is off because you scrolled up.");
+  lines.push({ seq: 2, at: 0, level: "info", event: "b", model: null, text: "two" });
+  flushSync();
+  expect(log.words(log.target)).toContain("1 newer below.");
+  expect(list.scrollTop).toBe(100);
+  log.press(list, "Home");
+  expect(log.all("[aria-selected='true']").map((r) => r.dataset.seq)).toEqual(["1"]);
+  log.close();
+  const none = show(LogList, { label: "Log", lines: [], empty: "Nothing." });
+  expect(none.words(none.target)).toContain("Nothing.");
+  expect(none.all("[role='listbox']")).toHaveLength(0);
+  none.close();
+});
+
+test("a question puts the safe answer first, and Escape gives it", () => {
+  const got: string[] = [];
+  const ask = show(ConfirmDialog, { open: true, title: "Leave?", text: "It is lost.", stay: "Stay", leave: "Leave", onstay: () => got.push("stay"), onleave: () => got.push("leave") });
+  const dialog = ask.all<HTMLDialogElement>("dialog")[0]!;
+  expect([dialog.open, dialog.getAttribute("role"), ask.words(document.activeElement!)]).toEqual([true, "alertdialog", "Stay"]);
+  dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+  expect(got).toEqual(["stay"]);
+  ask.close();
+});
+
+test("a switch says its state in words, and its error", () => {
+  const got: boolean[] = [];
+  const one = show(SwitchField, { label: "Engine", checked: true, error: "Not here.", onchange: (on: boolean) => got.push(on) });
+  const button = one.all("[role='switch']")[0]!;
+  expect([button.getAttribute("aria-checked"), one.words(button)]).toEqual(["true", "On"]);
+  expect(one.words(one.target)).toContain("Not here.");
+  one.click(button);
+  expect(got).toEqual([false]);
+  one.close();
+});
+
+test("a chart may start at zero, and a compact choice keeps its label", () => {
+  const points = [{ at: 0, value: 2 }, { at: 1000, value: 4 }];
+  const chart = show(LineChart, { title: "Requests", unit: "", points, zero: true });
+  expect(chart.all(".tv-chart__line")[0]!.getAttribute("d")).toBe("M0 50L100 0");
+  chart.close();
+  const select = show(SelectField, { id: "s", label: "Model", compact: true, options: ["a"], value: "a" });
+  expect(select.words(select.all("label[for='s']")[0]!)).toBe("Model");
+  select.close();
+});
+
+test("a chart that starts at zero still says the readings it was given", () => {
+  const gaps = [{ at: 0, value: null }, { at: 1000, value: 12 }, { at: 2000, value: null }];
+  const one = show(LineChart, { title: "Requests", unit: "", points: gaps, zero: true });
+  expect(one.words(one.all(".tv-chart__summary")[0]!)).toEndWith(": 12.");
+  one.close();
+  const steady = show(LineChart, { title: "Memory", unit: "MB", points: [{ at: 0, value: 1200 }, { at: 1000, value: 1200 }], zero: true });
+  expect(steady.words(steady.all(".tv-chart__summary")[0]!)).toContain("Lowest 1,200 MB, highest 1,200 MB");
+  // the axis still starts at zero
+  expect(steady.words(steady.all(".tv-chart__values")[0]!)).toContain("0 MB");
+  steady.close();
 });

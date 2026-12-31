@@ -1,10 +1,14 @@
 // Copyright (c) 2026 Torviello.
 // A Chrome that dies under a test fails it within seconds and says how it died,
 // also when no pending call is ever rejected. The test kills its own Chrome.
+// These tests run in a process of their own: Chrome has at times failed to start
+// under Bun ("connect ENOENT", thrown by spawn) in a suite that had killed one.
+// The cause is not proven; a guess is that file descriptor numbers of a dead
+// browser's pipes are used again.
 import { afterAll, expect, test } from "bun:test";
 import type { Browser } from "playwright-core";
 
-import { alive, chromePid, launch } from "./built";
+import { alive, allow, CALL_LIMIT, chromePid, launch } from "../browser/built";
 
 const SLOW = 60_000;
 let browser: Browser | undefined;
@@ -45,17 +49,20 @@ for (const [what, call] of PENDING) {
 
 test("a Chrome that hangs without exiting fails the call under a named limit", async () => {
   await browser?.close();
-  browser = await launch(2_000);
+  browser = await launch();
   const page = await browser.newPage();
   const pid = chromePid();
   let started = 0;
   process.kill(pid, "SIGSTOP");
+  // only the call to the stopped browser has the short limit
+  allow(2_000);
   try {
     started = Date.now();
     const failed = await alive(() => page.evaluate(() => 1)).then(() => "passed", (error: Error) => error.message);
     expect(failed).toContain("Chrome did not answer evaluate within 2 s (CALL_LIMIT)");
     expect(Date.now() - started).toBeLessThan(10_000);
   } finally {
+    allow(CALL_LIMIT);
     process.kill(pid, "SIGKILL");
   }
 }, SLOW);

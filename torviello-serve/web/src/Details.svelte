@@ -7,6 +7,7 @@
 
   import type { Detection, Model, Prediction } from "./api";
   import CodeCall from "./CodeCall.svelte";
+  import TakingLong from "./TakingLong.svelte";
   import { ms, percent } from "./format";
 
   interface Props {
@@ -24,12 +25,14 @@
     waiting: string;
     failed: { why: string; advice: string; again: boolean } | null;
     onretry: () => void;
+    /** Set once the answer has taken long: stops waiting for it. */
+    onstop?: () => void;
     /** The sent picture's name, its address, and whether it is the person's own file. */
     photo: { name: string; url: string; own: boolean } | null;
     origin: string;
   }
 
-  let { model, answer, found, all, limit = $bindable(), marked, onmark, waiting, failed, onretry, photo, origin }: Props = $props();
+  let { model, answer, found, all, limit = $bindable(), marked, onmark, waiting, failed, onretry, onstop, photo, origin }: Props = $props();
 
   const detects = $derived(model.task === "detection");
   const rows = $derived(
@@ -40,15 +43,19 @@
         })),
   );
   const title = $derived(!detects ? "Best matches" : `${found.length} ${found.length === 1 ? "object" : "objects"} found`);
-  const said = $derived(answer ? `${title}${rows[0] ? `, first ${rows[0].name} ${rows[0].text}` : ""}` : "");
+  const unanswered = "The model gave no answer for this photo.";
+  const empty = $derived(!!answer && !detects && !rows.length);
+  const said = $derived(!answer ? "" : empty ? unanswered : `${title}${rows[0] ? `, first ${rows[0].name} ${rows[0].text}` : ""}`);
 </script>
 
 <!-- where the focus goes when what was pressed here gives way to the answer -->
 <div class="section" role="group" aria-label="Answer" tabindex="-1" data-next>
   <p class="sr" role="status">{said}</p>
   {#if failed}
-    <p class="why" role="alert">{failed.why} {failed.advice}</p>
+    <p class="tv-alert" role="alert">{failed.why} {failed.advice}</p>
     {#if failed.again}<Button label="Try again" variant="quiet" size="compact" onclick={onretry} />{/if}
+  {:else if empty}
+    <p aria-hidden="true">{unanswered}</p>
   {:else if answer}
     <ShareMeter {title} limit={ms(answer.ms)} shares={rows} {marked} {onmark} />
     {#if detects && !all}
@@ -60,6 +67,7 @@
     {#if photo && !photo.own}<a class="tv-text-link" href={photo.url} download={photo.name}>Save the sent picture</a>{/if}
   {:else}
     <p class="tv-type-muted">{waiting}</p>
+    {#if onstop}<TakingLong {onstop} />{/if}
   {/if}
 </div>
 {#if detects}
@@ -87,10 +95,6 @@
   p {
     margin: 0;
     overflow-wrap: anywhere;
-  }
-
-  .why {
-    color: var(--tv-accent-orange-light);
   }
 
   .sr {

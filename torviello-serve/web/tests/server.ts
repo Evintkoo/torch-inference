@@ -3,7 +3,7 @@
 // ../../contracts/serve-api.md. Tests change `state` and read `requests`.
 import { join } from "node:path";
 
-import type { Detection, Model, Prediction, RequestEntry, Status } from "../src/api";
+import type { Activity, Detection, LogLine, Model, Prediction, RequestEntry, Settings, SettingsAnswer, Status } from "../src/api";
 
 export const CSP = "default-src 'self'; img-src 'self' blob:";
 
@@ -23,9 +23,32 @@ export const engine = (over: Partial<Status["engine"]> = {}): Status["engine"] =
   started_at: 1_798_600_000_000, reason: null, ...over,
 });
 
+export const settings = (over: Partial<Settings> = {}): Settings => ({
+  model_dir: "/Users/someone/models", port: 8421, neural_engine: true, sessions: 0, threads: 0, max_upload_mb: 20, max_loaded_models: 3, ...over,
+});
+
+const LIMITS: SettingsAnswer["limits"] = {
+  port: { min: 1024, max: 65535 }, sessions: { min: 0, max: 16 }, threads: { min: 0, max: 1024 },
+  max_upload_mb: { min: 1, max: 512 }, max_loaded_models: { min: 0, max: 64 },
+};
+
+/** `count` minutes of readings ending at `now`; `rps` gives the requests of each. */
+export const points = (rps: (number | null)[], now = 1_798_600_000_000): Activity["points"] =>
+  rps.map((value, i) => ({
+    at: now - (rps.length - 1 - i) * 60_000, rps: value, p50_ms: value ? 12 : null, p99_ms: value ? 48 : null,
+    errors: 0, memory_bytes: 1_200_000_000, queue: 0,
+  }));
+
+export const line = (seq: number, over: Partial<LogLine> = {}): LogLine => ({
+  seq, at: 1_798_600_000_000 + seq * 1000, level: "info", event: "model_loaded", model: "mobilenet", text: `line ${seq}`, ...over,
+});
+
+const RANK = { error: 0, warn: 1, info: 2, debug: 3 };
+
 export interface Sent {
   method: string;
   path: string;
+  query: string;
   /** Multipart fields; a file is kept as its name and bytes. */
   form: Record<string, string | { name: string; bytes: Uint8Array }>;
   body: string;
@@ -42,10 +65,21 @@ export interface State {
   availableMemory: number | null;
   /** When this Serve started; a test moves it to stand for a restart. */
   startedAt: number;
+  points: Activity["points"];
+  perModel: Activity["models"];
+  logs: LogLine[];
+  settings: Settings;
+  /** The settings in use; a restart takes the saved ones. */
+  active: Settings;
+  /** Answer every "METHOD /path" with this text, as it is, until it is taken away. */
+  garbled: Record<string, string>;
+  /** A "METHOD /path" whose connection is cut without an answer. */
+  drop?: string;
   /** Milliseconds to wait before answering "METHOD /path". */
   slow: Record<string, number>;
   /** Answer the next call to this "METHOD /path" with a problem. */
-  refuse: Record<string, { status: number; detail: string }>;
+  /** Refuses one "METHOD /path" once; `body` replaces the problem that is sent. */
+  refuse: Record<string, { status: number; detail: string; body?: string }>;
 }
 
 const problem = (status: number, detail: string) =>
@@ -58,7 +92,8 @@ const envelope = (data: unknown, id: string, request: string) =>
 export function serve(start: Partial<State> = {}, files?: string) {
   const state: State = {
     engine: engine(), models: [model()], refuse: {}, requests: [], computerMemory: 16_000_000_000, availableMemory: 8_000_000_000,
-    startedAt: 1_798_500_000_000, slow: {},
+    startedAt: 1_798_500_000_000, slow: {}, garbled: {},
+    points: [], perModel: [], logs: [], settings: settings(), active: settings(),
     predictions: [{ label: "tabby cat", score: 0.82 }, { label: "tiger cat", score: 0.114 }],
     detections: [{ class_id: 16, label: "dog", confidence: 0.91, box: { x: 2, y: 4, width: 8, height: 6 } }],
     ...start,
@@ -77,7 +112,7 @@ export function serve(start: Partial<State> = {}, files?: string) {
   };
 
   async function record(request: Request, path: string): Promise<Sent> {
-    const sent: Sent = { method: request.method, path, form: {}, body: "" };
+    const sent: Sent = { method: request.method, path, query: new URL(request.url).search, form: {}, body: "" };
     if (request.headers.get("content-type")?.startsWith("multipart/")) {
       for (const [key, value] of await request.formData()) {
         sent.form[key] = typeof value === "string" ? value : { name: value.name, bytes: await value.bytes() };
@@ -91,7 +126,37 @@ export function serve(start: Partial<State> = {}, files?: string) {
     const refusal = state.refuse[call];
     if (refusal) {
       delete state.refuse[call];
+      if (refusal.body !== undefined) return new Response(refusal.body, { status: refusal.status });
       return problem(refusal.status, refusal.detail);
+    }
+    const garbled = state.garbled[call];
+    if (garbled !== undefined) {
+      return new Response(garbled, { headers: { "content-type": "application/json" } });
+    }
+    if (call === "GET /api/activity") {
+      const model = query.get("model");
+      return Response.json({ now: 1_798_600_000_000, points: state.points, models: state.perModel.filter((m) => !model || m.id === model) });
+    }
+    if (call === "GET /api/logs") {
+      const after = Number(query.get("after") ?? 0);
+      const [level, model] = [query.get("level") as LogLine["level"] | null, query.get("model")];
+      const lines = state.logs.filter((l) => l.seq > after && (!level || RANK[l.level] <= RANK[level]) && (!model || l.model === model));
+      return Response.json({ lines, next: state.logs.at(-1)?.seq ?? 0 });
+    }
+    if (call === "GET /api/settings" || call === "PUT /api/settings") {
+      const answered = () => ({ settings: state.settings, active: state.active, limits: LIMITS });
+      if (method === "GET") return Response.json(answered());
+      const next = JSON.parse(sent.body) as Settings;
+      const errors = Object.fromEntries(Object.entries(LIMITS).flatMap(([name, { min, max }]) => {
+        const value = next[name as keyof Settings];
+        return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? [] : [[name, `Use ${min} to ${max}.`]];
+      }));
+      if (Object.keys(errors).length) {
+        return new Response(JSON.stringify({ title: "Refused", status: 422, code: "settings.invalid", detail: "Some settings cannot be used.", errors }),
+          { status: 422, headers: { "content-type": "application/problem+json" } });
+      }
+      state.settings = next;
+      return Response.json(answered());
     }
     if (call === "GET /api/status") return Response.json({ serve_version: "1.4.0", port: server.port, serve_started_at: state.startedAt, engine: state.engine });
     if (call === "GET /api/models") return Response.json({
@@ -104,6 +169,7 @@ export function serve(start: Partial<State> = {}, files?: string) {
     }
     if (call === "POST /api/engine/restart") {
       state.engine = engine({ state: "starting" });
+      state.active = state.settings;
       return new Response(null, { status: 202 });
     }
     if (call === "POST /api/models/import") {
@@ -141,11 +207,17 @@ export function serve(start: Partial<State> = {}, files?: string) {
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
-    async fetch(request) {
+    // a delayed answer must not have its connection dropped, or Chrome may send the call again
+    idleTimeout: 255,
+    async fetch(request, server) {
       const { pathname: path, searchParams } = new URL(request.url);
       if (path.startsWith("/api/") || path.startsWith("/engine/")) {
         const sent = await record(request, path);
         requests.push(sent);
+        if (state.drop === `${request.method} ${path}`) {
+          server.timeout(request, 1);
+          await Bun.sleep(30_000);
+        }
         const wait = state.slow[`${request.method} ${path}`];
         if (wait) await Bun.sleep(wait);
         return answer(request.method, path, sent, searchParams);

@@ -24,5 +24,7 @@ test("each place has its own address, and anything else is the Playground", () =
   expect(parse("#/models")).toEqual({ tab: "models", model: "" });
   expect(parse("#/playground/a%20b")).toEqual({ tab: "playground", model: "a b" });
   expect(address("playground", "a b")).toBe("#/playground/a%20b");
-  for (const hash of ["", "#", "#/logs", "#/playground/%E0%A4"]) expect(parse(hash)).toEqual({ tab: "playground", model: "" });
+  expect(parse("#/logs")).toEqual({ tab: "logs", model: "" });
+  expect(parse("#/activity/dfine")).toEqual({ tab: "activity", model: "dfine" });
+  for (const hash of ["", "#", "#/nowhere", "#/playground/%E0%A4"]) expect(parse(hash)).toEqual({ tab: "playground", model: "" });
 });

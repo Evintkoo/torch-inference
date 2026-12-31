@@ -4,6 +4,8 @@
      right move, Enter opens, a click opens the nearest request that can be
      opened. On a phone a tap opens the list of them instead. -->
 <script lang="ts">
+  import { untrack } from "svelte";
+
   interface Request {
     id: string;
     /** The model that answered. */
@@ -25,15 +27,19 @@
     /** The request on view. */
     current?: string;
     onopen: (id: string) => void;
+    /** The strip keeps what it shows; a screen may pause it with its own button. */
+    paused?: boolean;
+    /** Off where the screen in view has its own button for the pause. */
+    pausable?: boolean;
   }
 
-  let { requests, kept, empty = "No requests yet.", current = "", onopen }: Props = $props();
+  let { requests, kept, empty = "No requests yet.", current = "", onopen, paused = $bindable(false), pausable = true }: Props = $props();
 
   const uid = $props.id();
   // a 9px bar and the space beside it
   const SLOT = 13;
   let width = $state(0);
-  let frozen = $state.raw<readonly Request[] | null>(null);
+  let frozen = $state.raw<{ requests: readonly Request[]; empty: string } | null>(null);
   let picked = $state("");
   let hovered = $state("");
   let focused = $state(false);
@@ -44,7 +50,13 @@
   let listing = $state(false);
   let tipAt = $state(0);
 
-  const all = $derived(frozen ?? requests);
+  const all = $derived(frozen?.requests ?? requests);
+
+  // taken as the pause begins, whoever began it
+  $effect.pre(() => {
+    if (!paused) frozen = null;
+    else untrack(() => (frozen ??= { requests: [...requests], empty }));
+  });
   const shown = $derived(width ? all.slice(-Math.max(1, Math.floor(width / SLOT))) : all);
   const at = $derived.by(() => {
     const found = shown.findIndex((r) => r.id === picked);
@@ -149,7 +161,7 @@
         </span>
       {/each}
     </div>
-    {#if !shown.length}<p class="tv-strip__empty tv-type-muted">{empty}</p>{/if}
+    {#if !shown.length}<p class="tv-strip__empty tv-type-muted">{frozen ? frozen.empty : empty}</p>{/if}
     {#if about}
       <div class="tv-strip__tip" data-tip style:left="clamp(100px, {tipAt}px, calc(100% - 100px))">
         <span>{about.name}</span>
@@ -160,7 +172,7 @@
     {/if}
   </div>
   <p class="tv-strip__legend tv-type-muted">Taller is slower. Hollow failed.<br />Orange with a dot is from this page.</p>
-  <button type="button" class="tv-strip__pause" onclick={() => (frozen = frozen ? null : [...requests])}>{frozen ? "Continue" : "Pause"}</button>
+  {#if pausable}<button type="button" class="tv-strip__pause" onclick={() => (paused = !paused)}>{paused ? "Continue" : "Pause"}</button>{/if}
   <p class="tv-strip__said" role="status">{said}</p>
 </div>
 

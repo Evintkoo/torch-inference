@@ -8,17 +8,21 @@
     options: readonly (string | { value: string; label: string })[];
     value: string;
     disabled?: boolean;
+    /** Small, for a tool's bar; the label is then for screen readers only. */
+    compact?: boolean;
+    /** Shows the label of a compact field. */
+    labelled?: boolean;
     /** Told only when the person chooses. */
     onchange?: (value: string) => void;
   }
 
-  let { id, label, options, value = $bindable(), disabled = false, onchange }: Props = $props();
+  let { id, label, options, value = $bindable(), disabled = false, compact = false, labelled = false, onchange }: Props = $props();
 
   const choices = $derived(options.map((o) => (typeof o === "string" ? { value: o, label: o } : o)));
 </script>
 
-<label class="tv-type-meta" for={id}>{label}</label>
-<div class="tv-select">
+<label class="tv-type-meta" class:hidden={compact && !labelled} for={id}>{label}</label>
+<div class="tv-select" class:compact>
   <select {id} bind:value {disabled} onchange={(event) => onchange?.(event.currentTarget.value)}>
     {#each choices as choice (choice.value)}<option value={choice.value}>{choice.label}</option>{/each}
   </select>
@@ -35,6 +39,21 @@
     margin: var(--tv-space-2) 0 var(--tv-space-6);
   }
 
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .compact {
+    min-width: 0;
+    max-width: 16rem;
+    margin: 0;
+  }
+
   select {
     appearance: none;
     width: 100%;
@@ -47,6 +66,26 @@
     font-family: var(--tv-font-sans);
     font-size: var(--tv-size-ui);
     cursor: pointer;
+  }
+
+  .compact select {
+    min-height: 40px;
+    padding: 0 var(--tv-space-8) 0 var(--tv-space-3);
+    border-color: var(--tv-text-muted);
+    font-size: var(--tv-size-sm);
+    text-overflow: ellipsis;
+  }
+
+  .compact svg {
+    right: var(--tv-space-3);
+  }
+
+  /* a phone zooms into a field with smaller text */
+  @media (max-width: 820px) {
+    .compact select {
+      min-height: 44px;
+      font-size: var(--tv-size-base);
+    }
   }
 
   select:disabled {

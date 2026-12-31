@@ -14,7 +14,8 @@
   const left = $derived(timeLeft(model.id, done, model.size_bytes));
 </script>
 
-<div class="downloading" data-next>
+<!-- in a table row it says nothing about what happened elsewhere -->
+<div class="downloading" data-next={short ? undefined : true}>
   <Progress label="Downloading {model.name}" value={done} max={model.size_bytes} />
   <span class="tv-type-muted tv-mono">
     {#if model.downloaded_bytes === null}Starting
