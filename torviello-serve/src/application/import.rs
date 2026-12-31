@@ -11,6 +11,7 @@ use tokio::time::timeout;
 
 use super::engine_process::{EngineProcess, Upstream};
 use crate::domain::listing;
+use crate::infrastructure::log::Log;
 
 /// Hashing and loading a large file take a while.
 const LIMIT: Duration = Duration::from_mins(5);
@@ -38,6 +39,13 @@ pub async fn no_place(engine: &EngineProcess, most: u32) -> bool {
     let entries = listed["data"].as_array().into_iter().flatten();
     let loaded = entries.filter(|one| matches!(listing::state(one), "loaded" | "loading"));
     loaded.count() >= most as usize
+}
+
+/// What the engine answered is kept: the person is told less, and the model
+/// that could say it again is removed.
+fn record(log: &Log, step: &'static str, answer: &Answer) {
+    let code = answer.body["code"].as_str().unwrap_or_default();
+    log.import_failed(step, answer.status.as_u16(), code);
 }
 
 /// Why a model was not imported.
@@ -126,6 +134,7 @@ impl<'a> Engine<'a> {
         id: &str,
         detection: bool,
         registration: &Value,
+        log: &Log,
     ) -> Result<(), Failed> {
         let body = registration.to_string().into_bytes();
         let registered = self
@@ -136,6 +145,7 @@ impl<'a> Engine<'a> {
             )
             .await?;
         if registered.status != StatusCode::CREATED {
+            record(log, "register", &registered);
             // The engine's words for what it refuses are written for people.
             let told = [
                 StatusCode::BAD_REQUEST,
@@ -152,6 +162,7 @@ impl<'a> Engine<'a> {
             .send(Method::POST, &format!("/models/{id}/load"), None)
             .await?;
         if !loaded.status.is_success() {
+            record(log, "load", &loaded);
             // Another was loaded since the file was taken.
             let detail = if loaded.body["code"] == "model.capacity_exceeded" {
                 NO_PLACE
@@ -160,7 +171,7 @@ impl<'a> Engine<'a> {
             };
             return Err(Failed::Refused(detail.to_owned()));
         }
-        self.run(id, detection).await?;
+        self.run(id, detection, log).await?;
         self.send(Method::POST, &format!("/models/{id}/unload"), None)
             .await?;
         Ok(())
@@ -168,7 +179,7 @@ impl<'a> Engine<'a> {
 
     /// One inference, which proves the side of the picture, the task and the
     /// number of names.
-    async fn run(&self, id: &str, detection: bool) -> Result<(), Failed> {
+    async fn run(&self, id: &str, detection: bool, log: &Log) -> Result<(), Failed> {
         let (route, field) = if detection {
             ("/detect", "image")
         } else {
@@ -187,6 +198,7 @@ impl<'a> Engine<'a> {
         if answer.status == StatusCode::OK {
             return Ok(());
         }
+        record(log, "trial", &answer);
         Err(Failed::Refused(
             "The model loaded but gave no usable answer. Check the task, the side of the picture and the number of names."
                 .to_owned(),

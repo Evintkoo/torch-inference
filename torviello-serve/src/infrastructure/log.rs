@@ -205,6 +205,15 @@ impl Log {
         self.write("warn", "model_import_refused", &json!({ "reason": reason }));
     }
 
+    /// The engine's refusal of an import. `code` is the engine's fixed word;
+    /// anything that does not look like one is left out.
+    pub fn import_failed(&self, step: &'static str, status: u16, code: &str) {
+        let word = |c: char| c.is_ascii_lowercase() || c == '.' || c == '_';
+        let code = Some(code).filter(|code| code.len() <= 64 && code.chars().all(word));
+        let fields = json!({ "step": step, "status": status, "code": code });
+        self.write("warn", "model_import_failed", &fields);
+    }
+
     /// A refused model that could not be removed; the next start removes it.
     pub fn import_left_over(&self) {
         self.write("error", "model_import_left_over", &json!({}));

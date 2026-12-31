@@ -333,7 +333,9 @@ async fn add(
     scratch.note_model(&id).map_err(|_| Refusal::internal())?;
     let file = scratch.offer().map_err(|_| Refusal::internal())?;
     let registration = asked.registration(&id, &arrived.sha256, &file);
-    let tried = engine.import(&id, asked.detection, &registration).await;
+    let tried = engine
+        .import(&id, asked.detection, &registration, &app.log)
+        .await;
     if let Err(failed) = tried {
         drop(scratch);
         if !leftovers::forget(&app.imports.data, &app.engine, &app.kept).await {
