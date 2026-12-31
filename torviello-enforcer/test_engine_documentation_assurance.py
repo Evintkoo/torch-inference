@@ -8,6 +8,11 @@ ENGINE = ROOT / "torviello-engine"
 REQUIREMENTS = ROOT / "torviello-enforcer" / "requirements"
 
 
+def _engine_files(pattern: str) -> list[Path]:
+    """Build output under `target/` is not the unit's documentation."""
+    return sorted(path for path in ENGINE.rglob(pattern) if "target" not in path.relative_to(ENGINE).parts)
+
+
 def _local_links(path: Path) -> list[str]:
     text = path.read_text(encoding="utf-8")
     links = re.findall(r"\[[^\]]*\]\(([^)\s]+)", text)
@@ -15,7 +20,7 @@ def _local_links(path: Path) -> list[str]:
 
 
 def test_every_engine_markdown_is_hpa4_governed() -> None:
-    documents = sorted(ENGINE.rglob("*.md"))
+    documents = _engine_files("*.md")
     assert len(documents) == 141  # +specifications/web-ui.md (ticket 0082)
     for document in documents:
         text = document.read_text(encoding="utf-8")
@@ -31,18 +36,18 @@ def test_every_engine_feature_is_hpa4_tagged() -> None:
 
 
 def test_agents_and_readmes_have_assurance_controls() -> None:
-    agents = sorted(ENGINE.rglob("AGENTS.md"))
+    agents = _engine_files("AGENTS.md")
     assert agents
     for document in agents:
         assert "## Assurance gates" in document.read_text(encoding="utf-8"), document
-    for document in sorted(ENGINE.rglob("README.md")):
+    for document in _engine_files("README.md"):
         text = document.read_text(encoding="utf-8")
         assert "## Validation" in text, document
         assert "## Status" in text, document
 
 
 def test_engine_markdown_local_links_resolve() -> None:
-    documents = [ROOT / "README.md", ROOT / "AGENTS.md", *sorted(ENGINE.rglob("*.md"))]
+    documents = [ROOT / "README.md", ROOT / "AGENTS.md", *_engine_files("*.md")]
     documents += [
         REQUIREMENTS / "assurance-standard.md",
         REQUIREMENTS / "engine-runtime.md",
@@ -89,7 +94,7 @@ def test_standard_baseline_is_current() -> None:
     assert "v1.2 initial public draft is tracked but not normative" in standard
     assert (ENGINE / "contracts" / "openapi.yaml").read_text(encoding="utf-8").startswith("openapi: 3.2.1\n")
 
-    documents = [*sorted(ENGINE.rglob("*.md")), *sorted((REQUIREMENTS / "items").glob("ENG-*.md"))]
+    documents = [*_engine_files("*.md"), *sorted((REQUIREMENTS / "items").glob("ENG-*.md"))]
     stale = ("OpenAPI 3.1", "CycloneDX 1.6", "ASVS 5.0 Level")
     for document in documents:
         text = document.read_text(encoding="utf-8")

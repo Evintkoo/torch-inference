@@ -56,8 +56,9 @@ plain HTTP is accepted for exact loopback hosts during testing.
 
 Tokens may carry `roles` and a space-delimited `scope`. Inference routes accept
 role `inference` or scope `engine.inference`; lifecycle mutations require
-`operator` or `engine.models.write`; `/system` requires `admin` or
-`engine.admin`. `admin` and `engine.admin` pass every check.
+`operator` or `engine.models.write`; `/system`, `POST /api/v1/models` and
+`DELETE /api/v1/models/{modelId}` require `admin` or `engine.admin`. `admin`
+and `engine.admin` pass every check.
 
 ## Local persistence
 
@@ -117,8 +118,16 @@ private_routes = []
 
 `private_routes` wins over `public_routes`, which wins over `default_public`.
 Use the exact Axum matched template (for example `/models/{modelId}`), not a
-concrete URL. Setting `default_public = true` opens the local instance; keep it
-false when the bind address is not loopback.
+concrete URL. Setting `default_public = true` makes every unlisted route public,
+except the changes that need the admin role (below); keep it false when the bind
+address is not loopback.
+
+The lists name paths, not methods. A change that needs the admin role (`POST` and
+`DELETE` on the model registry, `DELETE /system/logs`) still needs an
+administrator's token when its path is public.
+
+Cancelling a download (`DELETE /models/{modelId}/download`) needs a token too,
+with the operator role that starting one needs.
 
 ## Rate limiting
 
@@ -245,16 +254,77 @@ Events: `stage_config` (info, once at startup), `batch_formed` (debug: `size`,
 second, field `queue_len`); the `batch_size` histogram counts rows per
 forward. A rising `batch_shed` means raising `inference_batch_queue`.
 
+## Models added while the engine runs
+
+`POST /api/v1/models` adds a model and `DELETE /api/v1/models/{modelId}` removes
+one. Both take effect at once and need no restart. Added models are kept in
+`<model_root>/user-models.toml`, which the engine writes; the registry file is
+never changed.
+
+To add a model with its file, put the file in `<model_root>/import/` and name it
+in `import_file`. The engine checks its size against `max_model_bytes` and its
+sha256 against `asset_digest`, then moves it into the model's folder. A refused
+registration leaves the file where it was, unless a newer file has taken its name
+by then: both stay, the refused one as `recovered-<id>.<extension>`
+(`import_renamed`). Registering the same descriptor again
+for a model that already has its files changes nothing: `import_file` is ignored
+and the file stays in `import/`. Registering does not load the model:
+load it to see that it works, and delete it if it does not.
+
+Deleting a model you added removes its files and its entry. Deleting a model of
+the registry file removes its files only, so it is listed as not downloaded. A
+model that is loaded, loading or downloading is not deleted (409).
+
+At start the engine deletes the unfinished downloads that an earlier run left in
+`<model_root>/.staging/`. A file it was still checking when it stopped is not
+deleted but moved back to `<model_root>/import/`, under its own name, or as
+`recovered-<id>.<extension>` when that name is taken or too long to have been
+kept. If it cannot be moved it stays in `.staging/` and the next start tries
+again. Nothing is touched while another engine runs on the same folder
+(`staging_leftover_removed`, `staging_import_returned`, `staging_import_kept`,
+`staging_not_claimed`).
+
+`DELETE /models/{modelId}/download` cancels a running download (202, the job as
+`cancelled`; 409 `model.no_download` when none is running). The partial file is
+removed and the model can be downloaded again at once. A download that finds the
+disk full fails with `model.storage_full`.
+
+Responses of `/classify`, `/detect`, `/infer`, `/tts` and `/stt` name the model
+in the `x-model-id` header, errors included once the model was found loaded.
+
+## Running under a parent process
+
+Once bound, the engine logs `listening` with `address` and `port`. With
+`TORCH_PORT=0` the system picks a free port, and a parent reads it from that line
+on the engine's standard output; no other program can have taken it in between.
+
+With `TORCH_EXIT_ON_STDIN_CLOSE=true` (default `false`) the engine stops when its
+standard input ends, the way it stops on SIGTERM, so it does not outlive the
+process that started it. What arrives on standard input is ignored. The graceful
+stop is then limited to 3 s, whatever `shutdown_timeout_ms` says beyond that, and
+the process ends within 5 s. When the engine is too busy to run that stop, it
+ends itself 4.5 s after the end of input (`forced_stop`, exit status 1). Do not set it when standard input is `/dev/null`:
+the engine would stop at once. Any value but `true` or `false` is refused at
+start.
+
+The engine does not start when `user-models.toml` cannot be read
+(`registry_unreadable`). If a later registry file defines an id that you had
+added, the registry file's entry is served (`registry_entry_shadowed`, warn).
+The other events are `model.registered`, `model.registration_denied` and
+`model_deleted`; a save or removal that fails is `user_registry_unwritable` or
+`model_files_not_removed`.
+
 ## Image preparation per model
 
 A model registry entry says how its pictures are prepared. With none of these
-four keys, the picture is stretched to `input_width` by `input_height` and
+five keys, the picture is stretched to `input_width` by `input_height` and
 scaled to 0..1.
 
 | Registry key | Default | Meaning |
 | --- | --- | --- |
 | `resize_shorter` | `0` | Resize the shorter side to this many pixels, keep the shape, then crop the centre to the input size. `0` stretches instead. |
 | `resize_filter` | `"triangle"` | `"triangle"` or `"bicubic"`, for either kind of resize. |
+| `resample` | left out | `"pillow"` prepares the picture as Pillow does; see below. |
 | `image_mean` | `[]` | Subtracted from each channel after scaling to 0..1. |
 | `image_std` | `[]` | Each channel is then divided by this. |
 
@@ -280,6 +350,46 @@ the two above or a negative `resize_shorter`, also stops the engine and logs
 so long and thin that the resize would pass the 256 MiB decode limit is refused
 as invalid input.
 
+### The same pixels as Pillow (opt-in)
+
+Most public models were trained and measured on pictures prepared with Pillow.
+The engine's own decoder and resize differ from it by a few grey levels, which
+can move a score by more than 0.1. A model that has to answer as its maker's
+code does takes `resample = "pillow"`:
+
+- a JPEG is read by libjpeg-turbo at full size, never reduced, also on
+  `/detect`, whatever `inference_scaled_jpeg` says;
+- the resize is Pillow 13.0.0's, byte for byte, bilinear (`"triangle"`) or
+  `"bicubic"`, and a colour picture for a one-channel model turns grey as
+  `convert("L")` does. The crop offset stays rounded down.
+
+This holds for JPEG and 8-bit PNG. A CMYK, YCCK or lossless JPEG is read by the
+engine's own decoder, so its pixels can differ from Pillow's. A 16-bit PNG can
+differ too. EXIF orientation is not applied, as without the key.
+
+Some cameras write small flaws into files whose picture is whole. Such a file is
+read as Pillow reads it when libjpeg-turbo's first warning is one of these:
+stray bytes before a marker, "Invalid SOS parameters for sequential JPEG" (a
+scan header that names no last coefficient), or an unknown JFIF version. Any
+other warning refuses the file as invalid input, though the engine's own decoder
+takes some of those files. A file that never reaches its end marker is refused
+with "This JPEG file is cut off.". The library tells only its first warning, so
+damage behind a harmless flaw is read as Pillow reads it, not refused. Each
+refusal logs `jpeg_refused` (warn: `reason`, one of `cut_off`, `damaged`,
+`header`, `too_large`).
+
+The limits on size stay. libjpeg-turbo may hold at most 512 MiB while it works,
+which covers a progressive picture of 8,192 a side without colour subsampling
+(384 MiB of coefficients), and reads at most 100 progressive scans.
+
+The key needs `input_channels` 1 or 3 (`registry_entry_refused` otherwise), and
+a build with `--features turbojpeg`, which needs cmake, and nasm on x86. In a
+build without it the model does not load: the answer is
+`model.backend_unavailable` with the reason in `detail`, and the event is
+`resample_unavailable` (`model_id`, `reason`). libjpeg-turbo is C code
+that reads the uploaded bytes
+([ADR 0010](adr/0010-libjpeg-turbo-for-large-photos.md)).
+
 ## Detector output per model
 
 The registry key `detector_output` says what a detection model answers with.
@@ -293,7 +403,8 @@ A `detr` model needs `format = "onnx"`. A class score is the sigmoid of its
 logit, and each box takes its best class; `confidence_threshold` and
 `max_detections` apply as usual. A request that names `iou_threshold` for it is
 answered, with a warning that the value was ignored (`meta.warnings`, or
-`warnings` on the WebSocket). A model without both outputs fails to load. The
+`warnings` on the WebSocket). A model without both outputs fails to load, with
+`detector_output_missing` (error: `model_id`, `output`). The
 engine does not start when the key is set on a model that is not a detector, or
 `"detr"` on a format other than ONNX (`registry_entry_refused`), or when the
 value is neither of the two (`registry_unreadable`).

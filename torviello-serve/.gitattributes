@@ -1,0 +1,3 @@
+# The program compiles these in and check.py reads them, and both take digests of
+# their bytes: they must be the same on every system.
+catalog/** text eol=lf

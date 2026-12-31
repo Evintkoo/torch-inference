@@ -3,6 +3,7 @@
 //! Delivery traceability: ED-001, ED-004, ED-012, and ED-020.
 
 pub mod acquisition;
+pub mod admin;
 pub mod api;
 pub mod asset;
 pub mod audio;
@@ -15,6 +16,7 @@ pub mod model;
 pub mod observability;
 #[cfg(feature = "persistence")]
 pub mod persistence;
+pub mod registration;
 pub mod resilience;
 pub mod runtime;
 pub mod security;

@@ -8,7 +8,7 @@ use std::time::Instant;
 use axum::body::Bytes;
 
 use super::prep::{AS_TODAY, ImagePrep};
-use super::{Classification, decode_image, preprocess, rank};
+use super::{Classification, decode_for, preprocess, rank};
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
 use crate::runtime::layout::InputLayout;
@@ -63,7 +63,7 @@ pub fn prepare_with_layout(
 /// Time spent in the two halves of prepare, summed over the batch (Q2).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PrepareTimes {
-    /// Compressed bytes to pixels (`decode_image`).
+    /// Compressed bytes to pixels (`decode_for`).
     pub decode_us: u64,
     /// Pixels to normalized floats (resize, colour conversion, layout).
     pub resize_us: u64,
@@ -95,13 +95,14 @@ pub fn prepare_timed(
     preprocess::with_scratch(spec, layout, |preprocessor| {
         for image in images {
             let started = Instant::now();
-            let decoded =
-                if let Some(reduced) = decode_reduced(scaled_jpeg, image, prep.cover(spec)) {
-                    times.scaled += 1;
-                    reduced?
-                } else {
-                    decode_image(image)?
-                };
+            // A reduced picture has other pixels than the one Pillow reads.
+            let reduce = scaled_jpeg && prep.resample.is_none();
+            let decoded = if let Some(reduced) = decode_reduced(reduce, image, prep.cover(spec)) {
+                times.scaled += 1;
+                reduced?
+            } else {
+                decode_for(prep, image)?
+            };
             times.decode_us = times.decode_us.saturating_add(micros_since(started));
             let started = Instant::now();
             preprocessor.push_as(&decoded, prep, &mut data)?;

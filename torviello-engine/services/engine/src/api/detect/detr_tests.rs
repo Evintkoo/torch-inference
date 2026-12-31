@@ -21,13 +21,17 @@ const WARNING: &str = "iou_threshold is ignored: this model's boxes are not filt
 const MODEL: &[u8] = include_bytes!("../../../tests/fixtures/tiny-detr.onnx");
 
 fn app() -> Router {
+    app_asking("")
+}
+
+fn app_asking(more: &str) -> Router {
     let dir = scratch("detr");
     let store = AssetStore::new(&dir.join("models"), 1_048_576).expect("store");
     plant(&store, "tiny-detr", MODEL);
     let entry = format!(
         "[[models]]\nid = \"tiny-detr\"\nversion = \"1.0.0\"\ncontent_hash = \"sha256:{}\"\n\
          source_url = \"https://models.example/m.onnx\"\ntask = \"detection\"\nformat = \"onnx\"\n\
-         detector_output = \"detr\"\nlabels = [\"cat\", \"dog\"]\ninput_height = 32\ninput_width = 32\n",
+         detector_output = \"detr\"\nlabels = [\"cat\", \"dog\"]\ninput_height = 32\ninput_width = 32\n{more}",
         "0".repeat(64)
     );
     std::fs::write(dir.join("registry.toml"), entry).expect("registry");
@@ -76,6 +80,50 @@ fn multipart(fields: &[(&str, &str)]) -> Vec<u8> {
     }
     body.extend(format!("\r\n--{BOUNDARY}--\r\n").into_bytes());
     body
+}
+
+#[cfg(feature = "turbojpeg")]
+fn multipart_of(image: &[u8], kind: &str) -> Vec<u8> {
+    let mut body = format!(
+        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"model_id\"\r\n\r\ntiny-detr\r\n\
+         --{BOUNDARY}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a\"\r\n\
+         Content-Type: {kind}\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend(image);
+    body.extend(format!("\r\n--{BOUNDARY}--\r\n").into_bytes());
+    body
+}
+
+/// `/detect` reads a JPEG the way the model asks: half a file is refused where
+/// libjpeg-turbo reads it, and taken by the engine's own decoder.
+#[cfg(feature = "turbojpeg")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pillow_detector_reads_a_jpeg_with_libjpeg_turbo() {
+    let photo = include_bytes!("../../../tests/fixtures/pillow/photo.jpg");
+    for (more, expected) in [
+        ("", StatusCode::OK),
+        ("resample = \"pillow\"\n", StatusCode::BAD_REQUEST),
+    ] {
+        let app = app_asking(more);
+        let (status, _) = post(
+            &app,
+            "/models/tiny-detr/load",
+            "application/json",
+            Vec::new(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::ACCEPTED);
+        let kind = format!("multipart/form-data; boundary={BOUNDARY}");
+        let body = multipart_of(&photo[..photo.len() / 2], "image/jpeg");
+        let (status, body) = post(&app, "/detect", &kind, body).await;
+        assert_eq!(
+            status,
+            expected,
+            "{more}: {}",
+            String::from_utf8_lossy(&body)
+        );
+    }
 }
 
 async fn detect(app: &Router, fields: &[(&str, &str)]) -> Value {

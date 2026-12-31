@@ -124,6 +124,7 @@ pub async fn transcribe(
     wire::record("stt", encoding, &input);
     let (model_id, bytes, text_format) = input?;
     let guard = state.models.acquire(&model_id)?;
+    context.model.set(&model_id);
     guard.require_task(TASK_TRANSCRIPTION)?;
     let rate = guard.sample_rate().ok_or(AppError::BackendUnavailable)?;
     let language = guard.language().unwrap_or(UNDETERMINED).to_owned();

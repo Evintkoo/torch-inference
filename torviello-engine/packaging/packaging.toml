@@ -30,6 +30,15 @@ include = [
   "torviello-engine/contracts/openapi.yaml",
 ]
 
+# The engine inside the Torviello Serve download: Serve's catalog asks for
+# Pillow's preparation of photos, which needs libjpeg-turbo (cmake, and nasm on
+# x86). Packed by torviello-serve/packaging/package_serve.py, never released alone.
+[profiles.serve]
+description = "The engine profile with libjpeg-turbo, as packed with Torviello Serve."
+features = ["engine", "onnx", "turbojpeg"]
+binary = "torviello-engine"
+include = ["LICENSE", "NOTICE", "COMMERCIAL_LICENSE.md"]
+
 [profiles.full]
 description = "Full package with SQLite persistence, telemetry, and TorchScript execution."
 features = ["full"]

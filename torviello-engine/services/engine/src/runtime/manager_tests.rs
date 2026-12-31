@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use super::test_support::{LINEAR_BODY, capture, config, manager, record};
 use super::{AppError, LoadState, ModelManager, REFERENCE_FORMAT};
+use crate::api::classify::prep::Resample;
 use crate::runtime::layout::InputLayout;
 
 const ID: &str = "linear";
@@ -90,7 +91,7 @@ fn a_refused_accelerator_stops_startup_and_logs_it() {
     refused.accelerator_fallback = "fail".to_owned();
     let dir = super::test_support::scratch("refused");
     let store = std::sync::Arc::new(crate::asset::AssetStore::new(&dir, 1024).expect("store"));
-    let registry = std::sync::Arc::new(crate::model::ModelRegistry::default());
+    let registry = std::sync::Arc::default();
     let (result, events) = capture(|| ModelManager::new(&refused, store, registry));
     assert!(matches!(result, Err(AppError::BackendUnavailable)));
     let event = events
@@ -129,4 +130,31 @@ async fn an_unknown_format_is_refused_at_the_loader() {
     let slot = manager.slot_state("odd").expect("state");
     assert_eq!(slot.state, LoadState::Failed);
     assert_eq!(slot.error_code, Some("model.backend_unavailable"));
+}
+
+/// A build without libjpeg-turbo cannot decode as Pillow does, so it says so
+/// instead of answering from other pixels.
+#[tokio::test]
+async fn a_pillow_model_loads_only_where_libjpeg_turbo_is_built_in() {
+    let mut model = record(ID, REFERENCE_FORMAT, "classification", &["a", "b"]);
+    model.resample = Some(Resample::Pillow);
+    let (manager, _store) = manager(vec![(model, LINEAR_BODY.as_bytes().to_vec())], |_| {});
+    let (loaded, events) = capture(|| futures_util::FutureExt::now_or_never(manager.load(ID)));
+    let refusal = events
+        .iter()
+        .find(|event| event["fields"]["event"] == "resample_unavailable");
+    if cfg!(feature = "turbojpeg") {
+        assert!(refusal.is_none(), "{events:?}");
+        manager.load(ID).await.expect("load");
+        return;
+    }
+    let answer = loaded.expect("answered").expect_err("refused");
+    assert_eq!(answer.code(), "model.backend_unavailable");
+    assert!(answer.to_string().contains("turbojpeg"), "{answer}");
+    let refusal = refusal.expect("the reason is logged");
+    assert_eq!(refusal["level"], "ERROR");
+    assert_eq!(refusal["fields"]["model_id"], ID);
+    let reason = refusal["fields"]["reason"].as_str().expect("reason");
+    assert!(reason.contains("turbojpeg"), "{reason}");
+    assert!(manager.acquire(ID).is_err());
 }

@@ -16,7 +16,7 @@ use axum::response::{IntoResponse, Response};
 use image::GenericImageView;
 use serde::Serialize;
 
-use crate::api::classify::{decode_image, normalize_as};
+use crate::api::classify::{decode_for, normalize_as};
 use crate::api::wire::{self, Wire, pb};
 use crate::api::{AppState, RequestContext};
 use crate::error::{AppError, AppResult};
@@ -338,6 +338,7 @@ pub async fn detect(
     let (model_id, bytes, limits, named_iou) = input?;
 
     let guard = state.models.acquire(&model_id)?;
+    context.model.set(&model_id);
     guard.require_task(TASK_DETECTION)?;
     let spec = guard.image_spec().ok_or(AppError::BackendUnavailable)?;
     let backend = crate::api::backend_of(&guard);
@@ -395,7 +396,7 @@ pub(crate) fn run(
     spec: crate::runtime::ImageSpec,
     limits: Thresholds,
 ) -> AppResult<Vec<Detection>> {
-    let image = decode_image(bytes)?;
+    let image = decode_for(guard.image_prep(), bytes)?;
     let (image_width, image_height) = image.dimensions();
     let input = normalize_as(&image, spec, guard.image_prep())?;
     let shape = [

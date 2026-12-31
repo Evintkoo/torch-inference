@@ -37,6 +37,7 @@ Run them in this folder, after `bun install --frozen-lockfile`.
 | `bun run test` | logic, and the shown calls run by a real shell, Bun and Python |
 | `bun run test:interaction` | the whole app in a DOM, against a real HTTP server on localhost |
 | `bun run test:browser` | the built app in Chrome (installed): pictures, policy, frame, strip, search, target sizes, contrast; then, in a process of their own, the tests that kill their Chrome |
+| `bun run test:package` | a built download, unpacked and run in Chrome: first start to first answer, and a download that outlives its tab; `TORVIELLO_SERVE_PACKAGE` names the archive, and `TORVIELLO_E2E_MODELS` a folder with `<id>/model.onnx` in place of the real download |
 | `bun run build` | static files in `dist/`, with relative asset paths |
 
 The test server is `tests/server.ts`. It answers with the documented shapes; it is not the engine.

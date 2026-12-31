@@ -114,6 +114,17 @@ impl AuditStore {
         Ok(())
     }
 
+    /// Every job of a model, when its files are deleted.
+    pub async fn delete_jobs(&self, model_id: &str) -> AppResult<()> {
+        let pool = self.pool.get().ok_or(AppError::Unavailable)?;
+        sqlx::query("DELETE FROM acquisition_job WHERE model_id = ?1")
+            .bind(model_id)
+            .execute(pool)
+            .await
+            .map_err(|_| AppError::Internal)?;
+        Ok(())
+    }
+
     /// Most recently started job for a model, if any.
     pub async fn latest_job(&self, model_id: &str) -> AppResult<Option<JobRecord>> {
         let pool = self.pool.get().ok_or(AppError::Unavailable)?;

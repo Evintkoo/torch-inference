@@ -7,30 +7,32 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::{DefaultBodyLimit, MatchedPath, Request, State};
 use axum::handler::Handler;
-use axum::http::header::{ACCESS_CONTROL_REQUEST_METHOD, CONTENT_ENCODING, CONTENT_LENGTH, ORIGIN};
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
+use axum::http::header::{CONTENT_ENCODING, CONTENT_LENGTH};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{MethodRouter, delete, get, post};
 
-use self::access::{cors_headers, preflight, required_access, spend_budget};
+use self::access::{always_authenticated, apply_cors, preflight, required_access, spend_budget};
 use crate::acquisition::Acquisition;
 use crate::asset::AssetStore;
 use crate::auth::{LocalKey, OidcSettings, OidcVerifier, Principal, authenticate, authorize};
 use crate::config::Config;
 use crate::error::{AppError, AppResult};
-use crate::model::ModelRegistry;
 use crate::observability::{correlation_id, request_finished, request_started};
+use crate::registration::SharedRegistry;
 use crate::runtime::ModelManager;
 use crate::security::RateLimiter;
 
 mod access;
+pub mod admin;
 pub mod catalog;
 pub mod classify;
 pub mod detect;
 pub mod docs;
 pub mod health;
 pub mod metrics;
+mod model_header;
 pub mod models;
 pub mod schemas;
 pub mod stt;
@@ -46,13 +48,15 @@ pub mod ws;
 pub struct RequestContext {
     pub principal: Option<Principal>,
     pub request_id: String,
+    /// Set by the route that gets hold of a model.
+    pub model: model_header::ResolvedModel,
 }
 
 #[derive(Clone)]
 pub struct AppState {
     /// Shared, so the per-request clones of the state do not copy the configuration.
     pub config: Arc<Config>,
-    pub registry: Arc<ModelRegistry>,
+    pub registry: Arc<SharedRegistry>,
     pub assets: Arc<AssetStore>,
     pub acquisition: Arc<Acquisition>,
     pub models: Arc<ModelManager>,
@@ -76,12 +80,16 @@ pub struct AppState {
 }
 
 pub fn build_state(config: Config) -> AppResult<AppState> {
-    let registry = Arc::new(ModelRegistry::from_path(std::path::Path::new(
-        &config.model_registry,
-    ))?);
     let assets = Arc::new(AssetStore::new(
         std::path::Path::new(&config.model_root),
         config.max_model_bytes,
+    )?);
+    // The folder first: a start may have a file to give back to it.
+    assets.prepare_import_dir()?;
+    assets.claim_staging();
+    let registry = Arc::new(SharedRegistry::open(
+        std::path::Path::new(&config.model_registry),
+        assets.root(),
     )?);
     let acquisition = Arc::new(Acquisition::new(
         &config,
@@ -144,7 +152,7 @@ pub fn router(state: &AppState) -> Router {
         .route("/models/{modelId}", get(catalog::get_model))
         .route(
             "/models/{modelId}/download",
-            posted(models::download, max_body_bytes),
+            posted(models::download, max_body_bytes).delete(models::cancel_download),
         )
         .route("/models/{modelId}/status", get(models::download_status))
         .route(
@@ -179,9 +187,9 @@ pub fn router(state: &AppState) -> Router {
         .route("/v1/chat/completions", post(not_implemented))
         .route(
             "/api/v1/models",
-            get(catalog::list_models).post(not_implemented),
+            posted(admin::register_model, max_body_bytes).get(catalog::list_models),
         )
-        .route("/api/v1/models/{modelId}", delete(not_implemented))
+        .route("/api/v1/models/{modelId}", delete(admin::delete_model))
         .route("/ws/audio", get(ws::audio))
         .route("/ws/classify", get(ws::classify))
         .route("/ws/detect", get(ws::detect))
@@ -285,7 +293,7 @@ async fn authorize_request(
     let principal = if preflight.is_some() {
         Ok(None)
     } else {
-        authenticate_request(&state, request.headers(), path).await
+        authenticate_request(&state, request.method(), request.headers(), path).await
     };
     let authenticated = matches!(principal, Ok(Some(_)));
     if let Err(error) = spend_budget(&state, path, authenticated) {
@@ -302,15 +310,19 @@ async fn authorize_request(
     if let Some(principal) = &principal {
         let (role, scope) = required_access(request.method(), path);
         if let Err(error) = authorize(principal, role, scope) {
+            access::log_denial(request.method(), path, principal, &error);
             return error.into_response();
         }
     }
     let request_id = correlation_id();
+    let model = model_header::ResolvedModel::default();
     request.extensions_mut().insert(RequestContext {
         principal,
         request_id: request_id.clone(),
+        model: model.clone(),
     });
     let mut response = next.run(request).await;
+    model.stamp(response.headers_mut());
     if let Ok(value) = HeaderValue::from_str(&request_id) {
         response
             .headers_mut()
@@ -359,27 +371,6 @@ async fn enforce_limits(
     };
     next.run(Request::from_parts(parts, Body::from(bytes)))
         .await
-}
-
-async fn apply_cors(cors_origin: &str, request: Request, next: Next) -> Response {
-    let origin = request
-        .headers()
-        .get(ORIGIN)
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_owned);
-    let preflight = request.method() == Method::OPTIONS
-        && request
-            .headers()
-            .contains_key(ACCESS_CONTROL_REQUEST_METHOD);
-    let mut response = if preflight {
-        StatusCode::NO_CONTENT.into_response()
-    } else {
-        next.run(request).await
-    };
-    if origin.as_deref() == Some(cors_origin) {
-        cors_headers(&mut response, cors_origin);
-    }
-    response
 }
 
 async fn not_found() -> AppError {
@@ -475,10 +466,13 @@ pub async fn finish_audit(state: &AppState, id: Option<i64>, error: Option<&AppE
 
 pub async fn authenticate_request(
     state: &AppState,
+    method: &Method,
     headers: &HeaderMap,
     route: &str,
 ) -> AppResult<Option<Principal>> {
-    if !state.config.auth_enabled || !state.config.access_control.requires_auth(route) {
+    let public =
+        !state.config.access_control.requires_auth(route) && !always_authenticated(method, route);
+    if !state.config.auth_enabled || public {
         return Ok(None);
     }
     match state.config.auth_mode {
@@ -494,3 +488,6 @@ pub async fn authenticate_request(
         }
     }
 }
+
+#[cfg(test)]
+mod header_tests;

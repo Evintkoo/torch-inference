@@ -40,6 +40,9 @@ pub async fn run(
     crate::asset::announce_digest();
 
     let listener = TcpListener::bind(bind_address).await?;
+    // With port 0 the system chooses, and only this line says which.
+    let address = listener.local_addr()?;
+    tracing::info!(event = "listening", %address, port = address.port(), "listening");
 
     let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(());
     let server = axum::serve(listener, router(&state))

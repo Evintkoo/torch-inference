@@ -4,7 +4,7 @@ Human-readable index of the routes in [openapi.yaml](openapi.yaml). The OpenAPI 
 
 **Contract shape:** the OpenAPI document includes the canonical routes plus every versioned alias listed below. Standalone JSON Schema artifacts for every component and structured operation are generated under `schemas/`.
 
-**Implementation status:** this table is the full product target. The current scaffold implements `/health`, `/health/live`, `/health/ready`, `/models`, `/models/{modelId}`, `/models/{modelId}/download`, `/models/{modelId}/status`, `/models/{modelId}/download/progress`, `/models/{modelId}/load`, `/models/{modelId}/unload`, `/system` (admin role), `/metrics`, `/classify` and `/detect` (TorchScript CPU behind the `torchscript` feature), recorded in [openapi.first-slice.yaml](openapi.first-slice.yaml) and [openapi.yaml](openapi.yaml). The remaining rows are specified but not implemented; no parity claim is made for them. Implementation is not acceptance: the classify streaming, fuzzing, and exact `classify.*` error-code requirements in AC-ENG-16 remain unmet.
+**Implementation status:** this table is the full product target. The current scaffold implements `/health`, `/health/live`, `/health/ready`, `/models`, `/models/{modelId}`, `/models/{modelId}/download`, `/models/{modelId}/status`, `/models/{modelId}/download/progress`, `/models/{modelId}/load`, `/models/{modelId}/unload`, `DELETE /models/{modelId}/download`, `/system` (admin role), `POST /api/v1/models` and `DELETE /api/v1/models/{modelId}` (admin role), `/metrics`, `/classify` and `/detect` (TorchScript CPU behind the `torchscript` feature), recorded in [openapi.first-slice.yaml](openapi.first-slice.yaml) and [openapi.yaml](openapi.yaml). The remaining rows are specified but not implemented; no parity claim is made for them. Implementation is not acceptance: the classify streaming, fuzzing, and exact `classify.*` error-code requirements in AC-ENG-16 remain unmet.
 
 ## Route inventory
 
@@ -21,6 +21,7 @@ Human-readable index of the routes in [openapi.yaml](openapi.yaml). The OpenAPI 
 | Load model | POST | `/models/{modelId}/load` | Protected | ENG-006 | AC-ENG-12 |
 | Unload model | POST | `/models/{modelId}/unload` | Protected | ENG-006 | AC-ENG-12 |
 | Download model | POST | `/models/{modelId}/download` | Protected | ENG-005 | AC-ENG-11 |
+| Cancel download | DELETE | `/models/{modelId}/download` | Protected | ENG-005 | AC-ENG-11 |
 | Download status | GET | `/models/{modelId}/status` | Protected | ENG-005 | AC-ENG-11 |
 | Download progress | GET | `/models/{modelId}/download/progress` | Protected | ENG-005 | AC-ENG-11 |
 | Web UI | GET | `/ui`, `/ui/app.js`, `/ui/tasks.js`, `/ui/app.css`, `/ui/logo.svg` | Public | ENG-021 | AC-ENG-27 |

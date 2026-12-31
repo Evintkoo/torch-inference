@@ -1,0 +1,28 @@
+# Copyright (c) 2026 Torviello.
+# The photos the catalog check uses: name, source address, licence, sha256, tab-separated.
+# A name with a slash is a path from the repository root; any other is a file in the folder
+# given to check.py, which git does not hold. A missing or changed photo stops the check.
+torviello-media/assets/landing/builders.jpg	torviello-media/assets/landing/README.md	LicenseRef-project-original	2c9c22b4f5c9d76204dcf8d849fb9e508953acc6d85d896833119f3c95be7c2e
+torviello-media/assets/landing/city.jpg	torviello-media/assets/landing/README.md	LicenseRef-project-original	f0c27da1810e5456d6d7dbb0f2c20ba7436ed67a72695effd3430ab423d265ee
+torviello-media/assets/landing/teams.jpg	torviello-media/assets/landing/README.md	LicenseRef-project-original	d30c3449555d6d4c070277d6fb3549c5fdeaf235d2024a22f1b3bf17f687dcfe
+torviello-media/assets/landing/lic-closing.jpg	https://commons.wikimedia.org/wiki/File:Fujikura_optic_fiber_at_Science_Museum.jpg	CC0-1.0	c151e1b33acfe8b4d1e19ef6246a2b6bcf6a132d6b624340d2b53f1b00e75115
+torviello-media/assets/landing/lic-guarantees.jpg	https://commons.wikimedia.org/wiki/File:Micro-chips_wafer.jpg	CC0-1.0	672f2956778e56dc78ffd0d34cb208c362032efde215a81a2d6e2dc9821d09a1
+torviello-media/assets/landing/lic-hero.jpg	https://commons.wikimedia.org/wiki/File:Light_trails_near_Paris,_27_May_2022.jpg	CC0-1.0	38cbe0569f7017245ac4441503d69e997e422b3f85d54ae4e0dd2230fb455b40
+torviello-media/assets/landing/lic-ledger.jpg	https://commons.wikimedia.org/wiki/File:Rear_of_rack_at_NERSC_data_center_-_closeup.jpg	CC0-1.0	f236cabe486d5eb969be7498015389c47739c99929d93e682cc0b1c1fa4f5134
+torviello-media/assets/landing/lic-proof.jpg	https://commons.wikimedia.org/wiki/File:Amiga_A500%2B_motherboard_and_chips_closeup_(35178333722).jpg	CC0-1.0	9e72a483e7b3d132ed5efc08ea989ffa3d8f2087836634a86449158073e203cb
+butterfly.jpg	https://commons.wikimedia.org/wiki/File:Butterfly_on_a_yellow_flower_in_macro_(Unsplash).jpg	CC0-1.0	8a3e08e1516bb189addc37d118310ec54062cc78befc12c0ff16dd8ea3e7dc0b
+cat.jpg	https://commons.wikimedia.org/wiki/File:Cat_portrait_(Unsplash).jpg	CC0-1.0	fc0a1e80f552b0606b5b05056a4422ab51cb8a43183532a0c7aa9c029bf45131
+coffee.jpg	https://commons.wikimedia.org/wiki/File:Cup_of_coffee_in_Caf%C3%A9_Butter_-_Prenzlauer_Berg,_Berlin.jpg	CC0-1.0	bed3485045a3c84ab4a8197b42b5ffed274cb02f53d4296221142dc7fcc93d22
+cup-from-above.jpg	https://commons.wikimedia.org/wiki/File:Coffee-cup-working-happy_(24217726532).jpg	CC0-1.0	09fa91be0544e4dd4d455f3e4fe0ad4763d6d086967663b60af6b6dd43ba5b35
+cup-on-wood.jpg	https://commons.wikimedia.org/wiki/File:Black_coffee_cup_(Unsplash).jpg	CC0-1.0	9196c1df2896466c27dbb24eee4f0086a6861cec064c6c4276c76bb73c3b7ba0
+egg-timer.jpg	https://commons.wikimedia.org/wiki/File:5-Minuten-Ei_mit_Labor-Stopp-Uhr.jpg	CC0-1.0	a944cb8c6c0ebbf2a007c63fc0e2fa543fa07b9e91d8cc73cac680cd4c06a530
+eye.jpg	https://commons.wikimedia.org/wiki/File:A_human_male_brown_eye.jpg	CC0-1.0	d049d81e9e6637be8b57d618069ae05bbd7e604856e3d35a66842c842c22d47d
+ice.jpg	https://commons.wikimedia.org/wiki/File:Icebergs_at_J%C3%B6kuls%C3%A1rl%C3%B3n_2.jpg	CC0-1.0	17eebf22c9625e1cac2bb229075f2d55e4896be56dfc7bba121e25ce72341c87
+lightning.jpg	https://commons.wikimedia.org/wiki/File:Lightning_Ground_Storm_(Unsplash).jpg	CC0-1.0	853385335b544aa82ee9744d4bb30117a4ddac3e633295cb592e29d43ebd4ecf
+mechanism.jpg	https://commons.wikimedia.org/wiki/File:Kellogg_Switchboard_%26_Supply_15-G_rotary_dial_-_Telephone_Museum_-_Waltham,_Massachusetts_-_DSC08173.jpg	CC0-1.0	eec7a93eef890a7e88532140ed78e8fd57f1410f63e86e810e3b5b325edd6ae8
+open-book.jpg	https://commons.wikimedia.org/wiki/File:Opened_book_lying_on_stone_ledge.jpg	CC0-1.0	3cb1b6eea901abf63a749f53427de8041a4b344ccaae8183ace150308d18f3e7
+prism.jpg	https://commons.wikimedia.org/wiki/File:Dispersive_prism.png	CC0-1.0	841bfc9e48ce7dfc20e39d548126325b581e9dce2bdd606499fb6d02166db875
+small-coffee.jpg	https://commons.wikimedia.org/wiki/File:Espresso_Coffee_01.jpg	CC0-1.0	d626afb021459ce171cd6757e2de6a7ccd4577b4362411cd27ecea5c74647981
+snow-cyclist.jpg	https://commons.wikimedia.org/wiki/File:Man_riding_a_bicycle_in_a_snowstorm_in_Quebec_city,_Quebec,_Canada.jpg	CC0-1.0	1a941b2a7f1854aa5ac08e3145a0a25f6e0bbe5990d5629adafcc7a24d80cef0
+teapot.jpg	https://commons.wikimedia.org/wiki/File:Teapot_MET_DP207945.jpg	CC0-1.0	1304b080acdb4c0b05a96169c0ea9c87ec176d8ef99fb5d1ce4cc70cfdfbd542
+white-cup.jpg	https://commons.wikimedia.org/wiki/File:Espresso_with_whipped_cream_(Unsplash).jpg	CC0-1.0	156546f35ac959041ad019215beae8bc74b52260511ab23ddbd0549e6d6a5b3a

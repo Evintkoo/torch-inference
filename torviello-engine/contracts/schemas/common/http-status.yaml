@@ -752,8 +752,10 @@ assigned:
   - model.not_ready
   - model.task_mismatch
   - model.busy
+  - model.exists
   - model.capacity_exceeded
   - model.download_in_progress
+  - model.no_download
   error_category: conflict
   retryable: false
 - code: 410
@@ -1440,8 +1442,9 @@ assigned:
   - retryable
   forbidden_body_fields:
   - data
-  error_codes: []
-  error_category: null
+  error_codes:
+  - model.storage_full
+  error_category: unavailable
   retryable: false
 - code: 508
   name: Loop Detected

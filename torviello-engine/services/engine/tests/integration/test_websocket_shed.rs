@@ -21,25 +21,32 @@ use serde_json::json;
 use ws_session::{connect, load, next_json, png, send, start_with_env, token};
 
 /// A classify carrying a large flat PNG: seconds of decode on the inference
-/// pool in a debug build, so it holds a permit while the test runs.
-async fn slow_classify(port: u16) -> u16 {
-    let body = engine_classify::classify_body(&[fixtures_flat::flat_png(4_000, 4_000)]);
-    reqwest::Client::new()
-        .post(format!("http://127.0.0.1:{port}/classify"))
-        .bearer_auth(token())
-        .header(
-            "content-type",
-            format!(
-                "multipart/form-data; boundary={}",
-                engine_classify::BOUNDARY
-            ),
-        )
-        .body(body)
-        .send()
-        .await
-        .expect("slow classify")
-        .status()
-        .as_u16()
+/// pool in a debug build, so it holds a permit while the test runs. It can
+/// itself be shed, when it arrives while a message holds the permit; it then
+/// asks again.
+async fn slow_classify(port: u16, body: Vec<u8>) -> u16 {
+    loop {
+        let status = reqwest::Client::new()
+            .post(format!("http://127.0.0.1:{port}/classify"))
+            .bearer_auth(token())
+            .header(
+                "content-type",
+                format!(
+                    "multipart/form-data; boundary={}",
+                    engine_classify::BOUNDARY
+                ),
+            )
+            .body(body.clone())
+            .send()
+            .await
+            .expect("slow classify")
+            .status()
+            .as_u16();
+        if status != 429 {
+            return status;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
 }
 
 /// With its only permit busy, an image message is answered with an `error` message
@@ -55,10 +62,13 @@ async fn a_media_message_is_shed_with_rate_limited_while_every_permit_is_busy() 
     )
     .await;
     assert_eq!(next_json(&mut socket).await["type"], "ready");
-    let slow = tokio::spawn(slow_classify(engine.port));
+    // Encoded here: it takes long enough to stall the messages below.
+    let body = engine_classify::classify_body(&[fixtures_flat::flat_png(4_000, 4_000)]);
+    let slow = tokio::spawn(slow_classify(engine.port, body));
     let image = STANDARD.encode(png([255, 0, 0]));
     let mut shed = None;
-    for attempt in 0..200 {
+    // Until the slow classify is over, however long it takes to get there.
+    for attempt in 0.. {
         send(
             &mut socket,
             &json!({"v": 1, "type": "image", "id": format!("i{attempt}"), "data": image}),

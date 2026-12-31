@@ -1,0 +1,78 @@
+// Copyright (c) 2026 Torviello.
+//! The engine ends during the trial run and the next one has another model
+//! folder: nothing of the refused model stays in the first one (FR-7).
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use serde_json::json;
+
+use crate::fixtures::lagging_engine;
+use crate::support::{PATIENCE, Serve, call, command, folder, free_port};
+use crate::uploads::{Form, answer, files, listed_on_disk};
+
+fn serve_with(data: &Path, engine: PathBuf) -> Serve {
+    let mut command = command(data, free_port());
+    command.arg("--engine").arg(engine);
+    let serve = Serve::spawn(command);
+    serve.wait_for("running");
+    serve
+}
+
+fn choose_folder(serve: &Serve, chosen: &Path) {
+    let mut settings = serve.fetch("/api/settings")["settings"].clone();
+    settings["model_dir"] = json!(chosen);
+    let kind = "content-type: application/json";
+    let body = settings.to_string();
+    let saved = call(serve.port, "PUT", "/api/settings", &[kind], body.as_bytes());
+    assert_eq!(saved.status, 200, "{}", saved.body);
+}
+
+fn nothing_anywhere(data: &Path, chosen: &Path) {
+    for models in [&data.join("models"), chosen] {
+        assert_eq!(files(models), Vec::<String>::new(), "{}", models.display());
+        assert_eq!(listed_on_disk(models), Vec::<String>::new());
+    }
+    assert!(!data.join("import-pending.json").exists());
+}
+
+#[test]
+fn a_restart_into_another_folder_during_the_trial_run_leaves_nothing() {
+    let (root, data) = folder();
+    let held = root.path().join("held");
+    let serve = serve_with(&data, lagging_engine(root.path(), "hold", &held));
+    let form = Form::tiny("caught");
+    let open = form.begin(&serve, form.body().len());
+    let asked = Instant::now();
+    while !held.exists() {
+        assert!(asked.elapsed() < PATIENCE, "no trial run");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let chosen = root.path().join("elsewhere");
+    choose_folder(&serve, &chosen);
+    assert_eq!(
+        call(serve.port, "POST", "/api/engine/restart", &[], b"").status,
+        202
+    );
+    let told = answer(open);
+    assert!(told.starts_with("HTTP/1.1 422"), "{told}");
+    nothing_anywhere(&data, &chosen);
+}
+
+#[test]
+fn a_file_that_ends_the_engine_while_another_folder_is_saved_leaves_nothing() {
+    let (root, data) = folder();
+    let died = root.path().join("died");
+    let serve = serve_with(&data, lagging_engine(root.path(), "die", &died));
+    let chosen = root.path().join("elsewhere");
+    choose_folder(&serve, &chosen);
+    let refused = Form::tiny("deadly").send(&serve);
+    assert!(died.exists());
+    assert_eq!(refused.status, 422, "{}", refused.body);
+    serve.wait_for("running");
+    assert_eq!(
+        serve.fetch("/api/settings")["active"]["model_dir"],
+        json!(chosen)
+    );
+    nothing_anywhere(&data, &chosen);
+}

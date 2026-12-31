@@ -45,6 +45,10 @@ wrappers around the same commands.
 The driver rejects an unknown profile, a missing input file, an unreadable
 version table, or a Cargo invocation that does not produce the binary.
 
+The `serve` profile is the `engine` profile with `turbojpeg` (cmake, and nasm on
+x86). It is not released by itself: it goes into the Torviello Serve download
+([torviello-serve/packaging](../../torviello-serve/packaging/README.md)).
+
 ## Outputs
 
 For `<product>-<version>-<profile>-<target>` the driver writes:

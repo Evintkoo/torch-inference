@@ -38,6 +38,28 @@ pub async fn download(
     ))
 }
 
+pub async fn cancel_download(
+    State(state): State<AppState>,
+    Extension(context): Extension<RequestContext>,
+    Path(model_id): Path<String>,
+) -> AppResult<(StatusCode, Json<crate::api::schemas::Envelope<DownloadJob>>)> {
+    crate::model::validate_model_id(&model_id)?;
+    // Its own task, so a client that goes away cannot stop it half way.
+    tokio::spawn(async move {
+        let audit_id =
+            crate::api::begin_audit(&state, &context, "cancel_download", &model_id).await?;
+        let result = state.acquisition.cancel(&model_id).await;
+        crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
+        let job = result?;
+        Ok((
+            StatusCode::ACCEPTED,
+            Json(envelope(job, &model_id, "none", Vec::new())),
+        ))
+    })
+    .await
+    .map_err(|_| AppError::Internal)?
+}
+
 pub async fn download_status(
     State(state): State<AppState>,
     Extension(_context): Extension<RequestContext>,

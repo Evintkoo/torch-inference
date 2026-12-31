@@ -88,6 +88,7 @@ fn record(id: &str, digest: &str) -> ModelRecord {
         language: None,
         resize_shorter: 0,
         resize_filter: crate::api::classify::prep::ResizeFilter::Triangle,
+        resample: None,
         image_mean: Vec::new(),
         image_std: Vec::new(),
         detector_output: None,
@@ -108,6 +109,16 @@ impl Fixture {
     /// opens, so the job holds a deterministic non-terminal state.
     fn new_with(contents: &[u8], max_bytes: u64, queue_depth: usize, concurrency: usize) -> Self {
         let root = std::env::temp_dir().join(format!("torviello-acq-{}", uuid::Uuid::new_v4()));
+        Self::at(root, contents, max_bytes, queue_depth, concurrency)
+    }
+
+    fn at(
+        root: std::path::PathBuf,
+        contents: &[u8],
+        max_bytes: u64,
+        queue_depth: usize,
+        concurrency: usize,
+    ) -> Self {
         std::fs::create_dir_all(&root).expect("temp");
         std::fs::write(root.join("model.bin"), contents).expect("source");
         let digest = sha256_hex(contents);
@@ -130,7 +141,7 @@ impl Fixture {
         Self {
             root,
             acquisition: Arc::new(
-                Acquisition::new(&config, store, Arc::new(registry)).expect("acq"),
+                Acquisition::new(&config, store, Arc::new(registry.into())).expect("acq"),
             ),
         }
     }
@@ -270,9 +281,11 @@ fn states_have_wire_names_and_progress_events() {
     }
 }
 
+mod cancel;
 mod download;
 mod gaps;
 mod remote;
+mod storage;
 
 #[test]
 fn huggingface_urls_are_built_from_validated_parts_only() {

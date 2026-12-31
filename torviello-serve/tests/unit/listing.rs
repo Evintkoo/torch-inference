@@ -1,0 +1,64 @@
+// Copyright (c) 2026 Torviello.
+
+use serde_json::{Value, json};
+use torviello_serve::domain::catalog::Catalog;
+use torviello_serve::domain::listing::{models, state};
+
+#[test]
+fn what_the_engine_says_becomes_one_state() {
+    let cases = [
+        (false, "absent", "unloaded", "absent"),
+        (false, "queued", "unloaded", "downloading"),
+        (false, "downloading", "unloaded", "downloading"),
+        (false, "verifying", "unloaded", "downloading"),
+        (false, "extracting", "unloaded", "downloading"),
+        (false, "failed", "unloaded", "failed"),
+        (false, "cancelled", "unloaded", "absent"),
+        // A job that ended well, and files that were deleted since.
+        (false, "ready", "unloaded", "absent"),
+        (true, "ready", "unloaded", "ready"),
+        (true, "ready", "queued", "loading"),
+        (true, "ready", "loading", "loading"),
+        (true, "ready", "ready", "loaded"),
+        (true, "ready", "draining", "loading"),
+        (true, "ready", "failed", "failed"),
+    ];
+    for (there, download, load, shown) in cases {
+        let summary =
+            json!({"locally_available": there, "download_state": download, "load_state": load});
+        assert_eq!(state(&summary), shown, "{summary}");
+    }
+}
+
+fn shown(summary: &Value, job: Option<Value>, installed: bool) -> Value {
+    let catalog = Catalog::parse("model = []").unwrap();
+    let mut summary = summary.clone();
+    summary["model_id"] = "own".into();
+    let jobs = job.map(|job| ("own".to_owned(), job)).into_iter().collect();
+    models(&catalog, &[summary], &jobs, |_| installed).remove(0)
+}
+
+#[test]
+fn a_download_that_just_ended_is_not_shown_as_absent() {
+    let ended =
+        json!({"locally_available": false, "download_state": "ready", "load_state": "unloaded"});
+    assert_eq!(shown(&ended, None, true)["state"], "ready");
+    assert_eq!(shown(&ended, None, false)["state"], "absent");
+}
+
+#[test]
+fn a_failure_says_what_went_wrong() {
+    let failed = json!({"download_state": "failed", "load_state": "unloaded"});
+    for (code, words) in [
+        ("model.digest_mismatch", "did not match"),
+        ("model.storage_full", "disk space"),
+        ("internal", "download failed"),
+    ] {
+        let model = shown(&failed, Some(json!({"error_code": code})), false);
+        let error = model["error"].as_str().unwrap();
+        assert!(error.contains(words), "{code}: {error}");
+    }
+    let unloadable = json!({"locally_available": true, "load_state": "failed"});
+    let model = shown(&unloadable, None, true);
+    assert_eq!(model["error"], "The model could not be loaded.");
+}

@@ -9,13 +9,15 @@ use crate::asset::AssetStore;
 use crate::asset::variant::ModelVariant;
 use crate::config::{Config, OnnxSessions};
 use crate::error::{AppError, AppResult};
-use crate::model::{ModelRecord, ModelRegistry};
+use crate::model::ModelRecord;
+use crate::registration::SharedRegistry;
 use device::DeviceDecision;
 use layout::InputLayout;
 use plan::log_decision;
 pub use plan::{log_refusal, plan_device};
 
 pub mod batch;
+mod claim;
 #[cfg(feature = "onnx")]
 mod coreml;
 #[cfg(feature = "onnx")]
@@ -42,6 +44,7 @@ mod torchscript;
 mod types;
 mod variant;
 
+pub use claim::SlotClaim;
 pub use state::LoadState;
 pub use types::{
     DetectorOutput, ImageSpec, ModelSlot, ONNX_FORMAT, REFERENCE_FORMAT, Runtime,
@@ -64,7 +67,8 @@ struct SlotInner {
 struct Slot {
     model_id: String,
     inner: Mutex<SlotInner>,
-    load_lock: tokio::sync::Mutex<()>,
+    /// Held by a load, an unload or a deletion; true once the model is deleted.
+    load_lock: Arc<tokio::sync::Mutex<bool>>,
 }
 
 impl Slot {
@@ -78,7 +82,7 @@ impl Slot {
                 loaded_at: None,
                 error_code: None,
             }),
-            load_lock: tokio::sync::Mutex::new(()),
+            load_lock: Arc::default(),
         }
     }
 
@@ -210,7 +214,7 @@ impl Drop for ModelGuard {
 pub struct ModelManager {
     slots: Mutex<HashMap<String, Arc<Slot>>>,
     assets: Arc<AssetStore>,
-    registry: Arc<ModelRegistry>,
+    registry: Arc<SharedRegistry>,
     max_loaded: usize,
     drain_timeout: Duration,
     decision: DeviceDecision,
@@ -232,7 +236,7 @@ impl ModelManager {
     pub fn new(
         config: &Config,
         assets: Arc<AssetStore>,
-        registry: Arc<ModelRegistry>,
+        registry: Arc<SharedRegistry>,
     ) -> AppResult<Self> {
         tracing::debug!(step = "plan.decide", "planning the accelerator");
         let decision = match plan_device(config) {
@@ -244,6 +248,7 @@ impl ModelManager {
         };
         log_decision(&decision);
         let slots = registry
+            .snapshot()
             .all()
             .iter()
             .map(|record| (record.id.clone(), Arc::new(Slot::new(&record.id))))
@@ -316,7 +321,10 @@ impl ModelManager {
                 inner.state = LoadState::Queued;
             }
         }
-        let _load = slot.load_lock.lock().await;
+        let deleted = slot.load_lock.lock().await;
+        if *deleted {
+            return Err(AppError::ModelNotFound);
+        }
         if slot.state() == LoadState::Ready {
             return Ok(slot.snapshot());
         }
@@ -334,9 +342,22 @@ impl ModelManager {
             };
         let record = self
             .registry
+            .snapshot()
             .find(model_id)
             .ok_or(AppError::ModelNotFound)?
             .clone();
+        if record.resample.is_some() && !cfg!(feature = "turbojpeg") {
+            let reason = "resample = \"pillow\" needs a build with the turbojpeg feature";
+            tracing::error!(
+                event = "resample_unavailable",
+                model_id = %record.id,
+                reason,
+                "this build cannot prepare pictures as the model asks"
+            );
+            let error = AppError::BackendRefused(reason);
+            slot.fail(error.code());
+            return Err(error);
+        }
         {
             let mut inner = slot.lock();
             inner.state = LoadState::Loading;
@@ -384,7 +405,10 @@ impl ModelManager {
 
     pub async fn unload(&self, model_id: &str) -> AppResult<ModelSlot> {
         let slot = self.slot(model_id)?;
-        let _load = slot.load_lock.lock().await;
+        let deleted = slot.load_lock.lock().await;
+        if *deleted {
+            return Err(AppError::ModelNotFound);
+        }
         match slot.state() {
             LoadState::Unloaded => return Ok(slot.snapshot()),
             LoadState::Ready => {}
@@ -439,6 +463,9 @@ fn now_rfc3339() -> String {
         .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_owned())
 }
 
+#[cfg(test)]
+#[path = "runtime/claim_tests.rs"]
+mod claim_tests;
 #[cfg(test)]
 #[path = "runtime/manager_tests.rs"]
 mod manager_tests;

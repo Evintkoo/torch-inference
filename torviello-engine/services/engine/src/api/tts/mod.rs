@@ -112,17 +112,13 @@ fn check(request: TtsRequest) -> AppResult<(TtsRequest, Format)> {
     Ok((request, format))
 }
 
-struct Synthesis {
-    pcm: Vec<u8>,
-    model_id: String,
-}
-
 async fn synthesize(
     state: &AppState,
     context: &RequestContext,
     request: TtsRequest,
-) -> AppResult<Synthesis> {
+) -> AppResult<Vec<u8>> {
     let guard = state.models.acquire(&request.model_id)?;
+    context.model.set(&request.model_id);
     guard.require_task(TASK_SYNTHESIS)?;
     let rate = guard.sample_rate().ok_or(AppError::BackendUnavailable)?;
     let ids = text::tokenize(&request.text, guard.labels())?;
@@ -143,19 +139,12 @@ async fn synthesize(
         })
         .await;
     crate::api::finish_audit(state, audit_id, result.as_ref().err()).await;
-    Ok(Synthesis {
-        pcm: result?,
-        model_id: request.model_id,
-    })
+    result
 }
 
-fn with_headers(mut response: Response, model_id: &str, request_id: &str) -> Response {
+fn with_headers(mut response: Response, request_id: &str) -> Response {
     let headers = response.headers_mut();
-    for (name, value) in [
-        ("x-model-id", model_id),
-        ("x-sample-rate", "24000"),
-        ("x-request-id", request_id),
-    ] {
+    for (name, value) in [("x-sample-rate", "24000"), ("x-request-id", request_id)] {
         if let Ok(value) = HeaderValue::from_str(value) {
             headers.insert(HeaderName::from_static(name), value);
         }
@@ -170,13 +159,13 @@ pub async fn speak(
     body: Bytes,
 ) -> AppResult<Response> {
     let (request, format) = parse(&headers, &body)?;
-    let Synthesis { pcm, model_id } = synthesize(&state, &context, request).await?;
+    let pcm = synthesize(&state, &context, request).await?;
     let (content_type, payload) = match format {
         Format::Pcm => (PCM_TYPE, pcm),
         Format::Wav => ("audio/wav", audio::wav_from_pcm16(&pcm, OUTPUT_RATE)),
     };
     let response = ([(CONTENT_TYPE, content_type)], payload).into_response();
-    Ok(with_headers(response, &model_id, &context.request_id))
+    Ok(with_headers(response, &context.request_id))
 }
 
 /// Ordered 16-bit PCM chunks. Synthesis completes before the first chunk is
@@ -189,13 +178,13 @@ pub async fn stream(
     body: Bytes,
 ) -> AppResult<Response> {
     let (request, _) = parse(&headers, &body)?;
-    let Synthesis { pcm, model_id } = synthesize(&state, &context, request).await?;
+    let pcm = synthesize(&state, &context, request).await?;
     let response = (
         [(CONTENT_TYPE, PCM_TYPE)],
         Body::from_stream(tokio_stream::iter(stream_chunks(pcm))),
     )
         .into_response();
-    Ok(with_headers(response, &model_id, &context.request_id))
+    Ok(with_headers(response, &context.request_id))
 }
 
 /// Split PCM into ordered chunks of at most `STREAM_CHUNK_BYTES` that all share

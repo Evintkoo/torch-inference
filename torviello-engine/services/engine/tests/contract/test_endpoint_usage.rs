@@ -250,7 +250,7 @@ async fn every_openapi_operation_is_routed_and_matches_its_declared_statuses() {
     }
 
     assert_eq!(
-        checked, 41,
+        checked, 42,
         "expected every OpenAPI operation to be exercised"
     );
 }

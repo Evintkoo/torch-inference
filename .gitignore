@@ -39,3 +39,9 @@ coverage/
 /torviello-bench/benchmarks/fixtures/models/resnet18/*.pt
 /torviello-bench/benchmarks/fixtures/models/resnet18/*.onnx
 /torviello-landing/web/docs/
+
+# The lock a running engine holds on its model folder
+**/models/.staging/
+
+# The local app's server build
+/torviello-serve/target/

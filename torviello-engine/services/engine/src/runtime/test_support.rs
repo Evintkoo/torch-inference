@@ -4,9 +4,11 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use crate::api::classify::prep::Resample;
 use crate::asset::{AssetStore, digest_file};
 use crate::config::{Accelerators, AccessControl, AuthMode, Config};
 use crate::model::{ModelRecord, ModelRegistry};
+use crate::registration::SharedRegistry;
 use crate::runtime::{DetectorOutput, ModelManager};
 
 pub(crate) fn config() -> Config {
@@ -107,7 +109,8 @@ pub(crate) fn manager(
     let registry_path = dir.join("registry.toml");
     let text: String = records.iter().map(registry_entry).collect();
     std::fs::write(&registry_path, text).expect("registry file");
-    let registry = Arc::new(ModelRegistry::from_path(&registry_path).expect("registry"));
+    let shipped = ModelRegistry::from_path(&registry_path).expect("registry");
+    let registry = Arc::new(SharedRegistry::from(shipped));
     let mut config = config();
     tweak(&mut config);
     let manager = ModelManager::new(&config, Arc::clone(&store), registry).expect("manager");
@@ -119,13 +122,17 @@ fn registry_entry(record: &ModelRecord) -> String {
         Some(DetectorOutput::Detr) => "detector_output = \"detr\"\n",
         _ => "",
     };
+    let resample = match record.resample {
+        Some(Resample::Pillow) => "resample = \"pillow\"\n",
+        None => "",
+    };
     let labels: Vec<String> = record
         .labels
         .iter()
         .map(|label| format!("{label:?}"))
         .collect();
     format!(
-        "[[models]]\nid = {:?}\nversion = \"1.0.0\"\ncontent_hash = {:?}\nsource_url = {:?}\ntask = {:?}\nformat = {:?}\nlabels = [{}]\ninput_channels = {}\ninput_height = {}\ninput_width = {}\nsample_rate = {}\n{output}",
+        "[[models]]\nid = {:?}\nversion = \"1.0.0\"\ncontent_hash = {:?}\nsource_url = {:?}\ntask = {:?}\nformat = {:?}\nlabels = [{}]\ninput_channels = {}\ninput_height = {}\ninput_width = {}\nsample_rate = {}\n{output}{resample}",
         record.id,
         record.content_hash,
         record.source_url,
@@ -165,6 +172,10 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Lines {
 /// Run `work` with a debug-level JSON subscriber installed on this thread only
 /// and return its result with every event it logged.
 pub(crate) fn capture<R>(work: impl FnOnce() -> R) -> (R, Vec<serde_json::Value>) {
+    // With one dispatcher alive, a test on another thread that reaches a callsite
+    // first caches it as never wanted; a second dispatcher prevents that.
+    static SECOND: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();
+    SECOND.get_or_init(|| tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default()));
     let lines = Lines::default();
     let subscriber = tracing_subscriber::fmt()
         .json()

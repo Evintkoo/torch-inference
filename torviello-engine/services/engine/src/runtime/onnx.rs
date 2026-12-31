@@ -131,8 +131,20 @@ pub(super) fn load_on(
             .iter()
             .all(|session| session.outputs().iter().any(|output| output.name() == name))
     };
-    if detr && !(named(detr::LOGITS) && named(detr::BOXES)) {
-        return Err(AppError::BackendUnavailable);
+    if detr {
+        let missing: Vec<&str> = [detr::LOGITS, detr::BOXES]
+            .into_iter()
+            .filter(|name| !named(*name))
+            .collect();
+        if !missing.is_empty() {
+            tracing::error!(
+                event = "detector_output_missing",
+                model_id = %record.id,
+                output = %missing.join(", "),
+                "the model lacks an output a detr detector needs"
+            );
+            return Err(AppError::BackendUnavailable);
+        }
     }
     tracing::info!(
         event = "onnx_sessions_ready",

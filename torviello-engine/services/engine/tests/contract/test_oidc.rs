@@ -146,6 +146,7 @@ async fn oidc_mode_fails_closed_without_a_verifier() {
     assert!(matches!(
         torviello_engine::api::authenticate_request(
             &state,
+            &axum::http::Method::GET,
             &axum::http::HeaderMap::new(),
             "/models"
         )

@@ -58,10 +58,22 @@ pub enum AppError {
     DownloadInProgress,
     #[error("model backend unavailable")]
     BackendUnavailable,
+    /// [`Self::BackendUnavailable`] with the plain reason as the problem's `detail`.
+    #[error("{0}")]
+    BackendRefused(&'static str),
     #[error("model source unavailable")]
     SourceUnavailable,
     #[error("model artifact too large")]
     ModelTooLarge,
+    /// Invalid input with the plain reason, shown as the problem's `detail`.
+    #[error("{0}")]
+    Refused(String),
+    #[error("a model with this id is registered with another descriptor")]
+    ModelExists,
+    #[error("no download is running for this model")]
+    NoDownloadRunning,
+    #[error("not enough disk space")]
+    StorageFull,
 }
 
 #[derive(Debug, Serialize)]
@@ -85,6 +97,7 @@ impl AppError {
     pub fn status(&self) -> u16 {
         match self {
             Self::InvalidInput
+            | Self::Refused(_)
             | Self::InvalidModelName
             | Self::InvalidSource
             | Self::PathOutsideRoot => 400,
@@ -96,7 +109,7 @@ impl AppError {
             Self::PayloadTooLarge | Self::ModelTooLarge => 413,
             Self::TooManyRequests { .. } => 429,
             Self::Timeout => 504,
-            Self::Unavailable | Self::BackendUnavailable => 503,
+            Self::Unavailable | Self::BackendUnavailable | Self::BackendRefused(_) => 503,
             Self::SourceUnavailable => 502,
             Self::NotImplemented => 501,
             Self::Internal => 500,
@@ -105,14 +118,20 @@ impl AppError {
             | Self::TaskMismatch
             | Self::ModelBusy
             | Self::CapacityExceeded
-            | Self::DownloadInProgress => 409,
+            | Self::DownloadInProgress
+            | Self::NoDownloadRunning
+            | Self::ModelExists => 409,
+            Self::StorageFull => 507,
         }
     }
 
     #[must_use]
     pub fn code(&self) -> &'static str {
         match self {
-            Self::InvalidInput => "invalid_input",
+            Self::InvalidInput | Self::Refused(_) => "invalid_input",
+            Self::ModelExists => "model.exists",
+            Self::NoDownloadRunning => "model.no_download",
+            Self::StorageFull => "model.storage_full",
             Self::Unauthorized => "unauthorized",
             Self::Forbidden => "forbidden",
             Self::NotFound => "not_found",
@@ -134,7 +153,7 @@ impl AppError {
             Self::ModelBusy => "model.busy",
             Self::CapacityExceeded => "model.capacity_exceeded",
             Self::DownloadInProgress => "model.download_in_progress",
-            Self::BackendUnavailable => "model.backend_unavailable",
+            Self::BackendUnavailable | Self::BackendRefused(_) => "model.backend_unavailable",
             Self::SourceUnavailable => "model.source_unavailable",
             Self::ModelTooLarge => "model.too_large",
         }
@@ -143,7 +162,10 @@ impl AppError {
     #[must_use]
     pub fn title(&self) -> &'static str {
         match self {
-            Self::InvalidInput => "Invalid input",
+            Self::InvalidInput | Self::Refused(_) => "Invalid input",
+            Self::ModelExists => "Model already registered",
+            Self::NoDownloadRunning => "No download is running",
+            Self::StorageFull => "Not enough disk space",
             Self::Unauthorized => "Authentication required",
             Self::Forbidden => "Insufficient role",
             Self::NotFound => "Resource not found",
@@ -165,7 +187,7 @@ impl AppError {
             Self::ModelBusy => "Model is busy",
             Self::CapacityExceeded => "Model capacity exceeded",
             Self::DownloadInProgress => "Download already in progress",
-            Self::BackendUnavailable => "Model backend unavailable",
+            Self::BackendUnavailable | Self::BackendRefused(_) => "Model backend unavailable",
             Self::SourceUnavailable => "Model source unavailable",
             Self::ModelTooLarge => "Model artifact too large",
         }
@@ -175,6 +197,7 @@ impl AppError {
     pub fn category(&self) -> &'static str {
         match self {
             Self::InvalidInput
+            | Self::Refused(_)
             | Self::PayloadTooLarge
             | Self::InvalidModelName
             | Self::InvalidSource
@@ -189,21 +212,31 @@ impl AppError {
             | Self::NotImplemented => "not_found",
             Self::TooManyRequests { .. } => "limit",
             Self::Timeout | Self::SourceUnavailable => "upstream",
-            Self::Unavailable | Self::BackendUnavailable => "unavailable",
+            Self::Unavailable
+            | Self::BackendUnavailable
+            | Self::BackendRefused(_)
+            | Self::StorageFull => "unavailable",
             Self::Internal => "internal",
             Self::DigestMismatch
             | Self::ModelNotReady
             | Self::TaskMismatch
             | Self::ModelBusy
             | Self::CapacityExceeded
-            | Self::DownloadInProgress => "conflict",
+            | Self::DownloadInProgress
+            | Self::NoDownloadRunning
+            | Self::ModelExists => "conflict",
         }
     }
 
     #[must_use]
     pub fn type_uri(&self) -> &'static str {
         match self {
-            Self::InvalidInput => "https://torviello.local/problems/invalid-input",
+            Self::InvalidInput | Self::Refused(_) => {
+                "https://torviello.local/problems/invalid-input"
+            }
+            Self::ModelExists => "https://torviello.local/problems/model-exists",
+            Self::NoDownloadRunning => "https://torviello.local/problems/model-no-download",
+            Self::StorageFull => "https://torviello.local/problems/model-storage-full",
             Self::Unauthorized => "https://torviello.local/problems/unauthorized",
             Self::Forbidden => "https://torviello.local/problems/forbidden",
             Self::NotFound => "https://torviello.local/problems/not-found",
@@ -227,7 +260,7 @@ impl AppError {
             Self::DownloadInProgress => {
                 "https://torviello.local/problems/model-download-in-progress"
             }
-            Self::BackendUnavailable => {
+            Self::BackendUnavailable | Self::BackendRefused(_) => {
                 "https://torviello.local/problems/model-backend-unavailable"
             }
             Self::SourceUnavailable => "https://torviello.local/problems/model-source-unavailable",
@@ -243,6 +276,7 @@ impl AppError {
                 | Self::Timeout
                 | Self::Unavailable
                 | Self::BackendUnavailable
+                | Self::BackendRefused(_)
                 | Self::SourceUnavailable
         )
     }
@@ -334,8 +368,13 @@ mod tests {
             AppError::CapacityExceeded,
             AppError::DownloadInProgress,
             AppError::BackendUnavailable,
+            AppError::BackendRefused("why"),
             AppError::SourceUnavailable,
             AppError::ModelTooLarge,
+            AppError::Refused("task must be named".to_owned()),
+            AppError::ModelExists,
+            AppError::NoDownloadRunning,
+            AppError::StorageFull,
         ];
         for error in errors {
             let envelope = error.envelope("request-1");

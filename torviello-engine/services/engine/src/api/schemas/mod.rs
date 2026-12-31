@@ -104,7 +104,12 @@ impl ModelDetail {
             backend_requirements: record.backend_requirements.clone(),
             asset_digest: record.content_hash.clone(),
             provenance: Provenance {
-                source_scheme: "https".to_owned(),
+                source_scheme: if record.source_url.is_empty() {
+                    "local"
+                } else {
+                    "https"
+                }
+                .to_owned(),
                 license: record
                     .license
                     .clone()

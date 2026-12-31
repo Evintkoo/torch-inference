@@ -62,7 +62,7 @@ make it available to the cluster: import it into the nodes, or push it to a
 registry you own and point the manifests at it with a kustomize `images:` entry.
 
 ```sh
-docker build -f torviello-serve/containers/Dockerfile -t torviello/engine-serve:1.3.0 .
+docker build -f torviello-serve/containers/Dockerfile -t torviello/engine-serve:1.4.0 .
 ```
 
 Build for the node architecture (`--platform linux/amd64` for x86_64 nodes).
@@ -119,7 +119,7 @@ directory named `<id>` into the volume:
 ```sh
 docker run --rm --user 10001:10001 --entrypoint cp \
   -v torviello_torviello-state:/state -v "$PWD/<id>:/in/<id>:ro" \
-  torviello/engine-serve:1.3.0 -r /in/<id> /state/models/
+  torviello/engine-serve:1.4.0 -r /in/<id> /state/models/
 ```
 
 On Kubernetes, `kubectl cp` the directory to the same path in the pod. Then:
@@ -148,3 +148,49 @@ curl http://127.0.0.1:8000/health/ready   # 200
   `TORCH_RATE_LIMIT_PER_MINUTE` before real traffic.
 - **Outbound:** OIDC needs the issuer's JWKS URL; downloads need the allowlisted
   hosts.
+
+## Local app
+
+`torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>]
+[--engine <program>]`, with a first port of 1024 or more. The engine is the
+`torviello-engine` beside the program, and must be built with `--features onnx,turbojpeg`
+(cmake, and nasm on x86): the catalog's models ask for Pillow's preparation,
+which needs libjpeg-turbo.
+
+It listens on `127.0.0.1`, on port 8421 or the next free one up to ten later,
+prints its address and opens it. One Serve runs for each data folder: a second
+start opens the first and ends. Every program and every logged-in user of this
+computer can use Serve while it runs, so on a computer with several users treat
+its models and settings as shared.
+
+| System | Data folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/Torviello Serve` |
+| Windows | `%LOCALAPPDATA%\Torviello Serve` |
+| Linux | `$XDG_DATA_HOME/Torviello Serve`, else `~/.local/share/Torviello Serve` |
+
+The folder holds `serve.log` (one JSON line per event, at most three files of
+10 MB), `serve.json` (the port of the running Serve), `serve.lock`, `models/`
+and `engine/` (the files the engine is started with, written anew each time, and
+no secret). Nothing
+needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
+
+| Line or message | Meaning | Do |
+| --- | --- | --- |
+| `request_refused`, `host` | a request used another name than `127.0.0.1` or `localhost` | open the printed address |
+| `request_refused`, `origin` | another web page called Serve | close that page |
+| `request_refused`, `route` | a call under `/engine/` that Serve does not pass on | use a listed call |
+| `engine_exited` with `restarting: true` | the engine ended and is started again | read the Logs screen for its last lines |
+| `engine_unresponsive` | the engine ran but gave no answer to six health checks in a row (about half a minute); it is ended and treated as a crash | read the Logs screen for its last lines |
+| `engine_gave_up`, `hung` | it stopped answering twice within a minute | read its lines, then "Restart engine" |
+| `engine_gave_up`, `crashed_and_hung` | within a minute it ended by itself once and stopped answering once | read its lines, then "Restart engine" |
+| `engine_gave_up`, `crashed_twice` | it ended twice within a minute | read its lines, then "Restart engine" |
+| `engine_gave_up`, `not_ready` | it was started again and never answered; a start gets 60 s | read its lines, then "Restart engine" |
+| `engine_call_failed` | the engine did not answer a call, which got a 502 | read the engine's lines around that time |
+| `engine_start_failed` | the engine program is missing (`not_found`), cannot be run, is older than Serve (`too_old`) or does not say its version (`no_version`) | put the `torviello-engine` of the same download beside Serve, or pass `--engine` |
+| `serve_started` with `data_dir_ok: false` | the record, or the log, could not be written; without a log the line is on standard error only | check the folder's rights and free space |
+| `serve_start_failed`, `no_free_port` | all eleven ports are taken | pass `--port` |
+| `serve_start_failed`, `catalog` | the built-in model catalog cannot be read: a fault in this build | install another build |
+| `serve_start_failed`, `engine_files` | `engine/` in the data folder cannot be written | check what is there and the folder's rights |
+| `serve_start_failed`, `other_serve_silent` | a Serve holds the folder and does not answer | end that process |
+| `stderr_lines_dropped` | standard error is not read; `serve.log` still has every line | read it, or close it |
