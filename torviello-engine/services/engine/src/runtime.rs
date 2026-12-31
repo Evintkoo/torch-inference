@@ -120,26 +120,20 @@ impl Slot {
         self.lock().state
     }
 
-    /// What the load's task brought back.
+    /// What the load's task brought back; a panic in it is a failure like any other.
     fn settle(
         &self,
         joined: Result<AppResult<Arc<dyn Runtime>>, tokio::task::JoinError>,
     ) -> AppResult<ModelSlot> {
-        // A panic in the task is a failure like any other: the slot says so.
-        match joined.unwrap_or(Err(AppError::Internal)) {
-            Ok(runtime) => {
-                let mut inner = self.lock();
-                inner.state = LoadState::Ready;
-                inner.runtime = Some(runtime);
-                inner.loaded_at = Some(now_rfc3339());
-                drop(inner);
-                Ok(self.snapshot())
-            }
-            Err(error) => {
-                self.fail("open", error.code());
-                Err(error)
-            }
-        }
+        let runtime = joined
+            .unwrap_or(Err(AppError::Internal))
+            .inspect_err(|error| self.fail("open", error.code()))?;
+        let mut inner = self.lock();
+        inner.state = LoadState::Ready;
+        inner.runtime = Some(runtime);
+        inner.loaded_at = Some(now_rfc3339());
+        drop(inner);
+        Ok(self.snapshot())
     }
 
     fn fail(&self, stage: &'static str, code: &'static str) {
@@ -294,7 +288,7 @@ impl ModelManager {
             assets,
             registry,
             max_loaded: config.max_loaded_models,
-            // What unload waits for are requests in flight, which end by this limit.
+            // Unload waits for requests in flight, which end by this limit.
             drain_timeout: Duration::from_millis(config.timeout_ms),
             decision,
             onnx_threads: (config.inference_intra_threads, config.onnx_sessions()),
@@ -383,7 +377,8 @@ impl ModelManager {
             .find(model_id)
             .ok_or(AppError::ModelNotFound)?
             .clone();
-        if record.resample.is_some() && !cfg!(feature = "turbojpeg") {
+        #[cfg(not(feature = "turbojpeg"))]
+        if record.resample.is_some() {
             let reason = "resample = \"pillow\" needs a build with the turbojpeg feature";
             tracing::error!(
                 event = "resample_unavailable",
