@@ -18,10 +18,12 @@ pages from these parts, take type from the classes in `type.css`, and keep only
 layout and colour in their own styles.
 
 `AppFrame` keeps the keyboard's place (`lib/keep-focus.ts`): when the focused
-control is removed, hidden or disabled, the focus goes to what stands in its
-place. An area that may take it has `data-region` and `tabindex="-1"`; inside
-one, `data-next` marks what is tried first.
-When what went away was being typed in, the focus stays on the area and goes to
-no control, so that the next key presses nothing.
+control is removed or hidden, the focus goes to something that does not act: the
+message marked `data-next` in its area, else the area's heading, else the area
+(`data-region` and `tabindex="-1"`). It never goes to another button, link or
+field, so a second key press does nothing by surprise. A panel closed by its own
+button (inside `data-close="name"`) gives the focus back to the control that
+opened it (`data-opens="name"`). While a control is only disabled, or while a
+field being typed in is away, the area holds the focus and gives it back.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

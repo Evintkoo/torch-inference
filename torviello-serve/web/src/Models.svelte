@@ -101,7 +101,7 @@
   <h1>Models</h1>
   <span class="space"></span>
   <SearchButton onclick={onsearch} />
-  <Button label="Add your own" variant="quiet" size="compact" onclick={() => ((adding = true), void bring())} />
+  <span data-opens="add"><Button label="Add your own" variant="quiet" size="compact" onclick={() => ((adding = true), void bring())} /></span>
 {/snippet}
 
 {#snippet cell(row: Record<string, unknown>, column: { key: string })}

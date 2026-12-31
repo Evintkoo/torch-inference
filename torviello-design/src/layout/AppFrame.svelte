@@ -77,7 +77,7 @@
     {#if foot}<div class="tv-app__foot">{@render foot()}</div>{/if}
   </aside>
   <main class="tv-app__main" tabindex="-1" data-region>
-    {#if notice}<div class="tv-app__notice" role="status">{@render notice()}</div>{/if}
+    {#if notice}<div class="tv-app__notice" role="status" tabindex="-1" data-region>{@render notice()}</div>{/if}
     <div class="tv-app__screens">{@render children?.()}</div>
   </main>
   {#if strip}<footer class="tv-app__strip">{@render strip()}</footer>{/if}

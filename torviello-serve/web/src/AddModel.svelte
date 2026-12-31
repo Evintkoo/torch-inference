@@ -73,8 +73,9 @@
   // Fields that have been shown never close by themselves: typing a name may
   // make the model addable, and the field must stay under the person's hands.
   const needed = $derived(!!facts && !sent);
+  // each chosen model is asked about, also one after another that needed it
   $effect(() => {
-    if (needed) open = true;
+    if (picked && needed) open = true;
   });
 
   $effect(() => {
@@ -191,8 +192,8 @@
 <section class="add" aria-label="Add your own" tabindex="-1" data-region>
   <div class="section">
     <div class="top">
-      <h2 tabindex="-1" data-next={facts ? true : undefined}>{facts ? name : "Add your own"}</h2>
-      <Button label="Close" variant="quiet" size="compact" onclick={onclose} />
+      <h2 tabindex="-1">{facts ? name : "Add your own"}</h2>
+      <span data-close="add"><Button label="Close" variant="quiet" size="compact" onclick={onclose} /></span>
     </div>
     {#if facts}
       <span class="act"><Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading} onclick={add} /></span>

@@ -29,7 +29,7 @@ interface Watched {
 }
 let chrome: Watched | null = null;
 
-export async function launch(): Promise<Browser> {
+export async function launch(limit = CALL_LIMIT): Promise<Browser> {
   // Playwright keeps the process it starts to itself, so it is taken as it starts
   const spawn = childProcess.spawn;
   let started: ChildProcess | undefined;
@@ -68,7 +68,36 @@ export async function launch(): Promise<Browser> {
     // closing a browser that is gone can wait for ever
     if (!watched.why) await close(options);
   };
-  return browser;
+  return limited(browser, limit);
+}
+
+/** How long one call to the browser may take: well under any test's limit. */
+export const CALL_LIMIT = 45_000;
+
+// A Chrome that hangs without exiting answers nothing, and many calls have no
+// time limit of their own. So every call to the browser and its pages has one.
+function limited<T extends object>(thing: T, limit: number): T {
+  return new Proxy(thing, {
+    get(target, key) {
+      const value = Reflect.get(target, key, target);
+      if (typeof value !== "function") return key === "keyboard" || key === "mouse" ? limited(value as object, limit) : value;
+      return (...args: unknown[]) => {
+        const got = value.apply(target, args) as unknown;
+        if (got instanceof Promise) return within(got, limit, String(key));
+        return got && typeof got === "object" ? limited(got, limit) : got;
+      };
+    },
+  });
+}
+
+function within(call: Promise<unknown>, limit: number, name: string): Promise<unknown> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Chrome did not answer ${name} within ${limit / 1000} s (CALL_LIMIT).`)), limit);
+  });
+  // what a call hands back may be called in turn, such as a new page
+  const answered = call.then((value) => (value && typeof value === "object" && "close" in value ? limited(value, limit) : value));
+  return Promise.race([answered, late]).finally(() => clearTimeout(timer));
 }
 
 /** The process id of the Chrome under test. */
@@ -95,8 +124,9 @@ export const test = (name: string, body: () => unknown, timeout?: number): void 
 /** A page that records what it must never do: errors, policy breaks, other hosts. */
 export async function watched(browser: Browser, url: string, width = 1440) {
   const page: Page = await browser.newPage({ viewport: { width, height: 900 } });
-  // a shared machine can be very busy
-  page.setDefaultTimeout(90_000);
+  // a shared machine can be very busy; still under CALL_LIMIT, so that
+  // Playwright's own words come first
+  page.setDefaultTimeout(40_000);
   const wrong: string[] = [];
   page.on("pageerror", (error) => wrong.push(String(error)));
   page.on("console", (line) => line.type() === "error" && wrong.push(line.text()));

@@ -264,9 +264,9 @@
     <MenuButton name="Model" text={model.name} {items} ready={model.state === "loaded"} onpick={choose}
       state={model.state === "loaded" ? "" : model.state === "loading" ? "loading" : "not loaded"} />
     {#if model.state === "loaded"}
-      <span class="does tv-type-muted">{model.description}</span>
+      <span class="does tv-type-muted" data-next>{model.description}</span>
     {:else}
-      <span class="state tv-type-muted">{model.state === "loading" ? "Loading" : "Not loaded"}</span>
+      <span class="state tv-type-muted" data-next>{model.state === "loading" ? "Loading" : "Not loaded"}</span>
       {#if model.state === "ready"}
         <Button label="Load" variant="quiet" size="compact" disabled={!controls.up || !!controls.pending[model.id]} onclick={() => controls.run(model.id, "load")} />
       {/if}

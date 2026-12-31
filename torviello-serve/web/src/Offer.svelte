@@ -29,8 +29,8 @@
   </dl>
   {#if model.licence?.note}<p class="tv-type-muted">{model.licence.note}</p>{/if}
   <p class="why" role="alert">{refused}</p>
-  {#if failed}<p class="why">{failed}</p>{/if}
-  <div class="act" data-next>
+  {#if failed}<p class="why" data-next>{failed}</p>{/if}
+  <div class="act">
     {#if model.state === "absent"}
       <Button label="Download" size="compact" disabled={off} onclick={() => controls.run(model.id, "download")} />
     {:else if model.state === "failed"}
@@ -39,7 +39,7 @@
       <div class="progress"><Downloading {model} /></div>
       <Button label="Cancel" variant="quiet" size="compact" disabled={off} onclick={() => controls.run(model.id, "cancelDownload")} />
     {:else}
-      <StatusPill state="busy" label={model.state === "loading" ? "Loading" : "Downloaded"} bare />
+      <span data-next><StatusPill state="busy" label={model.state === "loading" ? "Loading" : "Downloaded"} bare /></span>
     {/if}
   </div>
 </section>

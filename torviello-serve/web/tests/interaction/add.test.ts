@@ -220,3 +220,14 @@ test("usual names that failed to load are asked for again with the next files", 
   await until(() => said().includes("80 names: person, bicycle, car"), "the names");
   expect(said()).not.toContain("could not be loaded");
 });
+
+test("every model of unknown answer count opens its fields, also after another one", async () => {
+  const unknown: Described = { ...CLASSIFIER, outputs: { logits: [null, null] } };
+  await start();
+  for (const name of ["first.onnx", "second.onnx", "third.onnx"]) {
+    await give(file(name, unknown));
+    await until(() => panel().querySelector("h2")!.textContent === name.slice(0, -5), name);
+    await until(() => said().includes("Add the names below") || said().includes("Add the names, one per line"), "the request for names");
+    await until(() => panel().querySelector("textarea"), `the names field for ${name}`);
+  }
+});

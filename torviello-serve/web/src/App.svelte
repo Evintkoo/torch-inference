@@ -263,9 +263,9 @@
 
 {#snippet notice()}
   {#if unreachable}
-    <p>Torviello Serve is not answering. Start it again; this page reconnects by itself.</p>
+    <p data-next>Torviello Serve is not answering. Start it again; this page reconnects by itself.</p>
   {:else if status && status.engine.state !== "running"}
-    <p>
+    <p data-next>
       {#if status.engine.state === "stopped"}The engine is stopped. {status.engine.reason ?? ""}
       {:else if status.engine.state === "starting"}The engine is starting.
       {:else}The engine stopped and is starting again.{/if}
@@ -274,7 +274,7 @@
       <Button label="Start the engine again" variant="quiet" size="compact" onclick={restart} />
     {/if}
   {:else if listError}
-    <p>{listError}</p>
+    <p data-next>{listError}</p>
   {/if}
 {/snippet}
 

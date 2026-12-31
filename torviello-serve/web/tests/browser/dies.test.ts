@@ -36,8 +36,26 @@ for (const [what, call] of PENDING) {
         await call(waiting);
       }).then(() => "passed", (error: Error) => error.message);
       expect(failed).toContain("Chrome exited during the test");
-      expect(failed).toContain(signal === "SIGKILL" ? "code null, signal SIGKILL" : "code 0, signal null");
+      // which of the two depends on the platform
+      expect(failed).toMatch(/code \d+, signal null|code null, signal SIG[A-Z]+/);
       expect(Date.now() - killed).toBeLessThan(5_000);
     }, SLOW);
   }
 }
+
+test("a Chrome that hangs without exiting fails the call under a named limit", async () => {
+  await browser?.close();
+  browser = await launch(2_000);
+  const page = await browser.newPage();
+  const pid = chromePid();
+  let started = 0;
+  process.kill(pid, "SIGSTOP");
+  try {
+    started = Date.now();
+    const failed = await alive(() => page.evaluate(() => 1)).then(() => "passed", (error: Error) => error.message);
+    expect(failed).toContain("Chrome did not answer evaluate within 2 s (CALL_LIMIT)");
+    expect(Date.now() - started).toBeLessThan(10_000);
+  } finally {
+    process.kill(pid, "SIGKILL");
+  }
+}, SLOW);

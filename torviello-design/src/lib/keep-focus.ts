@@ -1,27 +1,28 @@
 // Copyright (c) 2026 Torviello.
-// A pressed control often goes away: it is replaced, hidden or disabled. The
-// focus then moves to what stands in its place, never to the body. The areas
-// that may take it are marked with data-region (and tabindex="-1"); inside one,
-// data-next marks what should be tried first.
+// A pressed or focused control often goes away: it is replaced, hidden or
+// disabled. The focus then moves to something that does not act, never to the
+// body: the message or heading that says what happened, or, when a panel is
+// closed by its own button, the control that opened it. So a second key press
+// does nothing by surprise.
+//
+// Areas are marked with data-region (and tabindex="-1"); inside one, data-next
+// marks the message. A panel's close button lies in data-close="name" and the
+// control that opens it in data-opens="name".
 
-const CONTROLS = "button, a[href], input, select, textarea, [tabindex='0']";
+/** Never given the focus in place of what went away. */
+const ACTS = "button, a[href], input, select, textarea, summary, label, [tabindex='0']";
 
-/** Typing may remove or replace things; the next key must not press anything. */
+/** Typing may remove or replace things; what is typed in comes back to itself. */
 const TYPED = "textarea, input:not([type=button], [type=submit], [type=checkbox], [type=radio], [type=range], [type=file])";
 
 const shown = (e: Element): boolean => e.isConnected && !e.closest("[hidden]") && (e.checkVisibility?.() ?? true);
 const usable = (e: Element): boolean => shown(e) && !e.matches(":disabled");
 
-function first(region: HTMLElement): HTMLElement | undefined {
-  const marked = region.querySelectorAll<HTMLElement>("[data-next][tabindex], [data-next] button");
-  // what acts comes before what leads away
-  const all = [...region.querySelectorAll<HTMLElement>(CONTROLS)];
-  return [...marked, ...all.filter((e) => e.tagName !== "A"), ...all.filter((e) => e.tagName === "A")].find(usable);
-}
-
-/** A button that cannot be pressed yet may be what comes next, so no other is taken for it. */
-const next = (region: HTMLElement): HTMLElement | undefined =>
-  [...region.querySelectorAll("button:disabled")].some(shown) ? undefined : first(region);
+/** What says what happened in an area: its marked message, else its heading. */
+const says = (region: HTMLElement): HTMLElement | undefined =>
+  [...region.querySelectorAll<HTMLElement>("[data-next]"), ...region.querySelectorAll<HTMLElement>("h1, h2, h3")].find(
+    (e) => shown(e) && !e.matches(ACTS) && !!(e.getAttribute("aria-label") ?? e.textContent)!.trim(),
+  );
 
 export function keepFocus(root: HTMLElement) {
   let last: HTMLElement | null = null;
@@ -38,20 +39,28 @@ export function keepFocus(root: HTMLElement) {
     for (let e = target.parentElement; e; e = e.parentElement) if (e.hasAttribute("data-region")) regions.push(e);
   }
 
+  /** Where the focus belongs once `gone` is no longer on the page. */
+  function move(gone: HTMLElement, region: HTMLElement): void {
+    const closed = gone.closest("[data-close]")?.getAttribute("data-close");
+    const opener = closed ? root.querySelector<HTMLElement>(`[data-opens="${closed}"] :is(button, a[href])`) : null;
+    const to = opener && usable(opener) ? opener : says(region) ?? region;
+    if (!to.hasAttribute("tabindex") && !to.matches(ACTS)) to.setAttribute("tabindex", "-1");
+    to.focus();
+  }
+
   function check(): void {
     if (!last || document.querySelector("dialog[open]")) return;
     const at = document.activeElement;
     if (holder && at === holder) {
       if (usable(last)) last.focus();
-      else if (!shown(last) && !last.matches(TYPED)) next(holder)?.focus();
+      else if (!shown(last) && !last.matches(TYPED)) move(last, holder);
       return;
     }
     // the focus is somewhere sensible, or what had it still can
     if ((at !== last && at !== document.body) || usable(last)) return;
     const region = regions.find(shown) ?? root;
-    // only disabled for a while: wait in its area, not on a neighbour
-    const instead = shown(last) || last.matches(TYPED) ? undefined : next(region);
-    if (instead) return instead.focus();
+    // only disabled for a while: wait in its area, and come back
+    if (!shown(last) && !last.matches(TYPED)) return move(last, region);
     holder = region;
     region.focus();
   }

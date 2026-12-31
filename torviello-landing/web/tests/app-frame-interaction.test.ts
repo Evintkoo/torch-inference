@@ -65,6 +65,56 @@ test("a removed text field hands the focus to its area, never to a button", asyn
   root.remove();
 });
 
+async function keeping(html: string, body: (root: HTMLElement, one: (selector: string) => HTMLElement) => Promise<void>) {
+  const root = document.createElement("div");
+  root.innerHTML = html;
+  document.body.appendChild(root);
+  const keeper = keepFocus(root);
+  await body(root, (selector) => root.querySelector<HTMLElement>(selector)!);
+  keeper.destroy();
+  root.remove();
+}
+
+test("a control that goes away hands the focus to what says what happened, never to an action", async () => {
+  await keeping(
+    '<div data-region tabindex="-1"><h2>Model</h2><button id="load">Load</button><button data-next>Delete</button><a href="#x">away</a></div>',
+    async (_, one) => {
+      one("#load").focus();
+      one("#load").remove();
+      await Bun.sleep(10);
+      expect(document.activeElement).toBe(one("h2"));
+    },
+  );
+  await keeping(
+    '<div data-region tabindex="-1"><h2>Model</h2><button id="get">Download</button><p data-next tabindex="-1" hidden>Downloading</p><button>Cancel</button></div>',
+    async (_, one) => {
+      one("#get").focus();
+      one("p").hidden = false;
+      one("#get").remove();
+      await Bun.sleep(10);
+      expect(document.activeElement).toBe(one("p"));
+    },
+  );
+  await keeping('<div data-region tabindex="-1"><button id="go">Go</button><input type="text"></div>', async (_, one) => {
+    one("#go").focus();
+    one("#go").remove();
+    await Bun.sleep(10);
+    expect(document.activeElement).toBe(one("[data-region]"));
+  });
+});
+
+test("closing a panel returns the focus to the control that opened it", async () => {
+  await keeping('<div data-region tabindex="-1"><button>Load</button><span data-opens="add"><button id="open">Add your own</button></span><div id="side"></div></div>', async (_, one) => {
+    one("#open").focus();
+    one("#side").innerHTML = '<section data-panel data-region tabindex="-1"><h2>Add</h2><span data-close="add"><button>Close</button></span></section>';
+    await Bun.sleep(10);
+    one("[data-close=add] button").focus();
+    one("#side").innerHTML = "<h2>Model</h2><button>Load</button>";
+    await Bun.sleep(10);
+    expect(document.activeElement).toBe(one("#open"));
+  });
+});
+
 test("UI-9: up to five screens are links; more leave four and put the rest under More", () => {
   const two = show(AppFrame, { name: "Serve", screens: screens(2) });
   expect(two.all("nav a").map(two.words)).toEqual(["Playground", "Models"]);
