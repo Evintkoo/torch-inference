@@ -151,6 +151,9 @@ curl http://127.0.0.1:8000/health/ready   # 200
 
 ## Local app
 
+From version 1.4.0, which is not released yet. To install, update and remove it,
+see the [install guide](../torviello-docs/docs/INSTALL.md#torviello-serve).
+
 `torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>]
 [--engine <program>]`, with a first port of 1024 or more. The engine is the
 `torviello-engine` beside the program, and must be built with `--features onnx,turbojpeg`
@@ -194,3 +197,15 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | `serve_start_failed`, `engine_files` | `engine/` in the data folder cannot be written | check what is there and the folder's rights |
 | `serve_start_failed`, `other_serve_silent` | a Serve holds the folder and does not answer | end that process |
 | `stderr_lines_dropped` | standard error is not read; `serve.log` still has every line | read it, or close it |
+
+### When something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| "Engine stopped" | read the Logs screen, then press "Restart engine". |
+| a download ends with "did not match" | the file that arrived is not the one Serve expects, and nothing was installed. Download again. If it repeats, report it. |
+| a download ends for lack of disk space | free some space and download again. The partial file is already gone. |
+| "Add your own" is refused | the message says why. Your own file is not changed. |
+| Serve or the computer stopped while you added a model | the next start removes the half-added model. Add it again from your own file. |
+| you chose a new port and the address is the same | stop Serve and start it again. |
+| a `.serve-upload` folder is left in an old model folder | with Serve stopped, delete it. It can stay when Serve ended during an upload after you saved a new model folder and before the engine used it. |

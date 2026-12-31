@@ -15,7 +15,14 @@ An inference engine that runs on your own hardware, from a laptop to a server.
 
 ---
 
-## Quick start
+## Try image models on your own computer
+
+Torviello Serve is one download with a page in your browser: pick a model, drop a
+photo, see what is in it. It comes with version 1.4.0, which is **not released
+yet**. How to install it and what it does not do yet: [install
+guide](torviello-docs/docs/INSTALL.md#torviello-serve).
+
+## Quick start: the engine
 
 Download the engine for your platform from the [latest release](https://github.com/Evintkoo/torch-inference/releases/latest), check it, and run it.
 

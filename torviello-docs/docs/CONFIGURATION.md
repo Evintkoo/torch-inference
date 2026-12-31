@@ -256,6 +256,8 @@ forward. A rising `batch_shed` means raising `inference_batch_queue`.
 
 ## Models added while the engine runs
 
+From 1.4.0, as is everything in this section.
+
 `POST /api/v1/models` adds a model and `DELETE /api/v1/models/{modelId}` removes
 one. Both take effect at once and need no restart. Added models are kept in
 `<model_root>/user-models.toml`, which the engine writes; the registry file is
@@ -270,6 +272,12 @@ by then: both stay, the refused one as `recovered-<id>.<extension>`
 for a model that already has its files changes nothing: `import_file` is ignored
 and the file stays in `import/`. Registering does not load the model:
 load it to see that it works, and delete it if it does not.
+
+One short window loses track of a file. If the engine or the computer stops after
+the file has moved into the model's folder and before the entry is saved, the
+file stays there as `<model_root>/<id>/asset.bin` and the model is not listed.
+Before you add the same id again, move that file back to `<model_root>/import/`:
+adding the id writes over it.
 
 Deleting a model you added removes its files and its entry. Deleting a model of
 the registry file removes its files only, so it is listed as not downloaded. A
@@ -294,6 +302,8 @@ in the `x-model-id` header, errors included once the model was found loaded.
 
 ## Running under a parent process
 
+From 1.4.0.
+
 Once bound, the engine logs `listening` with `address` and `port`. With
 `TORCH_PORT=0` the system picks a free port, and a parent reads it from that line
 on the engine's standard output; no other program can have taken it in between.
@@ -315,6 +325,8 @@ The other events are `model.registered`, `model.registration_denied` and
 `model_files_not_removed`.
 
 ## Image preparation per model
+
+From 1.4.0.
 
 A model registry entry says how its pictures are prepared. With none of these
 five keys, the picture is stretched to `input_width` by `input_height` and
@@ -392,6 +404,8 @@ that reads the uploaded bytes
 
 ## Detector output per model
 
+From 1.4.0.
+
 The registry key `detector_output` says what a detection model answers with.
 
 | Value | The model answers with | Overlapping boxes |
@@ -445,6 +459,8 @@ applies to `TorchScript` classifiers only. Scores agree with the default within
 a relative 5e-5, and `nchw` is the original code path, bit for bit.
 
 ## Several requests at once on an ONNX model
+
+From 1.4.0.
 
 `inference_onnx_sessions` (`TORCH_ONNX_SESSIONS`, default `0`, at most 16) is the
 number of ONNX Runtime sessions one model keeps, which is how many requests that
