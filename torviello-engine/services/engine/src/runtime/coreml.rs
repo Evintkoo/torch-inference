@@ -75,9 +75,6 @@ pub(super) fn session(
     let cache_dir = request
         .cache_dir
         .join(format!("static-{channels}x{height}x{width}"));
-    cache::discard_if_outdated(&cache_dir);
-    let graphs = cache::entries(&cache_dir);
-    let known = cache::verdict(&cache_dir);
     let pins = pins(environment, asset, [1, channels, height, width]);
     #[cfg(test)]
     let pins = if request.unpinned {
@@ -85,34 +82,28 @@ pub(super) fn session(
     } else {
         pins
     };
-    let cache_hit = fs::read_dir(&cache_dir).is_ok_and(|mut dir| dir.next().is_some());
-    let built = if known == Some(cache::Verdict::Differs) {
-        Err("answers_differ")
-    } else {
-        writable(&cache_dir)
-            .ok_or("cache_unwritable")
-            .and_then(|()| pins.ok_or("input_shape_open"))
-            .and_then(|pins| {
-                build(environment, Some(&cache_dir), &pins, |mut builder| {
-                    builder.commit_from_file(asset)
-                })
-                .ok_or("provider_rejected")
-            })
-            .and_then(|mut session| {
-                // A graph that appeared with this build was not the one judged.
-                let judged = known.is_some() && cache::entries(&cache_dir) == graphs;
-                if !judged {
-                    compare(
-                        environment,
-                        model_id,
-                        asset,
-                        &mut session,
-                        image,
-                        &cache_dir,
-                    )?;
-                }
+    let compile = |dir: &Path| {
+        let pins = pins.as_deref().ok_or("input_shape_open")?;
+        build(environment, Some(dir), pins, |mut builder| {
+            builder.commit_from_file(asset)
+        })
+        .ok_or("provider_rejected")
+    };
+    let graphs = cache::entries(&cache_dir);
+    let known = cache::verdict(&cache_dir);
+    let mut cache_hit = false;
+    let built = match known {
+        Some(cache::Verdict::Differs) => Err("answers_differ"),
+        // What was judged is used; a graph that appeared with it was not.
+        Some(cache::Verdict::Agrees) => compile(&cache_dir).and_then(|session| {
+            cache_hit = cache::entries(&cache_dir) == graphs;
+            if cache_hit {
                 Ok(session)
-            })
+            } else {
+                anew(environment, model_id, asset, image, &cache_dir, &compile)
+            }
+        }),
+        None => anew(environment, model_id, asset, image, &cache_dir, &compile),
     };
     match &built {
         Ok(_) => tracing::info!(
@@ -132,6 +123,29 @@ pub(super) fn session(
         ),
     }
     built
+}
+
+/// Compile where nothing else is, compare, and only then put the graph in
+/// place with its verdict: what is listed there is what was compared.
+fn anew(
+    environment: &Environment,
+    model_id: &str,
+    asset: &Path,
+    image: ImageSpec,
+    cache_dir: &Path,
+    compile: &impl Fn(&Path) -> Result<Session, &'static str>,
+) -> Result<Session, &'static str> {
+    let work = cache::workspace(cache_dir);
+    writable(&work).ok_or("cache_unwritable")?;
+    let judged = compile(&work).and_then(|mut session| {
+        compare(environment, model_id, asset, &mut session, image, &work)?;
+        Ok(session)
+    });
+    match &judged {
+        Ok(_) | Err("answers_differ") => cache::publish(&work, cache_dir),
+        Err(_) => cache::discard(&work),
+    }
+    judged
 }
 
 /// Compare a session just compiled with the processor, and keep the result.

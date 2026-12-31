@@ -209,8 +209,10 @@ was every model with `coreml` off. Until you have updated, leave
 - The result is kept beside the compiled model with what it was reached with: the
   engine version, ONNX Runtime, the macOS build, the chip and the names of the
   compiled graphs. Later loads do not repeat the comparison unless one of these
-  changes or another graph appears (a model folder that moved gets one); after a
-  change of the first four the model is compiled anew. The event is
+  changes or another graph appears (a model folder that moved gets one). Without
+  a verdict that holds, the model is compiled in a new folder beside the old one,
+  compared, and only then put in its place, so a verdict never covers a graph
+  that was not compared. The event is
   `coreml_answers_checked` (`difference`, the largest difference of a score;
   `logit_difference`, of an output against the spread of all of them;
   `top_score`, the CPU's highest score on the pictures; `agrees`; `check_ms`).

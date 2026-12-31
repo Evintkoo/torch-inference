@@ -2,8 +2,9 @@
 //! What `CoreML` compiled, and the verdict on it. A verdict holds for the graphs
 //! that were there, reached with this engine, ONNX Runtime, macOS and chip.
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::Duration;
 
 /// Beside what was compiled.
 const MARKER: &str = "answers";
@@ -78,14 +79,45 @@ fn read(dir: &Path) -> Option<(Verdict, String, String)> {
     Some((verdict, stamp.to_owned(), listed.trim_end().to_owned()))
 }
 
-/// Remove what was compiled for a verdict reached with something else: a graph
-/// from another system is compiled anew and compared, never taken over.
-pub(super) fn discard_if_outdated(dir: &Path) {
-    let outdated =
-        read(dir).is_some_and(|(_, stamp, _)| made_with().is_some_and(|now| now != stamp));
-    if outdated {
-        let _ = fs::remove_dir_all(dir);
+/// Longer than any load takes: what is older was left by one that was killed.
+const ABANDONED: Duration = Duration::from_hours(1);
+
+/// A folder of this load's own to compile in, so that nothing is listed that it
+/// did not compile, and another engine at work on the model is not disturbed.
+pub(super) fn workspace(dir: &Path) -> PathBuf {
+    let mut name = dir.file_name().unwrap_or_default().to_os_string();
+    name.push(".new-");
+    sweep(dir, &name.to_string_lossy());
+    name.push(uuid::Uuid::new_v4().to_string());
+    dir.with_file_name(name)
+}
+
+fn sweep(dir: &Path, start: &str) {
+    let beside = dir.parent().and_then(|parent| fs::read_dir(parent).ok());
+    for entry in beside.into_iter().flatten().flatten() {
+        let ours = entry.file_name().to_string_lossy().starts_with(start);
+        let abandoned = ours
+            && entry
+                .metadata()
+                .and_then(|data| data.modified())
+                .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > ABANDONED));
+        if abandoned {
+            discard(&entry.path());
+        }
     }
+}
+
+/// Put what `work` holds in place of `dir`. When another engine got there first,
+/// theirs stays.
+pub(super) fn publish(work: &Path, dir: &Path) {
+    let _ = fs::remove_dir_all(dir);
+    if fs::rename(work, dir).is_err() {
+        discard(work);
+    }
+}
+
+pub(super) fn discard(work: &Path) {
+    let _ = fs::remove_dir_all(work);
 }
 
 /// The verdict that holds for the graphs in `dir` as they are now.

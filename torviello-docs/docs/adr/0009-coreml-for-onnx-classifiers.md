@@ -40,14 +40,15 @@ where the graph asks for the mean. The benchmark model has fixed sizes, so the p
   each answer less its own mean, must also stay within 0.08 of their spread over all three pictures. Outputs that do not move
   at all cannot be judged (`check_failed`). Two-class heads are judged by scores alone.
 - The verdict holds for the graphs that were compared, with the engine version, ONNX Runtime, macOS build and chip it was
-  reached with. Anything else is compared again.
+  reached with. Anything else is compared again, in a folder of its own that takes the place of the old one only once it has
+  been compared, so that nothing is listed there that was not.
 
 Measured on one Apple M4, only on the catalog's two classifiers and on heads derived from them, with the three pictures
 (score difference; output difference in brackets):
 
 - fp16, healthy: at most 0.016 as published, 0.036 with outputs scaled up (0.0063 and less for the outputs). Cuts to 2, 3,
-  10 and 100 classes: at most 0.017 (0.018). The cuts were taken from the full models' outputs; one two-class cut of each
-  was also compiled. A head with very large outputs can differ by more.
+  10 and 100 classes: at most 0.017 (0.018). The many random cuts were taken from the full models' outputs; of each model
+  one cut to 2, one to 3 and one to 10 classes were compiled as graphs of their own. A head with very large outputs can differ by more.
 - Pooling one pixel: scores as published 0.75 and more. With scores flattened (outputs scaled by 0.01, or probabilities at
   temperature 20) the scores moved by 0.001 or less, and only the outputs show it (0.57 and more).
 - Swapped colour channels: at least 0.42 in the scores as published; flat heads are caught by the outputs (0.19 and more).

@@ -58,7 +58,7 @@ fn a_graph_compiled_for_another_path_is_compared_too() {
     let loaded = capture(|| load_once(&path)).1;
     assert_eq!(
         fields(&loaded, "coreml_session_ready")[0]["cache_hit"],
-        true
+        false
     );
     assert_eq!(
         fields(&loaded, "coreml_answers_checked").len(),
@@ -109,4 +109,70 @@ fn a_refusal_is_asked_again_when_the_system_changes() {
     assert!(text.starts_with("differs"), "{text}");
     std::fs::write(marker(&dir.0), changed(&text, "macos")).expect("marker");
     assert_eq!(compared(&path), 1);
+}
+
+fn folder(dir: &Path, digest: &str) -> std::path::PathBuf {
+    dir.join(format!(".coreml-{digest}/static-3x16x16"))
+}
+
+/// The keys ONNX Runtime has compiled graphs under.
+fn keys(dir: &Path) -> Vec<String> {
+    let mut found: Vec<String> = std::fs::read_dir(folder(dir, "open"))
+        .expect("list")
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    found.sort();
+    found
+}
+
+/// A load killed before its comparison leaves a graph nobody has judged. A
+/// later verdict, reached at another path, must not cover it.
+#[test]
+fn a_graph_that_was_never_compared_gets_no_verdict() {
+    let (first, second) = (Dir::new(), Dir::new());
+    let path = first.model("tiny-conv-open");
+    assert_eq!(compared(&path), 1);
+    let unjudged = keys(&first.0);
+    std::fs::remove_file(marker(&first.0)).expect("as if never compared");
+    let moved = second.0.join("moved");
+    std::fs::rename(&first.0, &moved).expect("move");
+    assert_eq!(compared(&moved.join("model.onnx")), 1);
+    let listed = std::fs::read_to_string(marker(&moved)).expect("marker");
+    assert!(!listed.contains(&unjudged[0]), "{unjudged:?} in {listed}");
+    assert!(!keys(&moved).contains(&unjudged[0]));
+    std::fs::rename(&moved, &first.0).expect("move back");
+    assert_eq!(compared(&path), 1);
+}
+
+#[test]
+fn a_comparison_that_fails_leaves_no_graph_behind() {
+    let dir = Dir::new();
+    let path = dir.model("tiny-conv-nan");
+    load(&path, "sha256:nan", false).expect("cpu fallback");
+    let left: Vec<_> = std::fs::read_dir(dir.0.join(".coreml-nan"))
+        .expect("list")
+        .flatten()
+        .map(|entry| entry.file_name())
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
+/// What a killed load was building is removed once nothing can be at work on it.
+#[test]
+fn an_abandoned_build_is_swept_away() {
+    let dir = Dir::new();
+    let path = dir.model("tiny-conv-open");
+    let old = dir.0.join(".coreml-open/static-3x16x16.new-old");
+    let young = dir.0.join(".coreml-open/static-3x16x16.new-young");
+    for work in [&old, &young] {
+        std::fs::create_dir_all(work).expect("work");
+    }
+    let past = std::time::SystemTime::now() - std::time::Duration::from_hours(2);
+    std::fs::File::open(&old)
+        .and_then(|folder| folder.set_modified(past))
+        .expect("age");
+    assert_eq!(compared(&path), 1);
+    assert!(!old.exists() && young.is_dir());
 }

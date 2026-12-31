@@ -328,12 +328,7 @@ pub(super) mod on_a_mac {
                 "check_failed"
             );
         }
-        let folder = dir.0.join(".coreml-nan/static-3x16x16");
-        assert!(folder.is_dir());
-        assert!(!std::fs::read_dir(folder).expect("list").any(|entry| {
-            let name = entry.expect("entry").file_name();
-            name.to_string_lossy().starts_with("answers")
-        }));
+        assert!(!dir.0.join(".coreml-nan/static-3x16x16").exists());
     }
 
     #[test]
