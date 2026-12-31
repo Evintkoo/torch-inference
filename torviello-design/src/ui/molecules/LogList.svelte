@@ -13,7 +13,8 @@
     seq: number;
     at: number;
     level: "error" | "warn" | "info" | "debug";
-    event: string;
+    /** Null for a line written without one. */
+    event: string | null;
     model: string | null;
     text: string;
   }
@@ -124,7 +125,7 @@
         <div id="{uid}-{line.seq}" role="option" aria-selected={line.seq === chosen} data-seq={line.seq} data-level={line.level}>
           <span class="tv-type-muted">{clock(line.at)}</span>
           <span class="tv-log__level">{LEVELS[line.level]}</span>
-          <bdi dir="ltr">{shown(line.event)}{#if line.model}<span class="tv-type-muted">{` ${shown(line.model)}`}</span>{/if}{` ${shown(line.text)}`}</bdi>
+          <bdi dir="ltr">{line.event === null ? "" : `${shown(line.event)} `}{#if line.model}<span class="tv-type-muted">{`${shown(line.model)} `}</span>{/if}{shown(line.text)}</bdi>
         </div>
       {/each}
     </div>

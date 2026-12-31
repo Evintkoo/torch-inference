@@ -2,16 +2,27 @@
 // What an answer of each call has to hold, as ../../contracts/serve-api.md and
 // the engine's contract write it. Anything else is an answer that cannot be read.
 
-export type Fits = (value: unknown) => boolean;
+/** A check, and what it is made of, so that a test can make from the shapes
+    themselves every answer they allow to be empty. */
+export type Fits = ((value: unknown) => boolean) & {
+  /** What the value is when it is not null. */
+  orNull?: Fits;
+  items?: Fits;
+  fields?: Record<string, Fits>;
+};
 
 const num: Fits = (v) => typeof v === "number" && Number.isFinite(v);
 const str: Fits = (v) => typeof v === "string";
 const bool: Fits = (v) => typeof v === "boolean";
-const orNull = (fits: Fits): Fits => (v) => v === null || fits(v);
+const orNull = (fits: Fits): Fits => Object.assign((v: unknown) => v === null || fits(v), { orNull: fits });
+/** A field an older Serve does not send. */
+const optional = (fits: Fits): Fits => Object.assign((v: unknown) => v === undefined || fits(v), { orNull: fits.orNull, items: fits.items, fields: fits.fields });
 const oneOf = (...words: string[]): Fits => (v) => words.includes(v as string);
-const list = (fits: Fits): Fits => (v) => Array.isArray(v) && v.every(fits);
-const shape = (fields: Record<string, Fits>): Fits => (v) =>
-  typeof v === "object" && v !== null && Object.entries(fields).every(([name, fits]) => fits((v as Record<string, unknown>)[name]));
+const list = (fits: Fits): Fits => Object.assign((v: unknown) => Array.isArray(v) && v.every(fits), { items: fits });
+const shape = (fields: Record<string, Fits>): Fits => Object.assign(
+  (v: unknown) => typeof v === "object" && v !== null && Object.entries(fields).every(([name, fits]) => fits((v as Record<string, unknown>)[name])),
+  { fields },
+);
 
 export const status = shape({
   serve_version: str,
@@ -40,8 +51,8 @@ export const model = shape({
   state: oneOf("absent", "downloading", "ready", "loading", "loaded", "failed"),
   downloaded_bytes: orNull(num),
   error: orNull(str),
-  failure: (v) => v === undefined || orNull(oneOf("download", "load", "file"))(v),
-  runs_on: (v) => v === undefined || orNull(str)(v),
+  failure: optional(orNull(oneOf("download", "load", "file"))),
+  runs_on: optional(orNull(str)),
 });
 
 export const models = shape({
@@ -70,8 +81,8 @@ const values = shape({
 export const settings = shape({
   settings: values,
   active: values,
-  port_given: (v) => v === undefined || bool(v),
-  port_taken: (v) => v === undefined || orNull(num)(v),
+  port_given: optional(bool),
+  port_taken: optional(orNull(num)),
   limits: (v) => typeof v === "object" && v !== null && Object.values(v).every(shape({ min: num, max: num })),
 });
 
@@ -82,8 +93,13 @@ export const detected = shape({
   data: shape({ detections: list(shape({ label: str, confidence: num, box: shape({ x: num, y: num, width: num, height: num }) })) }),
 });
 
-/** As Serve says it of the model that was refused (src/domain/listing.rs). */
-const FULL = "The model was not loaded: as many models as the limit allows are loaded already. Unload one, then load it.";
+/** The engine's bare words, as Serve says them of a model that was refused
+    (src/domain/listing.rs): beside a button they explain nothing. */
+const SAID: Record<string, string> = {
+  "model capacity exceeded": "The model was not loaded: as many models as the limit allows are loaded already. Unload one, then load it.",
+  "model backend unavailable": "The engine could not run this model.",
+  "model digest mismatch": "The model was not loaded: its file has changed since it was saved.",
+};
 
 /** What a refusal says, taking only the parts that are of the contract's shape. */
 export function refusal(body: unknown): { why: string; requestId: string | null; fields: Record<string, string> } {
@@ -92,7 +108,7 @@ export function refusal(body: unknown): { why: string; requestId: string | null;
   const errors = problem.errors;
   const named = typeof errors === "object" && errors !== null && !Array.isArray(errors) ? Object.entries(errors) : [];
   return {
-    why: problem.code === "model.capacity_exceeded" ? FULL : text(problem.detail) || text(problem.title),
+    why: SAID[text(problem.detail)] ?? (text(problem.detail) || text(problem.title)),
     requestId: text(problem.request_id) || null,
     fields: Object.fromEntries(named.filter(([, why]) => str(why))) as Record<string, string>,
   };

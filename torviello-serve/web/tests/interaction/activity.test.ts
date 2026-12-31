@@ -138,8 +138,8 @@ test("a refused request without a model or an id is listed, in both lists", asyn
   await until(() => table("Latest requests") && rows("Latest requests").length === 4, "the requests");
   expect(rows("Latest requests").map((r) => r.slice(1, 4))).toEqual([
     ["D-FINE small", "9 ms", "Answered"],
-    ["No model named", "9 ms", "Failed: no model"],
-    ["No model named", "9 ms", "Failed: Payload Too Large"],
+    ["Model not known", "9 ms", "Failed: no model"],
+    ["Model not known", "9 ms", "Failed: Payload Too Large"],
     ["MobileNetV4 small", "9 ms", "Answered"],
   ]);
   expect(page.target.querySelectorAll('[role="option"]')).toHaveLength(4);

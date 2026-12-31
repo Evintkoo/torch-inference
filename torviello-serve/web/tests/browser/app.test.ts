@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
 import { jpegWith } from "../exif";
-import { detector, model, serve } from "../server";
+import { detector, model, serve, settings } from "../server";
 import { addPhoto, build, launch, picture, sideways, watched, test } from "./built";
 
 const SLOW = 120_000;
@@ -203,4 +203,35 @@ test("a side of 8192 pixels is sent as it is", async () => {
   const { bytes, sent, done } = await send({ name: "edge.png", mimeType: "image/png", make: (page) => wide(page, 8192, 10, "image/png") });
   expect(Buffer.from(sent.bytes).equals(Buffer.from(bytes))).toBe(true);
   await done();
+}, SLOW);
+
+// Noise does not compress: as PNG this is past the 1 MB the settings allow here.
+const noisy = (page: Page) =>
+  page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(900, 900);
+    const draw = canvas.getContext("2d")!;
+    const image = draw.createImageData(900, 900);
+    for (let i = 0; i < image.data.length; i += 4) image.data.set([(i * 7919) % 251, (i * 104729) % 241, (i * 1299709) % 239, 255], i);
+    for (let i = 0; i < image.data.length; i += 4) image.data[i] = Math.floor(Math.random() * 256);
+    for (let i = 1; i < image.data.length; i += 4) image.data[i] = Math.floor(Math.random() * 256);
+    draw.putImageData(image, 0, 0);
+    return [...new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())];
+  }).then((bytes) => new Uint8Array(bytes));
+
+test("a PNG that stays over the request limit is sent as JPEG, and the page says so", async () => {
+  const limits = settings({ max_upload_mb: 1 });
+  const server = serve({ models: [model({ state: "loaded" })], settings: limits, active: limits }, built.folder);
+  const { page, wrong } = await watched(browser, server.url);
+  await page.goto(server.url);
+  const bytes = await noisy(page);
+  expect(bytes.length).toBeGreaterThan(1 << 20);
+  await addPhoto(page, "noise.png", bytes, "image/png");
+  await page.locator(".tv-share__row").first().waitFor();
+  const sent = server.sent("POST /engine/classify")[0]!.form.images as { name: string; bytes: Uint8Array };
+  expect([sent.name, sent.bytes[0], sent.bytes[1]]).toEqual(["noise-smaller.jpg", 0xff, 0xd8]);
+  expect(sent.bytes.length).toBeLessThan(1 << 20);
+  await page.getByText("so it was sent as JPEG").waitFor();
+  expect(wrong).toEqual([]);
+  await page.close();
+  server.stop();
 }, SLOW);

@@ -142,7 +142,7 @@
       const openable = first && !!entry && usable.some((m) => m.id === entry.model);
       return {
         id: first ? sent : `#${r.seq}`,
-        name: models?.find((m) => m.id === r.model)?.name ?? r.model ?? "No model named",
+        name: models?.find((m) => m.id === r.model)?.name ?? r.model ?? "Model not known",
         ms: r.ms,
         error: r.error,
         own: own.has(sent),
@@ -314,7 +314,9 @@
       if (call === "download" && models?.find((m) => m.id === id)?.failure === "file") await api.remove(id, wait.signal);
       await api[call](id, wait.signal);
     } catch (error) {
-      errors[id] = (error as Error).message;
+      const why = (error as Error).message;
+      // of a load only: a picture for a model that is not loaded gets the same words
+      errors[id] = call === "load" && why === "model asset is not ready" ? "The model was not loaded: its file is missing or not whole." : why;
       if (error instanceof Lost) gone.set(id, { since: asked, was });
     }
     clearTimeout(timer);

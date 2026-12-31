@@ -76,3 +76,39 @@ test("a model of one's own says how large its file is, not what to download", as
   expect(names).toContain("File size");
   expect(names).not.toContain("Download");
 });
+
+test("the Playground says why the model could not be loaded, and does not offer to download what is here", async () => {
+  start({ models: [failed("load")] }, "#/playground");
+  await page.shows(WHY);
+  page.target.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!.click();
+  await until(() => page.target.querySelector('[role="menuitemradio"]'), "the menu");
+  const item = page.target.querySelector('[role="menuitemradio"]')!.textContent!;
+  expect(item).toContain("Failed to load");
+  expect(item).not.toContain("to download");
+});
+
+for (const [code, words, sentence] of [
+  ["model.backend_unavailable", "model backend unavailable", "The engine could not run this model."],
+  ["model.digest_mismatch", "model digest mismatch", "its file has changed since it was saved."],
+  ["model.not_ready", "model asset is not ready", "its file is missing or not whole."],
+] as const) {
+  test(`a load refused with "${words}" is said in a sentence`, async () => {
+    start({ models: [model({ state: "ready" })] }, "#/models/mobilenet");
+    await until(() => !!button("Load"), "the button");
+    server.state.refuse["POST /engine/models/mobilenet/load"] = { status: 503, detail: words, body: JSON.stringify({ title: "x", status: 503, code, detail: words }) };
+    button("Load")!.click();
+    await page.shows(sentence);
+    expect(page.text()).not.toContain(words);
+  });
+}
+
+test("a person's own model with a damaged file is not said to be downloadable", async () => {
+  const own = model({ id: "own", name: "Own cups", state: "failed", error: WHY, failure: "file", source: "user" });
+  start({ models: [model({ state: "loaded" }), own] }, "#/playground");
+  const menu = await until(() => page.target.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]'), "the model menu");
+  menu.click();
+  await until(() => page.target.querySelector('[role="menuitemradio"]'), "the menu");
+  const item = [...page.target.querySelectorAll('[role="menuitemradio"]')].find((b) => b.textContent!.includes("Own cups"))!.textContent!;
+  expect(item).toContain("File missing or damaged");
+  expect(item).not.toContain("to download");
+});

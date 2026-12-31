@@ -105,7 +105,7 @@
     [...available, ...(models ?? []).filter((m) => !available.includes(m))].map((m) => ({
       id: m.id,
       label: m.name,
-      note: NOTES[m.state] || `${bytes(m.size_bytes)} to download`,
+      note: (m.failure === "load" ? "Failed to load" : m.failure === "file" && m.source === "user" ? "File missing or damaged" : NOTES[m.state]) || `${bytes(m.size_bytes)} to download`,
       about: m.description,
       checked: m.id === model?.id,
     })),
@@ -192,7 +192,8 @@
     const mine = ++turn;
     refusal = several = "";
     try {
-      const { file, note } = await prepare(source);
+      // without an answer the picture is sent as it is, and the engine says
+      const { file, note } = await prepare(source, () => api.settings().then((got) => got.active.max_upload_mb * (1 << 20), () => Infinity));
       if (mine !== turn) return;
       set({ turn: mine, file, note, url: URL.createObjectURL(file), own: own && file === source });
     } catch (error) {
@@ -283,7 +284,7 @@
         <Button label="Load" variant="quiet" size="compact" disabled={!controls.up || !!controls.pending[model.id]} onclick={() => controls.run(model.id, "load")} />
       {/if}
     {/if}
-    <span class="tv-alert" role="alert">{controls.errors[model.id] ?? ""}</span>
+    <span class="tv-alert" role="alert">{controls.errors[model.id] || (model.state === "failed" ? model.error : "")}</span>
     {#if controls.slow[model.id]}<TakingLong onstop={() => controls.stop(model.id)} />{/if}
   {:else}
     <h1>Playground</h1>

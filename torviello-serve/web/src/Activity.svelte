@@ -53,7 +53,7 @@
   const repeated = $derived(listError === AWAY && failed === AWAY);
   const list = $derived((listed ?? []).filter((r) => !model || r.model === model).toReversed());
   const nameOf = (id: string) => models?.find((m) => m.id === id)?.name ?? id;
-  const askedOf = (id: string | null) => (id === null ? "No model named" : nameOf(id));
+  const askedOf = (id: string | null) => (id === null ? "Model not known" : nameOf(id));
   // every model that is here or was asked in the hour
   const choices = $derived.by(() => {
     const ids = new Set([...(models ?? []).map((m) => m.id), ...(data?.models.map((m) => m.id) ?? []), ...(model ? [model] : [])]);

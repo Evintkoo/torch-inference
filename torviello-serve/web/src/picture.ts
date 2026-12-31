@@ -97,21 +97,34 @@ async function redraw(
   return { blob, smaller: scale < 1 };
 }
 
-export async function prepare(source: File): Promise<Prepared> {
+/** Room for the form around the picture in a request. */
+const FORM = 4096;
+
+/** `most` gives the largest request the engine takes, in bytes. */
+export async function prepare(source: File, most: () => Promise<number>): Promise<Prepared> {
   const data = new Uint8Array(await source.arrayBuffer());
   const kind = kindOf(data);
   const [width, height] = kind === "other" ? [0, 0] : sides(data);
   const turned = kind !== "other" && orientation(data) !== 1;
-  if (kind !== "other" && !turned && Math.max(width, height) <= LONGEST) return { file: source, note: "" };
+  // asked only for a picture that could be over it: the limit is 1 MB at least
+  let limit: number | undefined;
+  const over = async (size: number) => size > (1 << 20) - FORM && size > (limit ??= await most()) - FORM;
+  const asIs = kind !== "other" && !turned && Math.max(width, height) <= LONGEST;
+  if (asIs && !(kind === "png" && (await over(source.size)))) return { file: source, note: "" };
   const type = kind === "jpeg" ? "image/jpeg" : "image/png";
   // a JPEG or PNG that cannot be opened is broken, unless it says it is very large
-  const { blob, smaller } = await redraw(source, type, width * height > LARGE ? TOO_LARGE : REFUSED);
-  const how = kind === "other" ? "converted" : turned ? "upright" : "smaller";
-  const file = new File([blob], `${source.name.replace(/\.[^.]*$/, "")}-${how}.${type === "image/png" ? "png" : "jpg"}`, { type });
+  const unread = width * height > LARGE ? TOO_LARGE : REFUSED;
+  let { blob, smaller } = await redraw(source, type, unread);
+  // a PNG keeps every pixel, and may stay too large to be taken
+  const lossy = type === "image/png" && (await over(blob.size));
+  if (lossy) ({ blob, smaller } = await redraw(source, "image/jpeg", unread));
+  const how = kind === "other" && !lossy ? "converted" : turned ? "upright" : "smaller";
+  const file = new File([blob], `${source.name.replace(/\.[^.]*$/, "")}-${how}.${blob.type === "image/png" ? "png" : "jpg"}`, { type: blob.type });
   const why = [
     kind === "other" ? "This picture is not a JPEG or PNG, so it was converted before sending." : "",
     turned ? "This picture was stored turned, so it was turned upright before sending." : "",
     smaller ? `This picture has a side over ${LONGEST} pixels, so it was made smaller before sending.` : "",
+    lossy ? `As a PNG this picture is larger than the ${limit! >> 20} MB the engine takes, so it was sent as JPEG.` : "",
   ];
   return { file, note: why.filter(Boolean).join(" ") };
 }
