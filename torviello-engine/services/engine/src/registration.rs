@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Torviello.
 //! The registry of a running engine: the shipped file plus the models added over
 //! the API, which are kept in `<model_root>/user-models.toml`.
-use std::fs::{self, File};
+use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use serde::Serialize;
 
+use crate::asset::create_anew;
 use crate::error::{AppError, AppResult};
 use crate::model::{ModelRecord, ModelRegistry, Origin, refusal};
 
@@ -195,7 +196,7 @@ fn merged(shipped: &ModelRegistry, user: &[ModelRecord]) -> Arc<ModelRegistry> {
 fn write(path: &Path, models: &[ModelRecord]) -> std::io::Result<()> {
     let text = toml::to_string(&UserFile { models }).map_err(std::io::Error::other)?;
     let temporary = path.with_extension("toml.tmp");
-    let mut file = File::create(&temporary)?;
+    let mut file = create_anew(&temporary)?;
     file.write_all(text.as_bytes())?;
     file.sync_all()?;
     fs::rename(&temporary, path)

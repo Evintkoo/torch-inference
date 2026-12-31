@@ -95,3 +95,24 @@ fn a_registry_without_a_user_file_refuses_changes() {
         Err(AppError::ModelNotFound)
     ));
 }
+
+/// A model folder may be shared: a link planted where the user file is written
+/// first leads nowhere.
+#[cfg(unix)]
+#[test]
+fn the_user_file_is_never_written_through_a_link() {
+    let dir = scratch("linked-user-file");
+    std::fs::write(dir.join("registry.toml"), "models = []").expect("shipped");
+    let theirs = dir.join("theirs");
+    std::fs::write(&theirs, "keep me").expect("theirs");
+    let planted = dir.join(format!("{USER_FILE}.tmp"));
+    std::os::unix::fs::symlink(&theirs, planted).expect("link");
+    let registry = open(&dir).expect("open");
+    let mut added = record("added", "onnx", "tensor", &[]);
+    added.source_url.clear();
+    registry.register(added).expect("register");
+    assert_eq!(std::fs::read_to_string(&theirs).expect("theirs"), "keep me");
+    let saved = ModelRegistry::read(&dir.join(USER_FILE), Origin::User).expect("saved");
+    assert_eq!(saved.all().len(), 1);
+    let _ = std::fs::remove_dir_all(dir);
+}

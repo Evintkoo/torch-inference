@@ -73,6 +73,15 @@ pub(crate) fn write_failed(error: &std::io::Error) -> AppError {
     }
 }
 
+/// A new file at a name that is known in advance. What stands there is removed
+/// first, so that a link planted in a shared folder is never written through.
+pub(crate) fn create_anew(path: &Path) -> std::io::Result<File> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => File::create_new(path),
+    }
+}
+
 pub(crate) fn write_bounded(
     reader: &mut File,
     destination: &Path,

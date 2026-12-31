@@ -2,6 +2,7 @@
 //! Confined, digest-verified model asset store for ENG-005.
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
@@ -20,8 +21,8 @@ pub mod variant;
 pub use admin::{IMPORT_DIR, Import};
 pub(crate) use digest::hex_digest;
 pub use digest::{announce_digest, digest_asset, digest_backend, digest_file};
+pub(crate) use guard::{create_anew, write_bounded, write_failed};
 use guard::{ensure_child, ensure_contained, is_symlink, reject_symlink_components, relative_path};
-pub(crate) use guard::{write_bounded, write_failed};
 pub use variant::VariantAsset;
 
 pub const STAGING_DIR: &str = ".staging";
@@ -428,10 +429,12 @@ impl AssetStore {
         };
         let manifest_tmp = directory.join("manifest.json.tmp");
         let payload = serde_json::to_vec(&manifest).map_err(|_| AppError::Internal)?;
-        fs::write(&manifest_tmp, payload).map_err(|error| {
-            let _ = fs::remove_file(&manifest_tmp);
-            write_failed(&error)
-        })?;
+        create_anew(&manifest_tmp)
+            .and_then(|mut file| file.write_all(&payload))
+            .map_err(|error| {
+                let _ = fs::remove_file(&manifest_tmp);
+                write_failed(&error)
+            })?;
         replace_file(&manifest_tmp, &directory.join(MANIFEST_FILE))?;
         self.forget(model_id);
         Ok(manifest)

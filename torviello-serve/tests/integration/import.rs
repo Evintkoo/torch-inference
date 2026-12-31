@@ -284,11 +284,17 @@ fn an_import_serve_did_not_finish_is_removed_at_the_next_start() {
         std::fs::create_dir_all(part.parent().unwrap()).unwrap();
         std::fs::write(part, TINY).unwrap();
     }
+    // The list is written aside first, never through a link found there.
+    let theirs = data.join("theirs");
+    std::fs::write(&theirs, "keep me").unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&theirs, models.join("user-models.toml.tmp")).unwrap();
     // A file the person put there for the engine is theirs.
     std::fs::write(models.join("import/mine.onnx"), TINY).unwrap();
     let note = json!({"model_dir": models, "id": "half"});
     std::fs::write(data.join("import-pending.json"), note.to_string()).unwrap();
     let serve = Serve::with_engine(&data);
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "keep me");
     assert_eq!(listed_on_disk(&models), ["tiny"]);
     assert_eq!(
         files(&models),

@@ -376,3 +376,24 @@ fn a_second_engine_leaves_a_file_the_first_one_is_checking() {
     assert!(store.is_ready("m"));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A model folder may be shared: a link planted where the manifest is written
+/// first leads nowhere.
+#[cfg(unix)]
+#[test]
+fn the_manifest_is_never_written_through_a_link() {
+    let (store, dir) = offered("import-linked", b"checked", 64);
+    let theirs = dir.join("theirs");
+    std::fs::write(&theirs, b"keep me").expect("theirs");
+    std::fs::create_dir_all(store.root().join("m")).expect("model dir");
+    let planted = store.root().join("m").join("manifest.json.tmp");
+    std::os::unix::fs::symlink(&theirs, planted).expect("link");
+    let mut import = store
+        .check_import("m.bin", "m", &sha256_hex(b"checked"))
+        .expect("check");
+    store.activate_import(&mut import, "m").expect("activate");
+    import.keep();
+    assert_eq!(std::fs::read(&theirs).expect("theirs"), b"keep me");
+    assert!(store.is_ready("m"));
+    let _ = std::fs::remove_dir_all(dir);
+}

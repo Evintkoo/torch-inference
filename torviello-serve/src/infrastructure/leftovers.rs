@@ -120,7 +120,13 @@ fn remove(models: &Path, id: &str) -> io::Result<()> {
             entries.retain(|entry| entry.get("id").and_then(toml::Value::as_str) != Some(id));
         }
         let new = models.join("user-models.toml.tmp");
-        let mut file = File::create(&new)?;
+        // The folder may be shared: a link standing at this name is removed,
+        // never written through.
+        match fs::remove_file(&new) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        let mut file = File::create_new(&new)?;
         file.write_all(
             toml::to_string(&table)
                 .map_err(io::Error::other)?
