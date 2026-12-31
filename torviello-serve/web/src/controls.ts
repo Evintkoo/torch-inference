@@ -10,5 +10,9 @@ export interface Controls {
   errors: Readonly<Record<string, string>>;
   /** A call on the model is on its way. */
   pending: Readonly<Record<string, boolean>>;
+  /** A call on the model has taken longer than usual. */
+  slow: Readonly<Record<string, boolean>>;
+  /** Gives up waiting for the call; the server may still finish it. */
+  stop(id: string): void;
   run(id: string, call: ModelCall): Promise<void>;
 }

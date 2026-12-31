@@ -10,6 +10,7 @@
   import Downloading from "./Downloading.svelte";
   import { bytes, ms } from "./format";
   import Licence from "./Licence.svelte";
+  import TakingLong from "./TakingLong.svelte";
   import { actionsFor, type Action } from "./models";
   import { address } from "./route";
 
@@ -116,6 +117,7 @@
     {/if}
   </div>
   <p class="why" role="alert">{controls.errors[model.id] ?? ""}</p>
+  {#if controls.slow[model.id]}<TakingLong onstop={() => controls.stop(model.id)} />{/if}
   {#if model.state === "failed" && model.error}<p class="why">{model.error} Download it again.</p>{/if}
   {#if model.state === "downloading"}<Downloading {model} />{/if}
   {#if model.state === "loading"}<p data-next tabindex="-1">Loading it into memory…</p>{/if}

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Torviello.
-// The Settings screen: the fields and their ranges, a refused value, a restart,
-// a new port and leaving with changes that are not saved.
+// The Settings screen: the fields and their ranges, a refused value, a restart
+// and a new port. Leaving it needs a real history: tests/browser/screens.test.ts.
 import { open, until } from "./page";
 
 import { afterEach, expect, test } from "bun:test";
@@ -30,11 +30,6 @@ const type = (label: string, value: string) => {
 };
 const about = (label: string) => field(label).closest(".tv-field")!.textContent!.replace(/\s+/g, " ");
 const saved = () => JSON.parse(server.sent("PUT /api/settings").at(-1)!.body);
-const change = (to: string) => {
-  location.hash = to;
-  window.dispatchEvent(new Event("hashchange"));
-};
-const dialog = () => page.target.querySelector<HTMLDialogElement>("dialog.tv-confirm")!;
 
 test("each setting says what it changes and its range; only those of the contract are sent", async () => {
   await start();
@@ -88,29 +83,6 @@ test("saved and not yet in use: what a restart interrupts, the new address, one 
   await page.shows("1 loaded model must be loaded again. 1 download under way stops.");
   await page.press("Restart the engine");
   await until(() => server.sent("POST /api/engine/restart").length === 1 && !page.text().includes("Waiting for a restart"), "the restart");
-});
-
-test("leaving with changes asks once: Stay keeps them, Leave goes", async () => {
-  await start();
-  change("#/logs");
-  expect(dialog().open).toBe(false);
-  change("#/settings");
-  await until(() => page.target.querySelector("form"), "the settings again");
-  type("Threads", "2");
-  await page.shows("Not saved yet.");
-  change("#/models");
-  await until(() => dialog().open, "the question");
-  expect(location.hash).toBe("#/settings");
-  await page.press("Stay here", dialog());
-  expect([dialog().open, field("Threads").value]).toEqual([false, "2"]);
-  change("#/models");
-  await until(() => dialog().open, "the question again");
-  await page.press("Leave without saving", dialog());
-  window.dispatchEvent(new Event("hashchange"));
-  await until(() => !page.target.querySelector("form") && location.hash === "#/models", "the models");
-  change("#/settings");
-  await until(() => page.target.querySelector("form"), "the settings once more");
-  expect(field("Threads").value).toBe("0");
 });
 
 test("an answer that cannot be read is said on the screen", async () => {

@@ -26,14 +26,14 @@ const blocks = () => [...screen().querySelectorAll("pre")];
 const python = Bun.which("python3");
 const requests = !!python && Bun.spawnSync([python, "-c", "import requests"]).exitCode === 0;
 
-test("T-WEB-7: the calls for classify and detect run as shown against the server", async () => {
+async function runsAsShown(languages: string[]) {
   start({ models: [model({ state: "loaded" }), detector({ state: "loaded" })] });
   await until(() => screen() && blocks().length === 2, "a call for each task");
   expect(screen().textContent).toContain(`http://127.0.0.1:${new URL(server.url).port}`);
   const folder = mkdtempSync(join(tmpdir(), "api-screen-"));
   await Bun.write(join(folder, "photo.jpg"), "pixels");
   try {
-    for (const language of ["curl", "Python", "JavaScript"]) {
+    for (const language of languages) {
       for (const [i, [route, id]] of ([["classify", "mobilenet"], ["detect", "dfine"]] as const).entries()) {
         const tabs = [...screen().querySelectorAll('[role="tablist"]')][i]!;
         [...tabs.querySelectorAll("button")].find((b) => b.textContent!.trim() === language)!.click();
@@ -45,7 +45,6 @@ test("T-WEB-7: the calls for classify and detect run as shown against the server
         }
         if (language === "Python") {
           await Bun.write(join(folder, "call.py"), code);
-          if (!requests) continue;
           command = [python!, "call.py"];
         }
         const before = server.sent(`POST /engine/${route}`).length;
@@ -60,7 +59,12 @@ test("T-WEB-7: the calls for classify and detect run as shown against the server
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
-}, 30_000);
+}
+
+test("T-WEB-7: the curl and JavaScript calls run as shown against the server", () => runsAsShown(["curl", "JavaScript"]), 30_000);
+
+// skipped, and said to be, where requests is missing; in CI that is a failure
+test.skipIf(!requests && !process.env.CI)("T-WEB-7: the Python calls run as shown (needs requests)", () => runsAsShown(["Python"]), 30_000);
 
 test("the fields, the refusals and who can call are said in words", async () => {
   start({ models: [model({ state: "ready" })] });

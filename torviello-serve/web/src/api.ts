@@ -2,6 +2,8 @@
 // Serve's calls, as written in ../../contracts/serve-api.md, and the engine
 // routes it forwards (torviello-engine/contracts/openapi.yaml).
 
+import * as shapes from "./shapes";
+
 export type Task = "classification" | "detection";
 export type ModelState = "absent" | "downloading" | "ready" | "loading" | "loaded" | "failed";
 
@@ -127,75 +129,99 @@ export class ApiError extends Error {
   }
 }
 
+/** A call whose answer did not come: what it did is not known. */
+export class Unanswered extends ApiError {}
+
 /** What a screen says when it could not fetch what it shows. */
 export const readFailure = (error: unknown): string =>
   error instanceof ApiError && error.status === null ? "Nothing new can be shown until Torviello Serve answers." : (error as Error).message;
 
-const UNREADABLE = "Serve sent an answer this page cannot read. It asks again by itself.";
+const UNREADABLE = "Serve sent an answer this page cannot read.";
+const SILENT = "Serve did not answer in time, so it is not known whether this was done.";
+
+interface Asked {
+  method?: string;
+  body?: FormData | string;
+  /** Gives up after the page's patience: for calls that answer at once. */
+  quick?: boolean;
+  /** Ends the wait when the person says so. */
+  signal?: AbortSignal;
+}
 
 export type Api = ReturnType<typeof createApi>;
 
-export function createApi(base = "") {
-  async function call(path: string, method = "GET", body?: FormData | string): Promise<Response> {
-    const headers = typeof body === "string" ? { "content-type": "application/json" } : undefined;
-    const response = await fetch(base + path, { method, body, headers }).catch(() => {
-      throw new ApiError("Torviello Serve is not answering.");
-    });
-    if (response.ok) return response;
-    const problem = (await response.json().catch(() => null)) as
-      | { detail?: string; title?: string; request_id?: string; errors?: Record<string, string> }
-      | null;
-    const why = problem?.detail || problem?.title || `The request failed with status ${response.status}.`;
-    throw new ApiError(why, problem?.request_id ?? null, response.status, problem?.errors);
+/** `patience` is how long an answer that should come at once is waited for. */
+export function createApi(base = "", patience = 30_000) {
+  async function call<T>(path: string, { method = "GET", body, quick, signal }: Asked, use: (response: Response) => Promise<T>): Promise<T> {
+    const control = new AbortController();
+    let late = false;
+    const timer = quick ? setTimeout(() => ((late = true), control.abort()), patience) : undefined;
+    signal?.addEventListener("abort", () => control.abort());
+    const gone = () =>
+      late ? new Unanswered(SILENT) : signal?.aborted ? new Unanswered("Stopped waiting.") : new ApiError("Torviello Serve is not answering.");
+    try {
+      const headers = typeof body === "string" ? { "content-type": "application/json" } : undefined;
+      const response = await fetch(base + path, { method, body, headers, signal: control.signal }).catch(() => {
+        throw gone();
+      });
+      if (response.ok) return await use(response);
+      const problem = (await response.json().catch(() => null)) as
+        | { detail?: string; title?: string; request_id?: string; errors?: Record<string, string> }
+        | null;
+      const why = problem?.detail || problem?.title || `The request failed with status ${response.status}.`;
+      throw new ApiError(why, problem?.request_id ?? null, response.status, problem?.errors);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** Reads an answer, and refuses one that is not of the shape the contract gives. */
-  async function read<T>(path: string, fits: (answer: any) => boolean, method?: string, body?: string): Promise<T> {
-    const response = await call(path, method, body);
-    const answer = await response.json().catch(() => null);
-    if (!answer || !fits(answer)) throw new ApiError(UNREADABLE, null, response.status);
-    return answer as T;
+  function read<T>(path: string, fits: shapes.Fits, asked: Asked = { quick: true }): Promise<T> {
+    return call(path, asked, async (response) => {
+      const answer = await response.json().catch(() => null);
+      if (!fits(answer)) throw new ApiError(UNREADABLE, null, response.status);
+      return answer as T;
+    });
   }
-  const isSettings = (a: any) => !!(a.settings && a.active && a.limits);
-  const send = async (path: string, method = "POST"): Promise<void> => void (await call(path, method));
+  const send = (path: string, asked: Asked = {}): Promise<void> => call(path, { method: "POST", ...asked }, async () => {});
   const onModel = (id: string, action: string) => `/engine/models/${encodeURIComponent(id)}/${action}`;
 
-  async function infer<T>(route: string, field: string, model: string, picture: File) {
+  function infer<T>(route: string, field: string, fits: shapes.Fits, model: string, picture: File, signal?: AbortSignal) {
     const form = new FormData();
     form.set(field, picture, picture.name);
     form.set("model_id", model);
-    const response = await call(route, "POST", form);
-    return (await response.json()) as { data: T; meta: { latency_ms: number; request_id: string } };
+    return read<{ data: T; meta: { latency_ms: number; request_id: string } }>(route, fits, { method: "POST", body: form, signal });
   }
 
   return {
-    status: () => read<Status>("/api/status", (a) => typeof a.port === "number" && typeof a.engine?.state === "string"),
-    models: () => read<ModelList>("/api/models", (a) => Array.isArray(a.models)),
+    patience,
+    status: () => read<Status>("/api/status", shapes.status),
+    models: () => read<ModelList>("/api/models", shapes.models),
     requests: (after: number | null) =>
-      read<{ requests: RequestEntry[]; next: number }>(`/api/requests?limit=200${after === null ? "" : `&after=${after}`}`, (a) => Array.isArray(a.requests)),
-    activity: (model: string) =>
-      read<Activity>(`/api/activity?minutes=60&model=${encodeURIComponent(model)}`, (a) => Array.isArray(a.points) && Array.isArray(a.models)),
+      read<{ requests: RequestEntry[]; next: number }>(`/api/requests?limit=200${after === null ? "" : `&after=${after}`}`, shapes.requests),
+    activity: (model: string) => read<Activity>(`/api/activity?minutes=60&model=${encodeURIComponent(model)}`, shapes.activity),
     logs: (after: number | null, level: Level, model: string) =>
       read<{ lines: LogLine[]; next: number }>(
         `/api/logs?${new URLSearchParams({ ...(after === null ? {} : { after: String(after) }), level, model })}`,
-        (a) => Array.isArray(a.lines),
+        shapes.logs,
       ),
-    settings: () => read<SettingsAnswer>("/api/settings", isSettings),
-    saveSettings: (settings: Settings) => read<SettingsAnswer>("/api/settings", isSettings, "PUT", JSON.stringify(settings)),
-    restartEngine: () => send("/api/engine/restart"),
+    settings: () => read<SettingsAnswer>("/api/settings", shapes.settings),
+    saveSettings: (settings: Settings) =>
+      read<SettingsAnswer>("/api/settings", shapes.settings, { method: "PUT", body: JSON.stringify(settings), quick: true }),
+    restartEngine: () => send("/api/engine/restart", { quick: true }),
     // No body: the page does not know where a catalog file comes from.
-    download: (id: string) => send(onModel(id, "download")),
-    cancelDownload: (id: string) => send(onModel(id, "download"), "DELETE"),
-    load: (id: string) => send(onModel(id, "load")),
-    unload: (id: string) => send(onModel(id, "unload")),
-    remove: (id: string) => send(`/engine/api/v1/models/${encodeURIComponent(id)}`, "DELETE"),
-    importModel: async (form: FormData) => (await (await call("/api/models/import", "POST", form)).json()) as Model,
-    async classify(model: string, picture: File) {
-      const { data, meta } = await infer<{ predictions: Prediction[] }[]>("/engine/classify", "images", model, picture);
+    download: (id: string) => send(onModel(id, "download"), { quick: true }),
+    cancelDownload: (id: string) => send(onModel(id, "download"), { method: "DELETE", quick: true }),
+    load: (id: string, signal?: AbortSignal) => send(onModel(id, "load"), { signal }),
+    unload: (id: string, signal?: AbortSignal) => send(onModel(id, "unload"), { signal }),
+    remove: (id: string, signal?: AbortSignal) => send(`/engine/api/v1/models/${encodeURIComponent(id)}`, { method: "DELETE", signal }),
+    importModel: (form: FormData) => read<Model>("/api/models/import", shapes.model, { method: "POST", body: form }),
+    async classify(model: string, picture: File, signal?: AbortSignal) {
+      const { data, meta } = await infer<{ predictions: Prediction[] }[]>("/engine/classify", "images", shapes.classified, model, picture, signal);
       return { predictions: data[0]?.predictions ?? [], latency_ms: meta.latency_ms, request_id: meta.request_id };
     },
-    async detect(model: string, picture: File) {
-      const { data, meta } = await infer<{ detections: Detection[] }>("/engine/detect", "image", model, picture);
+    async detect(model: string, picture: File, signal?: AbortSignal) {
+      const { data, meta } = await infer<{ detections: Detection[] }>("/engine/detect", "image", shapes.detected, model, picture, signal);
       return { detections: data.detections, latency_ms: meta.latency_ms, request_id: meta.request_id };
     },
   };

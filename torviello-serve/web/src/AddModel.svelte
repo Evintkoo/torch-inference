@@ -13,6 +13,7 @@
   import { describeModel, modelName, type Changes, type Json, type Told } from "./facts";
   import { PRESETS, type Preset } from "./models";
   import { readOnnx, type OnnxInfo } from "./onnx";
+  import TakingLong from "./TakingLong.svelte";
 
   interface Props {
     api: Api;
@@ -43,6 +44,8 @@
   let open = $state(false);
   let reading = $state(false);
   let sending = $state(false);
+  /** The import has taken longer than usual; it runs on, so it cannot be left. */
+  let long = $state(false);
   let why = $state("");
   let unread = $state("");
   /** The count whose usual names could not be fetched. */
@@ -164,6 +167,7 @@
     if (!picked || !facts || !sent || sizeError || sending || addedAs === inputs) return;
     sending = true;
     why = "";
+    const timer = setTimeout(() => (long = true), api.patience);
     try {
       const added = await api.importModel(importForm(picked.file, name, facts, sent));
       addedAs = inputs;
@@ -171,6 +175,8 @@
     } catch (error) {
       why = (error as Error).message;
     }
+    clearTimeout(timer);
+    long = false;
     sending = false;
   }
 
@@ -211,6 +217,7 @@
         {:else if guessed}{guessed} {guessed === 1 ? "answer is a guess" : "answers are guesses"}. Serve tries the model once before adding it, but a wrong guess can still give wrong answers. Check them with one photo.
         {:else}Nothing is guessed. Serve tries the model once before adding it.{/if}
       </p>
+      {#if long}<TakingLong />{/if}
     {:else}
       <div class="files">
         <FileDrop label="Choose a model file" accept=".onnx,.json" multiple disabled={!up} onfiles={take}

@@ -401,3 +401,15 @@ test("a chart may start at zero, and a compact choice keeps its label", () => {
   expect(select.words(select.all("label[for='s']")[0]!)).toBe("Model");
   select.close();
 });
+
+test("a chart that starts at zero still says the readings it was given", () => {
+  const gaps = [{ at: 0, value: null }, { at: 1000, value: 12 }, { at: 2000, value: null }];
+  const one = show(LineChart, { title: "Requests", unit: "", points: gaps, zero: true });
+  expect(one.words(one.all(".tv-chart__summary")[0]!)).toEndWith(": 12.");
+  one.close();
+  const steady = show(LineChart, { title: "Memory", unit: "MB", points: [{ at: 0, value: 1200 }, { at: 1000, value: 1200 }], zero: true });
+  expect(steady.words(steady.all(".tv-chart__summary")[0]!)).toContain("Lowest 1,200 MB, highest 1,200 MB");
+  // the axis still starts at zero
+  expect(steady.words(steady.all(".tv-chart__values")[0]!)).toContain("0 MB");
+  steady.close();
+});

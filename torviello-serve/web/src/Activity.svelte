@@ -22,8 +22,10 @@
     models: readonly Model[] | null;
     /** The model named by the address; "" is all of them. */
     model: string;
-    /** The latest requests Serve answered, oldest first. */
-    requests: readonly RequestEntry[];
+    /** The latest requests Serve answered, oldest first; null until listed. */
+    requests: readonly RequestEntry[] | null;
+    /** Why they could not be listed, or "". */
+    requestsError: string;
     /** This page's requests, and whether each can be brought back. */
     own: ReadonlyMap<string, boolean>;
     paused: boolean;
@@ -33,7 +35,7 @@
     onsearch: () => void;
   }
 
-  let { api, models, model, requests, own, paused = $bindable(), every, onopen, onsearch }: Props = $props();
+  let { api, models, model, requests, requestsError, own, paused = $bindable(), every, onopen, onsearch }: Props = $props();
 
   let got = $state.raw<{ model: string; data: Activity } | null>(null);
   let failed = $state("");
@@ -42,7 +44,7 @@
   let poller: ReturnType<typeof poll> | undefined;
 
   const data = $derived(got?.model === model ? got.data : null);
-  const list = $derived((held ?? requests).filter((r) => !model || r.model === model).toReversed());
+  const list = $derived((held ?? requests ?? []).filter((r) => !model || r.model === model).toReversed());
   const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const short = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
   const nameOf = (id: string) => models?.find((m) => m.id === id)?.name ?? id;
@@ -51,8 +53,11 @@
     const ids = new Set([...(models ?? []).map((m) => m.id), ...(data?.models.map((m) => m.id) ?? []), ...(model ? [model] : [])]);
     return [{ value: "", label: "All models" }, ...[...ids].map((id) => ({ value: id, label: nameOf(id) }))];
   });
-  /** Nothing has been asked in the hour. */
-  const quiet = $derived(!!data && !data.models.some((m) => m.requests) && !data.points.some((p) => p.rps));
+  /** It is known that nothing was asked in the hour: unknown is not zero. */
+  const quiet = $derived(
+    !!data && !data.models.some((m) => m.requests) && !data.points.some((p) => p.rps) &&
+      (data.models.length > 0 || (data.points.length > 0 && data.points.every((p) => p.rps === 0))),
+  );
 
   const series = (key: keyof ActivityPoint, scale = 1) =>
     (data?.points ?? []).map((p) => {
@@ -144,7 +149,7 @@
           <LineChart {title} {unit} points={series(key, scale)} height={96} zero clock={(at) => short.format(at)} />
         {/each}
       </div>
-      <DataTable caption="Each model, in this hour" rowKey="id" rows={modelRows} empty="No model was asked in this hour."
+      <DataTable caption="Each model, in this hour" rowKey="id" rows={modelRows} empty={quiet ? "No model was asked in this hour." : "Not known for this hour."}
         columns={[
           { key: "name", label: "Model" },
           { key: "requests", label: "Requests", numeric: true },
@@ -155,14 +160,19 @@
     {:else if !failed}
       <Waiting label="Fetching the last hour…" />
     {/if}
-    <DataTable caption="Latest requests" rowKey="id" rows={requestRows} cell={requestCell} empty="No requests to list."
-      columns={[
-        { key: "at", label: "Time" },
-        { key: "model", label: "Model" },
-        { key: "took", label: "Took", numeric: true },
-        { key: "result", label: "Result" },
-        { key: "open", label: "Sent by" },
-      ]} />
+    <p class="why" role="alert">{requestsError}</p>
+    {#if requests === null && !requestsError}
+      <Waiting label="Fetching the latest requests…" />
+    {:else if requestRows.length || !requestsError}
+      <DataTable caption="Latest requests" rowKey="id" rows={requestRows} cell={requestCell} empty="No requests to list."
+        columns={[
+          { key: "at", label: "Time" },
+          { key: "model", label: "Model" },
+          { key: "took", label: "Took", numeric: true },
+          { key: "result", label: "Result" },
+          { key: "open", label: "Sent by" },
+        ]} />
+    {/if}
   </div>
 </AppScreen>
 

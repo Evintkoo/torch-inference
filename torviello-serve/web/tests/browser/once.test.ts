@@ -70,7 +70,7 @@ test("Add model: one import while the list is slow", async () => {
   });
 }, SLOW);
 
-test("Add model: a failed import can be sent again, and a change allows another", async () => {
+test("Add model: a failed import can be sent again", async () => {
   await at({ models: loaded() }, "/#/models", async (page, server) => {
     await choose(page, server);
     server.state.refuse["POST /api/models/import"] = { status: 422, detail: "The model could not be loaded." };
@@ -154,10 +154,11 @@ for (const width of [1440, 390]) {
       const live = () => page.evaluate(() => [...document.querySelectorAll('[role="status"], [aria-live]')].map((e) => e.textContent!.replace(/\s+/g, " ").trim()).filter((t) => t.includes("engine")));
       expect(await live()).toEqual([]);
       server.state.engine = engine();
-      await page.getByText("The engine is running again.").first().waitFor();
+      await page.getByText("The engine is running.").first().waitFor();
       await page.waitForTimeout(200);
-      expect((await focused(page)).words).toBe("The engine is running again.");
-      expect(await live()).toEqual(["The engine is running again."]);
+      // this page never saw it running, so not "again"
+      expect((await focused(page)).words).toBe("The engine is running.");
+      expect(await live()).toEqual(["The engine is running."]);
       expect(wrong).toEqual([]);
     } finally {
       await page.close();

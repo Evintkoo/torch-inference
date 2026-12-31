@@ -2,7 +2,7 @@
 <!-- The app: the frame, what the server last said, and the one place that acts
      on models. -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
 
   import AppFrame from "@torviello/design/src/layout/AppFrame.svelte";
   import Button from "@torviello/design/src/ui/atoms/Button.svelte";
@@ -11,7 +11,7 @@
   import SearchDialog from "@torviello/design/src/ui/molecules/SearchDialog.svelte";
 
   import Activity from "./Activity.svelte";
-  import { createApi, type ApiError, type Model, type RequestEntry, type Status } from "./api";
+  import { createApi, readFailure, type ApiError, type Model, type RequestEntry, type Status } from "./api";
   import ApiScreen from "./Api.svelte";
   import type { Controls, ModelCall } from "./controls";
   import EngineFoot from "./EngineFoot.svelte";
@@ -34,13 +34,15 @@
     sample?: string;
     /** The addresses of the usual names, for a model of one's own. */
     labels?: { imagenet: string; coco: string };
+    /** Milliseconds an answer may take before the page says so. */
+    patience?: number;
   }
 
-  let { base = "", pace = { busy: 1000, idle: 5000 }, sample = "", labels = { imagenet: "", coco: "" } }: Props = $props();
+  let { base = "", pace = { busy: 1000, idle: 5000 }, sample = "", labels = { imagenet: "", coco: "" }, patience = 30_000 }: Props = $props();
 
   // one server for the life of the page
   // svelte-ignore state_referenced_locally
-  const api = createApi(base);
+  const api = createApi(base, patience);
   const history = createHistory<Photo, Entry>();
   const own = new Set<string>();
   /** The calls on models that are on their way, by model and call. */
@@ -59,46 +61,68 @@
   let paused = $state(false);
   /** Settings are typed and not saved. */
   let dirty = $state(false);
-  /** Where the person wants to go from unsaved settings. */
-  let leaving = $state("");
+  /** The steps through the history the person wants to take from unsaved settings. */
+  let leaving = $state(0);
   let waited = $state(false);
   /** The last thing that happened to a model, said once. */
   let said = $state("");
   const before = new Map<string, { now: string; name: string }>();
-  let requests = $state.raw<RequestEntry[]>([]);
+  /** Null until Serve has listed them. */
+  let requests = $state.raw<RequestEntry[] | null>(null);
+  let requestsError = $state("");
   let kept = $state(0);
   let viewing = $state("");
   let searching = $state(false);
   let adding = $state(false);
   let unreachable = $state(false);
   let listError = $state("");
-  /** The engine's state at the last answer, and whether it has come back. */
+  /** The engine's state at the last answer, whether it was ever seen running,
+      and what is said for a while once it runs. */
   let engineWas = "running";
-  let recovered = $state(false);
+  let ran = false;
+  let good = $state("");
+  let forgetting: ReturnType<typeof setTimeout> | undefined;
+  let restartError = $state("");
   /** The person pressed the notice's button: the focus reads what follows. */
   let pressed = $state(false);
   let restarting = $state(false);
   const errors = $state<Record<string, string>>({});
   const pending = $state<Record<string, boolean>>({});
+  const slow = $state<Record<string, boolean>>({});
+  const waits = new Map<string, AbortController>();
   let playground = $state<ReturnType<typeof Playground>>();
 
   const up = $derived(!unreachable && status?.engine.state === "running");
-  const BACK = "The engine is running again.";
   // one line that changes its words, so that the focus on it stays
   const trouble = $derived.by(() => {
     if (unreachable) return "Torviello Serve is not answering. Start it again; this page reconnects by itself.";
     const engine = status?.engine;
+    if (restartError) return restartError;
     if (engine?.state === "stopped") return `The engine is stopped. ${engine.reason ?? ""}`;
     if (engine?.state === "starting") return "The engine is starting.";
     if (engine?.state === "restarting") return "The engine stopped and is starting again.";
-    return listError || (recovered ? BACK : "");
+    return listError || good;
+  });
+
+  // The notice is not a live region of its own, so that what the focus reads is
+  // not read twice: what a press starts is left to the focus, the rest is said.
+  let lastTrouble = "";
+  $effect(() => {
+    const words = trouble;
+    untrack(() => {
+      const state = status?.engine.state;
+      const read = pressed && (state === "starting" || state === "restarting");
+      if (lastTrouble && said === lastTrouble) said = "";
+      lastTrouble = words;
+      if (words && !read) said = words;
+    });
   });
   const offer = $derived(models ? firstOffer(models) : null);
   const screens = $derived(TABS.map((t) => ({ ...t, href: address(t.id), current: route.tab === t.id })));
   const bars = $derived.by(() => {
     void kept;
     const usable = onDisk(models ?? []);
-    return requests.map((r) => {
+    return (requests ?? []).map((r) => {
       const entry = history.get(r.request_id);
       return {
         id: r.request_id,
@@ -152,10 +176,14 @@
   let poller: ReturnType<typeof poll> | undefined;
 
   async function askRequests(): Promise<void> {
-    const got = await api.requests(after).catch(() => null);
-    if (!got) return;
-    after = got.next;
-    if (got.requests.length) requests = [...requests, ...got.requests].slice(-200);
+    try {
+      const got = await api.requests(after);
+      after = got.next;
+      requestsError = "";
+      if (!requests || got.requests.length) requests = [...(requests ?? []), ...got.requests].slice(-200);
+    } catch (error) {
+      requestsError = readFailure(error);
+    }
   }
 
   function announce(list: readonly Model[]): void {
@@ -191,14 +219,19 @@
       status = health.value;
       // another Serve counts its requests afresh
       if (started !== null && status.serve_started_at !== started) {
-        [after, requests] = [null, []];
+        [after, requests] = [null, null];
         own.clear();
       }
       started = status.serve_started_at;
       const now = status.engine.state;
-      recovered = now === "running" && (recovered || engineWas !== "running");
-      // the notice is not read out after a press, so this is said here
-      if (pressed && now === "running" && engineWas !== "running") said = BACK;
+      if (now === "running") {
+        if (engineWas !== "running") welcome(ran ? "The engine is running again." : "The engine is running.");
+        ran = true;
+      } else {
+        good = "";
+        // later trouble is nobody's press
+        if (engineWas === "running") pressed = false;
+      }
       engineWas = now;
     }
     await askRequests();
@@ -220,6 +253,17 @@
     }
   }
 
+  /** Good news goes after a while, but not from under the focus. */
+  function welcome(words: string): void {
+    good = words;
+    clearTimeout(forgetting);
+    const forget = () => {
+      if (document.activeElement?.closest(".tv-app__notice")) forgetting = setTimeout(forget, 1000);
+      else good = "";
+    };
+    forgetting = setTimeout(forget, Math.max(2 * pace.idle, 2000));
+  }
+
   async function run(id: string, call: ModelCall): Promise<void> {
     // the same call is not sent twice, however it is asked for; another one may
     // follow, as the load that ends a first download does
@@ -230,11 +274,16 @@
     if (call === "cancelDownload" && wanted === id) wanted = "";
     pending[id] = true;
     errors[id] = "";
+    const wait = new AbortController();
+    waits.set(id, wait);
+    const timer = setTimeout(() => (slow[id] = true), patience);
     try {
-      await api[call](id);
+      await api[call](id, wait.signal);
     } catch (error) {
       errors[id] = (error as Error).message;
     }
+    clearTimeout(timer);
+    slow[id] = false;
     await poller?.now();
     pending[id] = false;
     sending.delete(same);
@@ -243,10 +292,11 @@
   async function restart(): Promise<void> {
     if (restarting) return;
     restarting = true;
+    restartError = "";
     try {
       await api.restartEngine();
     } catch (error) {
-      listError = (error as Error).message;
+      restartError = (error as Error).message;
     }
     await poller?.now();
     restarting = false;
@@ -258,6 +308,8 @@
     },
     errors,
     pending,
+    slow,
+    stop: (id) => waits.get(id)?.abort(),
     run: (id, call) => run(id, call),
   };
 
@@ -278,24 +330,33 @@
     if (entry) playground?.recall(id, entry);
   }
 
+  /** Each entry of the history is numbered, so that a step can be taken back. */
+  let entry: number = window.history.state?.entry ?? 0;
+  window.history.replaceState({ entry }, "");
+
   function onhashchange(): void {
     const next = parse(location.hash);
+    let now: number | undefined = window.history.state?.entry;
+    // an entry not seen before was made by a link
+    if (now === undefined) window.history.replaceState({ entry: (now = entry + 1) }, "");
     if (dirty && route.tab === "settings" && next.tab !== "settings") {
-      // the screen stays until the person has said
-      leaving = location.hash;
-      window.history.replaceState(null, "", address("settings"));
+      // the screen stays, and the history as it was, until the person has said
+      leaving = now - entry;
+      window.history.go(-leaving);
       return;
     }
+    entry = now;
+    // leaving Activity, or choosing another model on it, ends its pause
+    if ((route.tab === "activity" || next.tab === "activity") && (route.tab !== next.tab || route.model !== next.model)) paused = false;
     route = next;
-    recovered = pressed = false;
     if (route.tab === "playground" && route.model) chosen = route.model;
   }
 
   function leave(): void {
-    const to = leaving;
+    const steps = leaving;
     dirty = false;
-    leaving = "";
-    location.hash = to;
+    leaving = 0;
+    window.history.go(steps);
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -335,11 +396,11 @@
 
 {#snippet strip()}
   <RequestStrip requests={bars} kept={mine} current={viewing} onopen={open} bind:paused
-    empty={onDisk(models ?? []).length ? "Add a photo and its request shows here." : "No requests yet."} />
+    empty={requestsError ? "The requests cannot be listed."
+      : !requests ? "" : onDisk(models ?? []).length ? "Add a photo and its request shows here." : "No requests yet."} />
 {/snippet}
 
-<AppFrame name="Serve" {screens} {foot} {notice} {strip}
-  quietNotice={pressed && !unreachable && status?.engine.state !== "stopped"}>
+<AppFrame name="Serve" {screens} {foot} {notice} {strip}>
   <div class="slot" hidden={route.tab !== "playground"}>
     <Playground bind:this={playground} {api} {models} {controls} {chosen} {sample} active={route.tab === "playground"}
       origin={base || location.origin} onchoose={choose} onsearch={() => (searching = true)} onphoto={history.show}
@@ -349,7 +410,7 @@
     <Models {api} {models} {controls} {diskFree} {computerMemory} {availableMemory} {waited} engineMemory={status?.engine.memory_bytes ?? null}
       {labels} wanted={route.model} bind:adding onsearch={() => (searching = true)} onadded={async () => void (await poller?.now())} />
   {:else if route.tab === "activity"}
-    <Activity {api} {models} model={route.model} {requests} own={sentHere} bind:paused every={pace.idle} onopen={open}
+    <Activity {api} {models} model={route.model} {requests} {requestsError} own={sentHere} bind:paused every={pace.idle} onopen={open}
       onsearch={() => (searching = true)} />
   {:else if route.tab === "logs"}
     <Logs {api} {models} {started} every={pace.busy} onsearch={() => (searching = true)} />
@@ -365,8 +426,8 @@
 
 <SearchDialog bind:open={searching} {items} />
 
-<ConfirmDialog open={!!leaving} title="Leave without saving?" text="What you typed in Settings is not saved and will be lost."
-  stay="Stay here" leave="Leave without saving" onstay={() => (leaving = "")} onleave={leave} />
+<ConfirmDialog open={leaving !== 0} title="Leave without saving?" text="What you typed in Settings is not saved and will be lost."
+  stay="Stay here" leave="Leave without saving" onstay={() => (leaving = 0)} onleave={leave} />
 
 <style>
   .slot {

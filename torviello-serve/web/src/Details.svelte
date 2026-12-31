@@ -7,6 +7,7 @@
 
   import type { Detection, Model, Prediction } from "./api";
   import CodeCall from "./CodeCall.svelte";
+  import TakingLong from "./TakingLong.svelte";
   import { ms, percent } from "./format";
 
   interface Props {
@@ -24,12 +25,14 @@
     waiting: string;
     failed: { why: string; advice: string; again: boolean } | null;
     onretry: () => void;
+    /** Set once the answer has taken long: stops waiting for it. */
+    onstop?: () => void;
     /** The sent picture's name, its address, and whether it is the person's own file. */
     photo: { name: string; url: string; own: boolean } | null;
     origin: string;
   }
 
-  let { model, answer, found, all, limit = $bindable(), marked, onmark, waiting, failed, onretry, photo, origin }: Props = $props();
+  let { model, answer, found, all, limit = $bindable(), marked, onmark, waiting, failed, onretry, onstop, photo, origin }: Props = $props();
 
   const detects = $derived(model.task === "detection");
   const rows = $derived(
@@ -60,6 +63,7 @@
     {#if photo && !photo.own}<a class="tv-text-link" href={photo.url} download={photo.name}>Save the sent picture</a>{/if}
   {:else}
     <p class="tv-type-muted">{waiting}</p>
+    {#if onstop}<TakingLong {onstop} />{/if}
   {/if}
 </div>
 {#if detects}

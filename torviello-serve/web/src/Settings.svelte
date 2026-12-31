@@ -9,7 +9,7 @@
   import SwitchField from "@torviello/design/src/ui/molecules/SwitchField.svelte";
   import TextField from "@torviello/design/src/ui/molecules/TextField.svelte";
 
-  import { ApiError, readFailure, type Api, type Model, type SettingName, type Settings, type SettingsAnswer } from "./api";
+  import { ApiError, readFailure, Unanswered, type Api, type Model, type SettingName, type Settings, type SettingsAnswer } from "./api";
   import { poll } from "./poll";
   import SearchButton from "./SearchButton.svelte";
   import { addressOf, differs, FIELDS, labelOf } from "./settings";
@@ -128,7 +128,8 @@
     } catch (error) {
       const reasons = error instanceof ApiError ? error.fields : {};
       void refuse(reasons);
-      tell(Object.keys(reasons).length ? "Nothing was saved. Correct the marked fields." : `Nothing was saved. ${(error as Error).message}`);
+      const why = (error as Error).message;
+      tell(Object.keys(reasons).length ? "Nothing was saved. Correct the marked fields." : error instanceof Unanswered ? why : `Nothing was saved. ${why}`);
     }
     saving = false;
   }

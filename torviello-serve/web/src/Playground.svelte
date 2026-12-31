@@ -42,6 +42,7 @@
   import { adviceFor } from "./advice";
   import SearchButton from "./SearchButton.svelte";
   import Stage from "./Stage.svelte";
+  import TakingLong from "./TakingLong.svelte";
   import { address } from "./route";
 
   interface Props {
@@ -134,6 +135,9 @@
   });
 
   let asked = "";
+  /** The photo's call has taken longer than usual. */
+  let long = $state(false);
+  let inFlight: AbortController | undefined;
 
   // a failure is about the moment it happened: ask again once things changed
   $effect(() => {
@@ -155,9 +159,12 @@
     asked = mine;
     marked = null;
     failure = null;
+    const wait = (inFlight = new AbortController());
+    long = false;
+    const timer = setTimeout(() => (long = true), api.patience);
     try {
       const none = { predictions: [], detections: [] };
-      const got = on.task === "detection" ? await api.detect(on.id, of.file) : await api.classify(on.id, of.file);
+      const got = on.task === "detection" ? await api.detect(on.id, of.file, wait.signal) : await api.classify(on.id, of.file, wait.signal);
       const given: Answer = { ...none, ...got, key: mine, ms: got.latency_ms };
       if (mine === asked) [answer, requestId] = [given, got.request_id];
       onrequest(got.request_id, { photo: of, model: on.id, answer: given });
@@ -166,6 +173,8 @@
       if (mine === asked) failure = { key: mine, why: (error as Error).message, ...adviceFor(status) };
       onrequest(error instanceof ApiError ? error.requestId : null, null);
     }
+    clearTimeout(timer);
+    if (inFlight === wait) long = false;
   }
 
   let turn = 0;
@@ -272,6 +281,7 @@
       {/if}
     {/if}
     <span class="why" role="alert">{controls.errors[model.id] ?? ""}</span>
+    {#if controls.slow[model.id]}<TakingLong onstop={() => controls.stop(model.id)} />{/if}
   {:else}
     <h1>Playground</h1>
   {/if}
@@ -307,7 +317,7 @@
 {#snippet details()}
   {#if model}
     <Details {model} answer={shown} {found} all={shown?.detections.length ?? 0} bind:limit {marked} onmark={(i) => (marked = i)}
-      waiting={slow ? "Reading the photo…" : stands} {failed} onretry={retry} photo={photo && { name: photo.file.name, url: photo.url, own: photo.own }} {origin} />
+      waiting={slow ? "Reading the photo…" : stands} onstop={long && !shown && !failed ? () => inFlight?.abort() : undefined} {failed} onretry={retry} photo={photo && { name: photo.file.name, url: photo.url, own: photo.own }} {origin} />
   {/if}
   {#each offers as offer (offer.model.id)}
     <div class="offer"><Offer title={offer.title} model={offer.model} {controls} /></div>

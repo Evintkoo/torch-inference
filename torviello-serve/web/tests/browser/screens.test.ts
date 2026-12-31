@@ -92,6 +92,11 @@ test("T-WEB-6: 5,000 lines with markup and long words stay quick and inside the 
 
 test("leaving Settings asks once, with the safe answer under the focus", async () => {
   await at({ models: [model({ state: "loaded" })] }, 1440, "/#/settings", async (page) => {
+    // with nothing typed the screen is left at once
+    await page.getByRole("link", { name: "Logs" }).click();
+    await page.getByRole("heading", { name: "Logs" }).waitFor();
+    expect(await page.getByRole("alertdialog").count()).toBe(0);
+    await page.getByRole("link", { name: "Settings" }).click();
     await page.getByLabel("Threads").fill("3");
     await page.getByRole("link", { name: "Models" }).click();
     const stay = page.getByRole("button", { name: "Stay here" });
@@ -105,6 +110,9 @@ test("leaving Settings asks once, with the safe answer under the focus", async (
     await page.getByRole("button", { name: "Leave without saving" }).click();
     await page.getByRole("table").waitFor();
     expect(page.url()).toEndWith("#/models");
+    // what was typed and not saved is gone
+    await page.getByRole("link", { name: "Settings" }).click();
+    expect(await page.getByLabel("Threads").inputValue()).toBe("0");
   });
 }, SLOW);
 

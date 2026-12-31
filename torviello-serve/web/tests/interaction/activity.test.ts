@@ -23,8 +23,9 @@ const chart = (title: string) => charts().find((c) => c.querySelector("figcaptio
 const summary = (title: string) => chart(title).querySelector(".tv-chart__summary")!.textContent!;
 const table = (caption: string) => [...page.target.querySelectorAll("table")].find((t) => t.querySelector("caption")!.textContent === caption)!;
 // the line that says a table is empty has no values
+// a table that is still being fetched is not there yet
 const rows = (caption: string) =>
-  [...table(caption).querySelectorAll("tbody tr")]
+  [...(table(caption)?.querySelectorAll("tbody tr") ?? [])]
     .map((r) => [...r.querySelectorAll(".tv-table__value")].map((c) => c.textContent!.trim()))
     .filter((values) => values.length);
 const two = () => ({

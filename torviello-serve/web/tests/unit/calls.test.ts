@@ -34,7 +34,10 @@ const RUN: Record<Language, (code: string) => Promise<string[] | null>> = {
 };
 
 for (const language of ["curl", "python", "javascript"] as const) {
-  test(`the ${language} call runs as shown, whatever the file is called`, async () => {
+  // where requests is missing the Python call is not run: said here, and a failure in CI
+  const unrun = language === "python" && !requests;
+  test(unrun ? "the python call is only checked for syntax, not run: requests is missing" : `the ${language} call runs as shown, whatever the file is called`, async () => {
+    if (unrun) expect(process.env.CI ?? "").toBe("");
     for (const [task, name] of NAMES) {
       await Bun.write(join(folder, name), "pixels");
       const code = codeFor(language, task, "my-model", name, server.url);

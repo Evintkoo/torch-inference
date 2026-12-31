@@ -20,14 +20,13 @@
     name: string;
     screens: readonly Screen[];
     foot?: Snippet;
+    /** Not a live region: the app says what is new in it, once. */
     notice?: Snippet;
-    /** The notice is not read out by itself, because the focus is on it. */
-    quietNotice?: boolean;
     strip?: Snippet;
     children?: Snippet;
   }
 
-  let { name, screens, foot, notice, quietNotice = false, strip, children }: Props = $props();
+  let { name, screens, foot, notice, strip, children }: Props = $props();
 
   const GLYPHS: Record<string, string> = {
     playground: "M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5",
@@ -79,7 +78,7 @@
     {#if foot}<div class="tv-app__foot">{@render foot()}</div>{/if}
   </aside>
   <main class="tv-app__main" tabindex="-1" data-region>
-    {#if notice}<div class="tv-app__notice" role={quietNotice ? undefined : "status"} tabindex="-1" data-region>{@render notice()}</div>{/if}
+    {#if notice}<div class="tv-app__notice" tabindex="-1" data-region>{@render notice()}</div>{/if}
     <div class="tv-app__screens">{@render children?.()}</div>
   </main>
   {#if strip}<footer class="tv-app__strip">{@render strip()}</footer>{/if}
