@@ -88,6 +88,7 @@ fn record(id: &str, digest: &str) -> ModelRecord {
         language: None,
         resize_shorter: 0,
         resize_filter: crate::api::classify::prep::ResizeFilter::Triangle,
+        resample: None,
         image_mean: Vec::new(),
         image_std: Vec::new(),
         detector_output: None,

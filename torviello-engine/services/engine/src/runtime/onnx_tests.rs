@@ -149,6 +149,7 @@ fn a_loaded_model_carries_its_image_preparation() {
         ImagePrep {
             resize_shorter: 36,
             filter: ResizeFilter::Bicubic,
+            resample: None,
             mean: vec![0.1, 0.2, 0.3],
             std: vec![0.4, 0.5, 0.6],
         }

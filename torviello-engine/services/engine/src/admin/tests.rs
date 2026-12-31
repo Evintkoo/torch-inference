@@ -66,6 +66,24 @@ async fn the_same_id_with_another_descriptor_is_a_conflict() {
     engine.clean();
 }
 
+/// The preparation is part of the descriptor: kept with the model, and another one conflicts.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_model_keeps_the_resample_it_was_added_with() {
+    let engine = Engine::new("reg-resample");
+    engine.offer("mine.bin", BYTES);
+    let mut asked = imported("mine", BYTES, "mine.bin");
+    asked["resample"] = serde_json::json!("pillow");
+    assert_eq!(engine.register(asked.clone()).await.0, StatusCode::CREATED);
+    let saved = std::fs::read_to_string(engine.root().join("user-models.toml")).expect("saved");
+    assert!(saved.contains("resample = \"pillow\""), "{saved}");
+    assert_eq!(engine.register(asked.clone()).await.0, StatusCode::CREATED);
+    asked.as_object_mut().expect("object").remove("resample");
+    let (status, body) = engine.register(asked).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "model.exists");
+    engine.clean();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_loaded_model_cannot_be_deleted() {
     let engine = Engine::new("reg-loaded");

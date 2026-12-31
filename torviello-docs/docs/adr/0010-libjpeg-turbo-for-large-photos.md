@@ -15,13 +15,17 @@ reduced-size decoding. A pure Rust alternative, `jpeg-decoder`, was as slow at a
 - It is off twice: the `turbojpeg` build feature and the setting both have to be turned on. Releases and the container do not include it.
 - The build uses the library source bundled with `turbojpeg-sys`, never a copy found on the host.
 
+Amended 2026-12-31: a model whose registry entry says `resample = "pillow"` has every JPEG read by the same library at full
+size, because its scores only match its maker's on Pillow's pixels. The key is the model's opt-in; the build feature is still
+needed. The engine that Torviello Serve runs is built with it; the engine's releases and container are not.
+
 ## Security
 
 libjpeg-turbo is C code that reads bytes sent by clients. A memory bug there could be exploitable, which the Rust decoder
 largely rules out. To limit the exposure:
 
-- only JPEGs that will actually shrink reach the pixel decoder, though the library also parses the header of every JPEG when
-  the setting is on;
+- only JPEGs that will actually shrink, and those of a model that asks for Pillow's pixels, reach the pixel decoder, though the
+  library also parses the header of every JPEG when the setting is on;
 - the declared size is checked against the shared limits before any pixels are decoded;
 - the library's own memory use and the number of progressive scans are capped;
 - a warning counts as an error, so damaged files are refused.

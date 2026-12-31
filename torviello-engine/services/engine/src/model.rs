@@ -4,7 +4,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::api::classify::prep::ResizeFilter;
+use crate::api::classify::prep::{Resample, ResizeFilter};
 use crate::auth::Principal;
 use crate::error::{AppError, AppResult};
 use crate::runtime::{DetectorOutput, ONNX_FORMAT, TASK_DETECTION};
@@ -54,6 +54,9 @@ pub struct ModelRecord {
     pub resize_shorter: u32,
     #[serde(default)]
     pub resize_filter: ResizeFilter,
+    /// `"pillow"` prepares the picture as Pillow does; left out means the engine's own way.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resample: Option<Resample>,
     /// Per channel, subtracted after scaling to 0..1; empty for none.
     #[serde(default)]
     pub image_mean: Vec<f32>,
@@ -264,6 +267,9 @@ pub fn image_prep_refusal(record: &ModelRecord) -> Option<&'static str> {
         Some("resize_shorter must be 0 for a detection model: a crop would move its boxes")
     } else if shorter != 0 && !(input_side..=4096).contains(&shorter) {
         Some("resize_shorter must be 0, or from the larger input side up to 4096")
+    } else if record.resample.is_some() && !matches!(channels, 1 | 3) {
+        // Pillow premultiplies alpha before it resizes; the engine does not.
+        Some("resample = \"pillow\" needs input_channels 1 or 3")
     } else if mean.is_empty() && std.is_empty() {
         None
     } else if mean.is_empty() || std.is_empty() {

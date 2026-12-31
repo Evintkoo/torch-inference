@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use crate::api::classify::prep::Resample;
 use crate::asset::{AssetStore, digest_file};
 use crate::config::{Accelerators, AccessControl, AuthMode, Config};
 use crate::model::{ModelRecord, ModelRegistry};
@@ -121,13 +122,17 @@ fn registry_entry(record: &ModelRecord) -> String {
         Some(DetectorOutput::Detr) => "detector_output = \"detr\"\n",
         _ => "",
     };
+    let resample = match record.resample {
+        Some(Resample::Pillow) => "resample = \"pillow\"\n",
+        None => "",
+    };
     let labels: Vec<String> = record
         .labels
         .iter()
         .map(|label| format!("{label:?}"))
         .collect();
     format!(
-        "[[models]]\nid = {:?}\nversion = \"1.0.0\"\ncontent_hash = {:?}\nsource_url = {:?}\ntask = {:?}\nformat = {:?}\nlabels = [{}]\ninput_channels = {}\ninput_height = {}\ninput_width = {}\nsample_rate = {}\n{output}",
+        "[[models]]\nid = {:?}\nversion = \"1.0.0\"\ncontent_hash = {:?}\nsource_url = {:?}\ntask = {:?}\nformat = {:?}\nlabels = [{}]\ninput_channels = {}\ninput_height = {}\ninput_width = {}\nsample_rate = {}\n{output}{resample}",
         record.id,
         record.content_hash,
         record.source_url,

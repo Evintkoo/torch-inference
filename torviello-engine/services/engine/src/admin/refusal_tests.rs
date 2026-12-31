@@ -52,6 +52,10 @@ async fn a_bad_descriptor_is_refused_with_its_reason() {
         ),
         (with("resize_filter", json!("nearest")), filter),
         (
+            with("resample", json!("lanczos")),
+            "resample must be \"pillow\"",
+        ),
+        (
             with("detector_output", json!("boxes")),
             "detector_output must be \"rows\" or \"detr\"",
         ),

@@ -317,13 +317,14 @@ The other events are `model.registered`, `model.registration_denied` and
 ## Image preparation per model
 
 A model registry entry says how its pictures are prepared. With none of these
-four keys, the picture is stretched to `input_width` by `input_height` and
+five keys, the picture is stretched to `input_width` by `input_height` and
 scaled to 0..1.
 
 | Registry key | Default | Meaning |
 | --- | --- | --- |
 | `resize_shorter` | `0` | Resize the shorter side to this many pixels, keep the shape, then crop the centre to the input size. `0` stretches instead. |
 | `resize_filter` | `"triangle"` | `"triangle"` or `"bicubic"`, for either kind of resize. |
+| `resample` | left out | `"pillow"` prepares the picture as Pillow does; see below. |
 | `image_mean` | `[]` | Subtracted from each channel after scaling to 0..1. |
 | `image_std` | `[]` | Each channel is then divided by this. |
 
@@ -348,6 +349,34 @@ the two above or a negative `resize_shorter`, also stops the engine and logs
 `registry_unreadable` (error: `reason` from the TOML reader, `line`). A picture
 so long and thin that the resize would pass the 256 MiB decode limit is refused
 as invalid input.
+
+### The same pixels as Pillow (opt-in)
+
+Most public models were trained and measured on pictures prepared with Pillow.
+The engine's own decoder and resize differ from it by a few grey levels, which
+can move a score by more than 0.1. A model that has to answer as its maker's
+code does takes `resample = "pillow"`:
+
+- a JPEG is read by libjpeg-turbo at full size, never reduced, also on
+  `/detect`, whatever `inference_scaled_jpeg` says;
+- the resize is Pillow 13.0.0's, byte for byte, bilinear (`"triangle"`) or
+  `"bicubic"`, and a colour picture for a one-channel model turns grey as
+  `convert("L")` does. The crop offset stays rounded down.
+
+This holds for JPEG and 8-bit PNG. A CMYK, YCCK or lossless JPEG is read by the
+engine's own decoder, so its pixels can differ from Pillow's. A 16-bit PNG can
+differ too. EXIF orientation is not applied, as without the key. A damaged or
+cut-off JPEG, and one libjpeg-turbo warns about, is refused as invalid input,
+though the engine's own decoder takes some of them. The limits on size stay;
+libjpeg-turbo may also hold at most 256 MiB while it works and reads at most
+100 progressive scans.
+
+The key needs `input_channels` 1 or 3 (`registry_entry_refused` otherwise), and
+a build with `--features turbojpeg`, which needs cmake, and nasm on x86. In a
+build without it the model does not load (`model.backend_unavailable`, with the
+event `resample_unavailable`: `model_id`, `reason`). libjpeg-turbo is C code
+that reads the uploaded bytes
+([ADR 0010](adr/0010-libjpeg-turbo-for-large-photos.md)).
 
 ## Detector output per model
 

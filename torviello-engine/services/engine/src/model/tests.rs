@@ -3,6 +3,7 @@ use super::{
     ModelRecord, ModelRegistry, activation_requires_checksum, download_url, image_prep_refusal,
     sha256_hex, valid_model_id, valid_sha256, validate_model_id, verify_integrity,
 };
+use crate::api::classify::prep::Resample;
 use crate::api::classify::prep::ResizeFilter;
 use crate::auth::Principal;
 use crate::error::AppError;
@@ -42,6 +43,7 @@ fn record(id: &str) -> ModelRecord {
         language: None,
         resize_shorter: 0,
         resize_filter: ResizeFilter::Triangle,
+        resample: None,
         image_mean: Vec::new(),
         image_std: Vec::new(),
         detector_output: None,
@@ -413,6 +415,10 @@ fn a_registry_that_cannot_be_parsed_says_why_and_where() {
             "unknown variant `lanczos`, expected `triangle` or `bicubic`",
         ),
         (
+            "resample = \"lanczos\"",
+            "unknown variant `lanczos`, expected `pillow`",
+        ),
+        (
             "detector_output = \"boxes\"",
             "unknown variant `boxes`, expected `rows` or `detr`",
         ),
@@ -430,5 +436,17 @@ fn a_registry_that_cannot_be_parsed_says_why_and_where() {
         assert_eq!(events[0]["fields"]["line"], 8, "{keys}");
         let logged = events[0].to_string();
         assert!(!logged.contains("models.example"), "{logged}");
+    }
+}
+
+#[test]
+fn resample_pillow_is_read_and_only_for_one_or_three_channels() {
+    const CHANNELS: &str = "resample = \"pillow\" needs input_channels 1 or 3";
+    let model = load_entry("resample = \"pillow\"").expect("loads");
+    let model = model.find("demo").expect("entry");
+    assert_eq!(model.resample, Some(Resample::Pillow));
+    for channels in [2, 4] {
+        let keys = format!("resample = \"pillow\"\ninput_channels = {channels}");
+        assert_refused(224, 224, &keys, CHANNELS);
     }
 }

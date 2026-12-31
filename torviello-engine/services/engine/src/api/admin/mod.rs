@@ -50,6 +50,7 @@ pub struct ModelRegistration {
     #[serde(default)]
     resize_shorter: u32,
     resize_filter: Option<String>,
+    resample: Option<String>,
     #[serde(default)]
     image_mean: Vec<f32>,
     #[serde(default)]
@@ -100,6 +101,10 @@ impl ModelRegistration {
             Some(value) => named(value, "resize_filter must be \"triangle\" or \"bicubic\"")?,
             None => ResizeFilter::default(),
         };
+        let resample = self
+            .resample
+            .map(|value| named(value, "resample must be \"pillow\""))
+            .transpose()?;
         let detector_output = self
             .detector_output
             .map(|value| named(value, "detector_output must be \"rows\" or \"detr\""))
@@ -122,6 +127,7 @@ impl ModelRegistration {
             input_width: self.input_width.unwrap_or_else(default_input_width),
             resize_shorter: self.resize_shorter,
             resize_filter,
+            resample,
             image_mean: self.image_mean,
             image_std: self.image_std,
             detector_output,

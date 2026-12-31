@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use super::test_support::{LINEAR_BODY, capture, config, manager, record};
 use super::{AppError, LoadState, ModelManager, REFERENCE_FORMAT};
+use crate::api::classify::prep::Resample;
 use crate::runtime::layout::InputLayout;
 
 const ID: &str = "linear";
@@ -129,4 +130,29 @@ async fn an_unknown_format_is_refused_at_the_loader() {
     let slot = manager.slot_state("odd").expect("state");
     assert_eq!(slot.state, LoadState::Failed);
     assert_eq!(slot.error_code, Some("model.backend_unavailable"));
+}
+
+/// A build without libjpeg-turbo cannot decode as Pillow does, so it says so
+/// instead of answering from other pixels.
+#[tokio::test]
+async fn a_pillow_model_loads_only_where_libjpeg_turbo_is_built_in() {
+    let mut model = record(ID, REFERENCE_FORMAT, "classification", &["a", "b"]);
+    model.resample = Some(Resample::Pillow);
+    let (manager, _store) = manager(vec![(model, LINEAR_BODY.as_bytes().to_vec())], |_| {});
+    let (loaded, events) = capture(|| futures_util::FutureExt::now_or_never(manager.load(ID)));
+    let refusal = events
+        .iter()
+        .find(|event| event["fields"]["event"] == "resample_unavailable");
+    if cfg!(feature = "turbojpeg") {
+        assert!(refusal.is_none(), "{events:?}");
+        manager.load(ID).await.expect("load");
+        return;
+    }
+    assert!(matches!(loaded, Some(Err(AppError::BackendUnavailable))));
+    let refusal = refusal.expect("the reason is logged");
+    assert_eq!(refusal["level"], "ERROR");
+    assert_eq!(refusal["fields"]["model_id"], ID);
+    let reason = refusal["fields"]["reason"].as_str().expect("reason");
+    assert!(reason.contains("turbojpeg"), "{reason}");
+    assert!(manager.acquire(ID).is_err());
 }

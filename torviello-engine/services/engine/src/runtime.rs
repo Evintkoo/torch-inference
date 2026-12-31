@@ -346,6 +346,17 @@ impl ModelManager {
             .find(model_id)
             .ok_or(AppError::ModelNotFound)?
             .clone();
+        if record.resample.is_some() && !cfg!(feature = "turbojpeg") {
+            tracing::error!(
+                event = "resample_unavailable",
+                model_id = %record.id,
+                reason = "resample = \"pillow\" needs a build with the turbojpeg feature",
+                "this build cannot prepare pictures as the model asks"
+            );
+            let error = AppError::BackendUnavailable;
+            slot.fail(error.code());
+            return Err(error);
+        }
         {
             let mut inner = slot.lock();
             inner.state = LoadState::Loading;

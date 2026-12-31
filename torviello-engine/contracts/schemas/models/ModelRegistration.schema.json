@@ -116,6 +116,13 @@
         "bicubic"
       ]
     },
+    "resample": {
+      "type": "string",
+      "enum": [
+        "pillow"
+      ],
+      "description": "\"pillow\": resize as Pillow does, and read a JPEG with libjpeg-turbo at full size. Left out: the engine's own way. Needs input_channels 1 or 3; a build without the turbojpeg feature fails the load with model.backend_unavailable."
+    },
     "image_mean": {
       "type": "array",
       "items": {

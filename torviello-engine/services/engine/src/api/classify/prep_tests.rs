@@ -7,7 +7,8 @@ use axum::body::Bytes;
 use image::imageops::{self, FilterType};
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
 
-use super::{AS_TODAY, ImagePrep, ResizeFilter};
+use super::{AS_TODAY, ImagePrep, Resample, ResizeFilter};
+use crate::api::classify::pillow::tests::fixture;
 use crate::api::classify::prepared::prepare_timed;
 use crate::error::AppError;
 use crate::runtime::ImageSpec;
@@ -176,4 +177,33 @@ fn a_picture_that_would_grow_past_the_decode_limit_is_refused() {
         prepare_timed(SPEC, InputLayout::Nchw, false, &prep, &[sliver]),
         Err(AppError::InvalidInput)
     ));
+}
+
+/// A model that asks for Pillow gets Pillow's pixels, stretched or cropped.
+#[test]
+fn a_pillow_model_is_framed_with_pillows_arithmetic() {
+    let open = |name: &str| image::open(fixture(name)).expect("fixture");
+    let framed = |prep: &ImagePrep, source: &str, channels, width, height| {
+        let spec = ImageSpec {
+            channels,
+            height,
+            width,
+        };
+        let source = open(source);
+        prep.frame(&source, spec).expect("frame").into_owned()
+    };
+    let pillow = |shorter, filter| ImagePrep {
+        resample: Some(Resample::Pillow),
+        ..resize(shorter, filter)
+    };
+    // Bilinear and stretched, where the engine's own preparation does nothing here.
+    let stretched = framed(&pillow(0, ResizeFilter::Triangle), "up.png", 3, 40, 31);
+    assert_eq!(stretched.as_bytes(), open("up.bilinear.png").as_bytes());
+    // 40x29 to 33x24, then 20x20 from 6 across (13 / 2, rounded down) and 2 down.
+    let cropped = framed(&pillow(24, ResizeFilter::Bicubic), "crop.png", 3, 20, 20);
+    let expected = open("crop.bicubic.png").crop_imm(6, 2, 20, 20);
+    assert_eq!(cropped.as_bytes(), expected.as_bytes());
+    // One channel from a colour picture: Pillow's grey, then Pillow's resize.
+    let grey = framed(&pillow(0, ResizeFilter::Triangle), "luma.png", 1, 23, 19);
+    assert_eq!(grey.as_bytes(), open("luma.grey.png").as_bytes());
 }

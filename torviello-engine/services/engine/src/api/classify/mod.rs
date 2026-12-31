@@ -3,6 +3,9 @@
 use std::io::Cursor;
 use std::time::Instant;
 
+#[cfg(all(test, feature = "turbojpeg"))]
+mod full_jpeg_tests;
+mod pillow;
 pub mod prep;
 pub mod prepared;
 pub mod preprocess;
@@ -256,6 +259,26 @@ fn top_predictions(
             score,
         })
         .collect()
+}
+
+/// The pixels of `bytes` as `prep` asks: with `resample = "pillow"` a JPEG is read
+/// by libjpeg-turbo at full size, everything else by [`decode_image`].
+pub(crate) fn decode_for(prep: &prep::ImagePrep, bytes: &[u8]) -> AppResult<image::DynamicImage> {
+    match prep.resample {
+        Some(prep::Resample::Pillow) => decode_as_pillow(bytes),
+        None => decode_image(bytes),
+    }
+}
+
+#[cfg(feature = "turbojpeg")]
+fn decode_as_pillow(bytes: &[u8]) -> AppResult<image::DynamicImage> {
+    scaled_jpeg::decode_full(bytes).unwrap_or_else(|| decode_image(bytes))
+}
+
+/// Such a model does not load in this build, so this is never reached by a request.
+#[cfg(not(feature = "turbojpeg"))]
+fn decode_as_pillow(_bytes: &[u8]) -> AppResult<image::DynamicImage> {
+    Err(AppError::BackendUnavailable)
 }
 
 /// Decode an image under the shared dimension and allocation limits.
