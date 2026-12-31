@@ -109,3 +109,20 @@ fn only_an_entry_that_passed_is_offered() {
     assert_eq!(offered.models[0].id, ids[0].id);
     assert!(offered.download(&ids[1].id).is_none());
 }
+
+/// Without it the engine reads and resizes with its own arithmetic, and the
+/// checked scores are not the ones a person would see.
+#[test]
+fn every_entry_asks_the_engine_for_pillows_preparation() {
+    let registry: toml::Table = toml::from_str(&every_entry().engine_registry()).unwrap();
+    let models = registry["models"].as_array().unwrap();
+    assert!(!models.is_empty());
+    for model in models {
+        assert_eq!(
+            model.get("resample").and_then(toml::Value::as_str),
+            Some("pillow"),
+            "{}",
+            model["id"]
+        );
+    }
+}

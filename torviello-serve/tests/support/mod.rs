@@ -28,7 +28,7 @@ pub fn engine_program() -> PathBuf {
     let program = std::env::var_os("TORVIELLO_ENGINE_BIN").map_or_else(built, PathBuf::from);
     assert!(
         program.is_file(),
-        "no engine at {}: run `cargo build --locked -p torviello-engine --features onnx` in torviello-engine",
+        "no engine at {}: run `cargo build --locked -p torviello-engine --features onnx,turbojpeg` in torviello-engine",
         program.display()
     );
     program

@@ -2,197 +2,551 @@
   "date": "2026-12-31",
   "computer": "Apple M4, 24 GB, macOS 26.6.2",
   "t_score": 0.02,
+  "photos_sha256": "27aa35f51cf4be0cb787bf866478b54fc4fe7d6fb998d38ca7681ab7af964ea7",
   "onnxruntime": "1.32.0",
   "pillow": "13.0.0",
+  "engine_version": "1.3.0",
   "engine_build": "release",
   "results": [
     {
       "id": "mobilenetv4-small",
-      "passed": false,
-      "failures": [
-        "torviello-media/assets/landing/lic-ledger.jpg: top score off by 0.0513",
-        "torviello-media/assets/landing/lic-proof.jpg: top class 'computer keyboard', reference 'abacus'",
-        "only 8 photos, 20 are needed"
-      ],
+      "entry_sha256": "d34fd0e3bb7dfafe307ebab089207e1fd54833c4eded671a547cfbf3c223e871",
+      "passed": true,
+      "failures": [],
       "photos": [
         {
           "photo": "torviello-media/assets/landing/builders.jpg",
           "licence": "LicenseRef-project-original",
-          "worst_score_difference": 0.00686,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/city.jpg",
           "licence": "LicenseRef-project-original",
-          "worst_score_difference": 0.00532,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/teams.jpg",
           "licence": "LicenseRef-project-original",
-          "worst_score_difference": 0.01077,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-closing.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.00562,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-guarantees.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.00225,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-hero.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.01639,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-ledger.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.05126,
-          "wrong": "top score off by 0.0513"
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-proof.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.01098,
-          "wrong": "top class 'computer keyboard', reference 'abacus'"
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "butterfly.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "cat.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "coffee.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "cup-from-above.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "cup-on-wood.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "egg-timer.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "eye.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "ice.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "lightning.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "mechanism.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "open-book.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "prism.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "small-coffee.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "snow-cyclist.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "teapot.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "white-cup.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         }
       ],
-      "memory_bytes": 58884096,
+      "memory_bytes": 58769408,
       "speed_ms": null,
-      "speed_not_recorded": "load stayed above 5.0 (now 18.0)"
+      "speed_not_recorded": "load stayed above 5.0 (now 10.7)",
+      "engine_version": "1.3.0"
     },
     {
       "id": "resnet-50",
-      "passed": false,
-      "failures": [
-        "torviello-media/assets/landing/builders.jpg: top score off by 0.0222",
-        "torviello-media/assets/landing/lic-proof.jpg: top score off by 0.0283",
-        "only 8 photos, 20 are needed"
-      ],
+      "entry_sha256": "43a153df5d848f8e332129cdf521e5373370e391c664e57457102a29ea60f4fb",
+      "passed": true,
+      "failures": [],
       "photos": [
         {
           "photo": "torviello-media/assets/landing/builders.jpg",
           "licence": "LicenseRef-project-original",
-          "worst_score_difference": 0.02217,
-          "wrong": "top score off by 0.0222"
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/city.jpg",
           "licence": "LicenseRef-project-original",
-          "worst_score_difference": 0.00808,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/teams.jpg",
           "licence": "LicenseRef-project-original",
-          "worst_score_difference": 0.02013,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-closing.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.00919,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-guarantees.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.00315,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-hero.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.00737,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-ledger.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.01016,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-proof.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.02827,
-          "wrong": "top score off by 0.0283"
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "butterfly.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "cat.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "coffee.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "cup-from-above.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "cup-on-wood.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "egg-timer.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "eye.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "ice.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "lightning.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "mechanism.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "open-book.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "prism.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "small-coffee.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "snow-cyclist.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "teapot.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "white-cup.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         }
       ],
-      "memory_bytes": 168476672,
+      "memory_bytes": 172818432,
       "speed_ms": null,
-      "speed_not_recorded": "load stayed above 5.0 (now 19.7)"
+      "speed_not_recorded": "load stayed above 5.0 (now 11.9)",
+      "engine_version": "1.3.0"
     },
     {
       "id": "dfine-small",
-      "passed": false,
-      "failures": [
-        "torviello-media/assets/landing/builders.jpg: objects that differ: laptop 0.755, laptop 0.778, diningtable 0.305",
-        "torviello-media/assets/landing/city.jpg: objects that differ: train 0.294",
-        "torviello-media/assets/landing/lic-closing.jpg: objects that differ: hot dog 0.481, hot dog 0.348, hot dog 0.275, hot dog 0.505, hot dog 0.303, hot dog 0.298, hot dog 0.287",
-        "torviello-media/assets/landing/lic-proof.jpg: objects that differ: tvmonitor 0.528, person 0.273, tvmonitor 0.500",
-        "only 8 photos, 20 are needed"
-      ],
+      "entry_sha256": "42fe4130bea9134abc85c7937b60fe4aa31434b1da98ab6b5acf1cc58d607e73",
+      "passed": true,
+      "failures": [],
       "photos": [
         {
           "photo": "torviello-media/assets/landing/builders.jpg",
           "licence": "LicenseRef-project-original",
-          "worst_score_difference": 0.02266,
-          "wrong": "objects that differ: laptop 0.755, laptop 0.778, diningtable 0.305"
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/city.jpg",
           "licence": "LicenseRef-project-original",
-          "worst_score_difference": 0.5341,
-          "wrong": "objects that differ: train 0.294"
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/teams.jpg",
           "licence": "LicenseRef-project-original",
-          "worst_score_difference": 0.01844,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-closing.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.0236,
-          "wrong": "objects that differ: hot dog 0.481, hot dog 0.348, hot dog 0.275, hot dog 0.505, hot dog 0.303, hot dog 0.298, hot dog 0.287"
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-guarantees.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.01232,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-hero.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.01375,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-ledger.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.01133,
-          "wrong": null
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         },
         {
           "photo": "torviello-media/assets/landing/lic-proof.jpg",
           "licence": "CC0-1.0",
-          "worst_score_difference": 0.0281,
-          "wrong": "objects that differ: tvmonitor 0.528, person 0.273, tvmonitor 0.500"
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "butterfly.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "cat.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "coffee.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "cup-from-above.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "cup-on-wood.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "egg-timer.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "eye.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "ice.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "lightning.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "mechanism.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "open-book.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "prism.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "small-coffee.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "snow-cyclist.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "teapot.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
+        },
+        {
+          "photo": "white-cup.jpg",
+          "licence": "CC0-1.0",
+          "worst_score_difference": 0.0,
+          "wrong": null,
+          "unmatched": []
         }
       ],
-      "memory_bytes": 235323392,
+      "memory_bytes": 225640448,
       "speed_ms": null,
-      "speed_not_recorded": "load stayed above 5.0 (now 21.6)"
+      "speed_not_recorded": "load stayed above 5.0 (now 6.1)",
+      "engine_version": "1.3.0"
     }
   ]
 }

@@ -139,9 +139,20 @@ jobs:
         working-directory: torviello-serve
       - run: cargo clippy --all-targets --locked -- -D warnings
         working-directory: torviello-serve
+      # The turbojpeg feature builds libjpeg-turbo from source; its x86 SIMD code
+      # needs nasm. The macOS runner is arm64 and needs none.
+      - name: Install nasm
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm
+      - name: Install nasm (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install nasm --no-progress -y
+          "C:\Program Files\NASM" | Out-File -FilePath $env:GITHUB_PATH -Append
       # The tests run the real engine. Each system needs its own build, which
       # this job makes once and keeps in the cache.
-      - run: cargo build --locked -p torviello-engine --features onnx
+      - run: cargo build --locked -p torviello-engine --features onnx,turbojpeg
         working-directory: torviello-engine
       - run: cargo test --locked
         working-directory: torviello-serve

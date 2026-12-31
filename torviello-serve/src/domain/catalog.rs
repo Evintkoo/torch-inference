@@ -62,6 +62,7 @@ struct Input {
     #[serde(default)]
     resize_shorter: u32,
     resize_filter: String,
+    resample: Option<String>,
     #[serde(default)]
     image_mean: Vec<f64>,
     #[serde(default)]
@@ -96,6 +97,8 @@ struct Record<'a> {
     input_width: u32,
     resize_shorter: u32,
     resize_filter: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    resample: Option<&'a str>,
     image_mean: &'a [f64],
     image_std: &'a [f64],
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -179,6 +182,7 @@ impl Catalog {
                 input_width: model.input.size,
                 resize_shorter: model.input.resize_shorter,
                 resize_filter: &model.input.resize_filter,
+                resample: model.input.resample.as_deref(),
                 image_mean: &model.input.image_mean,
                 image_std: &model.input.image_std,
                 detector_output: model.input.detector_output.as_deref(),

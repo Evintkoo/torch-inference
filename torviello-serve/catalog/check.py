@@ -254,6 +254,7 @@ def check(entry, args, listed):
     session = onnxruntime.InferenceSession(str(file), providers=["CPUExecutionProvider"])
     serve = Serve(args, entry, file)
     try:
+        version = json.loads(serve.call("/api/status"))["engine"]["version"]
         before = serve.engine_memory()
         serve.call(f"/engine/models/{entry['id']}/load", b"")
         first = serve.ask(entry, listed[0][0])
@@ -276,7 +277,7 @@ def check(entry, args, listed):
         failures.append(f"only {len(listed)} photos, {PHOTOS_NEEDED} are needed")
     return {"id": entry["id"], "entry_sha256": digest, "passed": not failures, "failures": failures,
             "photos": rows, "memory_bytes": memory, "speed_ms": speed_ms,
-            "speed_not_recorded": unrecorded}
+            "speed_not_recorded": unrecorded, "engine_version": version}
 
 
 def record(result, measured_on):
@@ -303,6 +304,7 @@ def report(results, measured_on, args):
     facts = {"date": str(datetime.date.today()), "computer": measured_on, "t_score": T_SCORE,
              "photos_sha256": rules.photos_digest((CATALOG / "photos.txt").read_text()),
              "onnxruntime": onnxruntime.__version__, "pillow": Image.__version__,
+             "engine_version": next((r["engine_version"] for r in results if "engine_version" in r), None),
              "engine_build": "release" if "release" in Path(args.engine).resolve().parts else "debug",
              "results": results}
     (folder / "results.json").write_text(json.dumps(facts, indent=2) + "\n")
@@ -313,6 +315,7 @@ def report(results, measured_on, args):
         "",
         f"Command: `catalog/check.py measure`. Computer: {measured_on}. Engine build: {facts['engine_build']}.",
         f"Reference: ONNX Runtime {facts['onnxruntime']}, Pillow {facts['pillow']}. `T_SCORE` {T_SCORE}.",
+        f"Engine: {facts['engine_version']}.",
         "Per-photo differences and licences: [results.json](results.json).",
         "",
         "| Model | Outcome | Photos | Worst score difference | Memory (bytes) | Speed (ms) |",

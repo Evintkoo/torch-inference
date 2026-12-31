@@ -38,10 +38,11 @@ with an `index.html`, such as the one of the tests. Set it for one command at a
 time: exported in a shell it would also reach a release build, which then warns.
 
 The tests run the real engine. Build it first, or name one in
-`TORVIELLO_ENGINE_BIN`.
+`TORVIELLO_ENGINE_BIN`. The `turbojpeg` feature builds libjpeg-turbo, which
+needs cmake, and nasm on x86; the catalog's models do not load without it.
 
 ```sh
-(cd torviello-engine && cargo build --locked -p torviello-engine --features onnx)
+(cd torviello-engine && cargo build --locked -p torviello-engine --features onnx,turbojpeg)
 cd torviello-serve
 cargo fmt --all --check
 TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page cargo clippy --all-targets --locked -- -D warnings
@@ -56,10 +57,14 @@ torviello-serve/catalog/check.py release            # fails unless every entry m
 ```
 
 `measure` compares the engine's answers with ONNX Runtime given the preparation
-in the maker's own config, on the photos of `photos.txt` (those without a path
+in the maker's own config (Pillow 13.0.0, pinned), on the photos of `photos.txt` (those without a path
 are in a folder of your own, `--photos-dir`; git does not hold them). It
 measures memory, and measures speed only with a release engine on a calm
-computer. It writes `check.md` and `results.json` under `evaluations/reports/`.
+computer. Every entry asks the engine for `resample = "pillow"`, so both
+sides read the same pixels. The crop offsets stay rounded down, as in the
+preprocessor of the ONNX repository each file comes from; torchvision, which
+some of the models were first measured with, rounds them to the nearest pixel.
+It writes `check.md` and `results.json` under `evaluations/reports/`.
 
 The program lists and downloads only entries marked `passed`, which `--record`
 writes when every check held and the speed was measured. The unit test

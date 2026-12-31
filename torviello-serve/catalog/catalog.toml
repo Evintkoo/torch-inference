@@ -14,7 +14,7 @@ recommended = true
 repository = "onnx-community/mobilenetv4_conv_small.e2400_r224_in1k"
 revision = "3ba07f12712fa58fd6b3d661f9909c9e332c5005"
 labels = "imagenet-1k"
-memory_bytes = 58884096
+memory_bytes = 58769408
 measured_on = "Apple M4, 24 GB, macOS 26.6.2"
 
 [model.licence]
@@ -26,6 +26,7 @@ note = "The model learned from ImageNet, whose terms allow research use only."
 size = 224
 resize_shorter = 256
 resize_filter = "bicubic"
+resample = "pillow"
 image_mean = [0.485, 0.456, 0.406]
 image_std = [0.229, 0.224, 0.225]
 
@@ -43,7 +44,7 @@ recommended = false
 repository = "onnx-community/resnet-50-ONNX"
 revision = "b6ef686fe842388c9449c7acb7269d02c69bacfb"
 labels = "imagenet-1k"
-memory_bytes = 168476672
+memory_bytes = 172818432
 measured_on = "Apple M4, 24 GB, macOS 26.6.2"
 
 [model.licence]
@@ -55,6 +56,7 @@ note = "The model learned from ImageNet, whose terms allow research use only."
 size = 224
 resize_shorter = 256
 resize_filter = "bicubic"
+resample = "pillow"
 image_mean = [0.485, 0.456, 0.406]
 image_std = [0.229, 0.224, 0.225]
 
@@ -72,7 +74,7 @@ recommended = true
 repository = "onnx-community/dfine_s_coco-ONNX"
 revision = "a3cf03147a9b86c78475139115c8ac142577352d"
 labels = "coco-80"
-memory_bytes = 235323392
+memory_bytes = 225640448
 measured_on = "Apple M4, 24 GB, macOS 26.6.2"
 
 [model.licence]
@@ -82,6 +84,7 @@ url = "https://github.com/Peterande/D-FINE/blob/master/LICENSE"
 [model.input]
 size = 640
 resize_filter = "triangle"
+resample = "pillow"
 detector_output = "detr"
 
 [[model.files]]

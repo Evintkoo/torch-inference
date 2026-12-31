@@ -1,16 +1,27 @@
 # Catalog check
 
-The run is in [check.md](check.md) and [results.json](results.json). It was made before `check.py` judged every
-returned score, compared the makers' configs and wrote digests, so `check.py release` does not accept it.
+The run is in [check.md](check.md) and [results.json](results.json).
 
 ## Outcome
 
-No entry passed, so none is released. H4 is not met and speed (part of FR-8) is open.
+All three models answer as their makers' preparation does on all 24 photos (H4): no score differs at the five digits
+kept, and no object is missing. **None is released yet:** speed (part of FR-8) is open, because the computer was not
+calm during the run, so no entry is marked `passed` and Serve offers none.
 
-Only 8 distinct photos with a clear licence are in the repository; 20 are needed. None was downloaded or counted twice.
+To close it, on a calm computer (load under 5), with a release engine built with `--features onnx,turbojpeg` and a
+debug build of Serve:
 
-A side experiment, not part of the check: the same photos given as PNG, and a reference that resizes in floating point
-instead of Pillow's 8-bit steps. PNG input did not remove the differences, so reading JPEG is not their main cause. The
-floating-point reference came much closer for several D-FINE and MobileNetV4 pictures (D-FINE on `city.jpg`: worst
-difference 0.534 with Pillow, 0.003 in floating point), but farther for some ResNet-50 pictures. The likely cause is that
-the engine and Pillow round differently while resizing and that these scores move with it. This is not proven.
+```sh
+torviello-serve/catalog/check.py measure --record
+torviello-serve/catalog/check.py release
+```
+
+## What made the difference
+
+The engine read JPEGs and resized with other arithmetic than Pillow. Every entry now asks for
+`resample = "pillow"`; the run before this change failed H4 for all three models.
+
+## Limits
+
+One computer (Apple M4, macOS). Linux, Windows and x86 were not checked: libjpeg-turbo and ONNX Runtime take other
+paths there. The crop offset is rounded down, as in the preprocessor of each ONNX repository.
