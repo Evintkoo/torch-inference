@@ -40,7 +40,7 @@
   "$ref": "../ErrorEnvelope.schema.json",
   "examples": [
     {
-      "type": "https://torviello.local/problems/invalid_input",
+      "type": "https://torviello.local/problems/invalid-input",
       "title": "Bad Request",
       "status": 400,
       "code": "invalid_input",

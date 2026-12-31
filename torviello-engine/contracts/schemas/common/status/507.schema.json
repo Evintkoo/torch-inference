@@ -37,7 +37,7 @@
   "$ref": "../ErrorEnvelope.schema.json",
   "examples": [
     {
-      "type": "https://torviello.local/problems/model-storage_full",
+      "type": "https://torviello.local/problems/model-storage-full",
       "title": "Insufficient Storage",
       "status": 507,
       "code": "model.storage_full",

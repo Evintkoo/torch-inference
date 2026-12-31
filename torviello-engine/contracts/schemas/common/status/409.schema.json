@@ -44,7 +44,7 @@
   "$ref": "../ErrorEnvelope.schema.json",
   "examples": [
     {
-      "type": "https://torviello.local/problems/model-digest_mismatch",
+      "type": "https://torviello.local/problems/model-digest-mismatch",
       "title": "Conflict",
       "status": 409,
       "code": "model.digest_mismatch",

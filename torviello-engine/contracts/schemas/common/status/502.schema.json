@@ -39,7 +39,7 @@
   "$ref": "../ErrorEnvelope.schema.json",
   "examples": [
     {
-      "type": "https://torviello.local/problems/model-source_unavailable",
+      "type": "https://torviello.local/problems/model-source-unavailable",
       "title": "Bad Gateway",
       "status": 502,
       "code": "model.source_unavailable",

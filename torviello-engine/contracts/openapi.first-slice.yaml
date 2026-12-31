@@ -684,8 +684,10 @@ paths:
       - Observability
       operationId: getSystemInfo
       summary: Report effective runtime information.
-      description: Reports version, selected backend, devices, loaded models, uptime,
-        and limits. Secrets and absolute host paths are redacted.
+      description: Reports version, devices, loaded models, uptime, and limits. Secrets
+        and absolute host paths are redacted. `device` is what the engine would choose
+        for a model, not where any one runs; `backend` and `precision` are those of the
+        first loaded model. Each entry of `models` says what that model runs on.
       responses:
         '500':
           $ref: '#/components/responses/InternalError'
