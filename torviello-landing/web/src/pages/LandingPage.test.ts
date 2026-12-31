@@ -123,6 +123,8 @@ test("the commands on the page are the commands of the install guide (TD-10)", (
 test("the Windows command starts Serve only after a real checksum and a complete unpacking (TD-10)", () => {
   const windows = serveCopy.systems.find((system) => system.id === "windows")!.command;
   const order = [
+    "Remove-Item $zip, checksums.txt -ErrorAction SilentlyContinue",
+    "curl.exe -fLO",
     "$sum = $null",
     "(Get-FileHash $zip -Algorithm SHA256).Hash",
     'if ($sum -and (Select-String -Quiet -SimpleMatch "$($sum.ToLower())  $zip" checksums.txt))',

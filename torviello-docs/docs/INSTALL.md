@@ -41,6 +41,7 @@ Windows (PowerShell):
 ```powershell
 $base = "https://github.com/Evintkoo/torch-inference/releases/latest/download"
 $zip = "torviello-serve-windows-x86_64.zip"
+Remove-Item $zip, checksums.txt -ErrorAction SilentlyContinue
 curl.exe -fLO "$base/$zip"; curl.exe -fLO "$base/checksums.txt"
 $sum = $null
 $sum = (Get-FileHash $zip -Algorithm SHA256).Hash
@@ -76,23 +77,24 @@ of the one that runs.
 - Every program and every logged-in user of this computer can use Serve while it
   runs. Other computers cannot reach it.
 - A new port in Settings takes effect when you stop Serve and start it again.
-- On a Mac the Neural Engine is off at first. Turned on, it is used for
-  classifiers only, and their scores can differ slightly.
+- On a Mac the Neural Engine is off at first. Turned on in Settings (then
+  restart the engine there), it is used for classifiers only. Their scores can
+  differ slightly, and two names scored almost alike can change places. A model
+  that fails the engine's own comparison with the processor stays on the
+  processor; the page says what each loaded model runs on.
 - The two classifiers on offer learned from ImageNet, whose terms allow research
   use only. Read the licence note of a model before you use it for more.
-- The programs are not signed. Files fetched by these commands are not blocked.
-  A copy that a web browser downloads is marked: macOS then does not start it,
-  and Windows warns first. Use the command.
+- The programs are not signed (if a later release signs the macOS ones, its notes
+  say so). Files fetched by these commands are not marked as downloaded from the
+  internet. A copy that a web browser downloads is marked: macOS then does not
+  start it, and Windows warns first. Use the command.
 - It was tried on macOS 26.6.2 on an Apple M4. Linux and Windows will be tested
   by machine at each release; no person has tried them. The Linux programs are
   built on GitHub's current Ubuntu image, so an older Linux may not start them.
 
-On one computer (Apple M4, 24 GB, macOS 26.6.2, processor only, 31 December
-2026) the engine took 5.0 ms for one photo with MobileNetV4, 15.0 ms with
-ResNet-50 and 81.5 ms with D-FINE small: the median of repeats of one photo,
-timed by the engine itself. The page adds to that. On 24 photos all three
-answered as the preparation published with each file does. Your computer will
-differ.
+On one computer (Apple M4, macOS 26.6.2) all three models on offer answered on
+24 photos as the preparation published with each file does. The page shows the
+time of each answer on your computer.
 
 ### Update and remove
 
@@ -239,11 +241,27 @@ Readiness (`GET /health/ready`) reports which device is in use under
 5. If verification fails, follow the rollback path in
    [DEPLOYMENT.md](DEPLOYMENT.md).
 
-**Updating from 1.3.0 with `accelerators.coreml = true`:** that version could
-give wrong classes, without any error, for ONNX classifiers whose input has an
-open height and width. Do not rely on answers it gave with that setting for such
-a model. See
-[CoreML on Apple silicon](CONFIGURATION.md#coreml-on-apple-silicon).
-
 Migration is forward-only, so keep the pre-upgrade backup until the release has
 passed its observation window.
+
+### If you used the Neural Engine with 1.3.0
+
+If you ran version 1.3.0 on macOS with `accelerators.coreml = true`, check what
+you did with its answers.
+
+**What was wrong:** an ONNX image classifier whose input has an open height and
+width (as both classifiers that Torviello Serve offers do) and that ends in a
+global average pool could answer from one pixel of its last layer instead of all
+of them. The classes were wrong, with no error and no log line. Do not rely on
+answers given with that setting for such a model.
+
+**Not affected:** ResNet-18, whose sizes are fixed, answered correctly. Detection
+and speech models stayed on the processor, and so did every model with `coreml`
+off, which is the default.
+
+**Not tested:** models with open sizes and no global average pool. Treat their
+answers as unreliable too.
+
+**What to do:** update to 1.4.0, once it is on the releases page. Until then, set
+`coreml = false` under `[accelerators]`. More:
+[CoreML on Apple silicon](CONFIGURATION.md#coreml-on-apple-silicon).

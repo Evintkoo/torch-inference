@@ -44,6 +44,7 @@ curl -fLO $base/torviello-serve-macos-arm64.tar.gz && curl -fLO $base/checksums.
 # Windows x86_64
 $base = "https://github.com/Evintkoo/torch-inference/releases/latest/download"
 $zip = "torviello-serve-windows-x86_64.zip"
+Remove-Item $zip, checksums.txt -ErrorAction SilentlyContinue
 curl.exe -fLO "$base/$zip"; curl.exe -fLO "$base/checksums.txt"
 $sum = $null
 $sum = (Get-FileHash $zip -Algorithm SHA256).Hash

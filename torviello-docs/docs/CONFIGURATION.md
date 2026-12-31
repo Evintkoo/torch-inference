@@ -346,7 +346,10 @@ again. Nothing is touched while another engine runs on the same folder
 `DELETE /models/{modelId}/download` cancels a running download (202, the job as
 `cancelled`; 409 `model.no_download` when none is running). The partial file is
 removed and the model can be downloaded again at once. A download that finds the
-disk full fails with `model.storage_full`.
+disk full fails with `model.storage_full`; one that cannot reach the server with
+`model.source_unreachable`, and one the server answers with an error with
+`model.source_unavailable`. A failed download logs `download_failed` (warn:
+`model_id`, `reason`).
 
 Responses of `/classify`, `/detect`, `/infer`, `/tts` and `/stt` name the model
 in the `x-model-id` header, errors included once the model was found loaded.

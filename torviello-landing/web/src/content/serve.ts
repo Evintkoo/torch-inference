@@ -13,6 +13,7 @@ curl -fLO $base/${file} && curl -fLO $base/checksums.txt \\
 
 const windows = `$base = "${latest}"
 $zip = "torviello-serve-windows-x86_64.zip"
+Remove-Item $zip, checksums.txt -ErrorAction SilentlyContinue
 curl.exe -fLO "$base/$zip"; curl.exe -fLO "$base/checksums.txt"
 $sum = $null
 $sum = (Get-FileHash $zip -Algorithm SHA256).Hash

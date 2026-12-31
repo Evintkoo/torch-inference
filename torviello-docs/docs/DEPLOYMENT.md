@@ -66,6 +66,9 @@ set `TORCH_HOST=0.0.0.0` only for that OIDC profile and restrict the published
 port at the proxy or host firewall. In that profile the OIDC token check is the
 network boundary, so never combine `0.0.0.0` with local HS256.
 
+A release is made only from a commit that is on `main`: the `Release` workflow
+stops a tag anywhere else.
+
 Release images are signed keyless with cosign and pushed by digest. Verify the
 signature against the release workflow identity before deploying:
 

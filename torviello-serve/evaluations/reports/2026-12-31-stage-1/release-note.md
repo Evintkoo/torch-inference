@@ -14,5 +14,23 @@ still there.
 Install it with one command from the [install guide](https://evintkoo.github.io/torch-inference/docs/INSTALL.html#torviello-serve).
 This version works with images only, its programs are not signed, and no person has tried it on Linux or Windows yet.
 
+## Warning for users of 1.3.0 with the Neural Engine
+
+If you ran version 1.3.0 on macOS with `accelerators.coreml = true`, check what you did with its answers.
+
+**What was wrong:** an ONNX image classifier whose input has an open height and width (as both classifiers that
+Torviello Serve offers do) and that ends in a global average pool could answer from one pixel of its last layer instead
+of all of them. The classes were wrong, with no error and no log line. Do not rely on answers given with that setting
+for such a model.
+
+**Not affected:** ResNet-18, whose sizes are fixed, answered correctly. Detection and speech models stayed on the
+processor, and so did every model with `coreml` off, which is the default.
+
+**Not tested:** models with open sizes and no global average pool. Treat their answers as unreliable too.
+
+**What to do:** update to 1.4.0. Until then, set `coreml = false` under `[accelerators]`.
+
+## Also in this release
+
 For the engine: models can be added and deleted while it runs, a download can be cancelled, a model can ask for Pillow's
 preparation of pictures, and it can use D-FINE and RT-DETR detectors.
