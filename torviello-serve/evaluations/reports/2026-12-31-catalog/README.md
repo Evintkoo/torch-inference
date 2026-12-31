@@ -5,12 +5,17 @@ The run is in [check.md](check.md) and [results.json](results.json).
 ## Outcome
 
 All three models answer as their makers' preparation does on all 24 photos (H4): no score differs at the five digits
-kept, and no object is missing. **None is released yet:** the committed run has no speed (part of FR-8), so no entry
-is marked `passed` and Serve offers none. A later run on a calm computer measured speed, but its values are not
-committed: with entries offered, tests of the server that expect an empty model list fail and have to change first.
+kept, and no object is missing. All three are marked `passed`. The speeds were measured earlier the same day with
+engine 1.3.0 and kept, because this computer was not calm during the last run; `check.md` says so per model.
 
-To close it, once those tests allow for offered entries, on a calm computer (load under 5), with a release engine
-built with `--features onnx,turbojpeg` and a debug build of Serve:
+The two classifiers were asked a second time with the Neural Engine on, and CoreML answered. Scores differ from the
+reference by at most 0.011 (MobileNetV4) and 0.022 (ResNet-50), under the proposed `T_SCORE_NE` of 0.03, which the
+owner has still to confirm. On one photo MobileNetV4 names another class first: the reference's leading scores there
+are within 0.001 of each other. The first load costs more than on the processor, because CoreML compiles the model;
+the comparison at load is 15 to 60 ms of it (engine log `check_ms`, measured apart from this run).
+
+To run it again, on a calm computer (load under 5) for new speeds, with a release engine built with
+`--features onnx,turbojpeg` and a debug build of Serve:
 
 ```sh
 torviello-serve/catalog/check.py measure --record

@@ -40,6 +40,19 @@ def test_every_returned_score_is_judged():
     assert "top class" in rules.judge_scores(said, reference)[1]
 
 
+def test_the_neural_engine_may_differ_by_its_own_limit_and_only_swap_a_near_tie():
+    reference = {"cat": 0.40, "dog": 0.38, "eel": 0.1}
+    judged = lambda *said: rules.judge_neural([{"label": name, "score": value} for name, value in said], reference)[1]
+    assert rules.T_SCORE_NE == 0.03 and rules.T_SCORE == 0.02
+    assert judged(("cat", 0.425), ("dog", 0.355)) is None
+    assert "cat off by" in judged(("cat", 0.44), ("dog", 0.38))
+    # The reference's first two are 0.02 apart: either may lead.
+    assert judged(("dog", 0.40), ("cat", 0.39)) is None
+    reference["dog"] = 0.36
+    assert "top class" in judged(("dog", 0.385), ("cat", 0.38))
+    assert "top class" in judged(("eel", 0.1), ("cat", 0.40))
+
+
 def box(x, confidence=0.9):
     return {"label": "cup", "confidence": confidence, "box": {"x": x, "y": 0, "width": 10, "height": 10}}
 
@@ -135,6 +148,35 @@ def test_a_release_asks_for_a_check_of_this_entry_and_these_photos():
         (catalog.replace("speed_ms = 2.0\n", "speed_ms = 1.0 # as it was\n"), facts, photos),
     ]:
         assert rules.release_gaps(changed_catalog, changed_facts, changed_photos, labels)
+
+
+def test_a_release_asks_a_classifier_for_the_neural_engines_answers_too():
+    block = ('id = "a"\ntask = "classification"\npassed = true\nmemory_bytes = 1\nspeed_ms = 2.0\n'
+             'measured_on = "x"\nlabels = "l"\n[model.licence]\nurl = "https://x"\n'
+             f'[[model.files]]\nsha256 = "{"0" * 64}"\n')
+    neural = {"passed": True, "backend": "coreml", "photos": [{}] * 20}
+    result = {"id": "a", "passed": True, "entry_sha256": rules.entry_digest(block, b"one\n"), "photos": [{}] * 20,
+              "memory_bytes": 1, "speed_ms": 2.0, "neural_engine": neural}
+    facts = {"t_score": rules.T_SCORE, "t_score_ne": rules.T_SCORE_NE,
+             "photos_sha256": rules.photos_digest(""), "results": [result]}
+    gaps = lambda changed: rules.release_gaps("[[model]]\n" + block, changed, "", {"l": b"one\n"})
+    assert gaps(facts) == []
+    assert gaps({**facts, "t_score_ne": 0.5})
+    for wrong in [None, {**neural, "passed": False}, {**neural, "backend": "cpu"}, {**neural, "photos": [{}] * 19}]:
+        assert gaps({**facts, "results": [{**result, "neural_engine": wrong}]}), wrong
+
+
+def test_a_time_is_kept_only_for_the_same_entry_on_the_same_computer():
+    result = {"id": "a", "entry_sha256": "d", "speed_ms": 5.0}
+    facts = {"computer": "here", "date": "2026-01-01", "engine_version": "1", "results": [result]}
+    since = {"date": "2026-01-01", "engine_version": "1"}
+    assert rules.earlier_speed(facts, "here", "a", "d") == (5.0, since)
+    # Carried once more, it still says when it was measured.
+    again = {**facts, "date": "2026-02-02", "results": [{**result, "speed_from": since}]}
+    assert rules.earlier_speed(again, "here", "a", "d") == (5.0, since)
+    for computer, entry, digest in [("there", "a", "d"), ("here", "b", "d"), ("here", "a", "e")]:
+        assert rules.earlier_speed(facts, computer, entry, digest) == (None, None)
+    assert rules.earlier_speed(None, "here", "a", "d") == (None, None)
 
 
 def test_a_release_offers_at_least_one_model_and_every_entry():

@@ -7,6 +7,10 @@ import re
 import tomllib
 
 T_SCORE = 0.02  # absolute, on probabilities
+# With the Neural Engine on, which computes in fp16 (proposed, frozen once the
+# owner confirms it): the scores, and how near the reference's first two classes
+# must be for the other one to lead.
+T_SCORE_NE = 0.03
 PHOTOS_NEEDED = 20
 CONFIDENCE = 0.25  # the engine's default for detections
 SAME_BOX = 0.9  # intersection over union of two boxes of one object
@@ -50,15 +54,32 @@ def photo_files(photos_text, root, folder):
     return found
 
 
-def judge_scores(said, reference):
-    """(worst difference, what is wrong or None) over every returned score."""
+def judge_scores(said, reference, limit=T_SCORE, near=0.0):
+    """(worst difference, what is wrong or None) over every returned score. Another
+    top class passes only when the reference has it less than `near` behind."""
     differences = {one["label"]: abs(one["score"] - reference[one["label"]]) for one in said}
     worst = max(differences.values())
     top = max(reference, key=reference.get)
-    if said[0]["label"] != top:
+    first = said[0]["label"]
+    if first != top and not reference[top] - reference[first] < near:
         return worst, f"top class {said[0]['label']!r}, reference {top!r}"
-    off = [f"{label} off by {value:.4f}" for label, value in differences.items() if value > T_SCORE]
+    off = [f"{label} off by {value:.4f}" for label, value in differences.items() if value > limit]
     return worst, ", ".join(off) or None
+
+
+def judge_neural(said, reference):
+    """[`judge_scores`] for answers from the Neural Engine."""
+    return judge_scores(said, reference, T_SCORE_NE, T_SCORE_NE)
+
+
+def neural_gap(written, facts, result):
+    """Why a classifier's run with the Neural Engine on does not count, or None."""
+    if written.get("task") != "classification":
+        return None
+    run = result.get("neural_engine") or {}
+    checked = (run.get("passed") and run.get("backend") == "coreml"
+               and len(run.get("photos", [])) >= PHOTOS_NEEDED and facts.get("t_score_ne") == T_SCORE_NE)
+    return None if checked else "passed check with the Neural Engine on"
 
 
 def overlap(a, b):
@@ -132,6 +153,18 @@ def differences(written, read):
     return "; ".join(wrong) or None
 
 
+def earlier_speed(facts, computer, entry, digest):
+    """(speed in ms, when it was measured) from an earlier run of this very entry
+    on this computer, or (None, None)."""
+    if not facts or facts.get("computer") != computer:
+        return None, None
+    for result in facts.get("results", []):
+        if result["id"] == entry and result.get("entry_sha256") == digest and result.get("speed_ms") is not None:
+            when = {"date": facts.get("date"), "engine_version": facts.get("engine_version")}
+            return result["speed_ms"], result.get("speed_from", when)
+    return None, None
+
+
 def release_gaps(catalog_text, facts, photos_text, labels):
     """What keeps each entry from a release; `labels` holds the files by name."""
     facts = facts or {}
@@ -156,6 +189,8 @@ def release_gaps(catalog_text, facts, photos_text, labels):
         if not (result.get("passed") and len(result.get("photos", [])) >= PHOTOS_NEEDED
                 and result.get("entry_sha256") == digest and same_photos and same_threshold):
             missing.append("passed check of this entry and these photos")
+        if gap := neural_gap(written, facts, result):
+            missing.append(gap)
         if missing:
             gaps.append(f"{entry}: {', '.join(missing)}")
     return gaps
