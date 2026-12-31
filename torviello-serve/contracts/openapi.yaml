@@ -317,7 +317,7 @@ components:
     ModelId: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" }
     Model:
       type: object
-      required: [id, name, task, description, source, size_bytes, licence, memory_bytes, speed_ms, measured_on, recommended, state, downloaded_bytes, error]
+      required: [id, name, task, description, source, size_bytes, licence, memory_bytes, speed_ms, measured_on, recommended, state, downloaded_bytes, error, runs_on]
       properties:
         id: { $ref: "#/components/schemas/ModelId" }
         name: { type: string }
@@ -339,6 +339,7 @@ components:
         state: { type: string, enum: [absent, downloading, ready, loading, loaded, failed] }
         downloaded_bytes: { type: [integer, "null"] }
         error: { type: [string, "null"] }
+        runs_on: { type: [string, "null"], description: "What a loaded model runs on, as the engine names it (cpu, coreml, ...); null when it is not loaded." }
     Models:
       type: object
       required: [models, disk_free_bytes, computer_memory_bytes, available_memory_bytes]

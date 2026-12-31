@@ -215,7 +215,9 @@ was every model with `coreml` off. Until you have updated, leave
 - If CoreML cannot run the whole model, the engine logs `coreml_session_failed`
   with a reason. With `accelerator_fallback = "cpu"` the model then runs on the
   CPU, and its slot and its answers report `cpu`; with `fail` the load is
-  refused.
+  refused. Models need not share a device: `GET /models` gives the `backend` of
+  each loaded one, and the `device` of `GET /system` is what the engine would
+  choose.
 - Detection, speech and tensor models stay on the CPU.
 
 ## Telemetry export

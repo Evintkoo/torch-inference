@@ -199,7 +199,7 @@ paths:
       tags: [Observability]
       operationId: getSystemInfo
       summary: Report effective runtime information.
-      description: Reports version, selected backend, devices, loaded models, uptime, and limits. Secrets and absolute host paths are redacted.
+      description: "Reports version, devices, loaded models, uptime, and limits. Secrets and absolute host paths are redacted. `device` is what the engine would choose for a model, not where any one runs; `backend` and `precision` are those of the first loaded model. Each entry of `models` says what that model runs on."
       responses:
         "500": { $ref: "#/components/responses/InternalError" }
         "200":
@@ -1061,6 +1061,7 @@ components:
         download_state: { type: string, enum: [absent, queued, downloading, verifying, ready, failed, cancelled] }
         load_state: { type: string, enum: [unloaded, queued, loading, ready, draining, failed] }
         size_bytes: { type: integer, minimum: 0 }
+        backend: { type: string, description: "What a loaded model runs on (cpu, coreml, ...); absent when it is not loaded. Models need not share one." }
     ModelDetail:
       allOf:
         - $ref: "#/components/schemas/ModelSummary"

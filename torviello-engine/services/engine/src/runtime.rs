@@ -105,7 +105,11 @@ impl Slot {
             state: inner.state,
             backend,
             device,
-            precision: inner.runtime.as_ref().map(|_| "f32".to_owned()),
+            precision: inner.runtime.as_ref().map(|runtime| {
+                // CoreML computes in half precision.
+                let coreml = runtime.backend() == "coreml";
+                if coreml { "f16" } else { "f32" }.to_owned()
+            }),
             references: inner.references,
             loaded_at: inner.loaded_at.clone(),
             error_code: inner.error_code,

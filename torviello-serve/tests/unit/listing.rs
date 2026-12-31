@@ -62,3 +62,15 @@ fn a_failure_says_what_went_wrong() {
     let model = shown(&unloadable, None, true);
     assert_eq!(model["error"], "The model could not be loaded.");
 }
+
+#[test]
+fn a_model_says_what_it_runs_on_only_while_it_is_loaded() {
+    let loaded = json!({"locally_available": true, "load_state": "ready", "backend": "coreml"});
+    assert_eq!(shown(&loaded, None, true)["runs_on"], "coreml");
+    for other in [
+        json!({"locally_available": true, "load_state": "unloaded"}),
+        json!({"locally_available": true, "load_state": "ready"}),
+    ] {
+        assert_eq!(shown(&other, None, true).get("runs_on"), Some(&Value::Null));
+    }
+}
