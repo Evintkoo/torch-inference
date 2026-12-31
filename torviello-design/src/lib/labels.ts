@@ -1,0 +1,49 @@
+// Copyright (c) 2026 Torviello.
+// Where the labels of boxes on a picture go so that none covers another. All in
+// the pixels the picture is shown at; nothing here reads the page.
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export const overlaps = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/** The places beside `box`, best first: a top corner, the other one, inside the
+    bottom, below, above. A box in the right half starts at its right corner, so
+    that the label grows away from the picture's edge. */
+function places(box: Rect, width: number, height: number, picture: number): Rect[] {
+  const left = box.x;
+  const right = box.x + box.width - width;
+  const sides = box.x + box.width / 2 > picture / 2 ? [right, left] : [left, right];
+  const rows = [box.y, box.y + box.height - height, box.y + box.height, box.y - height];
+  return rows.flatMap((y) => sides.map((x) => ({ x, y, width, height })));
+}
+
+/** One place per box, taken in the order given; null where none is free. */
+export function placeLabels(
+  boxes: readonly Rect[],
+  widths: readonly number[],
+  height: number,
+  picture: { width: number; height: number },
+): (Rect | null)[] {
+  const taken: Rect[] = [];
+  return boxes.map((box, i) => {
+    const free = places(box, widths[i]!, height, picture.width).find(
+      (p) => p.x >= 0 && p.y >= 0 && p.x + p.width <= picture.width && p.y + p.height <= picture.height && !taken.some((t) => overlaps(p, t)),
+    );
+    if (free) taken.push(free);
+    return free ?? null;
+  });
+}
+
+/** Where a label that found no place is shown while it is asked for: its first
+    place, moved inside the picture. */
+export function anyPlace(box: Rect, width: number, height: number, picture: { width: number; height: number }): Rect {
+  const first = places(box, width, height, picture.width)[0]!;
+  const inside = (at: number, size: number, whole: number) => Math.max(0, Math.min(at, whole - size));
+  return { ...first, x: inside(first.x, width, picture.width), y: inside(first.y, height, picture.height) };
+}

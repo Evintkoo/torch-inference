@@ -2,6 +2,8 @@
 <!-- A picture shown pixel for pixel as stored, with labelled boxes over it. The
      boxes are given in the picture's own pixels. -->
 <script lang="ts">
+  import { anyPlace, overlaps, placeLabels, type Rect } from "../../lib/labels";
+
   interface Props {
     src: string;
     alt: string;
@@ -24,6 +26,76 @@
   // the smaller the box, the higher it lies, so none hides inside another
   const rank = $derived(boxes.map((box) => 1 + boxes.filter((other) => other.width * other.height > box.width * box.height).length));
 
+  // the frame's size follows the window; the labels' type is read once
+  let frameWidth = $state(0);
+  let frameHeight = $state(0);
+  let probe = $state<HTMLElement>();
+  let type = $state.raw<{ font: string; height: number; padding: number } | null>(null);
+  /** The box pointed at here, where nobody else is told. */
+  let over = $state<number | null>(null);
+  const on = $derived(marked ?? over);
+
+  function readType(): void {
+    if (!probe) return;
+    const style = getComputedStyle(probe);
+    type = {
+      font: `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
+      height: probe.offsetHeight,
+      padding: parseFloat(style.paddingLeft) + parseFloat(style.paddingRight),
+    };
+  }
+
+  $effect(() => {
+    if (!probe) return;
+    readType();
+    // a font that arrives later is wider or narrower than the one it replaces
+    void document.fonts?.ready.then(readType);
+  });
+
+  const pen = typeof document === "undefined" ? null : document.createElement("canvas").getContext("2d");
+  const measured = new Map<string, number>();
+  function widthOf(words: string, font: string, padding: number): number {
+    const key = `${font}|${words}`;
+    let width = measured.get(key);
+    if (width === undefined) {
+      if (pen) pen.font = font;
+      // two to spare, so that the words never run past the room kept for them
+      width = Math.ceil(pen ? pen.measureText(words).width : words.length * 8) + padding + 2;
+      measured.set(key, width);
+    }
+    return width;
+  }
+
+  /** The labels' places in the frame's pixels, worked out without reading the
+      page, so that moving a threshold costs no layout. */
+  const layout = $derived.by(() => {
+    if (!known || !type || !frameWidth || !frameHeight) return null;
+    const scale = { x: frameWidth / size.width, y: frameHeight / size.height };
+    const drawn: Rect[] = shown.map((b) => ({ x: b.x * scale.x, y: b.y * scale.y, width: b.width * scale.x, height: b.height * scale.y }));
+    const widths = shown.map((b) => widthOf(b.label, type!.font, type!.padding));
+    const picture = { width: frameWidth, height: frameHeight };
+    return { drawn, widths, picture, places: placeLabels(drawn, widths, type.height, picture) };
+  });
+
+  /** The label of the box asked for, always whole; what it lies over gives way. */
+  const raised = $derived(
+    layout && on !== null && layout.drawn[on]
+      ? (layout.places[on] ?? anyPlace(layout.drawn[on]!, layout.widths[on]!, type!.height, layout.picture))
+      : null,
+  );
+  const labels = $derived(
+    shown.map((box, i) => {
+      if (!layout) return { at: null, hidden: false };
+      const at = i === on ? raised : layout.places[i]!;
+      return { at, hidden: !at || (i !== on && !!raised && overlaps(at, raised)) };
+    }),
+  );
+
+  function point(box: number | null): void {
+    over = box;
+    onmark?.(box);
+  }
+
   function onload(event: Event & { currentTarget: HTMLImageElement }): void {
     const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
     size = { src, width, height };
@@ -32,17 +104,27 @@
 
 <div class="tv-picture" data-fit={fit || undefined}>
   <div class="tv-picture__frame" data-known={known || undefined} data-marking={(marked !== null && !!boxes[marked]) || undefined}
-    style:--tv-ratio={known ? size.width / size.height : undefined}>
+    style:--tv-ratio={known ? size.width / size.height : undefined} bind:clientWidth={frameWidth} bind:clientHeight={frameHeight}>
     <img {src} {alt} {onload} />
     {#each shown as box, i (i)}
       <svelte:element this={onmark ? "button" : "div"} type={onmark ? "button" : undefined} role={onmark ? "button" : undefined}
-        class="tv-picture__box" aria-label={onmark ? box.label : undefined} data-marked={marked === i || undefined} data-end={box.x + box.width / 2 > size.width / 2 || undefined}
+        class="tv-picture__box" aria-label={onmark ? box.label : undefined} data-marked={marked === i || undefined}
         style:left={share(box.x, size.width)} style:top={share(box.y, size.height)}
         style:width={share(box.width, size.width)} style:height={share(box.height, size.height)} style:z-index={rank[i]}
-        onpointerenter={() => onmark?.(i)} onpointerleave={() => onmark?.(null)} onfocus={() => onmark?.(i)} onblur={() => onmark?.(null)}>
-        <span class="tv-picture__label tv-size-xs tv-semibold">{box.label}</span>
-      </svelte:element>
+        onpointerenter={() => point(i)} onpointerleave={() => point(null)} onfocus={() => point(i)} onblur={() => point(null)}></svelte:element>
     {/each}
+    <!-- over every box, so that no line crosses a label -->
+    {#each shown as box, i (i)}
+      {@const { at, hidden } = labels[i]!}
+      {@const end = box.x + box.width / 2 > size.width / 2}
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <span class="tv-picture__label tv-size-xs tv-semibold" data-box={i} data-marked={marked === i || undefined} {hidden} aria-hidden={onmark ? "true" : undefined}
+        style:left={at ? `${at.x}px` : share(box.x + (end ? box.width : 0), size.width)}
+        style:top={at ? `${at.y}px` : share(box.y, size.height)} style:width={at ? `${at.width}px` : undefined}
+        style:translate={!at && end ? "-100%" : undefined}
+        onpointerenter={() => point(i)} onpointerleave={() => point(null)}>{box.label}</span>
+    {/each}
+    <span class="tv-picture__probe tv-size-xs tv-semibold" bind:this={probe} aria-hidden="true">Ag</span>
   </div>
 </div>
 
@@ -110,21 +192,28 @@
     text-align: left;
   }
 
-  .tv-picture__label {
+  .tv-picture__label,
+  .tv-picture__probe {
     position: absolute;
-    top: 0;
-    left: 0;
+    box-sizing: border-box;
     padding: 0 var(--tv-space-1);
-    background: var(--tv-surface-base);
-    color: var(--tv-text-primary);
     line-height: var(--tv-leading-ui);
     white-space: nowrap;
   }
 
-  /* in the right half a label grows leftwards, so the picture's edge cannot cut it */
-  [data-end] .tv-picture__label {
-    right: 0;
-    left: auto;
+  .tv-picture__label {
+    z-index: 101;
+    background: var(--tv-surface-base);
+    color: var(--tv-text-primary);
+    font-family: var(--tv-font-sans);
+    text-align: left;
+  }
+
+  .tv-picture__probe {
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    font-family: var(--tv-font-sans);
   }
 
   [data-marking] .tv-picture__box:not([data-marked]) {
@@ -138,7 +227,12 @@
       0 0 0 2000px color-mix(in srgb, var(--tv-surface-base) 55%, transparent);
   }
 
-  [data-marked] .tv-picture__label {
+  [data-marking] .tv-picture__label:not([data-marked]) {
+    opacity: 0.3;
+  }
+
+  .tv-picture__label[data-marked] {
+    z-index: 102;
     background: var(--tv-action-primary);
     color: var(--tv-action-label);
   }
