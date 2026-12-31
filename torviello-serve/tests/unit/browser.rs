@@ -23,3 +23,11 @@ fn opening_does_not_wait_for_a_command_that_runs_on() {
     assert!(!run("false", &[]), "a command that failed opened nothing");
     assert!(!run("torviello-no-such-program", &[]));
 }
+
+/// A Ctrl-C at the terminal ends Serve, not the browser it opened.
+#[cfg(unix)]
+#[test]
+fn what_opens_the_browser_has_a_process_group_of_its_own() {
+    let own = "test \"$(ps -o pgid= -p $$ | tr -d ' ')\" = \"$$\"";
+    assert!(run("sh", &["-c".into(), own.into()]));
+}

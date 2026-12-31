@@ -33,6 +33,9 @@ pub fn run(program: &str, arguments: &[String]) -> bool {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    // A Ctrl-C at the terminal ends Serve, not the browser opened here.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let Ok(mut child) = command.spawn() else {
         return false;
     };
