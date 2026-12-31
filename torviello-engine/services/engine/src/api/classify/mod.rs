@@ -21,7 +21,7 @@ use axum::body::Bytes;
 use axum::extract::multipart::MultipartRejection;
 use axum::extract::{Extension, FromRequest, Multipart, Request, State};
 use axum::response::{IntoResponse, Response};
-use image::{ImageReader, Limits};
+use image::{ImageDecoder, ImageReader, Limits};
 use serde::Serialize;
 
 use crate::api::wire::{self, Wire, pb};
@@ -281,41 +281,46 @@ fn decode_as_pillow(_bytes: &[u8]) -> AppResult<image::DynamicImage> {
     Err(AppError::BackendUnavailable)
 }
 
-/// Refuse a picture past the side limit, saying the limit: its sender can act on
-/// that. Read from the header, before anything is decoded.
-fn within_the_side_limit(bytes: &[u8]) -> AppResult<()> {
-    let sides = ImageReader::new(Cursor::new(bytes))
-        .with_guessed_format()
-        .map_err(|_| AppError::InvalidInput)?
-        .into_dimensions()
-        .map_err(|_| AppError::InvalidInput)?;
-    if sides.0.max(sides.1) > MAX_DECODE_DIMENSION {
-        return Err(past_the_side_limit());
-    }
-    Ok(())
-}
-
 fn past_the_side_limit() -> AppError {
     AppError::Refused(format!(
         "the picture is larger than {MAX_DECODE_DIMENSION} pixels on one side"
     ))
 }
 
+fn decode_limits() -> Limits {
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
+    limits
+}
+
+/// The one decoder of a picture: its size is judged and its pixels are read
+/// through it. What its header may inflate (a colour profile) is under the same
+/// limit as the pixels. No side limit here, so that a picture past it can be told.
+fn opened(bytes: &[u8]) -> AppResult<impl ImageDecoder + '_> {
+    let mut reader = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| AppError::InvalidInput)?;
+    reader.limits(decode_limits());
+    reader.into_decoder().map_err(|_| AppError::InvalidInput)
+}
+
 /// Decode an image under the shared dimension and allocation limits.
 pub fn decode_image(bytes: &[u8]) -> AppResult<image::DynamicImage> {
-    within_the_side_limit(bytes)?;
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(MAX_DECODE_DIMENSION);
-    limits.max_image_height = Some(MAX_DECODE_DIMENSION);
-    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
-    let mut reader = ImageReader::new(Cursor::new(bytes));
-    reader.limits(limits);
-    reader
-        .with_guessed_format()
-        .map_err(|_| AppError::InvalidInput)?
-        .decode()
+    let mut decoder = opened(bytes)?;
+    let (width, height) = decoder.dimensions();
+    if width.max(height) > MAX_DECODE_DIMENSION {
+        return Err(past_the_side_limit());
+    }
+    let mut limits = decode_limits();
+    limits
+        .reserve(decoder.total_bytes())
+        .and_then(|()| decoder.set_limits(limits))
+        .and_then(|()| image::DynamicImage::from_decoder(decoder))
         .map_err(|_| AppError::InvalidInput)
 }
+
+#[cfg(test)]
+mod limits_tests;
 
 #[cfg(test)]
 mod tests {
