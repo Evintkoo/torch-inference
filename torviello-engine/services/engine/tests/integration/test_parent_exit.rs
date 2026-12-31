@@ -148,7 +148,9 @@ fn a_closed_standard_input_stops_the_engine_and_bytes_do_not() {
 /// A request that never finishes holds the graceful stop to its limit.
 #[test]
 fn a_running_request_does_not_hold_the_engine_past_five_seconds() {
+    let begun = Instant::now();
     let mut engine = start("request", Some("true"), Stdio::piped());
+    let listening = begun.elapsed();
     let mut client = TcpStream::connect(("127.0.0.1", engine.port)).expect("connect");
     // With a token the engine reads the body, which never comes.
     let token = token();
@@ -160,7 +162,17 @@ fn a_running_request_does_not_hold_the_engine_past_five_seconds() {
     std::thread::sleep(Duration::from_millis(200));
     let asked = Instant::now();
     abandon(&mut engine);
-    let status = exit_within(&mut engine, Duration::from_secs(5)).expect("stopped");
+    let closed = asked.elapsed();
+    let status = exit_within(&mut engine, Duration::from_secs(5));
+    let Some(status) = status else {
+        // How late it was tells a slow exit from one that never comes.
+        let late = exit_within(&mut engine, Duration::from_secs(25));
+        panic!(
+            "still running 5 s after its pipes closed: listening after {listening:?}, pipes \
+             closed in {closed:?}, ended {late:?} after {:?}",
+            asked.elapsed()
+        );
+    };
     assert!(status.success(), "{status}");
     let waited = asked.elapsed();
     assert!(
