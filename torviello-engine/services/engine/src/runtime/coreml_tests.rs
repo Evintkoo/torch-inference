@@ -9,7 +9,7 @@ use super::check::LIMIT;
 use crate::config::OnnxSessions;
 use crate::error::{AppError, AppResult};
 use crate::runtime::onnx::load_on;
-use crate::runtime::test_support::{capture, record};
+use crate::runtime::test_support::{capture, manager, record};
 use crate::runtime::{ModelRecord, ONNX_FORMAT, Runtime};
 
 const THREADS: (usize, OnnxSessions) = (1, OnnxSessions { cpu: 1, coreml: 2 });
@@ -155,6 +155,24 @@ pub(super) mod on_a_mac {
             && a.iter()
                 .zip(b)
                 .all(|(x, y)| (x.ln() - y.ln()).abs() <= limit)
+    }
+
+    #[test]
+    fn a_model_on_coreml_says_it_computes_in_half_precision() {
+        let bytes = std::fs::read(fixture("tiny-conv-a")).expect("fixture");
+        let (manager, _store) = manager(vec![(spec(), bytes)], |config| {
+            config.accelerators.coreml = true;
+        });
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .expect("runtime");
+        runtime.block_on(manager.load("tiny")).expect("load");
+        let slot = manager.slot_state("tiny").expect("slot");
+        assert_eq!(
+            (slot.backend.as_deref(), slot.precision.as_deref()),
+            (Some("coreml"), Some("f16"))
+        );
     }
 
     #[test]
