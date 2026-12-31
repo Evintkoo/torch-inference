@@ -14,7 +14,9 @@ use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::log::Log;
 
-use crate::fixtures::{dead_end, passed_catalog};
+#[cfg(unix)]
+use crate::fixtures::dead_end;
+use crate::fixtures::passed_catalog;
 use crate::support::{PATIENCE, TINY, TINY_SHA256, engine_program, folder, kept};
 
 struct Running {

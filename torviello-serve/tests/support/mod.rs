@@ -216,6 +216,8 @@ impl Serve {
 
 pub struct Answer {
     pub status: u16,
+    // Read only by tests that need a Unix program as the engine.
+    #[cfg_attr(not(unix), allow(dead_code))]
     pub headers: Vec<String>,
     pub body: String,
 }

@@ -8,9 +8,10 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::support::{
-    Answer, FORM, PATIENCE, Serve, add_tiny_model, broken_engine, call, classify_body, command,
-    folder, free_port, png,
+    Answer, FORM, PATIENCE, Serve, add_tiny_model, call, classify_body, folder, png,
 };
+#[cfg(unix)]
+use crate::support::{broken_engine, command, free_port};
 
 /// The value of the answer's header `name`.
 fn header<'a>(answer: &'a Answer, name: &str) -> Option<&'a str> {

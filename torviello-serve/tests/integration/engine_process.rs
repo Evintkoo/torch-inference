@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Torviello.
 //! The real engine under the real Serve: T-PROC-2 and T-PROC-6 (F1 to F3).
 
+#[cfg(unix)]
 use std::time::{Duration, Instant};
 
 use crate::support::{Serve, command, folder, free_port};
 
+#[cfg(unix)]
 const LIMIT: Duration = Duration::from_secs(5);
 
 #[test]

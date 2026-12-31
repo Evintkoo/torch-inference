@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Torviello.
 //! Only the command is checked: a test never opens a browser.
 
-use torviello_serve::infrastructure::browser::{command, run};
+use torviello_serve::infrastructure::browser::command;
+#[cfg(unix)]
+use torviello_serve::infrastructure::browser::run;
 
 #[test]
 fn each_system_uses_its_own_command() {
