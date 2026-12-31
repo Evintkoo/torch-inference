@@ -102,6 +102,14 @@
     onmark?.(box);
   }
 
+  /** A label lies outside its box's button, so a press on it is handed on. */
+  function press(event: MouseEvent & { currentTarget: Element }, box: number): void {
+    if (!onmark) return;
+    // or the press would take the focus away again
+    event.preventDefault();
+    event.currentTarget.closest(".tv-picture__frame")?.querySelectorAll<HTMLElement>(".tv-picture__box")[box]?.focus();
+  }
+
   function onload(event: Event & { currentTarget: HTMLImageElement }): void {
     const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
     size = { src, width, height };
@@ -121,6 +129,11 @@
           style:width={share(box.width, size.width)} style:height={share(box.height, size.height)} style:z-index={rank[i]}
           onpointerenter={() => point(i)} onpointerleave={() => point(null)} onfocus={() => point(i)} onblur={() => point(null)}></svelte:element>
       {/each}
+      {#if marked !== null && shown[marked]}
+        {@const box = shown[marked]!}
+        <div class="tv-picture__outline" style:left={share(box.x, size.width)} style:top={share(box.y, size.height)}
+          style:width={share(box.width, size.width)} style:height={share(box.height, size.height)}></div>
+      {/if}
     </div>
     <div class="tv-picture__labels">
       {#each shown as box, i (i)}
@@ -131,7 +144,7 @@
           style:left={at ? `${at.x}px` : share(box.x + (end ? box.width : 0), size.width)}
           style:top={at ? `${at.y}px` : share(box.y, size.height)} style:width={at ? `${at.width}px` : undefined}
           style:translate={!at && end ? "-100%" : undefined}
-          onpointerenter={() => point(i)} onpointerleave={() => point(null)}>{layout?.words[i] ?? box.label}</span>
+          onpointerenter={() => point(i)} onpointerleave={() => point(null)} onmousedown={(event) => press(event, i)}>{layout?.words[i] ?? box.label}</span>
       {/each}
     </div>
     <span class="tv-picture__probe tv-size-xs tv-semibold" bind:this={probe} bind:offsetHeight={probeHeight} aria-hidden="true">Ag</span>
@@ -252,10 +265,20 @@
     opacity: 0.3;
   }
 
-  /* over the other boxes, whatever their number; the labels' layer is above */
+  /* The marked box's line is drawn over the other boxes, whatever their number,
+     and takes no pointer: the box keeps its place, so a smaller one inside it
+     can still be pointed at. The labels' layer is above. */
   .tv-picture__box[data-marked] {
-    z-index: 2147483647 !important;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .tv-picture__outline {
+    position: absolute;
+    z-index: 2147483647;
+    box-sizing: border-box;
     border: 3px solid var(--tv-action-primary);
+    border-radius: calc(var(--tv-radius-control) / 4);
     box-shadow: 0 0 0 1px var(--tv-surface-base), inset 0 0 0 1px var(--tv-surface-base),
       0 0 0 2000px color-mix(in srgb, var(--tv-surface-base) 55%, transparent);
   }

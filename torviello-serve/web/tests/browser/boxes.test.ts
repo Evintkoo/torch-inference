@@ -124,7 +124,10 @@ for (const n of [120, 300]) {
       // a large box, so that smaller ones cross its line
       const large = many(n).findIndex((d) => d.box.width === 140 && d.box.height === 125);
       await page.locator(".tv-picture__box").nth(large).focus();
-      const under = await page.locator(".tv-picture__box").nth(large).evaluate((box) => {
+      const under = await page.evaluate(() => {
+        // the line takes no pointer; for this look only, it does, to see what is painted there
+        const box = document.querySelector<HTMLElement>(".tv-picture__outline")!;
+        box.style.pointerEvents = "auto";
         const r = box.getBoundingClientRect();
         return Array.from({ length: 20 }, (_, i) => document.elementFromPoint(r.left + 1, r.top + 1 + ((r.height - 2) * i) / 19)!)
           .filter((e) => e !== box && !e.classList.contains("tv-picture__label")).length;
@@ -178,3 +181,59 @@ test("labels are placed also when the photo arrived while another screen was on 
     server.stop();
   }
 }, SLOW);
+
+/** A small box inside a big one, clear of both their labels. */
+const NESTED = [found("table", 0.9, 100, 100, 800, 600), found("cup", 0.8, 400, 350, 160, 160)];
+
+for (const touch of [false, true]) {
+  test(`${touch ? "a tap" : "a click"} on a label chooses its box, and a small box inside the marked one can be chosen`, async () => {
+    const server = serve({ models: [detector({ state: "loaded" })], detections: NESTED }, built.folder);
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, hasTouch: touch });
+    const wrong: string[] = [];
+    page.on("pageerror", (error) => wrong.push(String(error)));
+    try {
+      page.setDefaultTimeout(30_000);
+      await page.goto(server.url);
+      const photo = await page.evaluate(() => {
+        const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 853 });
+        return canvas.toDataURL("image/jpeg").split(",")[1]!;
+      });
+      await addPhoto(page, "snow.jpg", new Uint8Array(Buffer.from(photo, "base64")));
+      await page.locator(".tv-picture__label").first().waitFor();
+      await page.waitForTimeout(300);
+      const press = async (x: number, y: number) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      const middle = async (selector: string, nth: number) => {
+        const r = (await page.locator(selector).nth(nth).boundingBox())!;
+        return [r.x + r.width / 2, r.y + r.height / 2] as const;
+      };
+      /** The box that is marked and the box that holds the focus, by place. */
+      const chosen = () => page.evaluate(() => {
+        const boxes = [...document.querySelectorAll(".tv-picture__box")];
+        return { marked: boxes.findIndex((b) => b.hasAttribute("data-marked")), focused: boxes.indexOf(document.activeElement!) };
+      });
+      const rowMarked = () => page.locator(".tv-share__row").evaluateAll((rows) => rows.findIndex((r) => r.hasAttribute("data-marked")));
+
+      for (const i of [1, 0]) {
+        await press(...(await middle(".tv-picture__label", i)));
+        await page.waitForTimeout(100);
+        expect(await chosen()).toEqual({ marked: i, focused: i });
+        expect(await rowMarked()).toBe(i);
+      }
+      // the big one is marked now; the small one inside it still takes the pointer
+      const [x, y] = await middle(".tv-picture__box", 1);
+      // asked of the pointer itself: a browser may move a tap's focus to a small target nearby
+      await page.evaluate(() => document.addEventListener("pointerdown", (e) =>
+        ((window as { under?: string | null }).under = (e.target as Element).getAttribute("aria-label")), true));
+      await press(x, y);
+      await page.waitForTimeout(100);
+      expect(await page.evaluate(() => (window as { under?: string | null }).under)).toBe("cup 80%");
+      expect(await chosen()).toEqual({ marked: 1, focused: 1 });
+      // the labels are no stops of their own, and are not said twice
+      expect(await page.locator(".tv-picture__label").evaluateAll((all) => all.map((l) => [(l as HTMLElement).tabIndex, l.getAttribute("aria-hidden")]))).toEqual([[-1, "true"], [-1, "true"]]);
+      expect(wrong).toEqual([]);
+    } finally {
+      await page.close();
+      server.stop();
+    }
+  }, SLOW);
+}
