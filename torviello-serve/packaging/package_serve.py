@@ -4,12 +4,16 @@
 
 The engine is the binary of the release driver's `serve` profile, taken from the
 archive that driver built; the archive is written with that driver's functions.
-Python 3.11+ standard library only, and no shell script.
+Python 3.11+ standard library only, and no shell script. `pack` runs where the
+signing secrets are: it starts nothing that was built from this source or from
+its dependencies.
 
 Usage, from the repository root:
     python torviello-serve/packaging/package_serve.py page-notices --out FILE
-    python torviello-serve/packaging/package_serve.py build --engine-manifest M
-        --page-notices FILE --onnxruntime DIR [--serve PROGRAM]
+    python torviello-serve/packaging/package_serve.py stage --engine-manifest M
+        --serve PROGRAM --page-notices FILE --onnxruntime DIR --out STAGED
+    python torviello-serve/packaging/package_serve.py pack --staged STAGED
+    python torviello-serve/packaging/package_serve.py check ARCHIVE
     python torviello-serve/packaging/package_serve.py require DIR
 """
 
@@ -100,16 +104,40 @@ def engine_of(manifest_path: Path) -> tuple[dict, bytes]:
     return manifest, data
 
 
-def build_serve(target: str) -> Path:
-    if os.environ.get("TORVIELLO_SERVE_WEB_DIST"):
-        raise driver.PackagingError("TORVIELLO_SERVE_WEB_DIST is set: a release carries web/dist")
-    unit = ROOT / "torviello-serve"
-    driver.run(["cargo", "build", "--release", "--locked", "--offline", "-j", "2"], cwd=unit)
-    suffix = ".exe" if "windows" in target else ""
-    return unit / "target" / "release" / f"torviello-serve{suffix}"
+def suffix_of(target: str) -> str:
+    return ".exe" if "windows" in target else ""
 
 
-def signed(target: str, programs: dict[str, bytes], given: dict[str, str]) -> tuple[list[bytes], dict]:
+def stage(args: argparse.Namespace) -> int:
+    """The build job's half: the two programs and the licences of what is in
+    them, with what `pack` has to know."""
+    manifest, engine = engine_of(Path(args.engine_manifest).resolve())
+    target = manifest["target"]
+    if target not in ARCHIVES:
+        raise driver.PackagingError(f"no download is offered for {target}")
+    third_party = notices.document(
+        ROOT, features=manifest["features"], target=target,
+        page_notices=Path(args.page_notices), ort=Path(args.onnxruntime))
+    suffix = suffix_of(target)
+    programs = {f"torviello-serve{suffix}": Path(args.serve).read_bytes(), f"torviello-engine{suffix}": engine}
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, data in programs.items():
+        (out / name).write_bytes(data)
+    (out / NOTICES).write_text(third_party, encoding="utf-8")
+    record = {
+        "target": target,
+        "engine_version": manifest["version"],
+        "engine_features": manifest["features"],
+        "programs": {name: hashlib.sha256(data).hexdigest() for name, data in programs.items()},
+    }
+    (out / "staged.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    driver.emit(f"staged: {target}")
+    return 0
+
+
+def signed(target: str, programs: dict[str, bytes], given: dict[str, str], *,
+           allowed: bool = True, signers=None) -> tuple[list[bytes], dict]:
     """The programs' bytes, signed where the certificates are there."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
         folder = Path(temporary)
@@ -118,24 +146,29 @@ def signed(target: str, programs: dict[str, bytes], given: dict[str, str]) -> tu
             (folder / name).chmod(0o755)
         work = folder / "work"
         work.mkdir(mode=0o700)
-        record = signing.apply(target, [folder / name for name in programs], given, work)
+        record = signing.apply(target, [folder / name for name in programs], given, work,
+                               allowed=allowed, signers=signers)
         return [(folder / name).read_bytes() for name in programs], record
 
 
 def pack(args: argparse.Namespace) -> int:
-    # Taken before anything is started, the programs under test included.
+    """The signing job's half: signs what was staged and writes the archive."""
+    # Taken before anything is started, so that no tool inherits them unasked.
     given = signing.take(os.environ)
-    manifest, engine = engine_of(Path(args.engine_manifest).resolve())
-    target = manifest["target"]
+    allowed = os.environ.get("SIGNING_ALLOWED") != "false"
+    staged = Path(args.staged)
+    record = json.loads((staged / "staged.json").read_text(encoding="utf-8"))
+    target = record["target"]
     if target not in ARCHIVES:
         raise driver.PackagingError(f"no download is offered for {target}")
-    serve = Path(args.serve) if args.serve else build_serve(target)
-    third_party = notices.document(
-        ROOT, features=manifest["features"], target=target,
-        page_notices=Path(args.page_notices), ort=Path(args.onnxruntime))
-    suffix = ".exe" if "windows" in target else ""
-    programs = {f"torviello-serve{suffix}": serve.read_bytes(), f"torviello-engine{suffix}": engine}
-    (serve_bytes, engine_bytes), signature = signed(target, programs, given)
+    suffix = suffix_of(target)
+    programs = {}
+    for name in (f"torviello-serve{suffix}", f"torviello-engine{suffix}"):
+        programs[name] = (staged / name).read_bytes()
+        if hashlib.sha256(programs[name]).hexdigest() != record["programs"][name]:
+            raise driver.PackagingError(f"{name} is not the program that was staged")
+    third_party = (staged / NOTICES).read_text(encoding="utf-8")
+    (serve_bytes, engine_bytes), signature = signed(target, programs, given, allowed=allowed)
     packed = entries(serve_bytes, engine_bytes, third_party, suffix=suffix)
 
     output = Path(args.out).resolve()
@@ -143,18 +176,13 @@ def pack(args: argparse.Namespace) -> int:
     archive = output / ARCHIVES[target]
     write = driver.write_zip if archive.suffix == ".zip" else driver.write_tar_gz
     write(archive, packed, driver.source_epoch())
-    try:
-        smoke.check(archive)
-    except smoke.SmokeError as error:
-        archive.unlink()
-        raise driver.PackagingError(f"the packed programs do not work: {error}") from error
     digest = driver.sha256_file(archive)
     (output / f"{archive.name}.sha256").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
-    record = {
+    manifest = {
         "schema": driver.SCHEMA,
         "product": "torviello-serve",
-        "engine_version": manifest["version"],
-        "engine_features": manifest["features"],
+        "engine_version": record["engine_version"],
+        "engine_features": record["engine_features"],
         "target": target,
         "signing": signature,
         "source_revision": driver.source_revision(),
@@ -164,8 +192,18 @@ def pack(args: argparse.Namespace) -> int:
                    "bytes": len(data), "mode": f"0{mode:o}"} for name, data, mode in packed],
     }
     written = output / f"{archive.name}.manifest.json"
-    written.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    driver.emit(json.dumps(record["artifact"], indent=2))
+    written.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    driver.emit(json.dumps(manifest["artifact"], indent=2))
+    return 0
+
+
+def check(args: argparse.Namespace) -> int:
+    """Starts the programs of a packed download once."""
+    try:
+        smoke.check(Path(args.archive).resolve())
+    except smoke.SmokeError as error:
+        raise driver.PackagingError(f"the packed programs do not work: {error}") from error
+    driver.emit(f"works: {Path(args.archive).name}")
     return 0
 
 
@@ -201,14 +239,21 @@ def main(argv: list[str] | None = None) -> int:
     collect.add_argument("--web", default=str(ROOT / "torviello-serve" / "web"),
                          help="the page's folder, with its node_modules")
     collect.set_defaults(handler=page_notices)
-    build = commands.add_parser("build", help="pack this system's download and start it once")
-    build.add_argument("--engine-manifest", required=True, help="of the driver's `serve` profile")
-    build.add_argument("--page-notices", required=True)
-    build.add_argument("--onnxruntime", required=True,
-                       help=f"the onnxruntime folder of the {notices.ONNXRUNTIME} wheel")
-    build.add_argument("--serve", help="a built torviello-serve; else it is built here")
-    build.add_argument("--out", default=str(ROOT / "dist"))
-    build.set_defaults(handler=pack)
+    staging = commands.add_parser("stage", help="put this system's programs and licences together")
+    staging.add_argument("--engine-manifest", required=True, help="of the driver's `serve` profile")
+    staging.add_argument("--serve", required=True, help="the built torviello-serve")
+    staging.add_argument("--page-notices", required=True)
+    staging.add_argument("--onnxruntime", required=True,
+                         help=f"the onnxruntime folder of the {notices.ONNXRUNTIME} wheel")
+    staging.add_argument("--out", required=True)
+    staging.set_defaults(handler=stage)
+    packing = commands.add_parser("pack", help="sign what was staged and write the download")
+    packing.add_argument("--staged", required=True)
+    packing.add_argument("--out", default=str(ROOT / "dist"))
+    packing.set_defaults(handler=pack)
+    checking = commands.add_parser("check", help="start the programs of a download once")
+    checking.add_argument("archive")
+    checking.set_defaults(handler=check)
     gate = commands.add_parser("require", help="fail unless a release folder has every download")
     gate.add_argument("folder")
     gate.set_defaults(handler=require)

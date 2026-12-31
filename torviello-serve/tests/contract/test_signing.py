@@ -19,29 +19,46 @@ MACOS, WINDOWS, LINUX = "aarch64-apple-darwin", "x86_64-pc-windows-msvc", "x86_6
 on_macos = pytest.mark.skipif(sys.platform != "darwin", reason="codesign is macOS's")
 
 
-def secrets(system: str) -> dict[str, str]:
-    return {name: f"value-of-{name}" for name in signing.SECRETS[system]}
+def secrets() -> dict[str, str]:
+    return {name: f"value-of-{name}" for name in signing.SECRETS["apple"]}
 
 
-@pytest.mark.parametrize("target, system", [(MACOS, "apple"), (WINDOWS, "windows")])
-def test_all_secrets_sign_none_do_not_and_some_stop_the_build(target, system):
-    assert signing.decide(target, secrets(system)) is None
-    reason = signing.decide(target, {})
-    assert "not set" in reason and all(name in reason for name in signing.SECRETS[system])
-    some = dict(list(secrets(system).items())[1:])
-    with pytest.raises(signing.SigningError, match=signing.SECRETS[system][0]):
-        signing.decide(target, some)
+def test_all_secrets_sign_none_do_not_and_some_stop_the_build():
+    assert signing.decide(MACOS, secrets()) is None
+    reason = signing.decide(MACOS, {})
+    assert "not set" in reason and all(name in reason for name in signing.SECRETS["apple"])
+    some = dict(list(secrets().items())[1:])
+    with pytest.raises(signing.SigningError, match=signing.SECRETS["apple"][0]):
+        signing.decide(MACOS, some)
 
 
-def test_linux_programs_are_never_signed():
-    assert "Linux" in signing.decide(LINUX, {**secrets("apple"), **secrets("windows")})
+def test_a_run_that_may_not_sign_says_so_and_not_that_nothing_is_set():
+    reason = signing.decide(MACOS, {}, allowed=False)
+    assert "may not use" in reason and "not set" not in reason
+
+
+def test_windows_and_linux_programs_are_never_signed():
+    """No certificate authority issues a certificate as a file since June 2023,
+    and no signing service is chosen yet."""
+    assert set(signing.SECRETS) == {"apple"}
+    assert "not set up" in signing.decide(WINDOWS, secrets())
+    assert "Linux" in signing.decide(LINUX, secrets())
+
+
+def test_a_rejected_notarisation_names_the_submission():
+    signing.accepted('{"id": "1234-abcd", "status": "Accepted"}')
+    for answer in ['{"id": "1234-abcd", "status": "Invalid"}', '{"id": "1234-abcd"}']:
+        with pytest.raises(signing.SigningError, match="1234-abcd"):
+            signing.accepted(answer)
+    with pytest.raises(signing.SigningError, match="unknown"):
+        signing.accepted("no json")
 
 
 def test_the_secrets_are_taken_out_of_the_environment():
     """Nothing that is started afterwards, the programs under test included,
     may see them."""
-    environment = {"PATH": "p", **secrets("apple"), "WINDOWS_CERTIFICATE_PFX": ""}
-    assert signing.take(environment) == secrets("apple")
+    environment = {"PATH": "p", **secrets(), "APPLE_API_KEY_ID": ""}
+    assert signing.take(environment) == {k: v for k, v in secrets().items() if k != "APPLE_API_KEY_ID"}
     assert environment == {"PATH": "p"}
 
 
@@ -67,7 +84,7 @@ def test_with_the_secrets_the_programs_are_signed_and_verified(tmp_path, monkeyp
         signing.sign_macos(programs, "-")
         return {"notarized": False, "how": "ad-hoc"}
 
-    record = signing.apply(MACOS, [signed], secrets("apple"), tmp_path, signers={"apple": adhoc})
+    record = signing.apply(MACOS, [signed], secrets(), tmp_path, signers={"apple": adhoc})
     assert record == {"signed": True, "notarized": False, "how": "ad-hoc"}
     signing.verify_macos([signed])
     shown = subprocess.run(["codesign", "-dv", signed], capture_output=True, text=True, check=True).stderr
@@ -91,7 +108,7 @@ def test_without_the_secrets_nothing_changes_and_it_is_said(tmp_path, monkeypatc
         raise AssertionError("signed without secrets")
 
     for target in (MACOS, WINDOWS, LINUX):
-        record = signing.apply(target, [plain], {}, tmp_path, signers={"apple": never, "windows": never})
+        record = signing.apply(target, [plain], {}, tmp_path, signers={"apple": never})
         assert record["signed"] is False and record["how"]
     assert plain.read_bytes() == b"not signed"
     assert summary.read_text().count("NOT signed") == 3
@@ -106,7 +123,7 @@ def test_a_failing_tool_never_shows_a_secret():
 
 @on_macos
 def test_a_certificate_that_cannot_be_read_fails_without_its_password(tmp_path):
-    given = {**secrets("apple"), "MACOS_CERTIFICATE_P12": "bm90IGEgY2VydGlmaWNhdGU=",
+    given = {**secrets(), "MACOS_CERTIFICATE_P12": "bm90IGEgY2VydGlmaWNhdGU=",
              "MACOS_CERTIFICATE_PASSWORD": "s3cret-value"}
     with pytest.raises(signing.SigningError) as failed:
         signing.apply(MACOS, [program(tmp_path)], given, tmp_path)
@@ -119,6 +136,8 @@ def test_the_ticket_names_every_secret():
     (ticket,) = (PACKAGING.parents[1] / "torviello-roles/tickets").glob("*-sign-*.md")
     text = ticket.read_text(encoding="utf-8")
     assert 'status = "blocked"' in text
+    for needed in ["release-signing", "team key", "Account Holder", "Artifact Signing"]:
+        assert needed in text, needed
     for names in signing.SECRETS.values():
         for name in names:
             assert name in text, name

@@ -4,9 +4,11 @@
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -26,7 +28,7 @@ def ignored(path: str) -> bool:
 def test_serve_jobs_leave_the_checkout_clean():
     """A file that git does not ignore makes every manifest say `dirty`."""
     written = []
-    for step in steps("serve-page", "build-serve"):
+    for step in steps("serve-page", "build-serve", "sign-serve", "test-serve"):
         run = step.get("run", "")
         written += re.findall(r"(?:--out|--dest)[ =]+(\S+)", run)
         written += re.findall(r"-m zipfile -e \S+ (\S+)", run)
@@ -49,7 +51,7 @@ def test_only_a_pushed_tag_publishes():
 
 
 def test_the_browser_test_has_a_time_limit_of_its_own():
-    (step,) = [s for s in steps("build-serve") if "test:package" in s.get("run", "")]
+    (step,) = [s for s in steps("test-serve") if "test:package" in s.get("run", "")]
     assert step["timeout-minutes"] <= 20
 
 
@@ -60,22 +62,81 @@ def test_the_packaging_notes_name_scripts_that_exist():
     assert named and set(named) <= set(scripts), named
 
 
-def test_signing_secrets_reach_one_step_of_a_tag_or_main_run_only():
+ALLOWED = ("(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || "
+           "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')")
+
+
+def signing_module():
+    spec = importlib.util.spec_from_file_location("serve_signing", ROOT / "torviello-serve/packaging/signing.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def test_only_the_signing_job_sees_a_secret():
+    for name, job in JOBS.items():
+        found = set(re.findall(r"secrets\.(\w+)", yaml.safe_dump(job, width=1000))) - {"GITHUB_TOKEN"}
+        assert found == (set(signing_module().SECRETS["apple"]) if name == "sign-serve" else set()), name
     triggers = RELEASE[True]  # YAML reads the key `on` as true
     assert set(triggers) == {"push", "workflow_dispatch"} and set(triggers["push"]) == {"tags"}
-    allowed = " ".join(JOBS["build-serve"]["env"]["SIGNING_ALLOWED"].split())
-    assert allowed == ("${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || "
-                       "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}")
-    text = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
-    spec = importlib.util.spec_from_file_location("serve_signing", ROOT / "torviello-serve/packaging/signing.py")
-    signing = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(signing)
-    names = [name for system in signing.SECRETS.values() for name in system]
-    (step,) = [s for s in steps("build-serve") if "package_serve.py build" in s.get("run", "")]
-    for name, system in [(n, s) for s, ns in signing.SECRETS.items() for n in ns]:
-        runner = {"apple": "macOS", "windows": "Windows"}[system]
+    job = JOBS["sign-serve"]
+    assert flat(job["env"]["SIGNING_ALLOWED"]) == f"${{{{ {ALLOWED} }}}}"
+    assert flat(job["environment"]) == f"${{{{ ({ALLOWED}) && 'release-signing' || 'release-unsigned' }}}}"
+    (step,) = [s for s in job["steps"] if "env" in s]
+    for name in signing_module().SECRETS["apple"]:
         assert step["env"][name] == (
-            f"${{{{ env.SIGNING_ALLOWED == 'true' && runner.os == '{runner}' && secrets.{name} || '' }}}}")
-    assert len(re.findall(r"secrets\.(?!GITHUB_TOKEN)", text)) == len(names)
-    # Nothing is compiled while they are there.
-    assert "cargo" not in step["run"] and "--serve" in step["run"]
+            f"${{{{ env.SIGNING_ALLOWED == 'true' && runner.os == 'macOS' && secrets.{name} || '' }}}}")
+
+
+def test_the_signing_job_runs_no_dependency_code():
+    for step in JOBS["sign-serve"]["steps"]:
+        if "uses" in step:
+            assert re.match(r"actions/(checkout|download-artifact|upload-artifact)@[0-9a-f]{40}$", step["uses"])
+        else:
+            run = flat(step["run"])
+            packs = run.startswith("${{ matrix.python }} -I torviello-serve/packaging/package_serve.py pack ")
+            assert packs or run.startswith("git merge-base --is-ancestor HEAD origin/main ||"), run
+
+
+def test_what_is_published_is_what_was_tested():
+    """The signed archive comes from the signing job; its test runs elsewhere,
+    and nothing is signed for release or published unless that test passed."""
+    uploads = {name for name, job in JOBS.items() for s in job["steps"]
+               if "upload-artifact" in s.get("uses", "") and s["with"]["name"].startswith("torviello-serve-")}
+    assert uploads == {"sign-serve"}
+    assert "sign-serve" in JOBS["test-serve"]["needs"] and "environment" not in JOBS["test-serve"]
+    assert {"sign-serve", "test-serve"} <= set(JOBS["sign"]["needs"])
+    assert "sign" in JOBS["release"]["needs"]
+    tested = " ".join(s.get("run", "") for s in JOBS["test-serve"]["steps"])
+    for needed in ["package_serve.py check", "test_package_serve.py", "test:package"]:
+        assert needed in tested, needed
+
+
+@pytest.mark.skipif(not shutil.which("bash"), reason="the step is run by bash")
+def test_a_commit_that_is_not_on_main_is_not_signed(tmp_path):
+    def git(*args):
+        command = ["git", "-c", "user.name=t", "-c", "user.email=t@localhost", "-c", "commit.gpgsign=false", *args]
+        subprocess.run(command, cwd=tmp_path, check=True, capture_output=True)
+
+    checkout, = [s for s in JOBS["sign-serve"]["steps"] if "checkout" in s.get("uses", "")]
+    assert checkout["with"]["fetch-depth"] == 0
+    step, = [s for s in JOBS["sign-serve"]["steps"] if "merge-base" in s.get("run", "")]
+    assert step["if"] == "env.SIGNING_ALLOWED == 'true'"
+
+    def passes():
+        return subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, check=False,
+                              capture_output=True).returncode == 0
+
+    git("init", "-q")
+    git("commit", "-q", "--allow-empty", "-m", "one")
+    git("commit", "-q", "--allow-empty", "-m", "two")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    assert passes()
+    git("checkout", "-q", "HEAD~1")
+    assert passes(), "an earlier commit of main"
+    git("commit", "-q", "--allow-empty", "-m", "aside")
+    assert not passes()

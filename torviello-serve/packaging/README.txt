@@ -25,6 +25,9 @@ system as coming from the internet. macOS then says that it cannot check the
 program for malicious software and does not start it. Windows shows
 "Windows protected your PC" instead of starting it.
 
+A signed macOS download needs the internet the first time it starts, so that
+macOS can ask Apple about it. After that it starts without a network.
+
 The install command in the project's instructions fetches the download with
 curl, which sets no such mark:
 https://github.com/Evintkoo/torch-inference/blob/main/torviello-serve/README.md#install

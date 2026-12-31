@@ -2,6 +2,9 @@
 """Signs the two programs of a download with the system's own tools, when the
 certificates are there; says that they are not signed when they are not.
 
+Only macOS programs can be signed. A Windows certificate can no longer be had
+as a file, and no signing service is chosen.
+
 The certificates come as environment variables named like the repository
 secrets. A secret is never printed: a failing tool is reported by the step's
 name and its last line, with every secret taken out of it.
@@ -12,7 +15,6 @@ from __future__ import annotations
 import base64
 import json
 import os
-import shutil
 import subprocess
 import sys
 import zipfile
@@ -27,13 +29,15 @@ SECRETS = {
         "APPLE_API_KEY_ID",
         "APPLE_API_ISSUER_ID",
     ),
-    "windows": ("WINDOWS_CERTIFICATE_PFX", "WINDOWS_CERTIFICATE_PASSWORD"),
 }
-TIMESTAMP = "http://timestamp.digicert.com"
 
 
 class SigningError(Exception):
     """Raised when a download was to be signed and could not be."""
+
+    def __init__(self, message: str, output: str = "") -> None:
+        super().__init__(message)
+        self.output = output
 
 
 def system_of(target: str) -> str:
@@ -48,11 +52,15 @@ def take(environment) -> dict[str, str]:
     return {name: value for name, value in found.items() if value}
 
 
-def decide(target: str, given: dict[str, str]) -> str | None:
+def decide(target: str, given: dict[str, str], *, allowed: bool = True) -> str | None:
     """Why the programs stay unsigned, or `None` when they are to be signed."""
     system = system_of(target)
     if system == "linux":
         return "Linux programs carry no code signature; the release's checksums are signed with cosign"
+    if system == "windows":
+        return "Windows signing is not set up: a signing service has to be chosen first (ticket 0094)"
+    if not allowed:
+        return "this run may not use the signing secrets: only a pushed version tag or a run by hand on main may"
     missing = [name for name in SECRETS[system] if not given.get(name)]
     if not missing:
         return None
@@ -71,7 +79,7 @@ def run(step: str, command: list, given: dict[str, str]) -> str:
     last = lines[-1] if lines else ""
     for value in given.values():
         last = last.replace(value, "***")
-    raise SigningError(f"{step} failed (exit {result.returncode}): {last}")
+    raise SigningError(f"{step} failed (exit {result.returncode}): {last}", result.stdout)
 
 
 def sign_macos(programs: list[Path], identity: str, keychain: Path | None = None) -> None:
@@ -98,6 +106,18 @@ def secret_file(work: Path, name: str, data: bytes) -> Path:
     return path
 
 
+def accepted(answer: str) -> None:
+    """Of `notarytool submit --output-format json`."""
+    try:
+        told = json.loads(answer)
+    except ValueError:
+        told = {}
+    if told.get("status") != "Accepted":
+        raise SigningError(
+            f"notarisation of submission {told.get('id', 'unknown')} ended with {told.get('status')!r}: "
+            "read `xcrun notarytool log <id>`")
+
+
 def notarise(programs: list[Path], given: dict[str, str], work: Path) -> None:
     """Apple keeps a ticket for each program; a bare program cannot have it
     stapled to it, so macOS asks Apple when the program is first started."""
@@ -111,11 +131,13 @@ def notarise(programs: list[Path], given: dict[str, str], work: Path) -> None:
             "xcrun", "notarytool", "submit", packed, "--key", key,
             "--key-id", given["APPLE_API_KEY_ID"], "--issuer", given["APPLE_API_ISSUER_ID"],
             "--wait", "--timeout", "30m", "--output-format", "json"], given)
+    except SigningError as failed:
+        if '"id"' not in failed.output:
+            raise
+        answer = failed.output
     finally:
         key.unlink()
-    status = json.loads(answer).get("status")
-    if status != "Accepted":
-        raise SigningError(f"notarisation ended with {status!r}: read `notarytool log` for the submission")
+    accepted(answer)
 
 
 def apple(programs: list[Path], given: dict[str, str], work: Path) -> dict:
@@ -151,39 +173,16 @@ def apple(programs: list[Path], given: dict[str, str], work: Path) -> dict:
     return {"notarized": True, "how": "Developer ID, hardened runtime, notarised (not stapled)"}
 
 
-def signtool() -> str:
-    found = shutil.which("signtool")
-    if found:
-        return found
-    kits = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Windows Kits/10/bin"
-    versions = sorted(kits.glob("*/x64/signtool.exe"),
-                      key=lambda path: [int(part) for part in path.parts[-3].split(".") if part.isdigit()])
-    if not versions:
-        raise SigningError("signtool.exe was not found: the Windows SDK is not installed")
-    return str(versions[-1])
-
-
-def windows(programs: list[Path], given: dict[str, str], work: Path) -> dict:
-    certificate = secret_file(work, "certificate.pfx", base64.b64decode(given["WINDOWS_CERTIFICATE_PFX"]))
-    tool = signtool()
-    try:
-        run("signtool sign", [tool, "sign", "/fd", "sha256", "/tr", TIMESTAMP, "/td", "sha256",
-                              "/f", certificate, "/p", given["WINDOWS_CERTIFICATE_PASSWORD"], *programs], given)
-    finally:
-        certificate.unlink()
-    run("signtool verify", [tool, "verify", "/pa", "/all", *programs], given)
-    return {"notarized": False, "how": "Authenticode with a time stamp"}
-
-
-def apply(target: str, programs: list[Path], given: dict[str, str], work: Path, *, signers=None) -> dict:
+def apply(target: str, programs: list[Path], given: dict[str, str], work: Path, *,
+          allowed: bool = True, signers=None) -> dict:
     """Signs or leaves the programs, says which in the job's summary, and gives
     what the manifest records."""
-    reason = decide(target, given)
+    reason = decide(target, given, allowed=allowed)
     if reason:
         record = {"signed": False, "notarized": False, "how": reason}
         said = f"NOT signed: {reason}"
     else:
-        signers = signers or {"apple": apple, "windows": windows}
+        signers = signers or {"apple": apple}
         record = {"signed": True, **signers[system_of(target)](programs, given, work)}
         said = f"signed: {record['how']}"
     line = f"Torviello Serve for {target} is {said}."

@@ -7,6 +7,8 @@ import importlib.util
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -102,6 +104,57 @@ def test_an_engine_without_turbojpeg_or_of_another_version_is_refused(tmp_path):
         packer.engine_of(engine_archive(tmp_path, ["engine", "onnx"]))
     with pytest.raises(driver.PackagingError, match="this source is"):
         packer.engine_of(engine_archive(tmp_path, good, "0.0.1"))
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="codesign is macOS's")
+def test_the_packed_programs_are_the_signed_ones(tmp_path):
+    program = tmp_path / "program"
+    subprocess.run(["lipo", "/bin/ls", "-thin", "x86_64", "-output", program], check=True)
+    subprocess.run(["codesign", "--remove-signature", program], check=True)
+    unsigned = program.read_bytes()
+
+    def adhoc(programs, _secrets, _work):
+        packer.signing.sign_macos(programs, "-")
+        return {"notarized": False, "how": "ad-hoc"}
+
+    given = {name: "x" for name in packer.signing.SECRETS["apple"]}
+    programs = {"torviello-serve": unsigned, "torviello-engine": unsigned}
+    packed, record = packer.signed("aarch64-apple-darwin", programs, given, signers={"apple": adhoc})
+    assert record["signed"] and len(packed) == 2
+    for number, data in enumerate(packed):
+        assert data != unsigned
+        out = tmp_path / f"out{number}"
+        out.write_bytes(data)
+        packer.signing.verify_macos([out])
+
+
+def staged_folder(folder: Path) -> Path:
+    """What the build job hands to the signing job."""
+    staged = folder / "staged"
+    staged.mkdir()
+    programs = {"torviello-serve": b"serve", "torviello-engine": b"engine"}
+    for name, data in programs.items():
+        (staged / name).write_bytes(data)
+    (staged / packer.NOTICES).write_text("their licences\n")
+    (staged / "staged.json").write_text(json.dumps({
+        "target": "aarch64-apple-darwin", "engine_version": "1.0.0", "engine_features": ["turbojpeg"],
+        "programs": {name: packer.hashlib.sha256(data).hexdigest() for name, data in programs.items()}}))
+    return staged
+
+
+def test_packing_takes_the_staged_programs_and_records_the_signing(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIGNING_ALLOWED", "false")
+    staged = staged_folder(tmp_path)
+    args = argparse.Namespace(staged=str(staged), out=str(tmp_path / "out"))
+    assert packer.pack(args) == 0
+    archive = tmp_path / "out/torviello-serve-macos-arm64.tar.gz"
+    assert sorted(listed(archive)) == FILES
+    assert packer.member(archive, "torviello-serve/torviello-engine") == b"engine"
+    record = json.loads((tmp_path / f"out/{archive.name}.manifest.json").read_text())
+    assert record["signing"]["signed"] is False and "may not use" in record["signing"]["how"]
+    (staged / "torviello-engine").write_bytes(b"other")
+    with pytest.raises(driver.PackagingError, match="torviello-engine"):
+        packer.pack(args)
 
 
 def release_folder(folder: Path) -> None:
