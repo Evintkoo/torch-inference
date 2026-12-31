@@ -76,3 +76,51 @@ fn a_file_that_ends_the_engine_while_another_folder_is_saved_leaves_nothing() {
     );
     nothing_anywhere(&data, &chosen);
 }
+
+fn wait_for(what: &str, holds: impl Fn() -> bool) {
+    let asked = Instant::now();
+    while !holds() {
+        assert!(asked.elapsed() < PATIENCE, "{what}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// The new folder is used by the next start, which then has to know that an
+/// upload was under way in the old one.
+#[test]
+fn serve_ending_during_an_upload_with_another_folder_saved_leaves_nothing() {
+    let (root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    let open = Form::tiny("half").begin(&serve, 400);
+    let old = data.join("models");
+    wait_for("no upload on disk", || !files(&old).is_empty());
+    let chosen = root.path().join("elsewhere");
+    choose_folder(&serve, &chosen);
+    drop(serve);
+    drop(open);
+    assert!(!files(&old).is_empty(), "nothing was left to remove");
+    drop(Serve::with_engine(&data));
+    let _serve = Serve::with_engine(&data);
+    nothing_anywhere(&data, &chosen);
+}
+
+#[test]
+fn a_restart_while_the_ids_are_asked_says_to_add_the_model_again() {
+    let (root, data) = folder();
+    let held = root.path().join("held");
+    // No limit of loaded models, so that the ids are the first question.
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("settings.json"), r#"{"max_loaded_models": 0}"#).unwrap();
+    let serve = serve_with(&data, lagging_engine(root.path(), "ids", &held));
+    let form = Form::tiny("early");
+    let open = form.begin(&serve, form.body().len());
+    wait_for("the ids were not asked", || held.exists());
+    assert_eq!(
+        call(serve.port, "POST", "/api/engine/restart", &[], b"").status,
+        202
+    );
+    let told = answer(open);
+    assert!(told.starts_with("HTTP/1.1 422"), "{told}");
+    assert!(told.contains("Add the model again"), "{told}");
+    nothing_anywhere(&data, &data.join("models"));
+}

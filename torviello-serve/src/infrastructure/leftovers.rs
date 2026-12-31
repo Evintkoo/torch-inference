@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Torviello.
 //! What an import puts on disk, and how it goes again. Serve names its files so
-//! that they can be told from everybody else's, and notes a model that is not
-//! yet proven, so that the next start removes what an ended Serve left.
+//! that they can be told from everybody else's, and notes the folder before it
+//! writes there and the model while it is not yet proven, so that the next start
+//! removes what an ended Serve left, whatever folder is used by then.
 
 use std::fs::{self, File};
 use std::io::{self, Write as _};
@@ -9,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+use tokio::sync::OwnedMutexGuard;
 
 use super::paths;
 use super::settings::Store;
@@ -18,7 +20,7 @@ use crate::domain::import::made_id;
 
 /// How long a start waits for an earlier engine to let go of the model folder.
 const ENGINE_GONE: Duration = Duration::from_secs(6);
-/// The note of the model being tried, in the data folder.
+/// The note of the import under way, in the data folder.
 const PENDING: &str = "import-pending.json";
 /// Serve's own folder in the model folder, for the upload.
 const UPLOADS: &str = ".serve-upload";
@@ -31,21 +33,45 @@ const LIST: &str = "user-models.toml";
 pub(super) struct Scratch {
     pub(super) upload: PathBuf,
     offered: PathBuf,
+    data: PathBuf,
+    models: PathBuf,
+    /// A model is noted, which only its removal or its proof may forget.
+    of_model: bool,
+    /// Released last: the next import writes its own note.
+    _one_at_a_time: OwnedMutexGuard<()>,
 }
 
 impl Scratch {
-    pub(super) fn in_models(models: &Path) -> io::Result<Self> {
+    pub(super) fn in_models(
+        data: &Path,
+        models: &Path,
+        held: OwnedMutexGuard<()>,
+    ) -> io::Result<Self> {
         let uploads = models.join(UPLOADS);
         let imports = models.join("import");
-        paths::create_private(&uploads)?;
-        paths::create_private(&imports)?;
         let mut bytes = [0_u8; 8];
         getrandom::fill(&mut bytes).map_err(io::Error::other)?;
         let number = u64::from_le_bytes(bytes);
-        Ok(Self {
+        note(data, models, None)?;
+        let scratch = Self {
             upload: uploads.join(format!("{number:016x}.onnx")),
             offered: imports.join(format!("{OFFERED}{number:016x}.onnx")),
-        })
+            data: data.to_path_buf(),
+            models: models.to_path_buf(),
+            of_model: false,
+            _one_at_a_time: held,
+        };
+        paths::create_private(&uploads)?;
+        paths::create_private(&imports)?;
+        Ok(scratch)
+    }
+
+    /// Notes the model, before the engine knows of it: should Serve end now,
+    /// the next start removes what is not proven.
+    pub(super) fn note_model(&mut self, id: &str) -> io::Result<()> {
+        note(&self.data, &self.models, Some(id))?;
+        self.of_model = true;
+        Ok(())
     }
 
     /// Puts the upload where the engine takes it from, and gives its name. The
@@ -65,10 +91,13 @@ impl Drop for Scratch {
         for file in [&self.upload, &self.offered] {
             let _ = fs::remove_file(file);
         }
+        if !self.of_model {
+            proven(&self.data);
+        }
     }
 }
 
-pub(super) fn note(data: &Path, models: &Path, id: &str) -> io::Result<()> {
+fn note(data: &Path, models: &Path, id: Option<&str>) -> io::Result<()> {
     let new = data.join("import-pending.json.new");
     let mut file = File::create(&new)?;
     file.write_all(
@@ -80,16 +109,19 @@ pub(super) fn note(data: &Path, models: &Path, id: &str) -> io::Result<()> {
     fs::rename(new, data.join(PENDING))
 }
 
-/// The model noted last is proven and stays.
+/// Nothing is under way or unproven: what was noted stays as it is.
 pub(super) fn proven(data: &Path) {
     let _ = fs::remove_file(data.join(PENDING));
 }
 
-fn noted(data: &Path) -> Option<(PathBuf, String)> {
+/// The folder an import wrote to, and the model if the engine was told of it.
+fn noted(data: &Path) -> Option<(PathBuf, Option<String>)> {
     let note: Value = serde_json::from_slice(&fs::read(data.join(PENDING)).ok()?).ok()?;
     let models = PathBuf::from(note["model_dir"].as_str()?);
-    let id = note["id"].as_str()?;
-    (models.is_absolute() && made_id(id)).then(|| (models, id.to_owned()))
+    let id = note["id"].as_str().filter(|id| made_id(id));
+    models
+        .is_absolute()
+        .then(|| (models, id.map(str::to_owned)))
 }
 
 /// Removes the files that carry Serve's name.
@@ -158,7 +190,7 @@ pub async fn clear(data: &Path, models: &Path) {
     if let Some((noted_in, id)) = noted(data) {
         engine_gone(&noted_in).await;
         sweep(&noted_in);
-        if remove(&noted_in, &id).is_ok() {
+        if id.is_none_or(|id| remove(&noted_in, &id).is_ok()) {
             proven(data);
         }
     }
@@ -169,6 +201,11 @@ pub async fn clear(data: &Path, models: &Path) {
 /// `false` when the model is still there.
 pub(super) async fn forget(data: &Path, engine: &EngineProcess, kept: &Store) -> bool {
     let Some((models, id)) = noted(data) else {
+        return true;
+    };
+    let Some(id) = id else {
+        sweep(&models);
+        proven(data);
         return true;
     };
     let begun = Instant::now();

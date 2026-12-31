@@ -2,7 +2,8 @@
 """The real engine behind a door that misbehaves once. Arguments: the engine's
 program, what to do, and the file written when it is done. "list": once a model
 has been unloaded, the question for the list of models gets no answer. "hold":
-the trial run gets none. "die": the trial run ends the engine. It ends with the
+the trial run gets none. "ids": the first question for the list of models gets
+none. "die": the trial run ends the engine. It ends with the
 engine, and after two minutes at the latest, so that no test leaves it behind."""
 
 import os
@@ -47,6 +48,10 @@ def pump(source, sink, asking):
             lagging.set()
         if asking and lagging.is_set() and data.startswith(b"GET /models "):
             continue
+        if asking and what == "ids" and data.startswith(b"GET /models "):
+            if not os.path.exists(marker):
+                open(marker, "w").close()
+                continue
         # Once: the next engine finds the file written and does none of it.
         trial = asking and data.startswith(b"POST /classify ")
         if trial and what in ("hold", "die") and not os.path.exists(marker):
