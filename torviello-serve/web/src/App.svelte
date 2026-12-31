@@ -11,7 +11,7 @@
   import SearchDialog from "@torviello/design/src/ui/molecules/SearchDialog.svelte";
 
   import Activity from "./Activity.svelte";
-  import { createApi, readFailure, type ApiError, type Model, type RequestEntry, type Status } from "./api";
+  import { createApi, readFailure, Unanswered, type ApiError, type Model, type RequestEntry, type Status } from "./api";
   import ApiScreen from "./Api.svelte";
   import type { Controls, ModelCall } from "./controls";
   import EngineFoot from "./EngineFoot.svelte";
@@ -82,7 +82,11 @@
   let ran = false;
   let good = $state("");
   let forgetting: ReturnType<typeof setTimeout> | undefined;
-  let restartError = $state("");
+  /** How often the engine's state or reason has changed, as far as was seen. */
+  let turns = $state(0);
+  let reasonWas: string | null = null;
+  /** Why the restart asked for in the notice failed, and at which turn it was asked. */
+  let failedRestart = $state.raw<{ why: string; at: number } | null>(null);
   /** The person pressed the notice's button: the focus reads what follows. */
   let pressed = $state(false);
   let restarting = $state(false);
@@ -97,8 +101,8 @@
   const trouble = $derived.by(() => {
     if (unreachable) return "Torviello Serve is not answering. Start it again; this page reconnects by itself.";
     const engine = status?.engine;
-    // a late answer is about an engine that may have moved on: its state wins
-    if (restartError && engine?.state === "stopped") return restartError;
+    // an answer is about the engine as it was at the press: what came since wins
+    if (failedRestart?.at === turns && engine?.state === "stopped") return failedRestart.why;
     if (engine?.state === "stopped") return `The engine is stopped. ${engine.reason ?? ""}`;
     if (engine?.state === "starting") return "The engine is starting.";
     if (engine?.state === "restarting") return "The engine stopped and is starting again.";
@@ -233,8 +237,8 @@
         // later trouble is nobody's press
         if (engineWas === "running") pressed = false;
       }
-      // the error of a press belongs to the engine as it was then
-      if (now !== engineWas) restartError = "";
+      if (now !== engineWas || status.engine.reason !== reasonWas) turns++;
+      reasonWas = status.engine.reason;
       engineWas = now;
     }
     // asked beside the models, which must not wait for it
@@ -294,19 +298,26 @@
     sending.delete(same);
   }
 
-  /** Gives why the restart was refused or left unanswered, or "". */
-  async function restart(): Promise<string> {
+  /** Gives why this call was refused or left unanswered, or "". What the
+      notice shows of a restart asked for there is a matter of its own. */
+  async function restart(inNotice = false): Promise<string> {
     if (restarting) return "";
     restarting = true;
-    restartError = "";
+    failedRestart = null;
+    const at = turns;
+    let why = "";
     try {
       await api.restartEngine();
     } catch (error) {
-      restartError = (error as Error).message;
+      // no status and not merely late: the connection went, which the notice says
+      // only for as long as it is so
+      const lost = (error as ApiError).status === null && !(error instanceof Unanswered);
+      why = lost ? "The connection to Serve was lost, so it is not known whether the engine is restarting." : (error as Error).message;
+      if (inNotice && !lost) failedRestart = { why, at };
     }
     await poller?.now();
     restarting = false;
-    return restartError;
+    return why;
   }
 
   const controls: Controls = {
@@ -397,7 +408,7 @@
   {#if trouble}<p data-next>{trouble}</p>{/if}
   {#if !unreachable && status?.engine.state === "stopped"}
     <Button label="Start the engine again" variant="quiet" size="compact" disabled={restarting}
-      onclick={() => ((pressed = true), restart())} />
+      onclick={() => ((pressed = true), restart(true))} />
   {/if}
 {/snippet}
 
@@ -424,8 +435,8 @@
   {:else if route.tab === "api"}
     <ApiScreen {status} {models} onsearch={() => (searching = true)} />
   {:else if route.tab === "settings"}
-    <Settings {api} {models} every={pace.idle} bind:dirty onrestart={restart}
-      starting={status?.engine.state === "starting" || status?.engine.state === "restarting"} onsearch={() => (searching = true)} />
+    <Settings {api} {models} every={pace.idle} bind:dirty onrestart={() => restart()}
+      starting={restarting || status?.engine.state === "starting" || status?.engine.state === "restarting"} onsearch={() => (searching = true)} />
   {/if}
 </AppFrame>
 

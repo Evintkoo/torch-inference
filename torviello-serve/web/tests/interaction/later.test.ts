@@ -175,3 +175,65 @@ for (const [when, delay] of [["before", 700], ["after", 0]] as const) {
     expect(page.text()).not.toContain(REFUSED);
   });
 }
+
+const OTHER = "Out of memory.";
+const beside = () => waiting()?.querySelector('[role="alert"]')?.textContent ?? "";
+const waitingRestart = () => settings({ port: 8430 });
+const refused = { "POST /api/engine/restart": { status: 409, detail: REFUSED } };
+
+test("a refusal is given to Settings although the same answer shows the engine stopped", async () => {
+  start({ settings: waitingRestart(), refuse: { ...refused } }, "#/settings", 5000);
+  await until(() => page.button("Restart the engine"), "the button");
+  server.state.engine = stopped();
+  await page.press("Restart the engine");
+  await page.shows("The engine is stopped. Gone.");
+  await until(() => beside() === REFUSED, "the refusal beside the button");
+});
+
+for (const [when, delay] of [["before", 700], ["after", 0]] as const) {
+  test(`a stop reason that arrives ${when} the refusal wins over it`, async () => {
+    start({ engine: stopped(), slow: { "POST /api/engine/restart": delay }, refuse: { ...refused } }, "#/models", 5000);
+    await page.press("Start the engine again");
+    if (!delay) await page.shows(REFUSED);
+    server.state.engine = engine({ state: "stopped", reason: OTHER });
+    await page.shows(OTHER);
+    await Bun.sleep(1000);
+    expect(notice()).toContain(OTHER);
+    expect(notice()).not.toContain(REFUSED);
+  });
+}
+
+test("a refusal in Settings with the engine stopped is said once, beside the button", async () => {
+  start({ engine: stopped(), settings: waitingRestart(), refuse: { ...refused } }, "#/settings", 5000);
+  await page.press("Restart the engine");
+  await until(() => beside() === REFUSED, "the refusal");
+  await Bun.sleep(200);
+  expect(announced()).not.toContain(REFUSED);
+  expect(page.text().split(REFUSED).length - 1).toBe(1);
+  expect(notice()).toContain("The engine is stopped. Gone.");
+});
+
+test("a restart on its way from the notice cannot be pressed again in Settings", async () => {
+  start({ engine: stopped(), settings: waitingRestart(), slow: { "POST /api/engine/restart": 700 } }, "#/settings", 5000);
+  await until(() => page.button("Restart the engine"), "the button");
+  await page.press("Start the engine again");
+  expect(page.button("Restart the engine")!.disabled).toBe(true);
+});
+
+const LOST = "The connection to Serve was lost, so it is not known whether the engine is restarting.";
+
+test("a lost connection does not stay as the notice's word once Serve answers", async () => {
+  start({ engine: stopped(), drop: "POST /api/engine/restart" }, "#/models", 30_000);
+  await page.press("Start the engine again");
+  while (page.button("Start the engine again")!.disabled) await Bun.sleep(100);
+  await Bun.sleep(200);
+  expect(notice()).toContain("The engine is stopped. Gone.");
+  expect(notice()).not.toContain("is not answering");
+}, 20_000);
+
+test("a lost connection is told beside the Settings button in words that stay true", async () => {
+  start({ settings: waitingRestart(), drop: "POST /api/engine/restart" }, "#/settings", 30_000);
+  await page.press("Restart the engine");
+  while (page.button("Restart the engine")!.disabled) await Bun.sleep(100);
+  await until(() => beside() === LOST, "what became of the call");
+}, 20_000);

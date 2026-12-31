@@ -73,6 +73,8 @@ export interface State {
   active: Settings;
   /** Answer every "METHOD /path" with this text, as it is, until it is taken away. */
   garbled: Record<string, string>;
+  /** A "METHOD /path" whose connection is cut without an answer. */
+  drop?: string;
   /** Milliseconds to wait before answering "METHOD /path". */
   slow: Record<string, number>;
   /** Answer the next call to this "METHOD /path" with a problem. */
@@ -207,11 +209,15 @@ export function serve(start: Partial<State> = {}, files?: string) {
     hostname: "127.0.0.1",
     // a delayed answer must not have its connection dropped, or Chrome may send the call again
     idleTimeout: 255,
-    async fetch(request) {
+    async fetch(request, server) {
       const { pathname: path, searchParams } = new URL(request.url);
       if (path.startsWith("/api/") || path.startsWith("/engine/")) {
         const sent = await record(request, path);
         requests.push(sent);
+        if (state.drop === `${request.method} ${path}`) {
+          server.timeout(request, 1);
+          await Bun.sleep(30_000);
+        }
         const wait = state.slow[`${request.method} ${path}`];
         if (wait) await Bun.sleep(wait);
         return answer(request.method, path, sent, searchParams);

@@ -21,7 +21,7 @@
     every: number;
     /** Something is typed that is not saved. */
     dirty?: boolean;
-    /** The engine is on its way up. */
+    /** A restart is under way, or the engine on its way up. */
     starting: boolean;
     /** Gives why the restart failed, or "". */
     onrestart: () => Promise<string>;

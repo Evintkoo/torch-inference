@@ -133,6 +133,8 @@ test("no detections say so without a note about percents", async () => {
 test("empty areas ask for nothing that cannot be done", async () => {
   start({ models: [] }, "#/models");
   await page.shows("There are no models yet.");
+  // the request list is asked beside the models, and may arrive after them
+  await page.shows("No requests yet.");
   expect(page.text()).not.toContain("Select a model");
   const strip = page.target.querySelector(".tv-strip")!.textContent!.replace(/\s+/g, " ");
   expect(strip).toContain("No requests yet.");
