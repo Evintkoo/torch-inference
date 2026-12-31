@@ -69,3 +69,28 @@ async fn a_failed_download_is_logged_once_with_a_plain_reason_and_no_address() {
         );
     }
 }
+
+/// The reasons that no real source can be made to give here.
+#[test]
+fn a_failed_job_names_a_plain_reason_for_every_code() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .expect("runtime");
+    for (error, word, message) in [
+        (AppError::StorageFull, "disk", "not enough disk space"),
+        (AppError::ModelTooLarge, "size", "model acquisition failed"),
+        (AppError::Internal, "other", "model acquisition failed"),
+    ] {
+        let job = super::download::job();
+        let (history, code) = (
+            crate::acquisition::history::History::default(),
+            error.code(),
+        );
+        let ((), events) = crate::runtime::test_support::capture(|| {
+            runtime.block_on(crate::acquisition::fail(&job, &history, code));
+        });
+        assert_eq!(events[0]["fields"]["reason"], word, "{events:?}");
+        let said = runtime.block_on(job.read()).safe_message;
+        assert_eq!(said, Some(message));
+    }
+}

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use ort::session::Session;
 
 use super::tests::{Dir, fixture, spec};
-use super::{Request, obtain};
+use super::{Request, obtain, pins};
 use crate::runtime::ImageSpec;
 use crate::runtime::onnx::environment;
 use crate::runtime::test_support::capture;
@@ -40,6 +40,11 @@ impl Load {
 
 /// Load `asset` of `dir`, where "compiling" gives the graph of `graph`.
 fn load(dir: &Dir, asset: &str, graph: Result<&str, &'static str>) -> Load {
+    load_compiling(dir, asset, graph, false)
+}
+
+/// As [`load`]; `more` for a compile that writes another entry every time.
+fn load_compiling(dir: &Dir, asset: &str, graph: Result<&str, &'static str>, more: bool) -> Load {
     let path = dir.model(asset);
     let environment = environment().expect("environment");
     let request = Request::new(&path, "sha256:flow", false);
@@ -54,7 +59,7 @@ fn load(dir: &Dir, asset: &str, graph: Result<&str, &'static str>) -> Load {
         compiled.set(compiled.get() + 1);
         let graph = graph?;
         // The key follows the model's path, so a reused graph adds none.
-        if super::cache::entries(folder).is_empty() {
+        if more || super::cache::entries(folder).is_empty() {
             let key = KEYS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             std::fs::create_dir_all(folder.join(key.to_string()).join("part")).expect("entry");
         }
@@ -186,4 +191,37 @@ fn the_sweep_follows_no_link() {
     assert!(aged.success());
     assert_eq!(load(&dir, "tiny-conv-a", Ok("tiny-conv-a")).built, Ok(()));
     assert!(link.exists() && elsewhere.join("key/part").is_dir());
+}
+
+#[test]
+fn a_graph_that_a_reuse_writes_anew_is_compared() {
+    let dir = Dir::new();
+    assert_eq!(load(&dir, "tiny-conv-a", Ok("tiny-conv-a")).built, Ok(()));
+    let next = load_compiling(&dir, "tiny-conv-a", Ok("tiny-conv-a"), true);
+    assert_eq!(next.built, Ok(()));
+    assert_eq!(next.field("coreml_session_ready", "cache_hit"), [false]);
+    assert_eq!(next.count("coreml_answers_checked"), 1);
+}
+
+#[test]
+fn a_marker_or_a_folder_that_cannot_be_used_is_no_verdict() {
+    let dir = Dir::new();
+    let cache = cache(&dir);
+    std::fs::create_dir_all(cache.join("key/part")).expect("entry");
+    std::fs::write(cache.join("answers"), "maybe\nentries key/part").expect("marker");
+    assert!(super::cache::verdict(&cache).is_none());
+    assert!(!super::cache::disk_full(Path::new("no-such-folder/x")));
+    // A build that is gone takes the place of nothing.
+    super::cache::publish(&dir.0.join("gone"), &cache);
+    assert!(!cache.exists());
+}
+
+/// The sizes are fixed by name, and one name cannot stand for two sizes.
+#[test]
+fn open_sizes_are_pinned_by_name_or_not_at_all() {
+    let environment = environment().expect("environment");
+    let of = |name, sizes| pins(&environment, &fixture(name), sizes);
+    assert!(of("tiny-conv-open", [1, 3, 16, 16]).is_some());
+    assert!(of("tiny-conv-unnamed", [1, 3, 16, 16]).is_none());
+    assert!(of("tiny-conv-square", [1, 3, 16, 8]).is_none());
 }

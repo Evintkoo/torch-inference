@@ -379,3 +379,53 @@ async fn an_engine_starts_on_a_model_folder_that_takes_no_new_folder() {
     assert!(!logged.contains(&root.display().to_string()), "{logged}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[tokio::test]
+async fn a_preflight_is_answered_without_running_the_route() {
+    let engine = Engine::new("refuse-preflight");
+    let request = Request::builder()
+        .method("OPTIONS")
+        .uri("/api/v1/models")
+        .header("origin", "https://console.example")
+        .header("access-control-request-method", "POST")
+        .body(Body::empty())
+        .expect("request");
+    let response = engine.app.clone().oneshot(request).await.expect("response");
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let allowed = &response.headers()["access-control-allow-origin"];
+    assert_eq!(allowed, "https://console.example");
+    engine.clean();
+}
+
+/// Who added and removed what, and who was refused, on one thread so that the
+/// log of the request is caught.
+#[test]
+fn the_log_names_who_added_removed_or_was_refused() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
+    let engine = Engine::new("refuse-logged");
+    engine.offer("m.bin", BYTES);
+    let ((), events) = capture(|| {
+        runtime.block_on(async {
+            let unfinished = json!({"model_id": "m"});
+            assert_eq!(engine.register(unfinished).await.0, StatusCode::BAD_REQUEST);
+            let request = imported("m", BYTES, "m.bin");
+            assert_eq!(engine.register(request).await.0, StatusCode::CREATED);
+            assert_eq!(engine.delete("m").await.0, StatusCode::NO_CONTENT);
+        });
+    });
+    for name in [
+        "model.registration_denied",
+        "model.registered",
+        "model_deleted",
+    ] {
+        let line = events
+            .iter()
+            .find(|line| line["fields"]["event"] == name)
+            .unwrap_or_else(|| panic!("{name}: {events:?}"));
+        assert!(line["fields"]["actor"].is_string(), "{line}");
+    }
+    engine.clean();
+}

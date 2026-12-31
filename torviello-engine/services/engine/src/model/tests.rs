@@ -482,3 +482,13 @@ fn an_added_model_cannot_take_a_name_windows_cannot_keep() {
         assert_eq!(refused(id, Origin::User), None, "{id}");
     }
 }
+
+#[test]
+fn an_entry_without_a_task_or_a_format_is_refused() {
+    for (task, format, why) in [("", "onnx", "task"), ("stt", "", "format")] {
+        let mut model = record("demo");
+        (model.task, model.format) = (task.to_owned(), format.to_owned());
+        let refused = refusal(&model, Origin::Shipped).expect(why);
+        assert_eq!(refused, format!("{why} must not be empty"));
+    }
+}

@@ -207,3 +207,34 @@ fn a_pillow_model_is_framed_with_pillows_arithmetic() {
     let grey = framed(&pillow(0, ResizeFilter::Triangle), "luma.png", 1, 11, 9);
     assert_eq!(grey.as_bytes(), open("luma.small.png").as_bytes());
 }
+
+/// Whatever kind of picture comes, the model gets its own channels.
+#[test]
+fn every_kind_of_picture_is_framed_in_the_channels_of_the_model() {
+    let grey = DynamicImage::ImageLuma8(image::GrayImage::new(40, 30));
+    let alpha = DynamicImage::ImageRgba8(RgbaImage::new(40, 30));
+    let pillow = ImagePrep {
+        resample: Some(Resample::Pillow),
+        ..ImagePrep::default()
+    };
+    let cropped = ImagePrep {
+        resize_shorter: 20,
+        ..ImagePrep::default()
+    };
+    let spec = |channels| ImageSpec {
+        channels,
+        height: 16,
+        width: 16,
+    };
+    for (prep, image, channels) in [
+        (&pillow, &grey, 1),
+        (&pillow, &alpha, 4),
+        (&cropped, &alpha, 3),
+    ] {
+        let framed = prep.frame(image, spec(channels)).expect("framed");
+        assert_eq!((framed.width(), framed.height()), (16, 16));
+        assert_eq!(u32::from(framed.color().channel_count()), channels);
+    }
+    let refused = cropped.frame(&grey, spec(2)).map(|_| ());
+    assert!(matches!(refused, Err(AppError::BackendUnavailable)));
+}
