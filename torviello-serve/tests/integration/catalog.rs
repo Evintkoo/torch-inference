@@ -2,14 +2,12 @@
 //! The catalog through the running program: what `/api/models` says and what a
 //! download asks the engine for.
 
-use std::io::{Read, Write};
-use std::net::TcpListener;
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use torviello_serve::domain::catalog::Catalog;
 
+use crate::fixtures::{dead_end, passed_catalog};
 use crate::support::{
     PATIENCE, Serve, add_tiny_model, call, command, engine_program, folder, free_port,
 };
@@ -26,10 +24,15 @@ fn model<'a>(list: &'a Value, id: &str) -> &'a Value {
 fn the_catalog_and_the_persons_models_are_listed() {
     let (_root, data) = folder();
     add_tiny_model(&data);
+    let (file, text) = passed_catalog(data.parent().unwrap());
+    let mut start = command(&data, free_port());
+    start.arg("--engine").arg(engine_program());
+    start.arg("--catalog").arg(file);
     // The engine starts, so it takes the registry written from the catalog.
-    let serve = Serve::with_engine(&data);
+    let serve = Serve::spawn(start);
+    serve.wait_for("running");
     let list = serve.fetch("/api/models");
-    for entry in &Catalog::load().unwrap().models {
+    for entry in &Catalog::parse(&text).unwrap().models {
         let shown = model(&list, &entry.id);
         assert_eq!(
             (&shown["source"], &shown["state"]),
@@ -81,9 +84,11 @@ fn a_download_is_written_by_serve_from_the_catalog() {
     let program = crate::support::broken_engine(root.path(), "record", &asked);
     let mut start = command(&data, free_port());
     start.arg("--engine").arg(program);
+    let (file, text) = passed_catalog(root.path());
+    start.arg("--catalog").arg(file);
     let serve = Serve::spawn(start);
     serve.wait_for("running");
-    let catalog = Catalog::load().unwrap();
+    let catalog = Catalog::parse(&text).unwrap();
     let id = &catalog.models[0].id;
     let foreign = br#"{"source":{"scheme":"https","url":"https://evil.example/x"}}"#;
     for body in [&b""[..], foreign] {
@@ -117,27 +122,6 @@ fn a_download_is_written_by_serve_from_the_catalog() {
     assert!(!asked.exists(), "the engine was asked for a foreign id");
 }
 
-/// Stands as the engine's way out: it notes what is asked for and lets nothing
-/// through.
-fn dead_end() -> (u16, Arc<Mutex<Vec<String>>>) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let heard = Arc::new(Mutex::new(Vec::new()));
-    let kept = Arc::clone(&heard);
-    std::thread::spawn(move || {
-        for mut stream in listener.incoming().flatten() {
-            let mut request = [0; 4096];
-            let read = stream.read(&mut request).unwrap_or(0);
-            let text = String::from_utf8_lossy(&request[..read]);
-            kept.lock()
-                .unwrap()
-                .push(text.lines().next().unwrap_or("").to_owned());
-            let _ = stream.write_all(b"HTTP/1.1 502 Bad Gateway\r\ncontent-length: 0\r\n\r\n");
-        }
-    });
-    (port, heard)
-}
-
 /// The real engine takes the request and goes where the catalog says; the way
 /// there is shut, so nothing leaves this computer and nothing is installed.
 #[test]
@@ -147,13 +131,15 @@ fn a_download_that_cannot_be_made_is_shown_as_failed_and_leaves_nothing() {
     let mut start = command(&data, free_port());
     start.arg("--engine").arg(engine_program());
     let proxy = format!("http://127.0.0.1:{way_out}");
+    let (file, text) = passed_catalog(data.parent().unwrap());
+    start.arg("--catalog").arg(file);
     start
         .env("HTTPS_PROXY", proxy)
         .env_remove("NO_PROXY")
         .env_remove("no_proxy");
     let serve = Serve::spawn(start);
     serve.wait_for("running");
-    let catalog = Catalog::load().unwrap();
+    let catalog = Catalog::parse(&text).unwrap();
     let id = &catalog.models[0].id;
     let path = format!("/engine/models/{id}/download");
     let answer = call(serve.port, "POST", &path, &[], b"");
@@ -175,4 +161,25 @@ fn a_download_that_cannot_be_made_is_shown_as_failed_and_leaves_nothing() {
         assert!(line.starts_with("CONNECT huggingface.co:443 "), "{line}");
     }
     assert!(!data.join("models").join(id).join("asset.bin").exists());
+}
+
+/// Without `--catalog` the program offers what passed, and nothing else.
+#[test]
+fn an_entry_that_did_not_pass_is_neither_listed_nor_downloaded() {
+    let (_root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    let list = serve.fetch("/api/models");
+    let listed: Vec<&str> = list["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|model| model["id"].as_str())
+        .collect();
+    let every = Catalog::parse(include_str!("../../catalog/catalog.toml")).unwrap();
+    for entry in every.models.iter().filter(|entry| !entry.passed) {
+        assert!(!listed.contains(&entry.id.as_str()), "{listed:?}");
+        let path = format!("/engine/models/{}/download", entry.id);
+        let answer = call(serve.port, "POST", &path, &[], b"");
+        assert_eq!(answer.status, 404, "{}", answer.body);
+    }
 }

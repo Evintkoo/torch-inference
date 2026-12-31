@@ -6,9 +6,10 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 use torviello_serve::domain::catalog::Catalog;
 
-/// The engine's own list of the hosts it downloads from.
-const ENGINE_HOSTS: &str =
-    include_str!("../../../torviello-engine/services/engine/src/config/envvars.rs");
+/// Every entry of the file, offered or not.
+fn every_entry() -> Catalog {
+    Catalog::parse(include_str!("../../catalog/catalog.toml")).unwrap()
+}
 
 fn hex(text: &str, length: usize) -> bool {
     text.len() == length
@@ -19,7 +20,7 @@ fn hex(text: &str, length: usize) -> bool {
 
 #[test]
 fn every_entry_is_whole_and_pinned() {
-    let catalog = Catalog::load().unwrap();
+    let catalog = every_entry();
     let ids: BTreeSet<&str> = catalog.models.iter().map(|m| m.id.as_str()).collect();
     assert_eq!(ids.len(), catalog.models.len());
     for task in ["classification", "detection"] {
@@ -44,14 +45,12 @@ fn every_entry_is_whole_and_pinned() {
         for file in &model.files {
             assert!(hex(&file.sha256, 64) && file.size_bytes > 0, "{id}");
         }
-        assert!(model.memory_bytes.is_some_and(|bytes| bytes > 0), "{id}");
-        assert!(model.measured_on.is_some(), "{id}");
     }
 }
 
 #[test]
 fn imagenet_entries_name_a_thousand_different_things() {
-    let catalog = Catalog::load().unwrap();
+    let catalog = every_entry();
     let registry: toml::Table = toml::from_str(&catalog.engine_registry()).unwrap();
     let mut counted = [0, 0];
     for model in registry["models"].as_array().unwrap() {
@@ -77,12 +76,8 @@ fn imagenet_entries_name_a_thousand_different_things() {
 }
 
 #[test]
-fn the_engine_may_fetch_every_address() {
-    let catalog = Catalog::load().unwrap();
-    // The hosts Hugging Face sends a download on to are under `hf.co`.
-    for host in ["huggingface.co", "*.hf.co"] {
-        assert!(ENGINE_HOSTS.contains(&format!("\"{host}\"")), "{host}");
-    }
+fn every_address_is_pinned_and_checked_by_its_digest() {
+    let catalog = every_entry();
     for model in &catalog.models {
         let request: Value = serde_json::from_str(&catalog.download(&model.id).unwrap()).unwrap();
         let url = request["source"]["url"].as_str().unwrap();
@@ -99,4 +94,18 @@ fn the_engine_may_fetch_every_address() {
         );
     }
     assert_eq!(catalog.download("tiny"), None);
+}
+
+#[test]
+fn only_an_entry_that_passed_is_offered() {
+    let mut text = include_str!("../../catalog/catalog.toml").to_owned();
+    text = text.replace("passed = true\n", "");
+    let none = Catalog::parse(&text).unwrap().offered();
+    assert!(none.models.is_empty());
+    let one = text.replacen("[[model]]\n", "[[model]]\npassed = true\n", 1);
+    let offered = Catalog::parse(&one).unwrap().offered();
+    assert_eq!(offered.models.len(), 1);
+    let ids = every_entry().models;
+    assert_eq!(offered.models[0].id, ids[0].id);
+    assert!(offered.download(&ids[1].id).is_none());
 }

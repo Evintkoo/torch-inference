@@ -16,4 +16,6 @@ Errors: `application/problem+json` as the engine sends them (`title`, `status`, 
 | `GET /api/settings` | `{settings, active, limits}`; `settings = {model_dir, port, neural_engine, sessions, threads, max_upload_mb, max_loaded_models}`; `active` holds the values in use, so a difference means "needs a restart"; `limits = {<name>: {min, max}}`; `neural_engine` is `null` where the computer has none |
 | `PUT /api/settings` | body `settings`; 200 like GET; 422 `{..., errors: {<name>: text}}` and nothing changes |
 
+Only catalog entries that passed their check are listed, downloaded or counted as "the catalog".
+
 `Model = {id, name, task, description, source: "catalog"\|"user", size_bytes, licence: {name, url, note}\|null, memory_bytes, speed_ms, measured_on, recommended, state: "absent"\|"downloading"\|"ready"\|"loading"\|"loaded"\|"failed", downloaded_bytes, error}`. `ready` = on disk, not loaded. The page polls `/api/models` every second while something is downloading or loading, otherwise every 5 seconds, and not while the tab is hidden.

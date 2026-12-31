@@ -14,9 +14,9 @@ use serde_json::Value;
 pub const PATIENCE: Duration = Duration::from_secs(30);
 
 /// A 3-label classifier of 16 by 16 pixels, taken from the engine's tests.
-const TINY: &[u8] =
+pub const TINY: &[u8] =
     include_bytes!("../../../torviello-engine/services/engine/tests/fixtures/tiny-conv-a.onnx");
-const TINY_SHA256: &str = "82edf56f6fbc1f6bca77bb3b53601b529b25cba5c282cc37ee5bb46405ae73b9";
+pub const TINY_SHA256: &str = "82edf56f6fbc1f6bca77bb3b53601b529b25cba5c282cc37ee5bb46405ae73b9";
 
 pub fn engine_program() -> PathBuf {
     let built = || {

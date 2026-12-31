@@ -6,8 +6,10 @@ mod catalog;
 #[cfg(unix)]
 mod engine_gone;
 mod engine_process;
+mod engine_rules;
 #[cfg(unix)]
 mod engine_start;
+mod fixtures;
 mod start;
 #[path = "../support/mod.rs"]
 mod support;

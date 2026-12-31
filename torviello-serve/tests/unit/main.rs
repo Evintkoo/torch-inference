@@ -13,5 +13,6 @@ mod log;
 mod memory;
 mod origin;
 mod paths;
+mod release;
 mod restart;
 mod route;

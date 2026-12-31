@@ -1,0 +1,143 @@
+# Copyright (c) 2026 Torviello.
+"""What check.py decides by, apart from running models. The Rust test of the
+catalog (tests/unit/catalog.rs) holds the release to the same digests."""
+
+import hashlib
+import re
+
+T_SCORE = 0.02  # absolute, on probabilities
+PHOTOS_NEEDED = 20
+CONFIDENCE = 0.25  # the engine's default for detections
+SAME_BOX = 0.9  # intersection over union of two boxes of one object
+MEASURED = re.compile(r"^(memory_bytes|speed_ms|measured_on|passed) *=")
+
+
+def blocks(catalog_text):
+    """Each entry's own text, by id."""
+    found = catalog_text.split("[[model]]\n")[1:]
+    return {re.search(r'^id = "([^"]+)"', block, re.M)[1]: block for block in found}
+
+
+def entry_digest(block, labels):
+    """Of an entry as written, without what a run writes into it, and its labels."""
+    kept = [line for line in block.splitlines() if not MEASURED.match(line)]
+    return hashlib.sha256(("\n".join(kept).rstrip() + "\n").encode() + labels).hexdigest()
+
+
+def photo_lines(photos_text):
+    return [line for line in photos_text.splitlines() if line and not line.startswith("#")]
+
+
+def photos_digest(photos_text):
+    return hashlib.sha256("\n".join(photo_lines(photos_text)).encode()).hexdigest()
+
+
+def photo_files(photos_text, root, folder):
+    """(path, licence) of every listed photo, each there and unchanged."""
+    found, digests = [], set()
+    for line in photo_lines(photos_text):
+        name, _source, licence, digest = line.split("\t")
+        path = root / name if "/" in name else folder / name
+        if not path.is_file():
+            raise ValueError(f"the photo {name} is missing")
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"the photo {name} has changed")
+        if digest in digests:
+            raise ValueError(f"the photo {name} is listed twice")
+        digests.add(digest)
+        found.append((path, licence))
+    return found
+
+
+def judge_scores(said, reference):
+    """(worst difference, what is wrong or None) over every returned score."""
+    differences = {one["label"]: abs(one["score"] - reference[one["label"]]) for one in said}
+    worst = max(differences.values())
+    top = max(reference, key=reference.get)
+    if said[0]["label"] != top:
+        return worst, f"top class {said[0]['label']!r}, reference {top!r}"
+    off = [f"{label} off by {value:.4f}" for label, value in differences.items() if value > T_SCORE]
+    return worst, ", ".join(off) or None
+
+
+def overlap(a, b):
+    width = min(a["x"] + a["width"], b["x"] + b["width"]) - max(a["x"], b["x"])
+    height = min(a["y"] + a["height"], b["y"] + b["height"]) - max(a["y"], b["y"])
+    both = max(width, 0) * max(height, 0)
+    either = a["width"] * a["height"] + b["width"] * b["height"] - both
+    return both / either if either > 0 else 0.0
+
+
+def unmatched(expected, said):
+    """Objects clearly above the threshold that the other side lacks. Each
+    object answers for one of the other side only."""
+    pairs = sorted(
+        ((overlap(one["box"], other["box"]), i, j)
+         for i, one in enumerate(expected) for j, other in enumerate(said)
+         if one["label"] == other["label"] and abs(one["confidence"] - other["confidence"]) <= T_SCORE),
+        reverse=True,
+    )
+    used = [set(), set()]
+    for shared, i, j in pairs:
+        if shared >= SAME_BOX and i not in used[0] and j not in used[1]:
+            used[0].add(i)
+            used[1].add(j)
+    wrong = []
+    for side, objects, where in [(0, expected, "reference"), (1, said, "engine")]:
+        wrong += [f"{one['label']} {one['confidence']:.3f} is in the {where} only"
+                  for index, one in enumerate(objects)
+                  if index not in used[side] and one["confidence"] >= CONFIDENCE + T_SCORE]
+    return wrong
+
+
+def maker(config):
+    """The preparation the maker's own preprocessor_config.json asks for."""
+    size, shorter = config.get("size"), 0
+    if config.get("do_center_crop"):
+        side = config["crop_size"]["height"]
+        shorter = size["shortest_edge"]
+    elif isinstance(size, int):
+        side = size
+        # ConvNeXt's way: resize, then cut the middle out, for sides below 384.
+        if config.get("crop_pct") and size < 384:
+            shorter = int(size / config["crop_pct"])
+    else:
+        side = size["height"]
+    normalize = config.get("do_normalize", True)
+    return {
+        "size": side,
+        "resize_shorter": shorter,
+        "resize_filter": {2: "triangle", 3: "bicubic"}[config["resample"]],
+        "image_mean": config["image_mean"] if normalize else [],
+        "image_std": config["image_std"] if normalize else [],
+    }
+
+
+def differences(written, read):
+    """Where the catalog's preparation is not the maker's, or None."""
+    absent = {"resize_shorter": 0, "image_mean": [], "image_std": []}
+    wrong = [f"{name}: catalog {written.get(name, absent.get(name))}, maker {value}"
+             for name, value in read.items() if written.get(name, absent.get(name)) != value]
+    return "; ".join(wrong) or None
+
+
+def release_gaps(catalog_text, facts, photos_text, labels):
+    """What keeps each entry from a release; `labels` holds the files by name."""
+    checked = {result["id"]: result for result in (facts or {}).get("results", [])}
+    same_photos = bool(facts) and facts.get("photos_sha256") == photos_digest(photos_text)
+    gaps = []
+    for entry, block in blocks(catalog_text).items():
+        missing = [name for name in ("memory_bytes", "speed_ms", "measured_on")
+                   if not re.search(rf"^{name} *=", block, re.M)]
+        if not re.search(r'^url = "https://', block, re.M):
+            missing.append("licence link")
+        if not re.search(r'^sha256 = "[0-9a-f]{64}"', block, re.M):
+            missing.append("sha256")
+        result = checked.get(entry, {})
+        digest = entry_digest(block, labels[re.search(r'^labels = "([^"]+)"', block, re.M)[1]])
+        if not (result.get("passed") and len(result.get("photos", [])) >= PHOTOS_NEEDED
+                and result.get("entry_sha256") == digest and same_photos):
+            missing.append("passed check of this entry and these photos")
+        if missing:
+            gaps.append(f"{entry}: {', '.join(missing)}")
+    return gaps

@@ -7,7 +7,8 @@
 """Checks every catalog model through the real Serve and engine (FR-8).
 
 `check.py measure` compares the engine's answers with ONNX Runtime given the
-maker's preparation of the same photo, and measures memory and speed.
+preparation in the maker's own config, and measures memory and speed. It needs a
+debug build of Serve, which alone takes the catalog from a file.
 `check.py release` fails unless every entry is checked and measured.
 """
 
@@ -33,14 +34,13 @@ import numpy as np
 import onnxruntime
 from PIL import Image
 
+import rules
+from rules import CONFIDENCE, PHOTOS_NEEDED, T_SCORE
+
 CATALOG = Path(__file__).resolve().parent
 UNIT = CATALOG.parent
 ROOT = UNIT.parent
-T_SCORE = 0.02  # absolute, on probabilities
-PHOTOS_NEEDED = 20
 CALM_LOAD = 5.0  # load1 above this makes a time unfit to record
-CONFIDENCE = 0.25  # the engine's default for detections
-SAME_BOX = 0.9  # intersection over union of two boxes of one object
 TIMED_REQUESTS = 30
 LABELS = {"imagenet-1k": "imagenet-1k.txt", "coco-80": "coco-80.txt"}
 FILTERS = {"bicubic": Image.Resampling.BICUBIC, "triangle": Image.Resampling.BILINEAR}
@@ -55,14 +55,25 @@ def entries():
     return tomllib.loads((CATALOG / "catalog.toml").read_text())["model"]
 
 
-def photos():
-    lines = (CATALOG / "photos.txt").read_text().splitlines()
-    listed = [line.split("\t") for line in lines if line and not line.startswith("#")]
-    found = [(ROOT / path, licence) for path, licence in listed]
-    digests = {hashlib.sha256(path.read_bytes()).hexdigest() for path, _ in found}
-    if len(digests) != len(found):
-        sys.exit("a photo is listed twice")
-    return found
+def photos(folder):
+    return rules.photo_files((CATALOG / "photos.txt").read_text(), ROOT, folder)
+
+
+def labels_bytes(name):
+    return (CATALOG / "labels" / LABELS[name]).read_bytes()
+
+
+def maker_config(entry, folder):
+    """The maker's preprocessor_config.json of the pinned revision."""
+    path = folder / entry["id"] / "preprocessor_config.json"
+    if not path.is_file():
+        url = (f"https://huggingface.co/{entry['repository']}/resolve/{entry['revision']}/"
+               "preprocessor_config.json")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        say(f"fetching {url}")
+        with urllib.request.urlopen(url, timeout=60) as answer:
+            path.write_bytes(answer.read())
+    return rules.maker(json.loads(path.read_text()))
 
 
 def model_file(entry, folder):
@@ -84,10 +95,9 @@ def model_file(entry, folder):
     return path
 
 
-def prepared(entry, photo):
+def prepared(wanted, photo):
     """The maker's preparation of one photo, as the model reads it."""
-    wanted = entry["input"]
-    side, shorter = wanted["size"], wanted.get("resize_shorter", 0)
+    side, shorter = wanted["size"], wanted["resize_shorter"]
     picture = Image.open(photo).convert("RGB")
     how = FILTERS[wanted["resize_filter"]]
     if shorter:
@@ -100,17 +110,9 @@ def prepared(entry, photo):
     else:
         picture = picture.resize((side, side), how)
     values = np.asarray(picture, dtype=np.float32) / 255.0
-    if wanted.get("image_mean"):
+    if wanted["image_mean"]:
         values = (values - wanted["image_mean"]) / wanted["image_std"]
     return values.transpose(2, 0, 1)[None].astype(np.float32)
-
-
-def overlap(a, b):
-    width = min(a["x"] + a["width"], b["x"] + b["width"]) - max(a["x"], b["x"])
-    height = min(a["y"] + a["height"], b["y"] + b["height"]) - max(a["y"], b["y"])
-    both = max(width, 0) * max(height, 0)
-    either = a["width"] * a["height"] + b["width"] * b["height"] - both
-    return both / either if either > 0 else 0.0
 
 
 def reference_boxes(logits, boxes, size, labels):
@@ -130,44 +132,22 @@ def reference_boxes(logits, boxes, size, labels):
     return found
 
 
-def unmatched(those, others):
-    """Objects of `those`, clearly above the threshold, that `others` lack."""
-    missing = []
-    for one in those:
-        if one["confidence"] < CONFIDENCE + T_SCORE:
-            continue
-        same = [
-            other for other in others
-            if other["label"] == one["label"]
-            and overlap(one["box"], other["box"]) >= SAME_BOX
-            and abs(other["confidence"] - one["confidence"]) <= T_SCORE
-        ]
-        if not same:
-            missing.append(f"{one['label']} {one['confidence']:.3f}")
-    return missing
-
-
-def compare(entry, session, labels, photo, answer):
+def compare(task, wanted, session, labels, photo, answer):
     """(worst score difference, what is wrong or None) for one photo."""
-    inputs = {session.get_inputs()[0].name: prepared(entry, photo)}
+    inputs = {session.get_inputs()[0].name: prepared(wanted, photo)}
     names = [output.name for output in session.get_outputs()]
     outputs = dict(zip(names, session.run(None, inputs)))
-    if entry["task"] == "classification":
+    if task == "classification":
         logits = outputs[names[0]][0].astype(np.float64)
         shares = np.exp(logits - logits.max())
         shares /= shares.sum()
-        said = answer["data"][0]["predictions"]
-        worst = max(abs(p["score"] - shares[labels.index(p["label"])]) for p in said)
-        top = labels[int(shares.argmax())]
-        if said[0]["label"] != top:
-            return worst, f"top class {said[0]['label']!r}, reference {top!r}"
-        difference = abs(said[0]["score"] - shares.max())
-        return worst, None if difference <= T_SCORE else f"top score off by {difference:.4f}"
+        reference = {label: float(share) for label, share in zip(labels, shares)}
+        return rules.judge_scores(answer["data"][0]["predictions"], reference)
     with Image.open(photo) as picture:
         size = picture.size
     expected = reference_boxes(outputs["logits"][0], outputs["pred_boxes"][0], size, labels)
     said = answer["data"]["detections"]
-    wrong = unmatched(expected, said) + unmatched(said, expected)
+    wrong = rules.unmatched(expected, said)
     worst = max(
         (
             min(abs(o["confidence"] - e["confidence"]) for o in said if o["label"] == e["label"])
@@ -189,11 +169,15 @@ class Serve:
         manifest = {"model_id": entry["id"], "digest": f"sha256:{entry['files'][0]['sha256']}",
                     "size_bytes": file.stat().st_size, "activated_at": 0}
         (folder / "manifest.json").write_text(json.dumps(manifest))
+        block = rules.blocks((CATALOG / "catalog.toml").read_text())[entry["id"]]
+        block = "".join(line for line in block.splitlines(True) if not line.startswith("passed "))
+        catalog = self.data / "catalog.toml"
+        catalog.write_text("[[model]]\npassed = true\n" + block)
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         command = [args.serve, "--no-open", "--data-dir", self.data, "--port", str(port),
-                   "--engine", args.engine]
+                   "--engine", args.engine, "--catalog", catalog]
         self.process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         said = self.process.stdout.readline()
         port = re.search(r"127\.0\.0\.1:(\d+)/", said)
@@ -269,8 +253,11 @@ def computer():
 
 
 def check(entry, args, listed):
-    labels = (CATALOG / "labels" / LABELS[entry["labels"]]).read_text().splitlines()
+    labels = labels_bytes(entry["labels"]).decode().splitlines()
+    block = rules.blocks((CATALOG / "catalog.toml").read_text())[entry["id"]]
+    digest = rules.entry_digest(block, labels_bytes(entry["labels"]))
     file = model_file(entry, args.models)
+    wanted = maker_config(entry, args.configs)
     session = onnxruntime.InferenceSession(str(file), providers=["CPUExecutionProvider"])
     serve = Serve(args, entry, file)
     try:
@@ -281,17 +268,21 @@ def check(entry, args, listed):
         rows = []
         for number, (photo, licence) in enumerate(listed):
             answer = first if number == 0 else serve.ask(entry, photo)
-            worst, wrong = compare(entry, session, labels, photo, answer)
-            rows.append({"photo": str(photo.relative_to(ROOT)), "licence": licence,
+            worst, wrong = compare(entry["task"], wanted, session, labels, photo, answer)
+            name = str(photo.relative_to(ROOT)) if photo.is_relative_to(ROOT) else photo.name
+            rows.append({"photo": name, "licence": licence,
                          "worst_score_difference": round(float(worst), 5), "wrong": wrong})
         speed_ms, unrecorded = speed(serve, entry, listed[0][0], args)
     finally:
         serve.close()
     failures = [f"{row['photo']}: {row['wrong']}" for row in rows if row["wrong"]]
+    if differs := rules.differences(entry["input"], wanted):
+        failures.append(f"preparation: {differs}")
     if len(listed) < PHOTOS_NEEDED:
         failures.append(f"only {len(listed)} photos, {PHOTOS_NEEDED} are needed")
-    return {"id": entry["id"], "passed": not failures, "failures": failures, "photos": rows,
-            "memory_bytes": memory, "speed_ms": speed_ms, "speed_not_recorded": unrecorded}
+    return {"id": entry["id"], "entry_sha256": digest, "passed": not failures, "failures": failures,
+            "photos": rows, "memory_bytes": memory, "speed_ms": speed_ms,
+            "speed_not_recorded": unrecorded}
 
 
 def record(result, measured_on):
@@ -301,8 +292,10 @@ def record(result, measured_on):
     for number, block in enumerate(blocks):
         if f'id = "{result["id"]}"\n' not in block:
             continue
-        block = re.sub(r"^(memory_bytes|speed_ms|measured_on) = .*\n", "", block, flags=re.M)
-        values = f"memory_bytes = {result['memory_bytes']}\n"
+        block = re.sub(r"^(memory_bytes|speed_ms|measured_on|passed) = .*\n", "", block, flags=re.M)
+        # Serve offers an entry only with `passed`, which also needs a speed.
+        values = "passed = true\n" if result["passed"] and result["speed_ms"] is not None else ""
+        values += f"memory_bytes = {result['memory_bytes']}\n"
         if result["speed_ms"] is not None:
             values += f"speed_ms = {result['speed_ms']}\n"
         values += f"measured_on = {json.dumps(measured_on)}\n"
@@ -314,12 +307,15 @@ def report(results, measured_on, args):
     folder = UNIT / "evaluations" / "reports" / f"{datetime.date.today()}-catalog"
     folder.mkdir(parents=True, exist_ok=True)
     facts = {"date": str(datetime.date.today()), "computer": measured_on, "t_score": T_SCORE,
+             "photos_sha256": rules.photos_digest((CATALOG / "photos.txt").read_text()),
              "onnxruntime": onnxruntime.__version__, "pillow": Image.__version__,
              "engine_build": "release" if "release" in Path(args.engine).resolve().parts else "debug",
              "results": results}
     (folder / "results.json").write_text(json.dumps(facts, indent=2) + "\n")
     lines = [
-        "# Catalog check",
+        "# Catalog check, as run",
+        "",
+        "Written by `check.py`; what people add belongs in README.md, which a run leaves alone.",
         "",
         f"Command: `catalog/check.py measure`. Computer: {measured_on}. Engine build: {facts['engine_build']}.",
         f"Reference: ONNX Runtime {facts['onnxruntime']}, Pillow {facts['pillow']}. `T_SCORE` {T_SCORE}.",
@@ -337,12 +333,12 @@ def report(results, measured_on, args):
     for result in results:
         lines += ["", f"## {result['id']}", ""]
         lines += [f"Failed: {failure}." for failure in result["failures"]] or ["Every check held."]
-    (folder / "README.md").write_text("\n".join(lines) + "\n")
+    (folder / "check.md").write_text("\n".join(lines) + "\n")
     return folder
 
 
 def measure(args):
-    listed = photos()
+    listed = photos(args.photos_dir)
     measured_on = computer()
     results = []
     for entry in entries():
@@ -361,35 +357,28 @@ def measure(args):
 
 
 def release(_args):
-    """Every entry has its facts and a passed check on file (FR-8)."""
+    """Every entry has its facts and a passed check of itself on file (FR-8)."""
     reports = sorted((UNIT / "evaluations" / "reports").glob("*-catalog/results.json"))
-    checked = json.loads(reports[-1].read_text())["results"] if reports else []
-    passed = {r["id"] for r in checked if r["passed"] and len(r["photos"]) >= PHOTOS_NEEDED}
-    open_ = []
-    for entry in entries():
-        wanted = ["memory_bytes", "speed_ms", "measured_on"]
-        missing = [name for name in wanted if name not in entry]
-        if not entry["licence"].get("url", "").startswith("https://"):
-            missing.append("licence link")
-        if not all(len(file.get("sha256", "")) == 64 for file in entry["files"]):
-            missing.append("sha256")
-        if entry["id"] not in passed:
-            missing.append("passed check")
-        if missing:
-            open_.append(f"{entry['id']}: {', '.join(missing)}")
-    for line in open_:
+    facts = json.loads(reports[-1].read_text()) if reports else None
+    labels = {name: labels_bytes(name) for name in LABELS}
+    gaps = rules.release_gaps((CATALOG / "catalog.toml").read_text(), facts,
+                              (CATALOG / "photos.txt").read_text(), labels)
+    for line in gaps:
         say(f"not releasable: {line}")
-    return 1 if open_ else 0
+    return 1 if gaps else 0
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     measuring = commands.add_parser("measure")
-    measuring.add_argument("--serve", type=Path, default=UNIT / "target/release/torviello-serve")
+    measuring.add_argument("--serve", type=Path, default=UNIT / "target/debug/torviello-serve")
     measuring.add_argument("--engine", type=Path,
                            default=ROOT / "torviello-engine/target/release/torviello-engine")
     measuring.add_argument("--models", type=Path, default=Path.home() / ".cache/torviello/serve-catalog")
+    measuring.add_argument("--configs", type=Path, default=Path.home() / ".cache/torviello/serve-mock/cfg")
+    measuring.add_argument("--photos-dir", type=Path,
+                           default=Path.home() / ".cache/torviello/serve-catalog/photos")
     measuring.add_argument("--wait-minutes", type=float, default=15)
     measuring.add_argument("--record", action="store_true", help="write the values into catalog.toml")
     commands.add_parser("release")

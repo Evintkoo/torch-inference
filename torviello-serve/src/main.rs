@@ -30,6 +30,9 @@ struct Options {
     data: Option<PathBuf>,
     port: u16,
     engine: Option<PathBuf>,
+    /// Another catalog file, for the tests and for `catalog/check.py`. A
+    /// release build takes none, so it downloads only what was built in.
+    catalog: Option<PathBuf>,
 }
 
 fn options(mut arguments: impl Iterator<Item = OsString>) -> Option<Options> {
@@ -38,12 +41,16 @@ fn options(mut arguments: impl Iterator<Item = OsString>) -> Option<Options> {
         data: None,
         port: PORT,
         engine: None,
+        catalog: None,
     };
     while let Some(argument) = arguments.next() {
         match argument.to_str()? {
             "--no-open" => options.open = false,
             "--data-dir" => options.data = Some(arguments.next()?.into()),
             "--engine" => options.engine = Some(arguments.next()?.into()),
+            "--catalog" if cfg!(debug_assertions) => {
+                options.catalog = Some(arguments.next()?.into());
+            }
             "--port" => {
                 options.port = arguments
                     .next()?
@@ -124,7 +131,14 @@ async fn run(options: Options) -> Result<(), String> {
         None => beside_serve()
             .map_err(|error| format!("the engine's place cannot be found ({error})"))?,
     };
-    let catalog = Catalog::load().map_err(|error| {
+    let catalog = match &options.catalog {
+        Some(file) => std::fs::read_to_string(file)
+            .map_err(|error| error.to_string())
+            .and_then(|text| Catalog::parse(&text))
+            .map(Catalog::offered),
+        None => Catalog::load(),
+    };
+    let catalog = catalog.map_err(|error| {
         log.serve_start_failed("catalog");
         format!("the catalog of models cannot be read ({error})")
     })?;

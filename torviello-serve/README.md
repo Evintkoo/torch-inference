@@ -51,13 +51,20 @@ TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page cargo test --locked
 ### Catalog check
 
 ```sh
-torviello-serve/catalog/check.py measure --record   # release builds of Serve and the engine
+torviello-serve/catalog/check.py measure --record   # debug build of Serve, release build of the engine
 torviello-serve/catalog/check.py release            # fails unless every entry may be released
 ```
 
-`measure` compares the engine's answers with ONNX Runtime given the maker's
-preparation of the same photo, measures memory, and measures speed only with a
-release engine on a calm computer. It writes a report under `evaluations/reports/`.
+`measure` compares the engine's answers with ONNX Runtime given the preparation
+in the maker's own config, on the photos of `photos.txt` (those without a path
+are in a folder of your own, `--photos-dir`; git does not hold them). It
+measures memory, and measures speed only with a release engine on a calm
+computer. It writes `check.md` and `results.json` under `evaluations/reports/`.
+
+The program lists and downloads only entries marked `passed`, which `--record`
+writes when every check held and the speed was measured. The unit test
+`release` fails when such an entry, its labels or the photo list changed since.
+A debug build of Serve takes another catalog file with `--catalog <file>`.
 
 ## Self-hosted deployment
 

@@ -2,7 +2,8 @@
 # The models Serve offers. Each file is fetched from its maker at a pinned
 # revision and checked against its sha256. `memory_bytes`, `speed_ms` and
 # `measured_on` are written by check.py from a measurement; an absent value means
-# not known. An entry is released only when `check.py release` passes.
+# not known.
+# Serve offers an entry only with `passed = true`, which `check.py --record` writes.
 
 [[model]]
 id = "mobilenetv4-small"
