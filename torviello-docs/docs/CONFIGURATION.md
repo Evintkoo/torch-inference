@@ -315,6 +315,10 @@ one. Both take effect at once and need no restart. Added models are kept in
 `<model_root>/user-models.toml`, which the engine writes; the registry file is
 never changed.
 
+A model folder that takes no new files, such as a read-only mount, does not stop
+the engine: it warns `import_folder_unavailable` and adding a model with its file
+does not work.
+
 To add a model with its file, put the file in `<model_root>/import/` and name it
 in `import_file`. The engine checks its size against `max_model_bytes` and its
 sha256 against `asset_digest`, then moves it into the model's folder. A refused

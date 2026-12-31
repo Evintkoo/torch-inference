@@ -190,11 +190,13 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | `engine_gave_up`, `crashed_twice` | it ended twice within a minute | read its lines, then "Start the engine again" |
 | `engine_gave_up`, `not_ready` | it was started again and never answered; a start gets 60 s | read its lines, then "Start the engine again" |
 | `engine_call_failed` | the engine did not answer a call, which got a 502 | read the engine's lines around that time |
-| `download_failed` | a model could not be downloaded; `reason` is `network` (no connection to the model's server), `status` (it answered with an error), `timeout` (it sent nothing for 30 s), `engine_exited` (the engine ended in the middle), `digest`, `disk`, `size` or `other` | check the connection, or the free space, and download it again |
+| `download_failed` | a model could not be downloaded; `reason` is `network` (no connection to the model's server), `status` (it answered with an error), `timeout` (it sent nothing for 30 s), `engine_exited` (the engine ended in the middle), `digest`, `disk`, `size` or `other` (a download that passed the hour is one) | check the connection, or the free space, and download it again |
 | `model_import_refused` | "Add your own" was refused; `reason` is a fixed word. The page showed the sentence | do what the page said |
 | `model_import_failed` | the engine refused an added model: the `step` (`register`, `load` or `trial`), the HTTP `status` and the engine's `code` | read the engine's lines around that time |
 | `engine_load_failed` | the engine could not load a model: `stage` and `error_code`, and the runtime's `ort_code` when it refused the file; no id | the engine's lines on the Logs screen name the model |
 | `engine_start_failed` | the engine program is missing (`not_found`), cannot be run, is older than Serve (`too_old`) or does not say its version (`no_version`) | put the `torviello-engine` of the same download beside Serve, or pass `--engine` |
+| `engine_start_failed`, `model_folder_unreachable` | the folder set as "Model folder" cannot be reached | connect its drive, or choose another folder in Settings, then restart the engine |
+| `engine_start_failed`, `model_folder_taken` | another Torviello Serve uses the same model folder | stop that one, or choose another folder in Settings, then restart the engine |
 | `serve_started` with `data_dir_ok: false` | the record, or the log, could not be written; without a log the line is on standard error only | check the folder's rights and free space |
 | `serve_start_failed`, `no_free_port` | all eleven ports are taken | pass `--port` |
 | `serve_start_failed`, `catalog` | the built-in model catalog cannot be read: a fault in this build | install another build |
@@ -240,5 +242,5 @@ Every line has `at` (milliseconds since 1970), `level` and `event`, and these fi
 | a download ends for lack of disk space | free some space and download again. The partial file is already gone. |
 | "Add your own" is refused | the message says why. Your own file is not changed. |
 | Serve or the computer stopped while you added a model | the next start removes the half-added model. Add it again from your own file. |
-| you chose a new port and the address is the same | stop Serve and start it again. |
+| you chose a new port and the address is the same | stop Serve and start it again. If another program holds that port, Serve takes the next free one and Settings says so. |
 | there is a `.serve-upload` folder in a model folder you used before | stop Serve, then delete that folder. It holds only a copy of a file you were adding. |
