@@ -54,6 +54,7 @@ impl Server {
         let app = App {
             port,
             port_given: false,
+            port_taken: None,
             page: PAGE,
             started_at: 1_234,
             log: Arc::clone(&log),

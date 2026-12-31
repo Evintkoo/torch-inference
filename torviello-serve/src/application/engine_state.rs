@@ -2,6 +2,7 @@
 //! What is known about the engine, shared between whoever watches it and
 //! whoever asks.
 
+use std::borrow::Cow;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::watch;
@@ -39,7 +40,7 @@ pub struct EngineStatus {
     pub memory_bytes: Option<u64>,
     pub started_at: Option<u64>,
     /// Why it is stopped, in plain words.
-    pub reason: Option<&'static str>,
+    pub reason: Option<Cow<'static, str>>,
 }
 
 /// Where the running engine answers, and the token it takes.
@@ -79,7 +80,7 @@ impl Shared {
         self.outcomes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn set(&self, state: Phase, reason: Option<&'static str>) {
+    pub(super) fn set(&self, state: Phase, reason: Option<Cow<'static, str>>) {
         let mut shared = self.state();
         shared.upstream = None;
         shared.there = None;

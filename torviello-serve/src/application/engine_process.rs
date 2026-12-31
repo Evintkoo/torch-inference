@@ -3,6 +3,7 @@
 //! reading end of a pipe on its standard input and ends when the pipe closes,
 //! which the system does however Serve ends.
 
+use std::borrow::Cow;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
@@ -23,6 +24,7 @@ use crate::domain::health::{HealthRule, PROBE_LIMIT};
 use crate::domain::history::History;
 use crate::domain::outcomes::Outcomes;
 use crate::domain::restart::{Restarts, give_up};
+use crate::infrastructure::instance::{self, ModelFolder, NoModels};
 use crate::infrastructure::log::{Log, now_ms};
 use crate::infrastructure::settings::Store;
 use crate::infrastructure::{inventory, memory};
@@ -76,7 +78,10 @@ impl EngineProcess {
             shared.set(Phase::Starting, None);
         } else {
             settings.log.engine_start_failed("not_found");
-            shared.set(Phase::Stopped, Some("The engine program is missing."));
+            shared.set(
+                Phase::Stopped,
+                Some("The engine program is missing.".into()),
+            );
         }
         let kept = Arc::clone(&settings.kept);
         let restart = Arc::new(Notify::new());
@@ -88,6 +93,7 @@ impl EngineProcess {
             shared: Arc::clone(&shared),
             restart: Arc::clone(&restart),
             stop: stopping,
+            models: None,
         };
         tokio::spawn(supervisor.run(present));
         Ok(Self {
@@ -152,6 +158,8 @@ struct Supervisor {
     shared: Arc<Shared>,
     restart: Arc<Notify>,
     stop: watch::Receiver<bool>,
+    /// The model folder, held against another Serve.
+    models: Option<ModelFolder>,
 }
 
 /// How one run of the engine ended.
@@ -166,7 +174,7 @@ enum End {
     },
     CannotRun,
     /// Not the engine Serve needs: the log's word and the person's reason.
-    Refused(&'static str, &'static str),
+    Refused(&'static str, Cow<'static, str>),
     Asked(Order),
 }
 
@@ -263,14 +271,16 @@ impl Supervisor {
                         go = false;
                         let (word, reason) = give_up(first_hung, hung, ready);
                         self.settings.log.engine_gave_up(exits, word);
-                        self.shared.set(Phase::Stopped, Some(reason));
+                        self.shared.set(Phase::Stopped, Some(reason.into()));
                     }
                 }
                 End::CannotRun => {
                     go = false;
                     self.settings.log.engine_start_failed("cannot_run");
-                    self.shared
-                        .set(Phase::Stopped, Some("The engine could not be started."));
+                    self.shared.set(
+                        Phase::Stopped,
+                        Some("The engine could not be started.".into()),
+                    );
                 }
                 End::Refused(word, reason) => {
                     go = false;
@@ -284,12 +294,49 @@ impl Supervisor {
                 End::Asked(Order::Stop) => break,
             }
         }
-        self.shared.set(Phase::Stopped, Some("Serve is closing."));
+        self.shared
+            .set(Phase::Stopped, Some("Serve is closing.".into()));
+    }
+
+    /// Before an engine is started: its model folder can be reached, and no
+    /// other Serve uses it.
+    fn hold_models(&mut self) -> Option<End> {
+        let folder = PathBuf::from(self.settings.kept.saved().model_dir);
+        let held = self.models.as_ref();
+        if held.is_some_and(|held| held.path == folder && folder.is_dir()) {
+            return None;
+        }
+        self.models = None;
+        let shown = folder.display();
+        let (word, reason) = match instance::hold_models(&folder) {
+            Ok(held) => {
+                self.models = Some(held);
+                return None;
+            }
+            Err(NoModels::Unreachable) => (
+                "model_folder_unreachable",
+                format!(
+                    "The model folder {shown} cannot be reached. Connect its drive, or choose \
+                     another \"Model folder\" in Settings, then restart the engine."
+                ),
+            ),
+            Err(NoModels::Taken) => (
+                "model_folder_taken",
+                format!(
+                    "Another Torviello Serve uses the model folder {shown}. Stop it, or choose \
+                     another \"Model folder\" in Settings, then restart the engine."
+                ),
+            ),
+        };
+        Some(End::Refused(word, reason.into()))
     }
 
     /// Starts the engine and stays with it until it ends or is to be ended.
     async fn once(&mut self, phase: Phase) -> End {
         self.shared.set(phase, None);
+        if let Some(refused) = self.hold_models() {
+            return refused;
+        }
         let begun = Instant::now();
         let millis = |from: Instant| u64::try_from(from.elapsed().as_millis()).unwrap_or(u64::MAX);
         let (shared, log) = (Arc::clone(&self.shared), Arc::clone(&self.settings.log));
@@ -359,7 +406,7 @@ impl Supervisor {
         };
         if let Some((word, reason)) = engine_probe::refusal(described.0.as_deref()) {
             ended(child, input, Order::Stop).await;
-            return End::Refused(word, reason);
+            return End::Refused(word, reason.into());
         }
         // Before anyone can call it: its settings are the ones in use.
         self.settings.kept.in_use();

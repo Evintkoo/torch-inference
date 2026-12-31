@@ -436,9 +436,10 @@ components:
     SettingsAnswer:
       type: object
       additionalProperties: false
-      required: [settings, active, limits, port_given]
+      required: [settings, active, limits, port_given, port_taken]
       properties:
         port_given: { type: boolean, description: Serve was started with --port, which stands in place of the saved port. }
+        port_taken: { type: [integer, "null"], description: "The saved port, when another program had it at the start and Serve listens on the next free one instead (`active.port`). Null otherwise, and once another port is saved." }
         settings: { $ref: "#/components/schemas/Settings" }
         active: { $ref: "#/components/schemas/Settings" }
         limits:

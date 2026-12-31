@@ -111,15 +111,17 @@ fn walk(folder: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every file in a model folder but the engine's own two: its lock and its
-/// list of the person's models.
+/// Every file in a model folder but the two locks, the engine's and Serve's,
+/// and the engine's list of the person's models.
 pub fn files(models: &Path) -> Vec<String> {
     let mut found = Vec::new();
     walk(models, &mut found);
     let mut names: Vec<String> = found
         .iter()
         .map(|path| path.strip_prefix(models).unwrap().display().to_string())
-        .filter(|name| name != ".staging/.owners" && name != "user-models.toml")
+        .filter(|name| {
+            ![".staging/.owners", ".serve-models.lock", "user-models.toml"].contains(&name.as_str())
+        })
         .collect();
     names.sort();
     names

@@ -78,7 +78,7 @@ fn read(text: &[u8], first: &Values) -> Option<(Values, Option<Problem>)> {
 
 /// The folder is there, or is made now, and takes a file. The file tried with
 /// is a new one: what is in the folder, a link included, is not touched.
-fn usable(folder: &Path) -> io::Result<()> {
+pub(super) fn usable(folder: &Path) -> io::Result<()> {
     paths::create_private(folder)?;
     let mut bytes = [0_u8; 8];
     getrandom::fill(&mut bytes).map_err(io::Error::other)?;
@@ -179,10 +179,14 @@ impl Store {
     pub fn save(&self, given: &Map<String, Value>) -> Result<(), Unsaved> {
         let values = check(given).map_err(Unsaved::Refused)?;
         let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
-        usable(Path::new(&values.model_dir)).map_err(|_| {
-            let why = "This folder cannot be made or written to.".to_owned();
-            Unsaved::Refused(Wrong::from([("model_dir".to_owned(), why)]))
-        })?;
+        // Only a new folder is tried: one that cannot be reached for now does
+        // not hold back the other settings.
+        if values.model_dir != self.held().saved.model_dir {
+            usable(Path::new(&values.model_dir)).map_err(|_| {
+                let why = "This folder cannot be made or written to.".to_owned();
+                Unsaved::Refused(Wrong::from([("model_dir".to_owned(), why)]))
+            })?;
+        }
         write(&self.data, &values).map_err(|_| Unsaved::NotWritten)?;
         self.held().saved = values;
         Ok(())

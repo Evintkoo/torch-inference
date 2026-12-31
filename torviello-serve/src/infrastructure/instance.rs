@@ -5,7 +5,9 @@
 
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use super::settings::usable;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -65,4 +67,49 @@ async fn answers(port: u16) -> bool {
     };
     serde_json::from_slice::<Value>(&body)
         .is_ok_and(|status| status["serve_version"].is_string() && status["port"] == port)
+}
+
+const MODELS_LOCK: &str = ".serve-models.lock";
+
+/// A model folder, held for as long as this Serve keeps its models there.
+pub struct ModelFolder {
+    pub path: PathBuf,
+    _lock: File,
+}
+
+/// Why a model folder cannot be had.
+pub enum NoModels {
+    Unreachable,
+    /// Another Serve holds it.
+    Taken,
+}
+
+/// Makes the folder if it is not there, and takes it for this Serve. A file
+/// system that cannot lock is used without.
+///
+/// # Errors
+/// The folder cannot be written to, or another Serve holds it.
+pub fn hold_models(folder: &Path) -> Result<ModelFolder, NoModels> {
+    usable(folder).map_err(|_| NoModels::Unreachable)?;
+    let mut options = OpenOptions::new();
+    options.create(true).truncate(false).write(true);
+    let lock = options
+        .open(folder.join(MODELS_LOCK))
+        .map_err(|_| NoModels::Unreachable)?;
+    if matches!(lock.try_lock(), Err(TryLockError::WouldBlock)) {
+        return Err(NoModels::Taken);
+    }
+    Ok(ModelFolder {
+        path: folder.to_path_buf(),
+        _lock: lock,
+    })
+}
+
+/// Whether another Serve holds the model folder. Makes nothing.
+#[must_use]
+pub fn models_taken(folder: &Path) -> bool {
+    let lock = OpenOptions::new()
+        .write(true)
+        .open(folder.join(MODELS_LOCK));
+    lock.is_ok_and(|lock| matches!(lock.try_lock(), Err(TryLockError::WouldBlock)))
 }

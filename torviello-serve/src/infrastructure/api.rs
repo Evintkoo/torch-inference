@@ -146,8 +146,12 @@ pub(super) async fn models(State(app): State<Arc<App>>) -> Json<Value> {
 }
 
 pub(super) async fn settings(State(app): State<Arc<App>>) -> Json<Value> {
+    let saved = app.kept.saved();
+    // A port saved since the start is waited for like any setting.
+    let port_taken = app.port_taken.filter(|taken| saved.port == *taken);
     Json(json!({
-        "settings": app.kept.saved(),
+        "port_taken": port_taken,
+        "settings": saved,
         "active": app.kept.active(),
         "limits": limits(),
         "port_given": app.port_given,

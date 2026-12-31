@@ -363,3 +363,68 @@ fn a_restart_into_another_folder_during_an_upload_is_said_in_words() {
     assert_eq!(files(&chosen), Vec::<String>::new());
     assert!(!data.join("import-pending.json").exists());
 }
+
+/// Serve without `--port`, so that the saved settings decide.
+fn as_saved(data: &Path, settings: &Value) -> Serve {
+    std::fs::create_dir_all(data).unwrap();
+    std::fs::write(data.join("settings.json"), settings.to_string()).unwrap();
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_torviello-serve"));
+    command.arg("--no-open").arg("--data-dir").arg(data);
+    command.arg("--engine").arg(engine_program());
+    command.stdout(std::process::Stdio::piped());
+    command.stderr(std::process::Stdio::piped());
+    Serve::spawn(command)
+}
+
+#[test]
+fn a_port_that_is_taken_is_said_until_another_is_saved() {
+    let (_root, data) = folder();
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let taken = other.local_addr().unwrap().port();
+    let serve = as_saved(&data, &json!({"port": taken}));
+    serve.wait_for("running");
+    assert_ne!(serve.port, taken);
+    let answer = serve.fetch("/api/settings");
+    assert_eq!(answer["port_taken"], taken);
+    assert_eq!(answer["active"]["port"], serve.port);
+    // Another setting is saved: the port is still only the one that was taken.
+    assert_eq!(save(&serve, &json!({"threads": 2}))["port_taken"], taken);
+    let chosen = save(&serve, &json!({"port": free_port()}));
+    assert_eq!(chosen["port_taken"], Value::Null);
+}
+
+#[test]
+fn a_model_folder_that_cannot_be_reached_is_named_and_can_be_changed() {
+    let (root, data) = folder();
+    std::fs::write(root.path().join("a-file"), "").unwrap();
+    let gone = root.path().join("a-file").join("models");
+    let serve = as_saved(&data, &json!({"model_dir": gone, "port": free_port()}));
+    serve.wait_for("stopped");
+    let reason = serve.fetch("/api/status")["engine"]["reason"].clone();
+    let reason = reason.as_str().unwrap();
+    assert!(reason.contains(gone.to_str().unwrap()), "{reason}");
+    assert!(reason.contains("cannot be reached"), "{reason}");
+    // The folder that cannot be reached does not hold back the other settings.
+    save(&serve, &json!({"threads": 2}));
+    save(&serve, &json!({"model_dir": data.join("models")}));
+    restart(&serve);
+}
+
+#[test]
+fn a_second_serve_on_the_same_model_folder_says_so() {
+    let (_root, data) = folder();
+    let first = Serve::with_engine(&data);
+    let shared = data.join("models");
+    let (_other, second_data) = folder();
+    let settings = json!({"model_dir": shared, "port": free_port()});
+    let second = as_saved(&second_data, &settings);
+    second.wait_for("stopped");
+    let reason = second.fetch("/api/status")["engine"]["reason"].clone();
+    let reason = reason.as_str().unwrap();
+    assert!(reason.contains("Another Torviello Serve"), "{reason}");
+    assert!(reason.contains("Model folder"), "{reason}");
+    assert_eq!(first.fetch("/api/status")["engine"]["state"], "running");
+    // Once the first one is gone, the second may have the folder.
+    drop(first);
+    restart(&second);
+}

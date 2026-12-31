@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tokio::sync::OwnedMutexGuard;
 
+use super::instance::models_taken;
 use super::paths;
 use super::settings::Store;
 use crate::application::engine_process::{EngineProcess, Phase};
@@ -194,7 +195,10 @@ pub async fn clear(data: &Path, models: &Path) {
             proven(data);
         }
     }
-    sweep(models);
+    // What another Serve is writing there is not a leftover.
+    if !models_taken(models) {
+        sweep(models);
+    }
 }
 
 /// Removes the noted model, through the engine that holds it while there is one.

@@ -36,6 +36,8 @@ pub struct App {
     pub port: u16,
     /// `--port` was used, in place of the saved port.
     pub port_given: bool,
+    /// The saved port another program had at the start.
+    pub port_taken: Option<u16>,
     pub page: &'static [Asset],
     pub started_at: u64,
     pub log: Arc<Log>,

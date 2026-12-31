@@ -102,6 +102,15 @@ async fn main() -> ExitCode {
     }
 }
 
+/// The built-in catalog, or the file a debug build was given.
+fn catalog(file: Option<&Path>) -> Result<Catalog, String> {
+    let Some(file) = file else {
+        return Catalog::load();
+    };
+    let text = std::fs::read_to_string(file).map_err(|error| error.to_string())?;
+    Catalog::parse(&text).map(Catalog::offered)
+}
+
 async fn run(options: Options) -> Result<(), String> {
     let data = options
         .data
@@ -140,6 +149,8 @@ async fn run(options: Options) -> Result<(), String> {
         .map_err(|error| error.to_string())?
         .port();
     kept.listening(port);
+    // `--port` says which was meant; a saved one that was taken is told apart.
+    let port_taken = (options.port.is_none() && port != first).then_some(first);
     leftovers::clear(&data, &kept.models()).await;
 
     let data_dir_ok = instance::write_record(&data, port).is_ok() && log_ok;
@@ -152,14 +163,7 @@ async fn run(options: Options) -> Result<(), String> {
         None => beside_serve()
             .map_err(|error| format!("the engine's place cannot be found ({error})"))?,
     };
-    let catalog = match &options.catalog {
-        Some(file) => std::fs::read_to_string(file)
-            .map_err(|error| error.to_string())
-            .and_then(|text| Catalog::parse(&text))
-            .map(Catalog::offered),
-        None => Catalog::load(),
-    };
-    let catalog = catalog.map_err(|error| {
+    let catalog = catalog(options.catalog.as_deref()).map_err(|error| {
         log.serve_start_failed("catalog");
         format!("the catalog of models cannot be read ({error})")
     })?;
@@ -181,6 +185,7 @@ async fn run(options: Options) -> Result<(), String> {
     let app = App {
         port,
         port_given: options.port.is_some(),
+        port_taken,
         page: web::EMBEDDED,
         started_at: now_ms(),
         log,
