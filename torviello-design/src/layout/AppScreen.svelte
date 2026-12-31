@@ -47,6 +47,15 @@
     border-bottom: 1px solid var(--tv-border-glass);
   }
 
+  .tv-screen__bar :global(h1) {
+    margin: 0;
+    font-size: var(--tv-size-base);
+  }
+
+  .tv-screen__bar :global(.tv-screen__space) {
+    margin-left: auto;
+  }
+
   .tv-screen__work {
     position: relative;
     min-width: 0;

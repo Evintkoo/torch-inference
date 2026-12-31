@@ -28,8 +28,8 @@
     <div><dt class="tv-type-muted">Licence</dt><dd><Licence licence={model.licence} /></dd></div>
   </dl>
   {#if model.licence?.note}<p class="tv-type-muted">{model.licence.note}</p>{/if}
-  <p class="why" role="alert">{refused}</p>
-  {#if failed}<p class="why" data-next>{failed}</p>{/if}
+  <p class="tv-alert" role="alert">{refused}</p>
+  {#if failed}<p class="tv-alert" data-next>{failed}</p>{/if}
   <div class="act">
     {#if model.state === "absent"}
       <Button label="Download" size="compact" disabled={off} onclick={() => controls.run(model.id, "download")} />
@@ -77,14 +77,6 @@
   dd {
     margin: 0;
     text-align: right;
-  }
-
-  .why {
-    color: var(--tv-accent-orange-light);
-  }
-
-  .why:empty {
-    display: none;
   }
 
   .act {

@@ -3,6 +3,8 @@
      scrolls up, and says so. The list is one Tab stop: the arrows choose a
      line, Enter or Ctrl C copies it. Every part of a line is shown as text. -->
 <script lang="ts">
+  import { clock } from "../../lib/clock";
+  import { copy } from "../../lib/copy";
   import { visible } from "../../lib/visible";
   import Button from "../atoms/Button.svelte";
 
@@ -30,7 +32,6 @@
   const LEVELS = { error: "error", warn: "warning", info: "info", debug: "debug" };
   /** A longer line is cut on the page; copying takes all of it. */
   const LONGEST = 2000;
-  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
   let box = $state<HTMLElement>();
   let follow = $state(true);
@@ -72,17 +73,12 @@
     if (up && box!.scrollHeight - box!.scrollTop - box!.clientHeight > 8) stop();
   }
 
-  async function copy(text: string, words: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = words;
-    } catch {
-      copied = "The browser did not allow copying. Select the text and copy it.";
-    }
+  async function take(text: string, words: string): Promise<void> {
+    copied = await copy(text, words, "The browser did not allow copying. Select the text and copy it.");
   }
 
-  const copyLine = () => at >= 0 && copy(whole(lines[at]!), "Copied the line.");
-  const copyAll = () => copy(lines.map(whole).join("\n"), `Copied ${lines.length.toLocaleString("en-US")} ${lines.length === 1 ? "line" : "lines"}.`);
+  const copyLine = () => at >= 0 && take(whole(lines[at]!), "Copied the line.");
+  const copyAll = () => take(lines.map(whole).join("\n"), `Copied ${lines.length.toLocaleString("en-US")} ${lines.length === 1 ? "line" : "lines"}.`);
 
   function choose(index: number): void {
     const line = lines[Math.max(0, Math.min(lines.length - 1, index))];
@@ -124,7 +120,7 @@
       {#each lines as line (line.seq)}
         <!-- svelte-ignore a11y_interactive_supports_focus -->
         <div id="{uid}-{line.seq}" role="option" aria-selected={line.seq === chosen} data-seq={line.seq} data-level={line.level}>
-          <span class="tv-type-muted">{clock.format(line.at)}</span>
+          <span class="tv-type-muted">{clock(line.at)}</span>
           <span class="tv-log__level">{LEVELS[line.level]}</span>
           <bdi dir="ltr">{shown(line.event)}{#if line.model}<span class="tv-type-muted">{` ${shown(line.model)}`}</span>{/if}{` ${shown(line.text)}`}</bdi>
         </div>

@@ -153,13 +153,13 @@
 
 {#snippet bar()}
   <h1>Settings</h1>
-  <span class="space"></span>
+  <span class="tv-screen__space"></span>
   <SearchButton onclick={onsearch} />
 {/snippet}
 
 <AppScreen label="Settings" {bar}>
   <div class="settings">
-    <p class="why" role="alert">{failed}</p>
+    <p class="tv-alert" role="alert">{failed}</p>
     {#if got && draft}
       {#if later.length}
         <div class="later">
@@ -205,19 +205,13 @@
 </AppScreen>
 
 <style>
-  h1,
   h2,
   p {
     margin: 0;
   }
 
-  h1,
   h2 {
     font-size: var(--tv-size-base);
-  }
-
-  .space {
-    margin-left: auto;
   }
 
   .settings {
@@ -235,15 +229,6 @@
     border: 1px solid var(--tv-accent-orange-light);
     border-radius: var(--tv-radius-panel);
     overflow-wrap: anywhere;
-  }
-
-  .why {
-    color: var(--tv-accent-orange-light);
-    overflow-wrap: anywhere;
-  }
-
-  .why:empty {
-    display: none;
   }
 
   /* what became of a save is in view wherever the form is scrolled to */

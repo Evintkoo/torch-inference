@@ -116,12 +116,12 @@
       {/each}
     {/if}
   </div>
-  <p class="why" role="alert">{controls.errors[model.id] ?? ""}</p>
+  <p class="tv-alert" role="alert">{controls.errors[model.id] ?? ""}</p>
   {#if controls.slow[model.id]}<TakingLong onstop={() => controls.stop(model.id)} />{/if}
-  {#if model.state === "failed" && model.error}<p class="why">{model.error} Download it again.</p>{/if}
+  {#if model.state === "failed" && model.error}<p class="tv-alert">{model.error} Download it again.</p>{/if}
   {#if model.state === "downloading"}<Downloading {model} />{/if}
   {#if model.state === "loading"}<p data-next tabindex="-1">Loading it into memory…</p>{/if}
-  {#if short}<p class="why">{short}</p>{/if}
+  {#if short}<p class="tv-alert">{short}</p>{/if}
 </div>
 <div class="section">
   <dl>
@@ -170,14 +170,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--tv-space-2);
-  }
-
-  .why {
-    color: var(--tv-accent-orange-light);
-  }
-
-  .why:empty {
-    display: none;
   }
 
   dl {

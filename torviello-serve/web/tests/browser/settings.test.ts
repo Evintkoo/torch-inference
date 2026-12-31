@@ -138,3 +138,46 @@ test("a port that cannot be used names no address, and the refusal is in view wi
     }
   }, [422]);
 }, SLOW);
+
+test("the switch looks like a switch: a track, a knob that moves, and its state in words", async () => {
+  for (const width of [1440, 390]) {
+    await at({}, async (page) => {
+      await page.setViewportSize({ width, height: 900 });
+      const control = page.getByRole("switch", { name: "Neural Engine" });
+      const look = () => control.evaluate((button) => {
+        const canvas = document.createElement("canvas");
+        const draw = canvas.getContext("2d", { willReadFrequently: true })!;
+        const paint = (...layers: string[]) => {
+          draw.clearRect(0, 0, 1, 1);
+          for (const layer of layers) {
+            draw.fillStyle = layer;
+            draw.fillRect(0, 0, 1, 1);
+          }
+          const [r, g, b] = [...draw.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        };
+        const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        const style = (e: Element) => getComputedStyle(e);
+        const [track, knob] = [button.querySelector(".tv-switch__track")!, button.querySelector(".tv-switch__knob")!];
+        const page = style(document.body).backgroundColor;
+        const inside = paint(page, style(track).backgroundColor);
+        return {
+          words: button.textContent!.trim(),
+          knob: knob.getBoundingClientRect().x - track.getBoundingClientRect().x,
+          // the button itself is bare; the track is what is seen
+          bare: style(button).borderTopStyle === "none" && style(button).backgroundColor === "rgba(0, 0, 0, 0)",
+          edge: ratio(paint(page, style(track).borderTopColor), paint(page)) >= 3,
+          mark: ratio(paint(page, style(track).backgroundColor, style(knob).backgroundColor), inside) >= 3,
+        };
+      });
+      const on = await look();
+      expect(on).toMatchObject({ words: "On", bare: true, edge: true, mark: true });
+      await control.click();
+      await page.mouse.move(0, 0);
+      await page.waitForTimeout(200);
+      const off = await look();
+      expect(off).toMatchObject({ words: "Off", bare: true, edge: true, mark: true });
+      expect(on.knob - off.knob).toBeGreaterThan(8);
+    });
+  }
+}, SLOW);

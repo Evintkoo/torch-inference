@@ -10,6 +10,7 @@
   import DataTable from "@torviello/design/src/ui/molecules/DataTable.svelte";
   import LineChart from "@torviello/design/src/ui/molecules/LineChart.svelte";
   import SelectField from "@torviello/design/src/ui/molecules/SelectField.svelte";
+  import { clock, shortClock } from "@torviello/design/src/lib/clock";
 
   import { readFailure, type Activity, type ActivityPoint, type Api, type Model, type RequestEntry } from "./api";
   import { ms } from "./format";
@@ -45,8 +46,6 @@
 
   const data = $derived(got?.model === model ? got.data : null);
   const list = $derived((held ?? requests ?? []).filter((r) => !model || r.model === model).toReversed());
-  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  const short = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
   const nameOf = (id: string) => models?.find((m) => m.id === id)?.name ?? id;
   // every model that is here or was asked in the hour
   const choices = $derived.by(() => {
@@ -114,7 +113,7 @@
   <h1>Activity</h1>
   <SelectField id="activity-model" label="Model" compact options={choices} value={model}
     onchange={(id) => (location.hash = address("activity", id))} />
-  <span class="space"></span>
+  <span class="tv-screen__space"></span>
   <SearchButton onclick={onsearch} />
   <span class="pause"><Button label={paused ? "Continue" : "Pause"} variant="quiet" size="compact" onclick={() => (paused = !paused)} /></span>
 {/snippet}
@@ -122,13 +121,13 @@
 {#snippet requestCell(row: Record<string, unknown>, column: { key: string })}
   {@const request = row.request as RequestEntry}
   {#if column.key === "at"}
-    <span class="tv-mono">{clock.format(request.at)}</span>
+    <span class="tv-mono">{clock(request.at)}</span>
   {:else if column.key === "model"}
     {nameOf(request.model)}
   {:else if column.key === "took"}
     <span class="tv-mono">{took(request.ms)}</span>
   {:else if column.key === "result"}
-    {#if request.error === null}<span class="tv-type-muted">Answered</span>{:else}<span class="why">Failed: {request.error}</span>{/if}
+    {#if request.error === null}<span class="tv-type-muted">Answered</span>{:else}<span class="tv-alert">Failed: {request.error}</span>{/if}
   {:else if own.get(request.request_id)}
     <Button label="Open" variant="quiet" size="compact" onclick={() => onopen(request.request_id)} />
   {:else}
@@ -138,7 +137,7 @@
 
 <AppScreen label="Activity" {bar}>
   <div class="activity">
-    <p class="why" role="alert">{failed}</p>
+    <p class="tv-alert" role="alert">{failed}</p>
     {#if data}
       <p class="tv-type-muted" data-next>
         {paused ? "Paused: nothing here changes until you continue." : "The last hour, brought up to date by itself."}
@@ -146,7 +145,7 @@
       </p>
       <div class="charts">
         {#each CHARTS as [title, unit, key, scale] (key)}
-          <LineChart {title} {unit} points={series(key, scale)} height={96} zero clock={(at) => short.format(at)} />
+          <LineChart {title} {unit} points={series(key, scale)} height={96} zero clock={shortClock} />
         {/each}
       </div>
       <DataTable caption="Each model, in this hour" rowKey="id" rows={modelRows} empty={quiet ? "No model was asked in this hour." : "Not known for this hour."}
@@ -160,7 +159,7 @@
     {:else if !failed}
       <Waiting label="Fetching the last hour…" />
     {/if}
-    <p class="why" role="alert">{requestsError}</p>
+    <p class="tv-alert" role="alert">{requestsError}</p>
     {#if requests === null && !requestsError}
       <Waiting label="Fetching the latest requests…" />
     {:else if requestRows.length || !requestsError}
@@ -177,15 +176,6 @@
 </AppScreen>
 
 <style>
-  h1 {
-    margin: 0;
-    font-size: var(--tv-size-base);
-  }
-
-  .space {
-    margin-left: auto;
-  }
-
   .pause {
     display: grid;
     min-width: 6.5rem;
@@ -200,15 +190,6 @@
 
   p {
     margin: 0;
-  }
-
-  .why {
-    color: var(--tv-accent-orange-light);
-    overflow-wrap: anywhere;
-  }
-
-  .why:empty {
-    display: none;
   }
 
   .charts {

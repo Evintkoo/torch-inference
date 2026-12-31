@@ -29,9 +29,11 @@
     onopen: (id: string) => void;
     /** The strip keeps what it shows; a screen may pause it with its own button. */
     paused?: boolean;
+    /** Off where the screen in view has its own button for the pause. */
+    pausable?: boolean;
   }
 
-  let { requests, kept, empty = "No requests yet.", current = "", onopen, paused = $bindable(false) }: Props = $props();
+  let { requests, kept, empty = "No requests yet.", current = "", onopen, paused = $bindable(false), pausable = true }: Props = $props();
 
   const uid = $props.id();
   // a 9px bar and the space beside it
@@ -170,7 +172,7 @@
     {/if}
   </div>
   <p class="tv-strip__legend tv-type-muted">Taller is slower. Hollow failed.<br />Orange with a dot is from this page.</p>
-  <button type="button" class="tv-strip__pause" onclick={() => (paused = !paused)}>{paused ? "Continue" : "Pause"}</button>
+  {#if pausable}<button type="button" class="tv-strip__pause" onclick={() => (paused = !paused)}>{paused ? "Continue" : "Pause"}</button>{/if}
   <p class="tv-strip__said" role="status">{said}</p>
 </div>
 

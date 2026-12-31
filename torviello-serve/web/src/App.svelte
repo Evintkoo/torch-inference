@@ -395,7 +395,7 @@
 {/snippet}
 
 {#snippet strip()}
-  <RequestStrip requests={bars} kept={mine} current={viewing} onopen={open} bind:paused
+  <RequestStrip requests={bars} kept={mine} current={viewing} onopen={open} bind:paused pausable={route.tab !== "activity"}
     empty={requestsError ? "The requests cannot be listed."
       : !requests ? "" : onDisk(models ?? []).length ? "Add a photo and its request shows here." : "No requests yet."} />
 {/snippet}

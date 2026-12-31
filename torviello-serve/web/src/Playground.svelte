@@ -280,12 +280,12 @@
         <Button label="Load" variant="quiet" size="compact" disabled={!controls.up || !!controls.pending[model.id]} onclick={() => controls.run(model.id, "load")} />
       {/if}
     {/if}
-    <span class="why" role="alert">{controls.errors[model.id] ?? ""}</span>
+    <span class="tv-alert" role="alert">{controls.errors[model.id] ?? ""}</span>
     {#if controls.slow[model.id]}<TakingLong onstop={() => controls.stop(model.id)} />{/if}
   {:else}
     <h1>Playground</h1>
   {/if}
-  <span class="space"></span>
+  <span class="tv-screen__space"></span>
   <SearchButton onclick={onsearch} />
   {#if model}
     <Button label="Add photo" size="compact" disabled={!controls.up} onclick={add} />
@@ -329,31 +329,11 @@
 </AppScreen>
 
 <style>
-  h1 {
-    margin: 0;
-    font-size: var(--tv-size-base);
-  }
-
-  .space {
-    margin-left: auto;
-  }
-
   .does {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .why {
-    min-width: 0;
-    margin: 0;
-    color: var(--tv-accent-orange-light);
-    overflow-wrap: anywhere;
-  }
-
-  .why:empty {
-    display: none;
   }
 
   .middle {

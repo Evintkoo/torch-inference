@@ -209,8 +209,8 @@
     </div>
     {#if facts}
       <span class="act"><Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading || addedAs === inputs} onclick={add} /></span>
-      {#if !open && sizeError}<p class="why">Side of the picture: {sizeError}</p>{/if}
-      {#if !sent}<p class="why">Add the names, one per line, to add this model.</p>{/if}
+      {#if !open && sizeError}<p class="tv-alert">Side of the picture: {sizeError}</p>{/if}
+      {#if !sent}<p class="tv-alert">Add the names, one per line, to add this model.</p>{/if}
       <p class="tv-type-muted" role="status">
         {#if sending}Adding the model and trying it once…
         {:else if naming}
@@ -225,7 +225,7 @@
       </div>
     {/if}
     <input bind:this={input} data-files type="file" accept=".onnx,.json" multiple hidden disabled={!up || sending} {onchange} />
-    <p class="why" role="alert">{[why, unread, wanted && lost === wanted ? "The usual names could not be loaded." : "", facts?.problem].filter(Boolean).join(" ")}</p>
+    <p class="tv-alert" role="alert">{[why, unread, wanted && lost === wanted ? "The usual names could not be loaded." : "", facts?.problem].filter(Boolean).join(" ")}</p>
     {#if reading}<p class="soon tv-type-muted" role="status">Reading the file…</p>{/if}
   </div>
   {#if facts}
@@ -300,14 +300,6 @@
   h2 {
     min-width: 0;
     font-size: var(--tv-size-base);
-  }
-
-  .why {
-    color: var(--tv-accent-orange-light);
-  }
-
-  .why:empty {
-    display: none;
   }
 
   .act {

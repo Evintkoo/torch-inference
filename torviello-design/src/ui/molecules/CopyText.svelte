@@ -1,25 +1,22 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- One value to take away, such as an address, with a button that copies it. -->
 <script lang="ts">
+  import { copy } from "../../lib/copy";
   import Button from "../atoms/Button.svelte";
 
   let { text, label }: { text: string; /** The button's words. */ label: string } = $props();
 
   let copied = $state({ text: "", words: "" });
 
-  async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = { text, words: "Copied" };
-    } catch {
-      copied = { text, words: "Select the text and copy it." };
-    }
+  async function take(): Promise<void> {
+    const of = text;
+    copied = { text: of, words: await copy(of, "Copied", "Select the text and copy it.") };
   }
 </script>
 
 <div class="tv-copy">
   <code class="tv-mono">{text}</code>
-  <Button {label} variant="quiet" size="compact" onclick={copy} />
+  <Button {label} variant="quiet" size="compact" onclick={take} />
   <span class="tv-type-muted" role="status">{copied.text === text ? copied.words : ""}</span>
 </div>
 

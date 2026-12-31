@@ -75,13 +75,13 @@
   <h1>Logs</h1>
   <SelectField id="log-level" label="Level" compact options={LEVELS} value={level} onchange={(v) => (level = v as Level)} />
   <SelectField id="log-model" label="Model" compact options={choices} value={model} onchange={(v) => (model = v)} />
-  <span class="space"></span>
+  <span class="tv-screen__space"></span>
   <SearchButton onclick={onsearch} />
 {/snippet}
 
 <AppScreen label="Logs" {bar}>
   <div class="logs">
-    <p class="why" role="alert">{failed}</p>
+    <p class="tv-alert said" role="alert">{failed}</p>
     <div class="list">
       {#if lines}
         <!-- a fresh list for another choice, which follows again -->
@@ -94,15 +94,6 @@
 </AppScreen>
 
 <style>
-  h1 {
-    margin: 0;
-    font-size: var(--tv-size-base);
-  }
-
-  .space {
-    margin-left: auto;
-  }
-
   .logs {
     display: flex;
     flex-direction: column;
@@ -114,15 +105,8 @@
     min-height: 0;
   }
 
-  .why {
-    margin: 0;
+  .said {
     padding: var(--tv-space-2) var(--tv-space-4);
-    color: var(--tv-accent-orange-light);
-    overflow-wrap: anywhere;
-  }
-
-  .why:empty {
-    display: none;
   }
 
   .wait {

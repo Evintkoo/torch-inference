@@ -3,6 +3,7 @@
 <script lang="ts">
   import TextButton from "@torviello/design/src/ui/atoms/TextButton.svelte";
   import ViewTabs from "@torviello/design/src/ui/molecules/ViewTabs.svelte";
+  import { copy } from "@torviello/design/src/lib/copy";
 
   import type { Task } from "./api";
   import { codeFor, LANGUAGES, type Language } from "./calls";
@@ -14,27 +15,25 @@
     origin: string;
     /** Keeps the tabs' ids apart where the page holds more than one block. */
     scope?: string;
+    /** Says what the block is; off where a heading above already does. */
+    headed?: boolean;
   }
 
-  let { task, model, file, origin, scope = "" }: Props = $props();
+  let { task, model, file, origin, scope = "", headed = true }: Props = $props();
 
   let language = $state<Language>("curl");
   const code = $derived(codeFor(language, task, model, file, origin));
   let copied = $state({ code: "", words: "" });
 
-  async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(code);
-      copied = { code, words: "Copied" };
-    } catch {
-      copied = { code, words: "Select the code and copy it." };
-    }
+  async function take(): Promise<void> {
+    const of = code;
+    copied = { code: of, words: await copy(of, "Copied", "Select the code and copy it.") };
   }
 </script>
 
 <div class="top">
-  <h2 class="tv-semibold">Call it from your code</h2>
-  <TextButton tone="plain" onclick={copy}>Copy</TextButton>
+  {#if headed}<h2 class="tv-semibold">Call it from your code</h2>{/if}
+  <TextButton tone="plain" onclick={take}>Copy</TextButton>
 </div>
 <ViewTabs quiet label="Language" views={LANGUAGES.map((l) => ({ id: scope + l.id, label: l.label }))} active={scope + language}
   onselect={(id) => (language = id.slice(scope.length) as Language)} />
@@ -46,8 +45,12 @@
 <style>
   .top {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
+  }
+
+  h2 {
+    margin-right: auto;
   }
 
   h2,

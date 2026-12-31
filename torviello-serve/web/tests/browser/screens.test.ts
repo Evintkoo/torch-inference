@@ -153,3 +153,24 @@ test("a refused save brings the marked field into view and keeps the button's fo
     expect(field!.y + field!.height).toBeLessThanOrEqual(work!.y + work!.height);
   }, [422]);
 }, SLOW);
+
+test("Activity has one Pause, the other screens the strip's", async () => {
+  await at({ models: [model({ state: "loaded" })] }, 1440, "/#/activity", async (page) => {
+    const buttons = () => page.getByRole("button", { name: /^(Pause|Continue)$/ }).filter({ visible: true });
+    await buttons().first().waitFor();
+    expect(await buttons().count()).toBe(1);
+    await buttons().click();
+    await page.getByText("paused", { exact: true }).waitFor();
+    await page.getByRole("link", { name: "Logs" }).click();
+    expect(await buttons().count()).toBe(1);
+  });
+}, SLOW);
+
+test("the API screen says each call's heading once", async () => {
+  await at({ models: [model({ state: "loaded" })] }, 1440, "/#/api", async (page) => {
+    await page.locator("section[aria-label=API] pre").waitFor();
+    expect(await page.locator("section[aria-label=API]").getByText("Call it from your code").count()).toBe(0);
+    await page.getByRole("link", { name: "Playground" }).click();
+    await page.getByRole("heading", { name: "Call it from your code" }).waitFor();
+  });
+}, SLOW);

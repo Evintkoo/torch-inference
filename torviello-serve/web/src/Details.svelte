@@ -50,7 +50,7 @@
 <div class="section" role="group" aria-label="Answer" tabindex="-1" data-next>
   <p class="sr" role="status">{said}</p>
   {#if failed}
-    <p class="why" role="alert">{failed.why} {failed.advice}</p>
+    <p class="tv-alert" role="alert">{failed.why} {failed.advice}</p>
     {#if failed.again}<Button label="Try again" variant="quiet" size="compact" onclick={onretry} />{/if}
   {:else if answer}
     <ShareMeter {title} limit={ms(answer.ms)} shares={rows} {marked} {onmark} />
@@ -91,10 +91,6 @@
   p {
     margin: 0;
     overflow-wrap: anywhere;
-  }
-
-  .why {
-    color: var(--tv-accent-orange-light);
   }
 
   .sr {

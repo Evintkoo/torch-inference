@@ -63,7 +63,7 @@
 
 {#snippet bar()}
   <h1>API</h1>
-  <span class="space"></span>
+  <span class="tv-screen__space"></span>
   <SearchButton onclick={onsearch} />
 {/snippet}
 
@@ -112,7 +112,7 @@
               {#if section.model.state !== "loaded"}
                 <p>{section.model.name} is not loaded, so a call is refused. <a class="tv-text-link" href={address("models", section.model.id)}>Load it on the Models screen</a></p>
               {/if}
-              <CodeCall task={section.task} model={section.model.id} file="photo.jpg" {origin} scope="api-{section.task}-" />
+              <CodeCall task={section.task} model={section.model.id} file="photo.jpg" {origin} scope="api-{section.task}-" headed={false} />
             {:else}
               <p class="tv-type-muted">No model for this is on this computer. <a class="tv-text-link" href={address("models")}>Get one on the Models screen</a></p>
             {/if}
@@ -126,11 +126,6 @@
 </AppScreen>
 
 <style>
-  h1 {
-    margin: 0;
-    font-size: var(--tv-size-base);
-  }
-
   h2,
   p {
     margin: 0;
@@ -139,10 +134,6 @@
 
   h2 {
     font-size: var(--tv-size-base);
-  }
-
-  .space {
-    margin-left: auto;
   }
 
   .calls {

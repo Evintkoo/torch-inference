@@ -87,7 +87,8 @@ test("Pause holds the charts, the list and the strip; Continue jumps to now", as
   await until(() => charts().length === 6 && rows("Latest requests").length === 1, "the screen");
   await page.press("Pause");
   const bars = () => page.target.querySelectorAll(".tv-strip [role=option]").length;
-  expect(page.target.querySelector(".tv-strip__pause")!.textContent).toBe("Continue");
+  // the screen's button is the only one while this screen is on view
+  expect(page.target.querySelector(".tv-strip__pause")).toBeNull();
   server.note("mobilenet", "classification");
   server.state.points = points([9, 9, 9, 9]);
   await Bun.sleep(150);
