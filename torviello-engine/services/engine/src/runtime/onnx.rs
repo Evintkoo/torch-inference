@@ -137,25 +137,21 @@ pub(super) fn load_on(
             .filter(|name| !named(*name))
             .collect();
         if !missing.is_empty() {
-            let output = missing.join(", ");
             tracing::error!(
                 event = "detector_output_missing",
                 model_id = %record.id,
-                %output,
+                output = %missing.join(", "),
                 "the model lacks an output a detr detector needs"
             );
             return Err(AppError::BackendUnavailable);
         }
     }
-    let backend = if coreml { "coreml" } else { "cpu" };
-    let sessions = built.len();
-    let load_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     tracing::info!(
         event = "onnx_sessions_ready",
         model_id = %record.id,
-        backend,
-        sessions,
-        load_ms,
+        backend = if coreml { "coreml" } else { "cpu" },
+        sessions = built.len(),
+        load_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         "ONNX sessions ready"
     );
     Ok(Arc::new(OnnxModel {

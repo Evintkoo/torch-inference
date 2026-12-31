@@ -120,14 +120,12 @@ fn obtain(
         }),
         None => anew(environment, model_id, asset, image, &cache_dir, compile),
     };
-    let load_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-    let fallback = if request.required { "none" } else { "cpu" };
     match &built {
         Ok(_) => tracing::info!(
             event = "coreml_session_ready",
             model_id,
             cache_hit,
-            load_ms,
+            load_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
             precision = PRECISION,
             "CoreML session ready"
         ),
@@ -135,7 +133,7 @@ fn obtain(
             event = "coreml_session_failed",
             model_id,
             reason,
-            fallback,
+            fallback = if request.required { "none" } else { "cpu" },
             "CoreML cannot run this model"
         ),
     }
@@ -189,7 +187,6 @@ fn compare(
     let started = Instant::now();
     let difference = check::difference(environment, asset, session, image).ok_or("check_failed")?;
     let agrees = difference.agrees();
-    let check_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     tracing::info!(
         event = "coreml_answers_checked",
         model_id,
@@ -197,7 +194,7 @@ fn compare(
         logit_difference = difference.logit,
         top_score = difference.top,
         agrees,
-        check_ms,
+        check_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         "compared CoreML with the processor"
     );
     cache::keep(cache_dir, agrees);
