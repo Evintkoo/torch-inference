@@ -30,9 +30,7 @@
 
   import AppScreen from "@torviello/design/src/layout/AppScreen.svelte";
   import Button from "@torviello/design/src/ui/atoms/Button.svelte";
-  import FileDrop from "@torviello/design/src/ui/molecules/FileDrop.svelte";
   import MenuButton from "@torviello/design/src/ui/molecules/MenuButton.svelte";
-  import PictureBoxes from "@torviello/design/src/ui/molecules/PictureBoxes.svelte";
 
   import { ApiError, type Api, type Model, type Task } from "./api";
   import type { Controls } from "./controls";
@@ -43,6 +41,7 @@
   import { prepare } from "./picture";
   import { adviceFor } from "./advice";
   import SearchButton from "./SearchButton.svelte";
+  import Stage from "./Stage.svelte";
   import { address } from "./route";
 
   interface Props {
@@ -299,23 +298,9 @@
     <div class="middle">
       <p>No model is on this computer yet. <a class="tv-text-link" href={address("models")}>Get one on the Models screen</a></p>
     </div>
-  {:else if photo}
-    <div class="stage">
-      <div class="stage__picture">
-        <PictureBoxes src={photo.url} alt={photo.file.name} {boxes} fit {marked} onmark={(i) => (marked = i)} />
-        {#if slow}<p class="stage__wait" role="status">Reading the photo…</p>{/if}
-      </div>
-      {#if photo.note || several}<p class="tv-type-muted">{photo.note} {several}</p>{/if}
-      {#if dragging}<div class="stage__drop tv-semibold">Drop to run it</div>{/if}
-    </div>
   {:else}
-    <div class="stage">
-      <div class="stage__empty">
-        <FileDrop label="Add a photo" hint="JPEG or PNG. Drop it here, choose it, or paste it." accept={ACCEPT} disabled={!controls.up} onfile={(file) => take(file, true)} />
-      </div>
-      <p class="why" role="alert">{refusal}</p>
-      {#if sample}<Button label="Try a sample photo" variant="quiet" size="compact" disabled={!controls.up} onclick={trySample} />{/if}
-    </div>
+    <Stage {photo} {boxes} {marked} onmark={(i) => (marked = i)} {slow} {several} {dragging} {refusal} {sample}
+      accept={ACCEPT} disabled={!controls.up} onfile={(file) => take(file, true)} onsample={trySample} />
   {/if}
 {/snippet}
 
@@ -393,69 +378,6 @@
     }
   }
 
-  .stage {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--tv-space-2);
-    box-sizing: border-box;
-    height: 100%;
-    padding: var(--tv-space-4);
-  }
-
-  .stage p {
-    margin: 0;
-  }
-
-  .stage p:empty {
-    display: none;
-  }
-
-  .stage__picture {
-    position: relative;
-    flex: 1;
-    align-self: stretch;
-    min-height: 0;
-  }
-
-  .stage__picture .stage__wait {
-    position: absolute;
-    bottom: var(--tv-space-3);
-    left: var(--tv-space-3);
-    padding: var(--tv-space-1) var(--tv-space-3);
-    border-radius: var(--tv-radius-control);
-    background: var(--tv-surface-elevated);
-  }
-
-  .stage__empty {
-    display: grid;
-    flex: 1;
-    align-self: stretch;
-    min-height: 220px;
-  }
-
-  /* the drop area is the whole middle */
-  .stage__empty :global(.tv-drop) {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-
-  .stage__empty :global(.tv-drop__zone) {
-    align-content: center;
-  }
-
-  .stage__drop {
-    position: absolute;
-    inset: var(--tv-space-3);
-    display: grid;
-    place-items: center;
-    border: 2px dashed var(--tv-action-primary);
-    border-radius: var(--tv-radius-panel);
-    background: color-mix(in srgb, var(--tv-surface-base) 88%, transparent);
-    pointer-events: none;
-    font-size: var(--tv-size-md);
-  }
-
   .offer {
     padding: var(--tv-space-4);
     border-top: 1px solid var(--tv-border-glass);
@@ -466,17 +388,6 @@
     .does,
     .state {
       display: none;
-    }
-
-    .stage {
-      height: auto;
-      padding: var(--tv-space-3);
-    }
-
-    /* the photo takes the width; its height follows its shape */
-    .stage__picture {
-      flex: none;
-      height: min(70dvh, 100vw);
     }
   }
 </style>
