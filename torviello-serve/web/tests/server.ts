@@ -11,15 +11,19 @@ export const model = (over: Partial<Model> = {}): Model => ({
   id: "mobilenet", name: "MobileNetV4 small", task: "classification", description: "Names what is in a photo.",
   source: "catalog", size_bytes: 15_086_122,
   licence: { name: "Apache-2.0", url: "https://www.apache.org/licenses/LICENSE-2.0", note: "Trained on ImageNet." },
-  memory_bytes: 90_000_000, speed_ms: 4, measured_on: "Apple M4", recommended: true,
+  memory_bytes: 90 * 1024 ** 2, speed_ms: 4, measured_on: "Apple M4", recommended: true,
   state: "absent", downloaded_bytes: null, error: null, ...over,
 });
 
 export const detector = (over: Partial<Model> = {}): Model =>
   model({ id: "dfine", name: "D-FINE small", task: "detection", size_bytes: 41_535_197, ...over });
 
+/** Memory is counted in these; sizes of files are not. */
+const MB = 1024 ** 2;
+const GB = 1024 ** 3;
+
 export const engine = (over: Partial<Status["engine"]> = {}): Status["engine"] => ({
-  state: "running", version: "1.4.0", device: "Neural Engine", memory_bytes: 1_200_000_000,
+  state: "running", version: "1.4.0", device: "coreml", memory_bytes: 1200 * MB,
   started_at: 1_798_600_000_000, reason: null, ...over,
 });
 
@@ -36,7 +40,7 @@ const LIMITS: SettingsAnswer["limits"] = {
 export const points = (rps: (number | null)[], now = 1_798_600_000_000): Activity["points"] =>
   rps.map((value, i) => ({
     at: now - (rps.length - 1 - i) * 60_000, rps: value, p50_ms: value ? 12 : null, p99_ms: value ? 48 : null,
-    errors: 0, memory_bytes: 1_200_000_000, queue: 0,
+    errors: 0, memory_bytes: 1200 * MB, queue: 0,
   }));
 
 export const line = (seq: number, over: Partial<LogLine> = {}): LogLine => ({
@@ -89,9 +93,10 @@ const problem = (status: number, detail: string) =>
 const envelope = (data: unknown, id: string, request: string) =>
   Response.json({ data, meta: { latency_ms: 9, model_id: id, postprocessing_applied: true, version: "1", request_id: request } });
 
-export function serve(start: Partial<State> = {}, files?: string) {
+/** `port` brings a stopped server back at its old address. */
+export function serve(start: Partial<State> = {}, files?: string, port = 0) {
   const state: State = {
-    engine: engine(), models: [model()], refuse: {}, requests: [], computerMemory: 16_000_000_000, availableMemory: 8_000_000_000,
+    engine: engine(), models: [model()], refuse: {}, requests: [], computerMemory: 16 * GB, availableMemory: 8 * GB,
     startedAt: 1_798_500_000_000, slow: {}, garbled: {},
     points: [], perModel: [], logs: [], settings: settings(), active: settings(),
     predictions: [{ label: "tabby cat", score: 0.82 }, { label: "tiger cat", score: 0.114 }],
@@ -134,8 +139,8 @@ export function serve(start: Partial<State> = {}, files?: string) {
       return new Response(garbled, { headers: { "content-type": "application/json" } });
     }
     if (call === "GET /api/activity") {
-      const model = query.get("model");
-      return Response.json({ now: 1_798_600_000_000, points: state.points, models: state.perModel.filter((m) => !model || m.id === model) });
+      // as Serve answers: `model` narrows the points, never the list of models
+      return Response.json({ now: 1_798_600_000_000, points: state.points, models: state.perModel });
     }
     if (call === "GET /api/logs") {
       const after = Number(query.get("after") ?? 0);
@@ -169,7 +174,8 @@ export function serve(start: Partial<State> = {}, files?: string) {
     }
     if (call === "POST /api/engine/restart") {
       state.engine = engine({ state: "starting" });
-      state.active = state.settings;
+      // the port is Serve's own, in use until Serve ends
+      state.active = { ...state.settings, port: state.active.port };
       return new Response(null, { status: 202 });
     }
     if (call === "POST /api/models/import") {
@@ -205,7 +211,7 @@ export function serve(start: Partial<State> = {}, files?: string) {
   }
 
   const server = Bun.serve({
-    port: 0,
+    port,
     hostname: "127.0.0.1",
     // a delayed answer must not have its connection dropped, or Chrome may send the call again
     idleTimeout: 255,

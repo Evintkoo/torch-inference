@@ -12,7 +12,7 @@ const photo = () => new File([new Uint8Array([1, 2, 3])], "cat.jpg", { type: "im
 
 describe("calls", () => {
   test("reads status and models", async () => {
-    expect((await api.status()).engine.device).toBe("Neural Engine");
+    expect((await api.status()).engine.device).toBe("coreml");
     expect((await api.models()).models.map((m) => m.id)).toEqual(["mobilenet", "dfine"]);
   });
 

@@ -14,7 +14,7 @@
   import type { Api, Model, ModelState } from "./api";
   import type { Controls } from "./controls";
   import Downloading from "./Downloading.svelte";
-  import { bytes } from "./format";
+  import { bytes, memory } from "./format";
   import { memoryParts } from "./memory";
   import ModelDetails from "./ModelDetails.svelte";
   import { address } from "./route";
@@ -114,7 +114,7 @@
   {:else if column.key === "size"}
     <span class="whole">{bytes(model.size_bytes)}</span>
   {:else if column.key === "memory"}
-    <span class="whole">{bytes(model.memory_bytes)}</span>
+    <span class="whole">{memory(model.memory_bytes)}</span>
   {:else if model.state === "downloading"}
     <Downloading {model} short />
   {:else}
@@ -136,7 +136,7 @@
 
 <AppScreen label="Models" workLabel="Models list" {bar} details={models?.length || adding ? details : undefined}>
   <div class="list">
-    {#if models}<MemoryBar total={computerMemory} {parts} format={bytes} />{/if}
+    {#if models}<MemoryBar total={computerMemory} {parts} format={memory} />{/if}
     <DataTable caption="Catalog and your own models" {columns} {rows} rowKey="id" {cell} compact selected={selected?.id}
       onrow={(row) => pick(row.id as string)} empty={models ? "There are no models yet. Add your own." : waited ? "Looking for models…" : ""} />
     {#if diskFree !== null}<p class="tv-type-muted">{bytes(diskFree)} free on this computer's disk.</p>{/if}

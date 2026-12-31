@@ -9,7 +9,7 @@
   import SwitchField from "@torviello/design/src/ui/molecules/SwitchField.svelte";
   import TextField from "@torviello/design/src/ui/molecules/TextField.svelte";
 
-  import { ApiError, readFailure, Unanswered, type Api, type Model, type SettingName, type Settings, type SettingsAnswer } from "./api";
+  import { ApiError, Lost, readFailure, Unanswered, type Api, type Model, type SettingName, type Settings, type SettingsAnswer } from "./api";
   import { poll } from "./poll";
   import SearchButton from "./SearchButton.svelte";
   import { addressOf, differs, FIELDS, labelOf } from "./settings";
@@ -38,7 +38,9 @@
   let errors = $state.raw<Partial<Record<string, string>>>({});
   let failed = $state("");
   /** What became of the last press, and the fields it was about. */
-  let told = $state.raw<{ about: string; words: string; done: boolean } | null>(null);
+  let told = $state.raw<{ about: string; words: string; done: boolean; lost?: boolean; saved?: boolean } | null>(null);
+  /** How often a save found Serve gone. */
+  let losses = 0;
   let saving = $state(false);
   /** The saves that went through: a question asked before one is out of date. */
   let writes = 0;
@@ -49,11 +51,21 @@
 
   const changed = $derived(!!got && !!draft && differs(draft as Settings, got.settings).length > 0);
   $effect(() => void (dirty = changed));
-  const said = $derived(told && told.about === JSON.stringify(draft) && !(told.done && changed) ? told.words : changed ? "Not saved yet." : "");
-  const tell = (words: string, done = false) => (told = { about: JSON.stringify(draft), words, done });
+  const holds = $derived(!!told && told.about === JSON.stringify(draft) && !(told.done && changed));
+  const tell = (words: string, done = false, lost = false, saved = false) => (told = { about: JSON.stringify(draft), words, done, lost, saved });
 
   /** Saved, and not yet in use. */
   const later = $derived(got ? differs(got.settings, got.active) : []);
+  // the engine's restart applies everything but the port, which Serve holds
+  const engineLater = $derived(later.filter((name) => name !== "port"));
+  const portLater = $derived(later.includes("port"));
+  const savedWords = (waiting: readonly SettingName[]) =>
+    !waiting.length ? "Saved."
+      : !waiting.includes("port") ? "Saved. Restart the engine to use it."
+      : waiting.length === 1 ? "Saved. Start Torviello Serve again to use it."
+      : "Saved. Restart the engine to use it; the port needs Torviello Serve started again.";
+  // what a save left to do is read from what still waits, not remembered
+  const said = $derived(holds ? (told!.saved ? savedWords(later) : told!.words) : changed ? "Not saved yet." : "");
   const loaded = $derived((models ?? []).filter((m) => m.state === "loaded").length);
   const downloads = $derived((models ?? []).filter((m) => m.state === "downloading").length);
   const interrupted = $derived(
@@ -87,9 +99,12 @@
 
   async function ask(): Promise<void> {
     const asked = writes;
+    const lostBefore = losses;
     try {
       const answer = await api.settings();
       if (asked !== writes) return;
+      // Serve answers again, so what said it was gone is no longer so
+      if (told?.lost && losses === lostBefore) told = null;
       take(answer);
       failed = "";
     } catch (error) {
@@ -126,13 +141,15 @@
       const answer = await api.saveSettings(sent as Settings);
       writes++;
       take(answer, sent);
-      tell(differs(answer.settings, answer.active).length ? "Saved. Restart the engine to use it." : "Saved.", true);
+      tell("", true, false, true);
       failed = "";
     } catch (error) {
       const reasons = error instanceof ApiError ? error.fields : {};
       void refuse(reasons);
       const why = (error as Error).message;
-      tell(Object.keys(reasons).length ? "Nothing was saved. Correct the marked fields." : error instanceof Unanswered ? why : `Nothing was saved. ${why}`);
+      const lost = error instanceof Lost;
+      if (lost) losses++;
+      tell(Object.keys(reasons).length ? "Nothing was saved. Correct the marked fields." : error instanceof Unanswered ? why : `Nothing was saved. ${why}`, false, lost);
     }
     saving = false;
   }
@@ -171,17 +188,19 @@
         <div class="later">
           <h2 tabindex="-1">Waiting for a restart</h2>
           {#each later as name (name)}
-            <p>{labelOf(name)}: {shown(got.active[name])} now, {shown(got.settings[name])} after the restart.</p>
+            <p>{labelOf(name)}: {shown(got.active[name])} now, {shown(got.settings[name])} after {name === "port" ? "Torviello Serve is started again" : "the restart"}.</p>
           {/each}
-          {#if later.includes("port")}
-            <p>This page's address becomes <strong>{addressOf(got.settings.port)}</strong>. If this page stops answering, open that address.</p>
+          {#if portLater}
+            <p>Stop Torviello Serve and start it again, then open <strong>{addressOf(got.settings.port)}</strong>. If that port is taken, Serve says at its start which address it uses.</p>
           {/if}
-          <p class="tv-type-muted">
-            Restarting stops the engine for a moment. {interrupted}
-          </p>
-          <span><Button label="Restart the engine" size="compact" disabled={restarting || starting} onclick={restart} /></span>
-          <!-- once other values are in use, the restart has happened after all -->
-          <p class="tv-alert" role="alert">{unrestarted?.inUse === JSON.stringify(got.active) ? unrestarted.why : ""}</p>
+          {#if engineLater.length}
+            <p class="tv-type-muted">
+              {portLater ? "Restarting the engine applies everything but the port." : ""} Restarting stops the engine for a moment. {interrupted}
+            </p>
+            <span><Button label="Restart the engine" size="compact" disabled={restarting || starting} onclick={restart} /></span>
+            <!-- once other values are in use, the restart has happened after all -->
+            <p class="tv-alert" role="alert">{unrestarted?.inUse === JSON.stringify(got.active) ? unrestarted.why : ""}</p>
+          {/if}
         </div>
       {/if}
       <form bind:this={form} novalidate onsubmit={save}>

@@ -116,7 +116,7 @@ test("a cancelled download and a deleted model are each said once, by name", asy
 });
 
 test("the memory warning asks to unload only when a model is loaded", async () => {
-  const big = model({ state: "ready", memory_bytes: 12_000_000_000 });
+  const big = model({ state: "ready", memory_bytes: 12 * 1024 ** 3 });
   start({ models: [big] }, "#/models/mobilenet");
   await page.shows("This model needs 12 GB of memory and about 8 GB is left. Close other programs first.");
   server.state.models = [big, detector({ state: "loaded" })];
@@ -152,7 +152,7 @@ test("the delete question is an alert dialog that says what is lost, and Escape 
 });
 
 test("a model larger than the computer's memory is said to be", async () => {
-  start({ models: [model({ state: "ready", memory_bytes: 20_000_000_000 })] }, "#/models");
+  start({ models: [model({ state: "ready", memory_bytes: 20 * 1024 ** 3 })] }, "#/models");
   await page.shows("This model needs 20 GB of memory, more than this computer has (16 GB).");
   expect(page.text()).not.toContain("Unload another model first");
 });

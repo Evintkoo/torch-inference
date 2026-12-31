@@ -76,7 +76,7 @@ test("rows are links with their own addresses, and pressing a row selects it", a
 
 test("a model that needs more memory than is left is warned about before loading", async () => {
   // plenty of memory in the computer, little of it free
-  start({ models: [model({ state: "ready", memory_bytes: 3_000_000_000 })], availableMemory: 2_800_000_000 });
+  start({ models: [model({ state: "ready", memory_bytes: 3 * 1024 ** 3 })], availableMemory: 2.8 * 1024 ** 3 });
   await page.shows("This model needs 3 GB of memory and about 2.8 GB is left.");
 });
 

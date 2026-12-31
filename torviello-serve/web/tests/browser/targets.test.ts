@@ -122,7 +122,7 @@ Object.assign(STATES, {
   },
   api: { state: loaded, hash: "/#/api", reach: see("Your address") },
   settings: {
-    state: { ...loaded, settings: settings({ port: 8430 }) }, hash: "/#/settings",
+    state: { ...loaded, settings: settings({ port: 8430, sessions: 2 }) }, hash: "/#/settings",
     async reach(page: Page) {
       await page.getByLabel("Threads").fill("2");
       await see("Waiting for a restart")(page);

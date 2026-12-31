@@ -269,12 +269,14 @@ const drawn = (page: Page, length: number) =>
   page.locator(".tv-memory__bar").evaluate((bar, length) =>
     [...bar.querySelectorAll<HTMLElement>("[data-part]")].map((p) => [p.dataset.part, (p.getBoundingClientRect().width / bar.clientWidth) * length]), length);
 
+const MB = 1024 ** 2;
+
 test("T-APP-6: the memory bar's parts equal the numbers beside it", async () => {
   const models = [
-    model({ id: "a", name: "Alpha", state: "loaded", memory_bytes: 300_000_000 }),
-    model({ id: "b", name: "Beta", state: "ready", memory_bytes: 200_000_000 }),
+    model({ id: "a", name: "Alpha", state: "loaded", memory_bytes: 300 * MB }),
+    model({ id: "b", name: "Beta", state: "ready", memory_bytes: 200 * MB }),
   ];
-  const state = { models, engine: engine({ memory_bytes: 700_000_000 }), computerMemory: 16_000_000_000 };
+  const state = { models, engine: engine({ memory_bytes: 700 * MB }), computerMemory: 16 * 1024 * MB };
   await withPage(state, async (page, server) => {
     await page.getByRole("table").waitFor();
     await page.locator("tbody tr a", { hasText: "Beta" }).click();
@@ -283,9 +285,9 @@ test("T-APP-6: the memory bar's parts equal the numbers beside it", async () => 
     const legend = (await page.locator(".tv-memory__legend").textContent())!.replace(/\s+/g, " ");
     expect(legend).toContain("Engine 400 MB");
     expect(legend).toContain("Alpha 300 MB");
-    const got = await drawn(page, 1_000_000_000);
+    const got = await drawn(page, 1024 * MB);
     expect(got.map(([name]) => name)).toEqual(["Engine", "Alpha", "Beta"]);
-    for (const [i, bytes] of [400e6, 300e6, 200e6].entries()) expect(got[i]![1] as number / bytes).toBeCloseTo(1, 1);
+    for (const [i, bytes] of [400 * MB, 300 * MB, 200 * MB].entries()) expect(got[i]![1] as number / bytes).toBeCloseTo(1, 1);
     expect(await page.locator("[data-part=Beta]").getAttribute("data-kind")).toBe("add");
 
     server.state.computerMemory = null;

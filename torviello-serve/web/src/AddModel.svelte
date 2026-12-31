@@ -9,7 +9,7 @@
   import TextField from "@torviello/design/src/ui/molecules/TextField.svelte";
 
   import { importForm, labels as labelsOf, lines } from "./add";
-  import type { Api, Model, Task } from "./api";
+  import { Lost, type Api, type Model, type Task } from "./api";
   import { describeModel, modelName, type Changes, type Json, type Told } from "./facts";
   import { PRESETS, type Preset } from "./models";
   import { readOnnx, type OnnxInfo } from "./onnx";
@@ -47,6 +47,9 @@
   /** The import has taken longer than usual; it runs on, so it cannot be left. */
   let long = $state(false);
   let why = $state("");
+  /** The message says Serve was gone, and whether it has been seen gone since. */
+  let gone = false;
+  let away = false;
   let unread = $state("");
   /** The count whose usual names could not be fetched. */
   let lost = $state(0);
@@ -167,6 +170,7 @@
     if (!picked || !facts || !sent || sizeError || sending || addedAs === inputs) return;
     sending = true;
     why = "";
+    gone = away = false;
     const timer = setTimeout(() => (long = true), api.patience);
     try {
       const added = await api.importModel(importForm(picked.file, name, facts, sent));
@@ -174,11 +178,21 @@
       await onadded(added);
     } catch (error) {
       why = (error as Error).message;
+      gone = error instanceof Lost;
     }
     clearTimeout(timer);
     long = false;
     sending = false;
   }
+
+  // once the engine is reachable again, Serve is answering
+  $effect(() => {
+    if (!up) away = true;
+    else if (away && gone) {
+      why = "";
+      gone = away = false;
+    }
+  });
 
   // files can be dropped anywhere while this is open
   function ondragover(event: DragEvent): void {
