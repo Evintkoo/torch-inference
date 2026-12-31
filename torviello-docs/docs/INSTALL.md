@@ -84,10 +84,10 @@ of the one that runs.
   processor; the page says what each loaded model runs on.
 - The two classifiers on offer learned from ImageNet, whose terms allow research
   use only. Read the licence note of a model before you use it for more.
-- The programs are not signed (if a later release signs the macOS ones, its notes
-  say so). Files fetched by these commands are not marked as downloaded from the
+- The Windows and Linux programs are not signed, and the macOS ones only if the
+  release's notes say so. Files fetched by these commands are not marked as downloaded from the
   internet. A copy that a web browser downloads is marked: macOS then does not
-  start it, and Windows warns first. Use the command.
+  start an unsigned one, and Windows warns first. Use the command.
 - It was tried on macOS 26.6.2 on an Apple M4. Linux and Windows will be tested
   by machine at each release; no person has tried them. The Linux programs are
   built on GitHub's current Ubuntu image, so an older Linux may not start them.
