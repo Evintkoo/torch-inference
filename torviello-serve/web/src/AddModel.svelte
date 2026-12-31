@@ -19,7 +19,7 @@
     up: boolean;
     /** Addresses of the usual names, fetched when a model needs them. */
     usual: { imagenet: string; coco: string };
-    onadded: (model: Model) => void;
+    onadded: (model: Model) => Promise<void>;
     onclose: () => void;
   }
 
@@ -86,6 +86,10 @@
       .then((text) => (known = { count, names: text.trim().split("\n") }))
       .catch(() => (lost = count));
   });
+
+  /** The form as it was when it was added: the same is not added twice. */
+  const inputs = $derived([picked, configs, changes, typed]);
+  let addedAs = $state.raw<unknown>(null);
 
   function forget(): void {
     picked = null;
@@ -157,11 +161,13 @@
   }
 
   async function add(): Promise<void> {
-    if (!picked || !facts || !sent || sizeError || sending) return;
+    if (!picked || !facts || !sent || sizeError || sending || addedAs === inputs) return;
     sending = true;
     why = "";
     try {
-      onadded(await api.importModel(importForm(picked.file, name, facts, sent)));
+      const added = await api.importModel(importForm(picked.file, name, facts, sent));
+      addedAs = inputs;
+      await onadded(added);
     } catch (error) {
       why = (error as Error).message;
     }
@@ -196,7 +202,7 @@
       <span data-close="add"><Button label="Close" variant="quiet" size="compact" onclick={onclose} /></span>
     </div>
     {#if facts}
-      <span class="act"><Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading} onclick={add} /></span>
+      <span class="act"><Button label="Add model" size="compact" disabled={!up || sending || !sent || !!sizeError || reading || addedAs === inputs} onclick={add} /></span>
       {#if !open && sizeError}<p class="why">Side of the picture: {sizeError}</p>{/if}
       {#if !sent}<p class="why">Add the names, one per line, to add this model.</p>{/if}
       <p class="tv-type-muted" role="status">

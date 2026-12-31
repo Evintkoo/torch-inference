@@ -7,17 +7,19 @@
   interface Props {
     /** Names the screen for screen readers. */
     label: string;
+    /** Names the work area, which may take the focus. */
+    workLabel?: string;
     bar: Snippet;
     children: Snippet;
     details?: Snippet;
   }
 
-  let { label, bar, children, details }: Props = $props();
+  let { label, workLabel = label, bar, children, details }: Props = $props();
 </script>
 
 <section class="tv-screen" aria-label={label} data-details={!!details}>
   <div class="tv-screen__bar" tabindex="-1" data-region>{@render bar()}</div>
-  <div class="tv-screen__work" tabindex="-1" data-region>{@render children()}</div>
+  <div class="tv-screen__work" role="group" aria-label={workLabel} tabindex="-1" data-region>{@render children()}</div>
   {#if details}<div class="tv-screen__details" tabindex="-1" data-region>{@render details()}</div>{/if}
 </section>
 

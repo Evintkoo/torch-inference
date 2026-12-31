@@ -43,6 +43,8 @@
   const api = createApi(base);
   const history = createHistory<Photo, Entry>();
   const own = new Set<string>();
+  /** The calls on models that are on their way, by model and call. */
+  const sending = new Set<string>();
 
   let route = $state(parse(location.hash));
   let chosen = $state(parse(location.hash).model);
@@ -70,11 +72,27 @@
   let adding = $state(false);
   let unreachable = $state(false);
   let listError = $state("");
+  /** The engine's state at the last answer, and whether it has come back. */
+  let engineWas = "running";
+  let recovered = $state(false);
+  /** The person pressed the notice's button: the focus reads what follows. */
+  let pressed = $state(false);
+  let restarting = $state(false);
   const errors = $state<Record<string, string>>({});
   const pending = $state<Record<string, boolean>>({});
   let playground = $state<ReturnType<typeof Playground>>();
 
   const up = $derived(!unreachable && status?.engine.state === "running");
+  const BACK = "The engine is running again.";
+  // one line that changes its words, so that the focus on it stays
+  const trouble = $derived.by(() => {
+    if (unreachable) return "Torviello Serve is not answering. Start it again; this page reconnects by itself.";
+    const engine = status?.engine;
+    if (engine?.state === "stopped") return `The engine is stopped. ${engine.reason ?? ""}`;
+    if (engine?.state === "starting") return "The engine is starting.";
+    if (engine?.state === "restarting") return "The engine stopped and is starting again.";
+    return listError || (recovered ? BACK : "");
+  });
   const offer = $derived(models ? firstOffer(models) : null);
   const screens = $derived(TABS.map((t) => ({ ...t, href: address(t.id), current: route.tab === t.id })));
   const bars = $derived.by(() => {
@@ -177,6 +195,11 @@
         own.clear();
       }
       started = status.serve_started_at;
+      const now = status.engine.state;
+      recovered = now === "running" && (recovered || engineWas !== "running");
+      // the notice is not read out after a press, so this is said here
+      if (pressed && now === "running" && engineWas !== "running") said = BACK;
+      engineWas = now;
     }
     await askRequests();
     listError = list.status === "rejected" ? (list.reason as Error).message : refused?.message ?? "";
@@ -198,6 +221,11 @@
   }
 
   async function run(id: string, call: ModelCall): Promise<void> {
+    // the same call is not sent twice, however it is asked for; another one may
+    // follow, as the load that ends a first download does
+    const same = `${id} ${call}`;
+    if (sending.has(same)) return;
+    sending.add(same);
     if (call === "download" && offer?.id === id) wanted = id;
     if (call === "cancelDownload" && wanted === id) wanted = "";
     pending[id] = true;
@@ -209,15 +237,19 @@
     }
     await poller?.now();
     pending[id] = false;
+    sending.delete(same);
   }
 
   async function restart(): Promise<void> {
+    if (restarting) return;
+    restarting = true;
     try {
       await api.restartEngine();
     } catch (error) {
       listError = (error as Error).message;
     }
     await poller?.now();
+    restarting = false;
   }
 
   const controls: Controls = {
@@ -255,6 +287,7 @@
       return;
     }
     route = next;
+    recovered = pressed = false;
     if (route.tab === "playground" && route.model) chosen = route.model;
   }
 
@@ -293,19 +326,10 @@
 {/snippet}
 
 {#snippet notice()}
-  {#if unreachable}
-    <p data-next>Torviello Serve is not answering. Start it again; this page reconnects by itself.</p>
-  {:else if status && status.engine.state !== "running"}
-    <p data-next>
-      {#if status.engine.state === "stopped"}The engine is stopped. {status.engine.reason ?? ""}
-      {:else if status.engine.state === "starting"}The engine is starting.
-      {:else}The engine stopped and is starting again.{/if}
-    </p>
-    {#if status.engine.state === "stopped"}
-      <Button label="Start the engine again" variant="quiet" size="compact" onclick={restart} />
-    {/if}
-  {:else if listError}
-    <p data-next>{listError}</p>
+  {#if trouble}<p data-next>{trouble}</p>{/if}
+  {#if !unreachable && status?.engine.state === "stopped"}
+    <Button label="Start the engine again" variant="quiet" size="compact" disabled={restarting}
+      onclick={() => ((pressed = true), restart())} />
   {/if}
 {/snippet}
 
@@ -314,7 +338,8 @@
     empty={onDisk(models ?? []).length ? "Add a photo and its request shows here." : "No requests yet."} />
 {/snippet}
 
-<AppFrame name="Serve" {screens} {foot} {notice} {strip}>
+<AppFrame name="Serve" {screens} {foot} {notice} {strip}
+  quietNotice={pressed && !unreachable && status?.engine.state !== "stopped"}>
   <div class="slot" hidden={route.tab !== "playground"}>
     <Playground bind:this={playground} {api} {models} {controls} {chosen} {sample} active={route.tab === "playground"}
       origin={base || location.origin} onchoose={choose} onsearch={() => (searching = true)} onphoto={history.show}
@@ -331,7 +356,8 @@
   {:else if route.tab === "api"}
     <ApiScreen {status} {models} onsearch={() => (searching = true)} />
   {:else if route.tab === "settings"}
-    <Settings {api} {models} every={pace.idle} bind:dirty onrestart={restart} onsearch={() => (searching = true)} />
+    <Settings {api} {models} every={pace.idle} bind:dirty onrestart={restart}
+      starting={status?.engine.state === "starting" || status?.engine.state === "restarting"} onsearch={() => (searching = true)} />
   {/if}
 </AppFrame>
 

@@ -314,7 +314,7 @@
   {/each}
 {/snippet}
 
-<AppScreen label="Playground" {bar} details={first || !model ? undefined : details}>
+<AppScreen label="Playground" workLabel={first ? "First model" : "Photo"} {bar} details={first || !model ? undefined : details}>
   {@render work()}
 </AppScreen>
 

@@ -79,6 +79,8 @@
     const of = model;
     try {
       const answer = await api.activity(of);
+      // paused while it was on its way: what is shown stays
+      if (paused && data) return;
       if (of === model) [got, failed] = [{ model: of, data: answer }, ""];
     } catch (error) {
       failed = readFailure(error);

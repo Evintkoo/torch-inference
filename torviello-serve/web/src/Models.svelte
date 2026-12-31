@@ -134,7 +134,7 @@
   </div>
 {/snippet}
 
-<AppScreen label="Models" {bar} details={models?.length || adding ? details : undefined}>
+<AppScreen label="Models" workLabel="Models list" {bar} details={models?.length || adding ? details : undefined}>
   <div class="list">
     {#if models}<MemoryBar total={computerMemory} {parts} format={bytes} />{/if}
     <DataTable caption="Catalog and your own models" {columns} {rows} rowKey="id" {cell} compact selected={selected?.id}

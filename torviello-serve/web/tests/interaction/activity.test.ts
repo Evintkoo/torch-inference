@@ -110,3 +110,16 @@ test("an answer that cannot be read is said, and the next one is shown", async (
   delete server.state.garbled["GET /api/activity"];
   await until(() => charts().length === 6 && !page.text().includes("cannot read"), "the next answer");
 });
+
+test("an answer that was on its way when Pause was pressed changes nothing", async () => {
+  start(two());
+  await until(() => charts().length === 6, "the screen");
+  const asked = () => server.sent("GET /api/activity").length;
+  server.state.slow["GET /api/activity"] = 200;
+  const before = asked();
+  await until(() => asked() > before, "a question on its way");
+  await page.press("Pause", page.target.querySelector(".tv-screen__bar:has(#activity-model)")!);
+  server.state.points = points([9, 9, 9, 9]);
+  await Bun.sleep(400);
+  expect(summary("Requests per second")).toContain("highest 4 req/s");
+});

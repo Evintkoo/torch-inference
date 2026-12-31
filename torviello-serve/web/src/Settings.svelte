@@ -21,11 +21,13 @@
     every: number;
     /** Something is typed that is not saved. */
     dirty?: boolean;
+    /** The engine is on its way up. */
+    starting: boolean;
     onrestart: () => Promise<void>;
     onsearch: () => void;
   }
 
-  let { api, models, every, dirty = $bindable(false), onrestart, onsearch }: Props = $props();
+  let { api, models, every, dirty = $bindable(false), starting, onrestart, onsearch }: Props = $props();
 
   /** An emptied number field holds null until something is typed. */
   type Draft = Record<SettingName, string | number | boolean | null>;
@@ -36,6 +38,8 @@
   let failed = $state("");
   let said = $state("");
   let saving = $state(false);
+  /** What was saved last, as typed: the same is not sent again. */
+  let savedAs = "";
   let restarting = $state(false);
   let poller: ReturnType<typeof poll> | undefined;
 
@@ -88,7 +92,7 @@
 
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (saving || !draft || !got) return;
+    if (saving || !draft || !got || JSON.stringify(draft) === savedAs) return;
     said = "";
     const empty = Object.fromEntries(
       fields.filter((f) => f.name !== "model_dir" && draft![f.name] === null && got!.settings[f.name] !== null).map((f) => [f.name, "Enter a number."]),
@@ -103,6 +107,7 @@
       const answer = await api.saveSettings(draft as Settings);
       got = answer;
       draft = { ...answer.settings };
+      savedAs = JSON.stringify(draft);
       said = differs(answer.settings, answer.active).length ? "Saved. Restart the engine to use it." : "Saved.";
       failed = "";
     } catch (error) {
@@ -114,10 +119,11 @@
   }
 
   async function restart(): Promise<void> {
+    if (restarting) return;
     restarting = true;
     await onrestart();
-    restarting = false;
     await poller?.now();
+    restarting = false;
   }
 
   onMount(() => {
@@ -151,7 +157,7 @@
           <p class="tv-type-muted">
             Restarting stops the engine for a moment. {interrupted}
           </p>
-          <span><Button label="Restart the engine" size="compact" disabled={restarting} onclick={restart} /></span>
+          <span><Button label="Restart the engine" size="compact" disabled={restarting || starting} onclick={restart} /></span>
         </div>
       {/if}
       <form bind:this={form} novalidate onsubmit={save}>
