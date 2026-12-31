@@ -294,6 +294,10 @@ in the `x-model-id` header, errors included once the model was found loaded.
 
 ## Running under a parent process
 
+Once bound, the engine logs `listening` with `address` and `port`. With
+`TORCH_PORT=0` the system picks a free port, and a parent reads it from that line
+on the engine's standard output; no other program can have taken it in between.
+
 With `TORCH_EXIT_ON_STDIN_CLOSE=true` (default `false`) the engine stops when its
 standard input ends, the way it stops on SIGTERM, so it does not outlive the
 process that started it. What arrives on standard input is ignored. The graceful

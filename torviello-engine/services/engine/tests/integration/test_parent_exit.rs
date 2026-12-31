@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Torviello.
-//! T-PROC-1 (FR-4): the engine stops when its standard input closes, only when
-//! asked to, against the real process.
+//! What a parent process relies on, against the real process: T-PROC-1 (FR-4),
+//! the engine stops when its standard input closes, only when asked to; and it
+//! reports the address it listens on.
 #[path = "../support/process.rs"]
 mod process;
 
@@ -33,7 +34,14 @@ fn start(name: &str, setting: Option<&str>, stdin: Stdio) -> Engine {
         .local_addr()
         .expect("addr")
         .port();
-    let root = std::env::temp_dir().join(format!("torviello-parent-{name}-{port}"));
+    start_on(name, port, setting, stdin)
+}
+
+fn start_on(name: &str, port: u16, setting: Option<&str>, stdin: Stdio) -> Engine {
+    let root = std::env::temp_dir().join(format!(
+        "torviello-parent-{name}-{port}-{}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&root).expect("dir");
     let mut command = Command::new(env!("CARGO_BIN_EXE_torviello-engine"));
     command.env_remove("TORCH_EXIT_ON_STDIN_CLOSE");
@@ -220,6 +228,39 @@ fn with_the_setting_off_a_closed_standard_input_stops_nothing() {
     let mut engine = start("null", None, Stdio::null());
     wait_alive(&engine);
     assert!(exit_within(&mut engine, Duration::from_secs(2)).is_none());
+}
+
+/// The `port` of the engine's `listening` line.
+fn reported_port(engine: &mut Engine) -> u16 {
+    let out = std::io::BufReader::new(engine.child.stdout.take().expect("pipe"));
+    let (send, receive) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        // Read on, so that a full pipe does not hold the engine.
+        for line in std::io::BufRead::lines(out).map_while(Result::ok) {
+            let line: serde_json::Value = serde_json::from_str(&line).unwrap_or_default();
+            if line["fields"]["event"] == "listening" {
+                let _ = send.send(line["fields"]["port"].as_u64());
+            }
+        }
+    });
+    let port = receive
+        .recv_timeout(Duration::from_secs(20))
+        .expect("a line");
+    u16::try_from(port.expect("a number")).expect("a port")
+}
+
+/// Port 0 leaves the choice to the system, so only the engine knows the port: a
+/// parent reads it from the engine's own output and no other program can have it.
+#[test]
+fn the_engine_reports_the_port_it_listens_on() {
+    let mut chosen = start_on("zero", 0, Some("true"), Stdio::piped());
+    let port = reported_port(&mut chosen);
+    assert_ne!(port, 0);
+    chosen.port = port;
+    let answer = call(&chosen, "GET", "/health/live", "");
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    let mut fixed = start("fixed", Some("true"), Stdio::piped());
+    assert_eq!(reported_port(&mut fixed), fixed.port);
 }
 
 #[test]
