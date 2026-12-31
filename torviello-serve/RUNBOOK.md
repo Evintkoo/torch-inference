@@ -202,6 +202,34 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | `serve_start_failed`, `other_serve_silent` | a Serve holds the folder and does not answer | end that process |
 | `stderr_lines_dropped` | standard error is not read; `serve.log` still has every line | read it, or close it |
 
+### Log events
+
+Every line has `at` (milliseconds since 1970), `level` and `event`, and these fields:
+
+| Event | Level | Fields | Rate |
+|---|---|---|---|
+| `serve_started` | info | version, port, engine_version, data_dir_ok | once |
+| `serve_start_failed` | error | reason | once |
+| `engine_started` | info | pid, start_ms | per start |
+| `engine_ready` | info | pid, start_ms | per start |
+| `engine_start_failed` | error | reason | per failed start |
+| `engine_exited` | warn | code, uptime_ms, restarting | per exit |
+| `engine_unresponsive` | warn | checks | per hang |
+| `engine_gave_up` | error | exits_in_minute, reason | per stop |
+| `engine_call_failed` | warn | route, reason | per failed call |
+| `engine_load_failed` | warn | source, stage, ort_code, error_code | per failed load |
+| `download_failed` | warn | model, reason | per failed download |
+| `model_imported` | info | bytes, ms | per import |
+| `model_import_refused` | warn | reason | per refused import |
+| `model_import_failed` | warn | step, status, code | per failed import |
+| `model_import_left_over` | error | none | per refused model that stays |
+| `settings_saved` | info | none | per save |
+| `settings_partly_used` | warn | refused (names), unknown (count) | once a start |
+| `settings_unreadable` | warn | none | once a start |
+| `request_refused` | warn | reason (`host`, `origin`, `route`) | at most 1 per second |
+| `stderr_lines_dropped` | warn | none | once |
+| `step` | debug | step | per step |
+
 ### When something goes wrong
 
 | What you see | What to do |
