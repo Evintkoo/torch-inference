@@ -93,7 +93,8 @@ const problem = (status: number, detail: string) =>
 const envelope = (data: unknown, id: string, request: string) =>
   Response.json({ data, meta: { latency_ms: 9, model_id: id, postprocessing_applied: true, version: "1", request_id: request } });
 
-export function serve(start: Partial<State> = {}, files?: string) {
+/** `port` brings a stopped server back at its old address. */
+export function serve(start: Partial<State> = {}, files?: string, port = 0) {
   const state: State = {
     engine: engine(), models: [model()], refuse: {}, requests: [], computerMemory: 16 * GB, availableMemory: 8 * GB,
     startedAt: 1_798_500_000_000, slow: {}, garbled: {},
@@ -138,8 +139,8 @@ export function serve(start: Partial<State> = {}, files?: string) {
       return new Response(garbled, { headers: { "content-type": "application/json" } });
     }
     if (call === "GET /api/activity") {
-      const model = query.get("model");
-      return Response.json({ now: 1_798_600_000_000, points: state.points, models: state.perModel.filter((m) => !model || m.id === model) });
+      // as Serve answers: `model` narrows the points, never the list of models
+      return Response.json({ now: 1_798_600_000_000, points: state.points, models: state.perModel });
     }
     if (call === "GET /api/logs") {
       const after = Number(query.get("after") ?? 0);
@@ -173,7 +174,8 @@ export function serve(start: Partial<State> = {}, files?: string) {
     }
     if (call === "POST /api/engine/restart") {
       state.engine = engine({ state: "starting" });
-      state.active = state.settings;
+      // the port is Serve's own, in use until Serve ends
+      state.active = { ...state.settings, port: state.active.port };
       return new Response(null, { status: 202 });
     }
     if (call === "POST /api/models/import") {
@@ -209,7 +211,7 @@ export function serve(start: Partial<State> = {}, files?: string) {
   }
 
   const server = Bun.serve({
-    port: 0,
+    port,
     hostname: "127.0.0.1",
     // a delayed answer must not have its connection dropped, or Chrome may send the call again
     idleTimeout: 255,

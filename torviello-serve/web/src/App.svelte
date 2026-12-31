@@ -11,7 +11,7 @@
   import SearchDialog from "@torviello/design/src/ui/molecules/SearchDialog.svelte";
 
   import Activity from "./Activity.svelte";
-  import { createApi, readFailure, Unanswered, type ApiError, type Model, type RequestEntry, type Status } from "./api";
+  import { createApi, Lost, readFailure, type ApiError, type Model, type RequestEntry, type Status } from "./api";
   import ApiScreen from "./Api.svelte";
   import type { Controls, ModelCall } from "./controls";
   import EngineFoot from "./EngineFoot.svelte";
@@ -94,6 +94,9 @@
   const pending = $state<Record<string, boolean>>({});
   const slow = $state<Record<string, boolean>>({});
   const waits = new Map<string, AbortController>();
+  /** The models whose message says Serve was gone, and how often that was found. */
+  const gone = new Set<string>();
+  let losses = 0;
   let playground = $state<ReturnType<typeof Playground>>();
 
   const up = $derived(!unreachable && status?.engine.state === "running");
@@ -216,11 +219,17 @@
   }
 
   async function ask(): Promise<void> {
+    const lostBefore = losses;
     const [health, list] = await Promise.allSettled([api.status(), api.models()]);
     // an answer that cannot be read is not the same as no answer
     const refused = health.status === "rejected" ? (health.reason as ApiError) : null;
     unreachable = !!refused && refused.status === null;
     if (health.status === "fulfilled") {
+      // asked after they were found gone, so Serve has answered since
+      if (losses === lostBefore) {
+        for (const id of gone) errors[id] = "";
+        gone.clear();
+      }
       status = health.value;
       // another Serve counts its requests afresh
       if (started !== null && status.serve_started_at !== started) {
@@ -283,6 +292,7 @@
     if (call === "cancelDownload" && wanted === id) wanted = "";
     pending[id] = true;
     errors[id] = "";
+    gone.delete(id);
     const wait = new AbortController();
     waits.set(id, wait);
     const timer = setTimeout(() => (slow[id] = true), patience);
@@ -290,6 +300,10 @@
       await api[call](id, wait.signal);
     } catch (error) {
       errors[id] = (error as Error).message;
+      if (error instanceof Lost) {
+        gone.add(id);
+        losses++;
+      }
     }
     clearTimeout(timer);
     slow[id] = false;
@@ -309,9 +323,8 @@
     try {
       await api.restartEngine();
     } catch (error) {
-      // no status and not merely late: the connection went, which the notice says
-      // only for as long as it is so
-      const lost = (error as ApiError).status === null && !(error instanceof Unanswered);
+      // the notice says that Serve is gone only for as long as it is so
+      const lost = error instanceof Lost;
       why = lost ? "The connection to Serve was lost, so it is not known whether the engine is restarting." : (error as Error).message;
       if (inNotice && !lost) failedRestart = { why, at };
     }

@@ -45,6 +45,8 @@
   let poller: ReturnType<typeof poll> | undefined;
 
   const data = $derived(got?.model === model ? got.data : null);
+  // Serve lists every model whichever one the points are narrowed to
+  const listedModels = $derived((data?.models ?? []).filter((m) => !model || m.id === model));
   const listed = $derived(held ? held.requests : requests);
   const listError = $derived(held ? held.error : requestsError);
   // the same words for the charts and the list are said once, above
@@ -58,8 +60,8 @@
   });
   /** It is known that nothing was asked in the hour: unknown is not zero. */
   const quiet = $derived(
-    !!data && !data.models.some((m) => m.requests) && !data.points.some((p) => p.rps) &&
-      (data.models.length > 0 || (data.points.length > 0 && data.points.every((p) => p.rps === 0))),
+    !!data && !listedModels.some((m) => m.requests) && !data.points.some((p) => p.rps) &&
+      (listedModels.length > 0 || (data.points.length > 0 && data.points.every((p) => p.rps === 0))),
   );
 
   const series = (key: keyof ActivityPoint, scale = 1) =>
@@ -73,12 +75,12 @@
     ["Middle latency: half were faster", "ms", "p50_ms", 1],
     ["Slowest 1% latency: 99 in 100 were faster", "ms", "p99_ms", 1],
     ["Memory used by the engine", "MB", "memory_bytes", MEMORY_MB],
-    ["Requests waiting in the queue", "", "queue", 1],
+    ["Requests being answered at once", "", "queue", 1],
   ];
 
   const took = (value: number | null) => (value === null ? "not known" : ms(value));
   const modelRows = $derived(
-    (data?.models ?? []).map((m) => ({ id: m.id, name: nameOf(m.id), requests: m.requests, errors: m.errors, p50: took(m.p50_ms), p99: took(m.p99_ms) })),
+    listedModels.map((m) => ({ id: m.id, name: nameOf(m.id), requests: m.requests, errors: m.errors, p50: took(m.p50_ms), p99: took(m.p99_ms) })),
   );
   const requestRows = $derived(list.map((r) => ({ id: r.request_id, request: r })));
 

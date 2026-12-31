@@ -119,7 +119,7 @@ test("Try again: one call while the answer is slow", async () => {
 
 test("Save and Restart in Settings: one call each while the answers are slow", async () => {
   await at({ models: loaded() }, "/#/settings", async (page, server) => {
-    await page.getByLabel("Port").fill("8430");
+    await page.getByLabel("Threads").fill("4");
     server.state.slow["PUT /api/settings"] = 1500;
     await hammer(page, "Save settings");
     expect(server.sent("PUT /api/settings")).toHaveLength(1);

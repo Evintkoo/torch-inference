@@ -147,7 +147,7 @@ test("a refusal while the engine stays stopped is read and stays", async () => {
 const waiting = () => page.target.querySelector(".later");
 
 test("a restart refused in Settings says so beside its button until the next press", async () => {
-  start({ settings: settings({ port: 8430 }), refuse: { "POST /api/engine/restart": { status: 409, detail: REFUSED } } }, "#/settings");
+  start({ settings: settings({ threads: 4 }), refuse: { "POST /api/engine/restart": { status: 409, detail: REFUSED } } }, "#/settings");
   await page.press("Restart the engine");
   await until(() => waiting()?.querySelector('[role="alert"]')?.textContent === REFUSED, "the refusal");
   await Bun.sleep(200);
@@ -161,7 +161,7 @@ test("a restart refused in Settings says so beside its button until the next pre
 for (const [when, delay] of [["before", 700], ["after", 0]] as const) {
   test(`a restart seen to have happened ${when} its late answer leaves no error in Settings`, async () => {
     start({
-      settings: settings({ port: 8430 }),
+      settings: settings({ threads: 4 }),
       slow: { "POST /api/engine/restart": delay },
       refuse: { "POST /api/engine/restart": { status: 409, detail: REFUSED } },
     }, "#/settings", 5000);
@@ -170,7 +170,7 @@ for (const [when, delay] of [["before", 700], ["after", 0]] as const) {
     server.state.active = server.state.settings;
     await until(() => !waiting(), "the restart to be seen");
     await Bun.sleep(1000);
-    server.state.settings = settings({ port: 8500 });
+    server.state.settings = settings({ threads: 6 });
     await until(waiting, "a new change that waits");
     expect(page.text()).not.toContain(REFUSED);
   });
@@ -178,7 +178,7 @@ for (const [when, delay] of [["before", 700], ["after", 0]] as const) {
 
 const OTHER = "Out of memory.";
 const beside = () => waiting()?.querySelector('[role="alert"]')?.textContent ?? "";
-const waitingRestart = () => settings({ port: 8430 });
+const waitingRestart = () => settings({ threads: 4 });
 const refused = { "POST /api/engine/restart": { status: 409, detail: REFUSED } };
 
 test("a refusal is given to Settings although the same answer shows the engine stopped", async () => {

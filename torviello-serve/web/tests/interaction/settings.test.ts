@@ -75,14 +75,19 @@ test("a refused value is said beside its field, and the rest stays typed", async
 test("saved and not yet in use: what a restart interrupts, the new address, one button", async () => {
   await start({ models: [model({ state: "loaded" }), model({ id: "b", state: "downloading", downloaded_bytes: 1 })] });
   type("Port", "8430");
+  type("Threads", "4");
   await until(() => about("Port").includes("The new address is http://127.0.0.1:8430."), "the new address");
   await page.press("Save settings");
   await page.shows("Waiting for a restart");
-  await page.shows("Port: 8421 now, 8430 after the restart.");
-  await page.shows("This page's address becomes http://127.0.0.1:8430.");
+  await page.shows("Port: 8421 now, 8430 after Torviello Serve is started again.");
+  await page.shows("open http://127.0.0.1:8430.");
   await page.shows("1 loaded model must be loaded again. 1 download under way stops.");
   await page.press("Restart the engine");
-  await until(() => server.sent("POST /api/engine/restart").length === 1 && !page.text().includes("Waiting for a restart"), "the restart");
+  // the restart applies the threads; the port waits for Serve itself, and the
+  // save row says what still waits
+  await page.shows("Saved. Start Torviello Serve again to use it.");
+  expect(server.sent("POST /api/engine/restart")).toHaveLength(1);
+  expect(page.text()).not.toContain("Restart the engine");
 });
 
 test("an answer that cannot be read is said on the screen", async () => {
@@ -95,7 +100,7 @@ test("an answer that cannot be read is said on the screen", async () => {
 });
 
 test("a restart says only what it would interrupt", async () => {
-  await start({ settings: settings({ port: 8430 }) });
+  await start({ settings: settings({ threads: 4 }) });
   await page.shows("Requests being answered fail.");
   expect(page.text()).not.toMatch(/0 (loaded|download)/);
 });

@@ -132,6 +132,9 @@ export class ApiError extends Error {
 /** A call whose answer did not come: what it did is not known. */
 export class Unanswered extends ApiError {}
 
+/** A call that found Serve gone; what it says is true only until Serve answers. */
+export class Lost extends ApiError {}
+
 export const AWAY = "Nothing new can be shown until Torviello Serve answers.";
 
 /** What a screen says when it could not fetch what it shows. */
@@ -161,7 +164,7 @@ export function createApi(base = "", patience = 30_000) {
     const timer = quick ? setTimeout(() => ((late = true), control.abort()), patience) : undefined;
     signal?.addEventListener("abort", () => control.abort());
     const gone = () =>
-      late ? new Unanswered(method === "GET" ? LATE : SILENT) : signal?.aborted ? new Unanswered("Stopped waiting.") : new ApiError("Torviello Serve is not answering.");
+      late ? new Unanswered(method === "GET" ? LATE : SILENT) : signal?.aborted ? new Unanswered("Stopped waiting.") : new Lost("Torviello Serve is not answering.");
     try {
       const headers = typeof body === "string" ? { "content-type": "application/json" } : undefined;
       const response = await fetch(base + path, { method, body, headers, signal: control.signal }).catch(() => {
