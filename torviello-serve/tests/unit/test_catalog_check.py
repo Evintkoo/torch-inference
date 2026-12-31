@@ -132,6 +132,7 @@ def test_a_release_asks_for_a_check_of_this_entry_and_these_photos():
         (catalog, {name: value for name, value in facts.items() if name != "t_score"}, photos),
         (catalog.replace("speed_ms = 2.0\n", "speed_ms = 1.0\n"), facts, photos),
         (catalog.replace("memory_bytes = 1\n", "memory_bytes = 2\n"), facts, photos),
+        (catalog.replace("speed_ms = 2.0\n", "speed_ms = 1.0 # as it was\n"), facts, photos),
     ]:
         assert rules.release_gaps(changed_catalog, changed_facts, changed_photos, labels)
 

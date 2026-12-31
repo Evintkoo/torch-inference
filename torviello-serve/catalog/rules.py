@@ -4,6 +4,7 @@ catalog (tests/unit/catalog.rs) holds the release to the same digests."""
 
 import hashlib
 import re
+import tomllib
 
 T_SCORE = 0.02  # absolute, on probabilities
 PHOTOS_NEEDED = 20
@@ -137,21 +138,21 @@ def release_gaps(catalog_text, facts, photos_text, labels):
     checked = {result["id"]: result for result in facts.get("results", [])}
     same_photos = facts.get("photos_sha256") == photos_digest(photos_text)
     same_threshold = facts.get("t_score") == T_SCORE
-    gaps = [] if blocks(catalog_text) else ["the catalog has no entry"]
+    entries = {one["id"]: one for one in tomllib.loads(catalog_text).get("model", [])}
+    gaps = [] if entries else ["the catalog has no entry"]
     for entry, block in blocks(catalog_text).items():
-        missing = [name for name in ("memory_bytes", "speed_ms", "measured_on")
-                   if not re.search(rf"^{name} *=", block, re.M)]
-        if not re.search(r'^url = "https://', block, re.M):
+        written = entries[entry]
+        missing = [name for name in ("memory_bytes", "speed_ms", "measured_on") if name not in written]
+        if not written.get("licence", {}).get("url", "").startswith("https://"):
             missing.append("licence link")
-        if not re.search(r"^passed = true$", block, re.M):
+        if written.get("passed") is not True:
             missing.append("passed = true")
-        if not re.search(r'^sha256 = "[0-9a-f]{64}"', block, re.M):
+        if not all(re.fullmatch("[0-9a-f]{64}", one.get("sha256", "")) for one in written.get("files", [{}])):
             missing.append("sha256")
         result = checked.get(entry, {})
-        figures = dict(re.findall(r"^(memory_bytes|speed_ms) *= *([0-9.]+)$", block, re.M))
-        if any(float(value) != result.get(name) for name, value in figures.items()):
+        if any(written[name] != result.get(name) for name in ("memory_bytes", "speed_ms") if name in written):
             missing.append("measures as the run wrote them")
-        digest = entry_digest(block, labels[re.search(r'^labels = "([^"]+)"', block, re.M)[1]])
+        digest = entry_digest(block, labels[written["labels"]])
         if not (result.get("passed") and len(result.get("photos", [])) >= PHOTOS_NEEDED
                 and result.get("entry_sha256") == digest and same_photos and same_threshold):
             missing.append("passed check of this entry and these photos")

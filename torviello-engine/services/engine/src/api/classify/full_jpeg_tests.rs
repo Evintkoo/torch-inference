@@ -79,6 +79,10 @@ fn a_harmless_flaw_is_read_as_pillow_reads_it() {
         "stray_before_end",
         "stray_in_header",
         "trailer",
+        // A colour profile in pieces that do not add up: neither side applies it.
+        "icc_missing",
+        "icc_number",
+        "icc_twice",
     ] {
         let decoded = decode_for(&pillow(), &read(&format!("{name}.jpg")));
         let decoded = decoded.unwrap_or_else(|error| panic!("{name}: {error}"));
@@ -111,6 +115,12 @@ fn refusal(bytes: &[u8]) -> (String, String) {
 fn a_cut_off_jpeg_is_refused_and_said_to_be_cut_off() {
     let photo = read("photo.jpg");
     let flawed = read("jfif_2.jpg");
+    let scan = marker(&photo, 0xDA);
+    // Cut, with something after that carries an end marker: the picture data
+    // still runs out.
+    let half = &photo[..scan + (photo.len() - scan) / 2];
+    let before_a_trailer = [half, &[0xFF, 0xD9]].concat();
+    let before_another_picture = [half, &photo].concat();
     // An end marker inside a segment, as an EXIF thumbnail leaves one, is not the end.
     let mut thumbnail = photo[..2].to_vec();
     thumbnail.extend([0xFF, 0xE1, 0x00, 0x04, 0xFF, 0xD9]);
@@ -120,6 +130,11 @@ fn a_cut_off_jpeg_is_refused_and_said_to_be_cut_off() {
         ("no end marker", &photo[..photo.len() - 2]),
         ("half, after a harmless flaw", &flawed[..flawed.len() / 2]),
         ("an end marker within", &thumbnail),
+        ("before the picture data", &photo[..scan]),
+        ("within a header segment", &photo[..scan - 20]),
+        ("header only", &photo[..4]),
+        ("then an end marker", &before_a_trailer),
+        ("then another picture", &before_another_picture),
     ] {
         let expected = (
             "This JPEG file is cut off.".to_owned(),
@@ -135,9 +150,6 @@ fn a_cut_off_jpeg_is_refused_and_said_to_be_cut_off() {
 fn a_damaged_or_oversized_jpeg_is_refused() {
     let photo = read("photo.jpg");
     let scan = marker(&photo, 0xDA);
-    // The data ends early, though the end marker is there.
-    let mut short = photo[..scan + (photo.len() - scan) / 2].to_vec();
-    short.extend([0xFF, 0xD9]);
     // Sixteen one bits are no Huffman code.
     let mut bad_code = photo.clone();
     let middle = scan + (photo.len() - scan) / 2;
@@ -145,10 +157,19 @@ fn a_damaged_or_oversized_jpeg_is_refused() {
     let frame = marker(&photo, 0xC0);
     let mut oversized = photo.clone();
     oversized[frame + 5..frame + 9].copy_from_slice(&[0xFD, 0xE8, 0xFD, 0xE8]);
+    // A broken profile is let pass, what is wrong with the data behind it is not.
+    let mut behind_a_profile = read("icc_twice.jpg");
+    let scan = marker(&behind_a_profile, 0xDA);
+    let middle = scan + (behind_a_profile.len() - scan) / 2;
+    behind_a_profile[middle..middle + 16].copy_from_slice(&[0xFF, 0x00].repeat(8));
     for (name, bytes, reason) in [
-        ("data ends early", &short[..], "damaged"),
-        ("no such code", &bad_code, "damaged"),
-        ("header only", &photo[..4], "header"),
+        ("no such code", &bad_code[..], "damaged"),
+        (
+            "no such code behind a broken profile",
+            &behind_a_profile,
+            "damaged",
+        ),
+        ("no picture at all", &[0xFF, 0xD8, 0xFF, 0xD9], "header"),
         ("65,000 pixels a side", &oversized, "too_large"),
     ] {
         let expected = ("invalid input".to_owned(), reason.to_owned());

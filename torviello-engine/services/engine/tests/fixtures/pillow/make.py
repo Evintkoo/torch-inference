@@ -78,6 +78,14 @@ def flaws(data):
     def changed(at, byte):
         return data[:at] + bytes([byte]) + data[at + 1:]
 
+    def profile(*chunks):
+        """The file with colour profile segments, each (its number, how many there are)."""
+        segments = b""
+        for number, count in chunks:
+            body = b"ICC_PROFILE\0" + bytes([number, count]) + bytes(32)
+            segments += b"\xff\xe2" + (len(body) + 2).to_bytes(2) + body
+        return data[:second] + segments + data[second:]
+
     return {
         "jfif_2": changed(jfif, 2),
         # Samsung phones write 0 where the last coefficient, 63, belongs.
@@ -85,6 +93,9 @@ def flaws(data):
         "stray_before_end": data[:-2] + bytes(range(1, 9)) + data[-2:],
         "stray_in_header": data[:second] + b"\x00\x01" + data[second:],
         "trailer": data + b"trailer\xff\xd9\xff" + data[:64],
+        "icc_missing": profile((1, 2)),
+        "icc_number": profile((3, 2), (1, 2)),
+        "icc_twice": profile((1, 2), (1, 2)),
     }
 
 

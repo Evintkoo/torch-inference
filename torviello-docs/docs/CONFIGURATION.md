@@ -370,10 +370,16 @@ differ too. EXIF orientation is not applied, as without the key.
 Some cameras write small flaws into files whose picture is whole. Such a file is
 read as Pillow reads it when libjpeg-turbo's first warning is one of these:
 stray bytes before a marker, "Invalid SOS parameters for sequential JPEG" (a
-scan header that names no last coefficient), or an unknown JFIF version. Any
-other warning refuses the file as invalid input, though the engine's own decoder
-takes some of those files. A file that never reaches its end marker is refused
-with "This JPEG file is cut off.". The library tells only its first warning, so
+scan header that names no last coefficient), an unknown JFIF version, or a
+broken ICC colour profile (no profile is applied either way). Any other warning
+refuses the file, though the engine's own decoder takes some of those files.
+
+A file that ends early is refused with "This JPEG file is cut off.": one that
+never reaches its end marker before the file ends or another picture begins, and
+one whose picture data the library says runs
+out before the picture is complete, as when a trailer with a marker of its own
+follows the cut. Other refusals answer invalid input, also for a cut file whose
+following bytes the library takes for damaged data or a damaged header. The library tells only its first warning, so
 damage behind a harmless flaw is read as Pillow reads it, not refused. Each
 refusal logs `jpeg_refused` (warn: `reason`, one of `cut_off`, `damaged`,
 `header`, `too_large`).

@@ -26,6 +26,8 @@ const MAX_WORKING_BYTES: usize = 512 * 1024 * 1024;
 /// A progressive file may repeat scans to burn CPU; real encoders write about ten.
 const MAX_SCANS: u32 = 100;
 const JPEG_MAGIC: [u8; 3] = [0xFF, 0xD8, 0xFF];
+/// What the library says when the picture data runs out before the picture does.
+const DATA_ENDS_EARLY: &str = "Corrupt JPEG data: premature end of data segment";
 
 /// Decode `bytes` at the smallest size that still covers `spec`. `None` hands the image to
 /// the regular decoder: not a JPEG, a colour space this path does not take, or no smaller
@@ -63,7 +65,8 @@ pub(super) fn decode_full(bytes: &[u8]) -> Option<AppResult<DynamicImage>> {
     };
     decoder.set_accept_warnings(true);
     let Ok(header) = decoder.read_header(bytes) else {
-        return Some(Err(refused("header")));
+        let early = !reaches_the_end_marker(bytes);
+        return Some(Err(refused(if early { "cut_off" } else { "header" })));
     };
     if !decoder.warning().is_none_or(harmless) {
         return Some(Err(refused("damaged")));
@@ -80,17 +83,23 @@ pub(super) fn decode_full(bytes: &[u8]) -> Option<AppResult<DynamicImage>> {
         return Some(Err(refused("cut_off")));
     }
     let size = (header.width, header.height);
-    let image = run(&mut decoder, bytes, ScalingFactor::ONE, size)
-        .filter(|_| decoder.warning().is_none_or(harmless));
-    Some(image.ok_or_else(|| refused("damaged")))
+    let image = run(&mut decoder, bytes, ScalingFactor::ONE, size);
+    Some(match (image, decoder.warning()) {
+        // An end marker may follow, a trailer's or the next picture's.
+        (_, Some(DATA_ENDS_EARLY)) => Err(refused("cut_off")),
+        (Some(image), warning) if warning.is_none_or(harmless) => Ok(image),
+        _ => Err(refused("damaged")),
+    })
 }
 
 /// Flaws cameras write into files whose pixels are whole: stray bytes before a
-/// marker, a scan header that names no last coefficient, a newer JFIF version.
+/// marker, a scan header that names no last coefficient, a newer JFIF version,
+/// a colour profile whose pieces do not add up (none is applied).
 fn harmless(warning: &str) -> bool {
     (warning.starts_with("Corrupt JPEG data: ")
         && warning.contains(" extraneous bytes before marker "))
         || warning == "Invalid SOS parameters for sequential JPEG"
+        || warning == "Corrupt JPEG data: bad ICC marker"
         || warning.starts_with("Warning: unknown JFIF revision number ")
 }
 
@@ -102,10 +111,12 @@ fn reaches_the_end_marker(bytes: &[u8]) -> bool {
     while let Some(&[first, code]) = bytes.get(at..at + 2) {
         at += match (first, code) {
             (0xFF, 0xD9) => return true,
+            // Another picture begins and this one has not ended.
+            (0xFF, 0xD8) => return false,
             // Entropy data, a stuffed or fill byte, or stray bytes.
             (0xFF, 0x00 | 0xFF) => 1,
             // Markers that stand alone.
-            (0xFF, 0x01 | 0xD0..=0xD8) => 2,
+            (0xFF, 0x01 | 0xD0..=0xD7) => 2,
             (0xFF, _) => match bytes.get(at + 2..at + 4) {
                 Some(&[high, low]) => 2 + usize::from(u16::from_be_bytes([high, low])),
                 _ => return false,
