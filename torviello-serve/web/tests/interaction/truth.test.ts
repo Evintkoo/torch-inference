@@ -159,3 +159,55 @@ test("the queue chart says what it counts, and one model's table lists that mode
   await until(() => table.querySelector("tbody th"), "a row");
   expect([...table.querySelectorAll("tbody tr")].map((r) => r.textContent!.includes("dfine"))).toEqual([false]);
 });
+
+const GIVEN = "This start was given a port with --port, and uses 8421; the saved port is used at the next start without --port.";
+const about = () => page.text();
+
+test("a port given at the start is said, and is no reason to start Serve again", async () => {
+  start({ portGiven: true, settings: settings({ port: 8430 }) });
+  await form();
+  expect(about()).toContain(GIVEN);
+  expect(about()).not.toContain("A new one is used once");
+  expect(page.target.querySelector(".later")).toBeNull();
+  type("Port", "8440");
+  await until(() => page.button("Discard changes"), "a change");
+  expect(about()).not.toContain("The new address is");
+  await page.press("Save settings");
+  await page.shows("Saved.");
+  expect(about()).not.toContain("Torviello Serve again");
+  expect(page.target.querySelector(".later")).toBeNull();
+});
+
+test("a given port beside another change asks for the engine alone", async () => {
+  start({ portGiven: true, settings: settings({ port: 8430, threads: 4 }) });
+  await until(waiting, "what waits");
+  expect(waiting()).not.toContain("Port:");
+  expect(waiting()).not.toContain("start it again");
+  expect(page.button("Restart the engine")).toBeDefined();
+});
+
+test("an answer that does not say whether a port was given counts as not", async () => {
+  start({ settings: settings({ port: 8430 }) });
+  await until(waiting, "what waits");
+  expect(waiting()).toContain("Stop Torviello Serve and start it again");
+  expect(about()).not.toContain("--port");
+});
+
+const before = (rps: (number | null)[]) => points(rps).map((p) => (p.rps === null ? { ...p, errors: null } : p));
+
+test("an hour partly before Serve started speaks of the time since it did", async () => {
+  start({ models: [model({ state: "loaded" })], points: before([null, null, 0, 0]) }, "#/activity");
+  await page.shows("No requests since Torviello Serve started.");
+  expect(about()).toContain("No model was asked since Torviello Serve started.");
+  expect(about()).not.toContain("Not known for this hour.");
+  expect(about()).not.toContain("No requests in this hour");
+  page.go("#/activity/mobilenet");
+  await page.shows("MobileNetV4 small was not asked since Torviello Serve started.");
+  expect(about()).toContain("No requests to MobileNetV4 small since Torviello Serve started.");
+  server.state.points = before([0, 0]);
+  await page.shows("MobileNetV4 small was not asked in this hour.");
+  server.state.points = before([null, null]);
+  await page.shows("Not known for this hour.");
+  // the list of latest requests has its own words for being empty
+  expect(about()).not.toMatch(/No requests (since|in this hour|to Mobile)/);
+});

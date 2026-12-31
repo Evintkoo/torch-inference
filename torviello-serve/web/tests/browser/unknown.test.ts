@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
 import { engine, line, model, points, serve, type State, type TestServer } from "../server";
-import { build, launch, watched, test } from "./built";
+import { build, launch, sideways, watched, test } from "./built";
 
 const SLOW = 180_000;
 let built: Awaited<ReturnType<typeof build>>;
@@ -164,5 +164,28 @@ test("a page that never saw the engine running does not say it runs again", asyn
 test("a slow request list does not hold the models back", async () => {
   await at({ models: loaded(), slow: { "GET /api/requests": 20_000 } }, "/#/models", async (page) => {
     await screen(page, "Models").getByText("MobileNetV4 small").first().waitFor({ timeout: 5_000 });
+  });
+}, SLOW);
+
+test("time before Serve started is a gap in the charts, not a zero", async () => {
+  const series = points([null, null, 2, 3]).map((p) => (p.rps === null ? { ...p, errors: null } : p));
+  await at({ points: series }, "/#/activity", async (page) => {
+    await page.locator(".tv-chart__summary").first().waitFor({ state: "attached" });
+    const said = await page.locator(".tv-chart__summary").allTextContents();
+    expect(said.find((t) => t.startsWith("Requests per second"))).toContain("2 readings");
+    expect(said.find((t) => t.startsWith("Errors"))).toContain("2 readings");
+  });
+}, SLOW);
+
+test("a reason of 200 characters fits the requests at 390, spaces or none", async () => {
+  await at({ models: loaded(), points: points([1]) }, "/#/activity", async (page, server) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const error of ["x".repeat(200), "The picture could not be read because it is broken. ".repeat(4).slice(0, 200)]) {
+      server.note("mobilenet", "classification", { error });
+      await page.getByText(`Failed: ${error.trim()}`).waitFor();
+    }
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    const work = screen(page, "Activity").locator(".tv-screen__work");
+    expect(await work.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   });
 }, SLOW);
