@@ -90,10 +90,16 @@ pub async fn load(
     Path(model_id): Path<String>,
 ) -> AppResult<(StatusCode, Json<crate::api::schemas::Envelope<ModelSlot>>)> {
     crate::model::validate_model_id(&model_id)?;
-    let audit_id = crate::api::begin_audit(&state, &context, "load", &model_id).await?;
-    let result = state.models.load(&model_id).await;
-    crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
-    let slot = result?;
+    // Its own task, so a client that goes away cannot stop it half way.
+    let id = model_id.clone();
+    let slot = tokio::spawn(async move {
+        let audit_id = crate::api::begin_audit(&state, &context, "load", &id).await?;
+        let result = state.models.load(&id).await;
+        crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
+        result
+    })
+    .await
+    .map_err(|_| AppError::Internal)??;
     let backend = slot.backend.clone().unwrap_or_else(|| "cpu".to_owned());
     Ok((
         StatusCode::ACCEPTED,
@@ -107,10 +113,16 @@ pub async fn unload(
     Path(model_id): Path<String>,
 ) -> AppResult<(StatusCode, Json<crate::api::schemas::Envelope<ModelSlot>>)> {
     crate::model::validate_model_id(&model_id)?;
-    let audit_id = crate::api::begin_audit(&state, &context, "unload", &model_id).await?;
-    let result = state.models.unload(&model_id).await;
-    crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
-    let slot = result?;
+    // Its own task, so a client that goes away cannot stop it half way.
+    let id = model_id.clone();
+    let slot = tokio::spawn(async move {
+        let audit_id = crate::api::begin_audit(&state, &context, "unload", &id).await?;
+        let result = state.models.unload(&id).await;
+        crate::api::finish_audit(&state, audit_id, result.as_ref().err()).await;
+        result
+    })
+    .await
+    .map_err(|_| AppError::Internal)??;
     let backend = slot.backend.clone().unwrap_or_else(|| "cpu".to_owned());
     Ok((
         StatusCode::ACCEPTED,

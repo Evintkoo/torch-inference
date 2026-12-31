@@ -178,3 +178,36 @@ async fn registrations_at_the_same_time_are_serialised() {
     assert!(ids.iter().all(|id| registry.find(id).is_some()));
     engine.clean();
 }
+
+/// A caller that goes away leaves no model half way: not loading, not unloading.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_load_or_an_unload_whose_caller_left_still_ends() {
+    let engine = Engine::new("race-abandoned");
+    engine.offer("m.bin", BYTES);
+    let (status, body) = engine.register(imported("m", BYTES, "m.bin")).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let models = Arc::clone(&engine.state.models);
+    let reaches = async |state| {
+        for _ in 0..200 {
+            if models.slot_state("m").expect("slot").state == state {
+                return true;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        false
+    };
+    let patience = Duration::from_millis(100);
+    // The load waits behind a claim on the slot while its caller gives up.
+    let claim = models.claim("m").expect("claim");
+    let asked = send(&engine.app, "POST", "/models/m/load", None);
+    assert!(tokio::time::timeout(patience, asked).await.is_err());
+    drop(claim);
+    assert!(reaches(LoadState::Ready).await, "loaded");
+    // The unload waits for a request in flight.
+    let guard = models.acquire("m").expect("in use");
+    let asked = send(&engine.app, "POST", "/models/m/unload", None);
+    assert!(tokio::time::timeout(patience, asked).await.is_err());
+    drop(guard);
+    assert!(reaches(LoadState::Unloaded).await, "unloaded");
+    engine.clean();
+}

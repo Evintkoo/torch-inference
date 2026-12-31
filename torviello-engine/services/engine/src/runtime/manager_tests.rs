@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Torviello.
 //! Model slot lifecycle and trait defaults, against real files and the real
 //! reference adapter (no stand-ins for the manager or the store).
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::test_support::{LINEAR_BODY, capture, config, manager, record};
-use super::{AppError, LoadState, ModelManager, REFERENCE_FORMAT};
+use super::{AppError, AppResult, LoadState, ModelManager, REFERENCE_FORMAT, Runtime};
 use crate::api::classify::prep::Resample;
 use crate::runtime::layout::InputLayout;
 
@@ -189,4 +190,47 @@ fn a_failed_load_is_logged_once_with_its_code() {
     assert_eq!(failed[0]["fields"]["model_id"], ID);
     assert_eq!(failed[0]["fields"]["error_code"], code);
     assert_eq!(failed[0]["fields"]["stage"], "open");
+}
+
+/// A panic in the load must not leave the model "loading" for ever.
+#[tokio::test]
+async fn a_load_that_panics_fails_the_slot_and_says_so() {
+    let (manager, _store) = linear();
+    let slot = manager.slot(ID).expect("slot");
+    let joined = tokio::task::spawn_blocking(|| -> AppResult<Arc<dyn Runtime>> {
+        panic!("in the load");
+    })
+    .await;
+    let (ended, events) = capture(|| slot.settle(joined));
+    assert!(matches!(ended, Err(AppError::Internal)), "{ended:?}");
+    let now = manager.slot_state(ID).expect("slot");
+    assert_eq!(
+        (now.state, now.error_code),
+        (LoadState::Failed, Some("internal"))
+    );
+    let failed = &events[0]["fields"];
+    assert_eq!(failed["event"], "model_load_failed", "{events:?}");
+    assert_eq!(failed["error_code"], "internal");
+}
+
+/// Unload waits for the requests in flight, which end by their own limit and
+/// not by the one a download has.
+#[tokio::test]
+async fn unload_does_not_wait_as_long_as_a_download_may_take() {
+    let (manager, _store) = manager(
+        vec![(
+            record(ID, REFERENCE_FORMAT, "classification", &["a", "b"]),
+            LINEAR_BODY.as_bytes().to_vec(),
+        )],
+        |config| {
+            config.timeout_ms = 100;
+            config.download_timeout_ms = 600_000;
+        },
+    );
+    manager.load(ID).await.expect("load");
+    let _held = manager.acquire(ID).expect("acquire");
+    let ended = tokio::time::timeout(std::time::Duration::from_secs(5), manager.unload(ID))
+        .await
+        .expect("bounded");
+    assert!(matches!(ended, Err(AppError::ModelBusy)), "{ended:?}");
 }

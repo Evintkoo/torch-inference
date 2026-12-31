@@ -120,6 +120,28 @@ impl Slot {
         self.lock().state
     }
 
+    /// What the load's task brought back.
+    fn settle(
+        &self,
+        joined: Result<AppResult<Arc<dyn Runtime>>, tokio::task::JoinError>,
+    ) -> AppResult<ModelSlot> {
+        // A panic in the task is a failure like any other: the slot says so.
+        match joined.unwrap_or(Err(AppError::Internal)) {
+            Ok(runtime) => {
+                let mut inner = self.lock();
+                inner.state = LoadState::Ready;
+                inner.runtime = Some(runtime);
+                inner.loaded_at = Some(now_rfc3339());
+                drop(inner);
+                Ok(self.snapshot())
+            }
+            Err(error) => {
+                self.fail("open", error.code());
+                Err(error)
+            }
+        }
+    }
+
     fn fail(&self, stage: &'static str, code: &'static str) {
         let mut inner = self.lock();
         // Once per failure: an unload of a failed slot sets the code again.
@@ -272,7 +294,8 @@ impl ModelManager {
             assets,
             registry,
             max_loaded: config.max_loaded_models,
-            drain_timeout: Duration::from_millis(config.download_timeout_ms),
+            // What unload waits for are requests in flight, which end by this limit.
+            drain_timeout: Duration::from_millis(config.timeout_ms),
             decision,
             onnx_threads: (config.inference_intra_threads, config.onnx_sessions()),
             variant: config.model_variant,
@@ -399,22 +422,8 @@ impl ModelManager {
                 &digest,
             )
         })
-        .await
-        .map_err(|_| AppError::Internal)?;
-        match loaded {
-            Ok(runtime) => {
-                let mut inner = slot.lock();
-                inner.state = LoadState::Ready;
-                inner.runtime = Some(runtime);
-                inner.loaded_at = Some(now_rfc3339());
-                drop(inner);
-                Ok(slot.snapshot())
-            }
-            Err(error) => {
-                slot.fail("open", error.code());
-                Err(error)
-            }
-        }
+        .await;
+        slot.settle(loaded)
     }
 
     pub async fn unload(&self, model_id: &str) -> AppResult<ModelSlot> {
