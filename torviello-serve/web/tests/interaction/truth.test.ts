@@ -219,4 +219,5 @@ test("a port another program has is said, not waited for", async () => {
   await page.shows("Port 8421 was taken by another program, so this page is at 8422.");
   expect(page.text()).not.toContain("Waiting for a restart");
   expect(page.text()).not.toContain("127.0.0.1:8421");
+  expect(page.text()).not.toContain("The number at the end of this page's address");
 });

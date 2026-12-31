@@ -87,7 +87,7 @@
     field.name === "port" && got?.port_given
       ? `The number at the end of this page's address. This start was given a port with --port, and uses ${got.active.port}; the saved port is used at the next start without --port.`
       : field.name === "port" && got?.port_taken
-        ? `Port ${got.port_taken} was taken by another program, so this page is at ${got.active.port}. ${field.about}`
+        ? `Port ${got.port_taken} was taken by another program, so this page is at ${got.active.port}. Torviello Serve tries ${got.port_taken} again at its next start, or save another one.`
         : field.about;
   // a port outside the range leads nowhere, so no address is named for it
   const moved = $derived.by(() => {
