@@ -257,9 +257,30 @@ pub(super) async fn forward(State(app): State<Arc<App>>, request: Request) -> Re
         Call::Detect => Some(Task::Detection),
         Call::Model => None,
     };
+    // Noted before the engine is asked: its word that one failed may come first.
+    let download = path
+        .strip_prefix("/models/")
+        .and_then(|rest| rest.strip_suffix("/download"));
+    let new = method == Method::POST
+        && download.is_some_and(|id| {
+            let folder = app.kept.models();
+            app.engine.outcomes().download_started(id, &folder)
+        });
     let _running = task.map(|_| app.history.begin());
     let begun = Instant::now();
     let sent = send(&app, &engine, request, path).await;
+    let done = sent
+        .as_ref()
+        .is_ok_and(|answer| answer.status().is_success());
+    // A cancelled download, a deleted model, or a download that was not begun.
+    let over = match method {
+        Method::DELETE if done => download.or_else(|| path.strip_prefix("/api/v1/models/")),
+        Method::POST if new && !done => download,
+        _ => None,
+    };
+    if let Some(id) = over {
+        app.engine.outcomes().download_over(id);
+    }
     let record = |status: StatusCode, headers: &HeaderMap, error: Option<String>| {
         let Some(route) = task else { return };
         let word = |name| Some(headers.get(name)?.to_str().ok()?.to_owned());

@@ -14,6 +14,7 @@ mod log;
 mod memory;
 mod onnx;
 mod origin;
+mod outcomes;
 mod paths;
 mod release;
 mod restart;

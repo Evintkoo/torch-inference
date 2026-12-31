@@ -4,9 +4,9 @@
 //! which the system does however Serve ends.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
-use std::sync::Arc;
+use std::sync::{Arc, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -18,13 +18,14 @@ use super::engine_child::{self, Spawned};
 use super::engine_state::Shared;
 pub use super::engine_state::{EngineStatus, Phase, Upstream};
 use super::{engine_probe, engine_setup};
-use crate::domain::engine_log::{Level, Line, download_failure, load_failure};
+use crate::domain::engine_log::{DownloadFailure, Level, Line, download_failure, load_failure};
 use crate::domain::health::{HealthRule, PROBE_LIMIT};
 use crate::domain::history::History;
+use crate::domain::outcomes::Outcomes;
 use crate::domain::restart::{Restarts, give_up};
 use crate::infrastructure::log::{Log, now_ms};
-use crate::infrastructure::memory;
 use crate::infrastructure::settings::Store;
+use crate::infrastructure::{inventory, memory};
 
 pub struct Settings {
     /// The engine's program.
@@ -119,6 +120,11 @@ impl EngineProcess {
         self.shared.lines().query(after, level, model)
     }
 
+    /// What became of downloads and loads; not to be held across a wait.
+    pub fn outcomes(&self) -> MutexGuard<'_, Outcomes> {
+        self.shared.outcomes()
+    }
+
     /// What the running engine answers to `GET path`; `None` when it cannot be
     /// asked.
     pub async fn ask(&self, path: &str) -> Option<Value> {
@@ -186,6 +192,17 @@ impl Supervisor {
         }
     }
 
+    /// Says which downloads went with the engine that just ended.
+    fn lost_downloads(&self) {
+        let installed = |folder: &Path, id: &str| inventory::installed(folder, id, None);
+        let lost = self.shared.outcomes().engine_gone(installed);
+        for model in lost {
+            let reason = "engine_exited".to_owned();
+            let failure = DownloadFailure { model, reason };
+            self.settings.log.download_failed(&failure);
+        }
+    }
+
     async fn run(mut self, mut go: bool) {
         let mut restarts = Restarts::default();
         // Whether the end before this one was for silence.
@@ -204,7 +221,12 @@ impl Supervisor {
             if *self.stop.borrow() {
                 break;
             }
-            match self.once(phase).await {
+            let end = self.once(phase).await;
+            // Serve closing its own engine loses nothing that would be shown.
+            if !matches!(end, End::Asked(Order::Stop)) {
+                self.lost_downloads();
+            }
+            match end {
                 End::Exited {
                     code,
                     uptime_ms,
@@ -257,9 +279,15 @@ impl Supervisor {
             shared.lines().push(now_ms(), line);
             if let Some(failure) = load_failure(line) {
                 log.engine_load_failed(&failure);
+                if failure.source == "model_load_failed"
+                    && let (Some(model), Some(code)) = (&failure.model, &failure.error_code)
+                {
+                    shared.outcomes().load_failed(model, code);
+                }
             }
             if let Some(failure) = download_failure(line) {
                 log.download_failed(&failure);
+                shared.outcomes().download_over(&failure.model);
             }
         });
         let Ok(Spawned {

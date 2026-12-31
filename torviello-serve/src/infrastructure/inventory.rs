@@ -134,6 +134,12 @@ impl Inventory {
             let size = catalog.find(id).map(|entry| entry.files[0].size_bytes);
             installed(&folder, id, size)
         };
-        listing::models(catalog, &heard.summaries, &heard.jobs, installed)
+        listing::models(
+            catalog,
+            &heard.summaries,
+            &heard.jobs,
+            &engine.outcomes().clone(),
+            installed,
+        )
     }
 }

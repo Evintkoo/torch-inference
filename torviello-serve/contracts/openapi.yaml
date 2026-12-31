@@ -343,7 +343,7 @@ components:
         recommended: { type: boolean }
         state: { type: string, enum: [absent, downloading, ready, loading, loaded, failed] }
         downloaded_bytes: { type: [integer, "null"] }
-        error: { type: [string, "null"], description: "Why a failed model failed and what to do, as whole sentences the page shows as they are; a download that reached no server says to check the internet connection. Null unless `state` is failed." }
+        error: { type: [string, "null"], description: "Why a failed model failed and what to do, as whole sentences the page shows as they are; a download says whether no server was reached, the server fell silent or the engine ended; a model that could not be loaded says why. Null unless `state` is failed." }
         runs_on: { type: [string, "null"], description: "What a loaded model runs on, as the engine names it (cpu, coreml, ...); null when it is not loaded." }
     Models:
       type: object

@@ -8,11 +8,11 @@ use serde_json::{Value, json};
 use torviello_serve::domain::catalog::Catalog;
 
 use crate::fixtures::{dead_end, passed_catalog};
+#[cfg(unix)]
+use crate::support::program;
 use crate::support::{
     PATIENCE, Serve, add_tiny_model, call, command, engine_program, folder, free_port,
 };
-#[cfg(unix)]
-use crate::support::program;
 
 fn model<'a>(list: &'a Value, id: &str) -> &'a Value {
     let models = list["models"].as_array().unwrap();
@@ -206,6 +206,101 @@ fn an_entry_that_did_not_pass_is_neither_listed_nor_downloaded() {
         let path = format!("/engine/models/{}/download", entry.id);
         let answer = call(serve.port, "POST", &path, &[], b"");
         assert_eq!(answer.status, 404, "{}", answer.body);
+    }
+}
+
+/// A way out that takes the request and never answers it.
+fn held() -> u16 {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let mut open = Vec::new();
+        for stream in listener.incoming().flatten() {
+            open.push(stream);
+        }
+    });
+    port
+}
+
+/// The engine that was downloading is gone: the model does not fall back to
+/// "not downloaded" without a word.
+#[test]
+fn a_download_the_engine_ends_in_the_middle_of_is_shown_and_logged() {
+    let (_root, data) = folder();
+    let mut start = command(&data, free_port());
+    start.arg("--engine").arg(engine_program());
+    let (file, text) = passed_catalog(data.parent().unwrap());
+    start.arg("--catalog").arg(file);
+    start
+        .env("HTTPS_PROXY", format!("http://127.0.0.1:{}", held()))
+        .env_remove("NO_PROXY")
+        .env_remove("no_proxy");
+    let serve = Serve::spawn(start);
+    serve.wait_for("running");
+    let id = Catalog::parse(&text).unwrap().models[0].id.clone();
+    let path = format!("/engine/models/{id}/download");
+    let answer = call(serve.port, "POST", &path, &[], b"");
+    assert_eq!(answer.status, 202, "{}", answer.body);
+    assert_eq!(
+        model(&serve.fetch("/api/models"), &id)["state"],
+        "downloading"
+    );
+    let restart = call(serve.port, "POST", "/api/engine/restart", &[], b"");
+    assert_eq!(restart.status, 202, "{}", restart.body);
+    let since = Instant::now();
+    let shown = loop {
+        let list = serve.fetch("/api/models");
+        let shown = model(&list, &id).clone();
+        if shown["state"] == "failed" {
+            break shown;
+        }
+        assert!(since.elapsed() < PATIENCE, "{shown}");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    let words = "The download stopped because the engine ended. Download it again.";
+    assert_eq!(shown["error"], words);
+    serve.wait_for("running");
+    assert_eq!(model(&serve.fetch("/api/models"), &id)["error"], words);
+    let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
+    let lost: Vec<&str> = log
+        .lines()
+        .filter(|line| line.contains("download_failed"))
+        .collect();
+    assert_eq!(lost.len(), 1, "{log}");
+    assert!(lost[0].contains(r#""reason":"engine_exited""#), "{log}");
+    // Asked for again, and cancelled, it is simply not there.
+    assert_eq!(call(serve.port, "POST", &path, &[], b"").status, 202);
+    assert_eq!(
+        model(&serve.fetch("/api/models"), &id)["state"],
+        "downloading"
+    );
+    assert_eq!(call(serve.port, "DELETE", &path, &[], b"").status, 202);
+    let state = model(&serve.fetch("/api/models"), &id)["state"].clone();
+    assert_eq!(state, "absent");
+}
+
+/// Why a load failed reaches the page's sentence through the running engine.
+#[test]
+fn a_model_whose_file_changed_says_so_when_it_is_not_loaded() {
+    let (_root, data) = folder();
+    add_tiny_model(&data);
+    let asset = data.join("models/tiny/asset.bin");
+    let mut bytes = std::fs::read(&asset).unwrap();
+    bytes.reverse();
+    std::fs::write(&asset, bytes).unwrap();
+    let serve = Serve::with_engine(&data);
+    serve.wait_for("running");
+    let answer = call(serve.port, "POST", "/engine/models/tiny/load", &[], b"");
+    assert!(answer.status >= 400, "{}: {}", answer.status, answer.body);
+    let words = "The model was not loaded: its file has changed since it was saved.";
+    let since = Instant::now();
+    loop {
+        let shown = model(&serve.fetch("/api/models"), "tiny").clone();
+        if shown["error"] == words {
+            break;
+        }
+        assert!(since.elapsed() < PATIENCE, "{shown}");
+        std::thread::sleep(Duration::from_millis(50));
     }
 }
 

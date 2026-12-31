@@ -7,6 +7,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use tokio::sync::watch;
 
 use crate::domain::engine_log::EngineLog;
+use crate::domain::outcomes::Outcomes;
 use crate::infrastructure::log::now_ms;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -62,6 +63,7 @@ pub(super) struct State {
 pub(super) struct Shared {
     state: Mutex<State>,
     lines: Mutex<EngineLog>,
+    outcomes: Mutex<Outcomes>,
 }
 
 impl Shared {
@@ -71,6 +73,10 @@ impl Shared {
 
     pub(super) fn lines(&self) -> MutexGuard<'_, EngineLog> {
         self.lines.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn outcomes(&self) -> MutexGuard<'_, Outcomes> {
+        self.outcomes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(super) fn set(&self, state: Phase, reason: Option<&'static str>) {

@@ -9,6 +9,7 @@ pub mod import;
 pub mod listing;
 pub mod onnx;
 pub mod origin;
+pub mod outcomes;
 pub mod restart;
 pub mod route;
 pub mod settings;

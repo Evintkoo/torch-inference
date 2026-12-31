@@ -64,6 +64,8 @@ pub fn listening_port(line: &str) -> Option<u16> {
 /// Why the engine could not load a model, in its fixed words. No id, no path.
 #[derive(Debug, PartialEq, Eq)]
 pub struct LoadFailure {
+    /// For the model's sentence on the page; never written to Serve's file.
+    pub model: Option<String>,
     /// The engine's event this comes from.
     pub source: &'static str,
     pub stage: Option<String>,
@@ -84,6 +86,7 @@ pub fn load_failure(line: &str) -> Option<LoadFailure> {
     let source = SOURCES.into_iter().find(|name| fields["event"] == *name)?;
     let word = |name: &str| plain(&fields[name], "._");
     Some(LoadFailure {
+        model: plain(&fields["model_id"], "._-"),
         source,
         stage: word("stage"),
         ort_code: word("ort_code"),

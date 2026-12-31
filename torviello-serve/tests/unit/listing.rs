@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 use torviello_serve::domain::catalog::Catalog;
 use torviello_serve::domain::listing::{models, state};
+use torviello_serve::domain::outcomes::Outcomes;
 
 #[test]
 fn what_the_engine_says_becomes_one_state() {
@@ -31,11 +32,15 @@ fn what_the_engine_says_becomes_one_state() {
 }
 
 fn shown(summary: &Value, job: Option<Value>, installed: bool) -> Value {
+    seen(summary, job, installed, &Outcomes::default())
+}
+
+fn seen(summary: &Value, job: Option<Value>, installed: bool, outcomes: &Outcomes) -> Value {
     let catalog = Catalog::parse("model = []").unwrap();
     let mut summary = summary.clone();
     summary["model_id"] = "own".into();
     let jobs = job.map(|job| ("own".to_owned(), job)).into_iter().collect();
-    models(&catalog, &[summary], &jobs, |_| installed).remove(0)
+    models(&catalog, &[summary], &jobs, outcomes, |_| installed).remove(0)
 }
 
 #[test]
@@ -72,17 +77,54 @@ fn a_failure_says_what_went_wrong() {
             "The download stopped: the model's server sent nothing for 30 seconds. Download it \
              again.",
         ),
+        (
+            "model.interrupted",
+            "The download stopped because the engine ended. Download it again.",
+        ),
         ("internal", "The download failed. Download it again."),
     ] {
         let model = shown(&failed, Some(json!({"error_code": code})), false);
         assert_eq!(model["error"], words, "{code}");
     }
+}
+
+/// Downloading again does not mend a model that could not be loaded: a person's
+/// own has nothing to download, and a limit is not the file's fault.
+#[test]
+fn a_model_that_could_not_be_loaded_says_why() {
     let unloadable = json!({"locally_available": true, "load_state": "failed"});
+    for (code, words) in [
+        (
+            "model.capacity_exceeded",
+            "The model was not loaded: as many models as the limit allows are loaded already. \
+             Start Torviello Serve again, then load it.",
+        ),
+        (
+            "model.backend_unavailable",
+            "The engine could not run this model.",
+        ),
+        (
+            "model.digest_mismatch",
+            "The model was not loaded: its file has changed since it was saved.",
+        ),
+        (
+            "model.not_ready",
+            "The model was not loaded: its file is missing or not whole.",
+        ),
+        (
+            "model.too_large",
+            "The model was not loaded: its file is larger than the engine takes.",
+        ),
+        ("internal", "The model could not be loaded."),
+    ] {
+        let mut outcomes = Outcomes::default();
+        outcomes.load_failed("own", code);
+        let model = seen(&unloadable, None, true, &outcomes);
+        assert_eq!(model["error"], words, "{code}");
+    }
+    // The engine's line about it has not been read yet.
     let model = shown(&unloadable, None, true);
-    assert_eq!(
-        model["error"],
-        "The model could not be loaded. Download it again."
-    );
+    assert_eq!(model["error"], "The model could not be loaded.");
 }
 
 #[test]

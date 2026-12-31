@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde_json::{Value, json};
 
 use super::catalog::{Catalog, Entry};
+use super::outcomes::Outcomes;
 
 /// The one state the page shows, from the engine's summary of a model.
 #[must_use]
@@ -27,10 +28,31 @@ pub fn state(summary: &Value) -> &'static str {
     }
 }
 
-/// Why a model failed and what to do, as the page shows it.
-fn reason(summary: &Value, job: Option<&Value>) -> &'static str {
+const INTERRUPTED: &str = "The download stopped because the engine ended. Download it again.";
+
+/// Why a model could not be loaded, by the engine's code.
+fn load_reason(code: Option<&str>) -> &'static str {
+    match code {
+        Some("model.capacity_exceeded") => {
+            "The model was not loaded: as many models as the limit allows are loaded already. \
+             Start Torviello Serve again, then load it."
+        }
+        Some("model.backend_unavailable") => "The engine could not run this model.",
+        Some("model.digest_mismatch") => {
+            "The model was not loaded: its file has changed since it was saved."
+        }
+        Some("model.not_ready") => "The model was not loaded: its file is missing or not whole.",
+        Some("model.too_large") => {
+            "The model was not loaded: its file is larger than the engine takes."
+        }
+        _ => "The model could not be loaded.",
+    }
+}
+
+/// Why a model failed, as the page shows it.
+fn reason(summary: &Value, job: Option<&Value>, load_error: Option<&str>) -> &'static str {
     if summary["load_state"] == "failed" {
-        return "The model could not be loaded. Download it again.";
+        return load_reason(load_error);
     }
     match job.and_then(|job| job["error_code"].as_str()) {
         Some("model.digest_mismatch") => {
@@ -45,6 +67,7 @@ fn reason(summary: &Value, job: Option<&Value>) -> &'static str {
             "The download stopped: the model's server sent nothing for 30 seconds. Download it \
              again."
         }
+        Some("model.interrupted") => INTERRUPTED,
         _ => "The download failed. Download it again.",
     }
 }
@@ -58,12 +81,23 @@ struct Now {
     runs_on: Option<String>,
 }
 
-fn now(summary: &Value, job: Option<&Value>, on_disk: impl Fn() -> bool) -> Now {
+fn now(
+    id: &str,
+    summary: &Value,
+    job: Option<&Value>,
+    seen: &Outcomes,
+    on_disk: impl Fn() -> bool,
+) -> Now {
     let mut state = state(summary);
     // A download that ends while the engine puts its list together reads as
     // neither there nor under way. The disk says which it is.
     if state == "absent" && summary["download_state"] == "ready" && on_disk() {
         state = "ready";
+    }
+    // An engine started anew knows nothing of a download the last one lost.
+    let lost = seen.interrupted(id) && matches!(state, "absent" | "failed");
+    if lost {
+        state = "failed";
     }
     let downloading = state == "downloading";
     Now {
@@ -71,7 +105,10 @@ fn now(summary: &Value, job: Option<&Value>, on_disk: impl Fn() -> bool) -> Now 
         downloaded_bytes: job
             .filter(|_| downloading)
             .and_then(|job| job["bytes_transferred"].as_u64()),
-        error: (state == "failed").then(|| reason(summary, job)),
+        error: (state == "failed").then(|| match lost {
+            true => INTERRUPTED,
+            false => reason(summary, job, seen.load_error(id)),
+        }),
         runs_on: summary["backend"]
             .as_str()
             .filter(|_| state == "loaded")
@@ -129,6 +166,7 @@ pub fn models(
     catalog: &Catalog,
     summaries: &[Value],
     jobs: &BTreeMap<String, Value>,
+    seen: &Outcomes,
     installed: impl Fn(&str) -> bool,
 ) -> Vec<Value> {
     let listed: HashMap<&str, &Value> = summaries
@@ -142,15 +180,16 @@ pub fn models(
             let id = entry.id.as_str();
             let unasked = json!({"locally_available": installed(id)});
             let summary = listed.get(id).copied().unwrap_or(&unasked);
-            catalog_model(entry, &now(summary, jobs.get(id), || installed(id)))
+            let now = now(id, summary, jobs.get(id), seen, || installed(id));
+            catalog_model(entry, &now)
         })
         .collect();
     all.extend(summaries.iter().filter_map(|summary| {
         let id = summary["model_id"].as_str()?;
-        catalog
-            .find(id)
-            .is_none()
-            .then(|| user_model(summary, id, &now(summary, jobs.get(id), || installed(id))))
+        catalog.find(id).is_none().then(|| {
+            let now = now(id, summary, jobs.get(id), seen, || installed(id));
+            user_model(summary, id, &now)
+        })
     }));
     all
 }
