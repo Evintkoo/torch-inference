@@ -6,19 +6,24 @@
 
   import AppFrame from "@torviello/design/src/layout/AppFrame.svelte";
   import Button from "@torviello/design/src/ui/atoms/Button.svelte";
+  import ConfirmDialog from "@torviello/design/src/ui/molecules/ConfirmDialog.svelte";
   import RequestStrip from "@torviello/design/src/ui/molecules/RequestStrip.svelte";
   import SearchDialog from "@torviello/design/src/ui/molecules/SearchDialog.svelte";
 
-  import { createApi, type Model, type RequestEntry, type Status } from "./api";
+  import Activity from "./Activity.svelte";
+  import { createApi, type ApiError, type Model, type RequestEntry, type Status } from "./api";
+  import ApiScreen from "./Api.svelte";
   import type { Controls, ModelCall } from "./controls";
   import EngineFoot from "./EngineFoot.svelte";
   import { createHistory } from "./history";
+  import Logs from "./Logs.svelte";
   import { firstOffer, isBusy, onDisk } from "./models";
   import Models from "./Models.svelte";
   import Playground, { type Entry, type Photo } from "./Playground.svelte";
   import { poll } from "./poll";
   import { address, parse, TABS } from "./route";
   import { searchItems } from "./search";
+  import Settings from "./Settings.svelte";
 
   interface Props {
     /** Where Serve answers; empty for the server that sent the page. */
@@ -47,7 +52,13 @@
   let computerMemory = $state<number | null>(null);
   let availableMemory = $state<number | null>(null);
   /** When the Serve that answered last was started. */
-  let started: number | null = null;
+  let started = $state<number | null>(null);
+  /** The strip and the Activity screen keep what they show. */
+  let paused = $state(false);
+  /** Settings are typed and not saved. */
+  let dirty = $state(false);
+  /** Where the person wants to go from unsaved settings. */
+  let leaving = $state("");
   let waited = $state(false);
   /** The last thing that happened to a model, said once. */
   let said = $state("");
@@ -91,6 +102,13 @@
       return model ? [{ id, name: model.name, ms: entry.answer.ms, detail: `${entry.photo.file.name}, ${found}` }] : [];
     });
   });
+  /** This page's requests, and whether each can be brought back. */
+  const sentHere = $derived(new Map(bars.filter((b) => b.own).map((b) => [b.id, b.openable])));
+  /** Goes there, and says whether the screen let it. */
+  const go = (to: string): boolean => {
+    location.hash = to;
+    return !(dirty && route.tab === "settings");
+  };
   const items = $derived(
     searchItems(models ?? [], {
       use(model) {
@@ -99,16 +117,13 @@
         if (model.state === "ready" && up) void run(model.id, "load");
       },
       addPhoto() {
-        location.hash = address("playground", chosen);
-        playground?.add();
+        if (go(address("playground", chosen))) playground?.add();
       },
       trySample() {
-        location.hash = address("playground", chosen);
-        void playground?.trySample();
+        if (go(address("playground", chosen))) void playground?.trySample();
       },
       addModel() {
-        location.hash = address("models");
-        adding = true;
+        if (go(address("models"))) adding = true;
       },
     }),
   );
@@ -151,7 +166,9 @@
 
   async function ask(): Promise<void> {
     const [health, list] = await Promise.allSettled([api.status(), api.models()]);
-    unreachable = health.status === "rejected";
+    // an answer that cannot be read is not the same as no answer
+    const refused = health.status === "rejected" ? (health.reason as ApiError) : null;
+    unreachable = !!refused && refused.status === null;
     if (health.status === "fulfilled") {
       status = health.value;
       // another Serve counts its requests afresh
@@ -162,7 +179,7 @@
       started = status.serve_started_at;
     }
     await askRequests();
-    listError = list.status === "rejected" ? (list.reason as Error).message : "";
+    listError = list.status === "rejected" ? (list.reason as Error).message : refused?.message ?? "";
     if (list.status === "rejected") return;
     models = list.value.models;
     announce(models);
@@ -230,8 +247,22 @@
   }
 
   function onhashchange(): void {
-    route = parse(location.hash);
+    const next = parse(location.hash);
+    if (dirty && route.tab === "settings" && next.tab !== "settings") {
+      // the screen stays until the person has said
+      leaving = location.hash;
+      window.history.replaceState(null, "", address("settings"));
+      return;
+    }
+    route = next;
     if (route.tab === "playground" && route.model) chosen = route.model;
+  }
+
+  function leave(): void {
+    const to = leaving;
+    dirty = false;
+    leaving = "";
+    location.hash = to;
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -255,7 +286,7 @@
   });
 </script>
 
-<svelte:window {onhashchange} {onkeydown} />
+<svelte:window {onhashchange} {onkeydown} onbeforeunload={(e) => dirty && e.preventDefault()} />
 
 {#snippet foot()}
   <EngineFoot engine={status?.engine ?? null} {unreachable} {waited} />
@@ -279,7 +310,7 @@
 {/snippet}
 
 {#snippet strip()}
-  <RequestStrip requests={bars} kept={mine} current={viewing} onopen={open}
+  <RequestStrip requests={bars} kept={mine} current={viewing} onopen={open} bind:paused
     empty={onDisk(models ?? []).length ? "Add a photo and its request shows here." : "No requests yet."} />
 {/snippet}
 
@@ -292,12 +323,24 @@
   {#if route.tab === "models"}
     <Models {api} {models} {controls} {diskFree} {computerMemory} {availableMemory} {waited} engineMemory={status?.engine.memory_bytes ?? null}
       {labels} wanted={route.model} bind:adding onsearch={() => (searching = true)} onadded={async () => void (await poller?.now())} />
+  {:else if route.tab === "activity"}
+    <Activity {api} {models} model={route.model} {requests} own={sentHere} bind:paused every={pace.idle} onopen={open}
+      onsearch={() => (searching = true)} />
+  {:else if route.tab === "logs"}
+    <Logs {api} {models} {started} every={pace.busy} onsearch={() => (searching = true)} />
+  {:else if route.tab === "api"}
+    <ApiScreen {status} {models} onsearch={() => (searching = true)} />
+  {:else if route.tab === "settings"}
+    <Settings {api} {models} every={pace.idle} bind:dirty onrestart={restart} onsearch={() => (searching = true)} />
   {/if}
 </AppFrame>
 
 <p class="sr" role="status" data-announce>{said}</p>
 
 <SearchDialog bind:open={searching} {items} />
+
+<ConfirmDialog open={!!leaving} title="Leave without saving?" text="What you typed in Settings is not saved and will be lost."
+  stay="Stay here" leave="Leave without saving" onstay={() => (leaving = "")} onleave={leave} />
 
 <style>
   .slot {

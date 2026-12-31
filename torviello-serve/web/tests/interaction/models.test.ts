@@ -144,7 +144,10 @@ test("the tabs are links with their own addresses", async () => {
   start({ models: [detector({ state: "loaded" })] });
   const links = () => [...page.target.querySelectorAll("nav a")].map((a) => [a.textContent!.trim(), a.getAttribute("href"), a.getAttribute("aria-current")]);
   await row("D-FINE");
-  expect(links()).toEqual([["Playground", "#/playground", null], ["Models", "#/models", "page"]]);
+  expect(links()).toEqual([
+    ["Playground", "#/playground", null], ["Models", "#/models", "page"], ["Activity", "#/activity", null],
+    ["Logs", "#/logs", null], ["API", "#/api", null], ["Settings", "#/settings", null],
+  ]);
   page.go("#/playground");
   expect(links()[0]![2]).toBe("page");
 });

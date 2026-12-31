@@ -15,7 +15,7 @@ export interface Deeds {
 
 export function searchItems(models: readonly Model[], deeds: Deeds) {
   return [
-    ...TABS.map((t) => ({ id: t.id, label: t.label, group: "Screens", run: () => void (location.hash = address(t.id)) })),
+    ...TABS.map((t) => ({ id: t.id, label: t.label, group: "Screens", keywords: t.words, run: () => void (location.hash = address(t.id)) })),
     ...models.map((m) => ({
       id: `model-${m.id}`,
       label: m.name,

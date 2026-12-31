@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- One series over time, as inline SVG. The axis runs from the lowest to the
-     highest reading; a missing reading is a gap. Screen readers get the same
-     facts as one sentence. -->
+<!-- One series over time, as inline SVG. The axis runs from the lowest reading,
+     or from zero when asked, to the highest; a missing reading is a gap. Screen
+     readers get the same facts as one sentence. -->
 <script lang="ts">
   import type { ChartPoint } from "../../types";
 
@@ -12,18 +12,21 @@
     points: readonly ChartPoint[];
     /** Height of the plot in pixels. */
     height?: number;
+    /** The axis starts at zero, for counts and durations. */
+    zero?: boolean;
+    /** How a time is written; the reader's own way without it. */
+    clock?: (at: number) => string;
   }
 
-  let { title, unit, points, height = 160 }: Props = $props();
+  let { title, unit, points, height = 160, zero = false, clock = (at: number) => new Date(at).toLocaleTimeString() }: Props = $props();
 
   const known = (value: number | null): value is number => Number.isFinite(value);
   const amount = (value: number) => `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${unit}`.trim();
-  const clock = (at: number) => new Date(at).toLocaleTimeString();
 
   const chart = $derived.by(() => {
     const values = points.map((p) => p.value).filter(known);
     if (values.length === 0) return null;
-    const low = values.reduce((a, b) => Math.min(a, b));
+    const low = values.reduce((a, b) => Math.min(a, b), zero ? 0 : Infinity);
     const high = values.reduce((a, b) => Math.max(a, b));
     const start = points[0]!.at;
     const end = points[points.length - 1]!.at;

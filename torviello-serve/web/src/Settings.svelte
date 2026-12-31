@@ -1,0 +1,233 @@
+<!-- Copyright (c) 2026 Torviello. -->
+<!-- Serve's settings, what each changes, and what starts only after a restart. -->
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+
+  import AppScreen from "@torviello/design/src/layout/AppScreen.svelte";
+  import Button from "@torviello/design/src/ui/atoms/Button.svelte";
+  import Waiting from "@torviello/design/src/ui/atoms/Waiting.svelte";
+  import SwitchField from "@torviello/design/src/ui/molecules/SwitchField.svelte";
+  import TextField from "@torviello/design/src/ui/molecules/TextField.svelte";
+
+  import { ApiError, readFailure, type Api, type Model, type SettingName, type Settings, type SettingsAnswer } from "./api";
+  import { poll } from "./poll";
+  import SearchButton from "./SearchButton.svelte";
+  import { addressOf, differs, FIELDS, labelOf } from "./settings";
+
+  interface Props {
+    api: Api;
+    models: readonly Model[] | null;
+    /** Milliseconds between questions. */
+    every: number;
+    /** Something is typed that is not saved. */
+    dirty?: boolean;
+    onrestart: () => Promise<void>;
+    onsearch: () => void;
+  }
+
+  let { api, models, every, dirty = $bindable(false), onrestart, onsearch }: Props = $props();
+
+  /** An emptied number field holds null until something is typed. */
+  type Draft = Record<SettingName, string | number | boolean | null>;
+
+  let got = $state.raw<SettingsAnswer | null>(null);
+  let draft = $state<Draft | null>(null);
+  let errors = $state.raw<Partial<Record<string, string>>>({});
+  let failed = $state("");
+  let said = $state("");
+  let saving = $state(false);
+  let restarting = $state(false);
+  let poller: ReturnType<typeof poll> | undefined;
+
+  const changed = $derived(!!got && !!draft && differs(draft as Settings, got.settings).length > 0);
+  $effect(() => void (dirty = changed));
+
+  /** Saved, and not yet in use. */
+  const later = $derived(got ? differs(got.settings, got.active) : []);
+  const loaded = $derived((models ?? []).filter((m) => m.state === "loaded").length);
+  const downloads = $derived((models ?? []).filter((m) => m.state === "downloading").length);
+  const interrupted = $derived(
+    [
+      "Requests being answered fail.",
+      loaded ? `${loaded} loaded ${loaded === 1 ? "model" : "models"} must be loaded again.` : "",
+      downloads ? `${downloads} ${downloads === 1 ? "download under way stops" : "downloads under way stop"}.` : "",
+    ].filter(Boolean).join(" "),
+  );
+  const shown = (value: unknown) => (value === true ? "on" : value === false ? "off" : String(value));
+  const fields = $derived(FIELDS.filter((f) => f.name !== "neural_engine" || got?.settings.neural_engine !== null));
+  const range = (name: SettingName) => {
+    const limit = got?.limits[name];
+    return limit ? ` From ${limit.min.toLocaleString("en-US")} to ${limit.max.toLocaleString("en-US")}.` : "";
+  };
+  const moved = $derived(typeof draft?.port === "number" && got && draft.port !== got.active.port ? addressOf(draft.port) : "");
+
+  /** Takes a new answer without touching what the person has typed. */
+  function take(answer: SettingsAnswer): void {
+    if (!changed) draft = { ...answer.settings };
+    got = answer;
+  }
+
+  async function ask(): Promise<void> {
+    try {
+      take(await api.settings());
+      failed = "";
+    } catch (error) {
+      failed = readFailure(error);
+    }
+  }
+
+  let form = $state<HTMLFormElement>();
+
+  /** A marked field may be above or below what is in view. */
+  async function refuse(reasons: Partial<Record<string, string>>): Promise<void> {
+    errors = reasons;
+    await tick();
+    const field = form?.querySelector('[aria-invalid="true"], .tv-switch__error:not(:empty)');
+    field?.scrollIntoView?.({ block: "center" });
+  }
+
+  async function save(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    if (saving || !draft || !got) return;
+    said = "";
+    const empty = Object.fromEntries(
+      fields.filter((f) => f.name !== "model_dir" && draft![f.name] === null && got!.settings[f.name] !== null).map((f) => [f.name, "Enter a number."]),
+    );
+    errors = {};
+    if (Object.keys(empty).length) {
+      said = "Nothing was saved. Correct the marked fields.";
+      return refuse(empty);
+    }
+    saving = true;
+    try {
+      const answer = await api.saveSettings(draft as Settings);
+      got = answer;
+      draft = { ...answer.settings };
+      said = differs(answer.settings, answer.active).length ? "Saved. Restart the engine to use it." : "Saved.";
+      failed = "";
+    } catch (error) {
+      const reasons = error instanceof ApiError ? error.fields : {};
+      void refuse(reasons);
+      said = Object.keys(reasons).length ? "Nothing was saved. Correct the marked fields." : `Nothing was saved. ${(error as Error).message}`;
+    }
+    saving = false;
+  }
+
+  async function restart(): Promise<void> {
+    restarting = true;
+    await onrestart();
+    restarting = false;
+    await poller?.now();
+  }
+
+  onMount(() => {
+    poller = poll(ask, () => every);
+    return () => {
+      poller?.stop();
+      dirty = false;
+    };
+  });
+</script>
+
+{#snippet bar()}
+  <h1>Settings</h1>
+  <span class="space"></span>
+  <SearchButton onclick={onsearch} />
+{/snippet}
+
+<AppScreen label="Settings" {bar}>
+  <div class="settings">
+    <p class="why" role="alert">{failed}</p>
+    {#if got && draft}
+      {#if later.length}
+        <div class="later">
+          <h2 tabindex="-1">Waiting for a restart</h2>
+          {#each later as name (name)}
+            <p>{labelOf(name)}: {shown(got.active[name])} now, {shown(got.settings[name])} after the restart.</p>
+          {/each}
+          {#if later.includes("port")}
+            <p>This page's address becomes <strong>{addressOf(got.settings.port)}</strong>. If this page stops answering, open that address.</p>
+          {/if}
+          <p class="tv-type-muted">
+            Restarting stops the engine for a moment. {interrupted}
+          </p>
+          <span><Button label="Restart the engine" size="compact" disabled={restarting} onclick={restart} /></span>
+        </div>
+      {/if}
+      <form bind:this={form} novalidate onsubmit={save}>
+        {#each fields as field (field.name)}
+          {#if field.name === "neural_engine"}
+            <SwitchField label={field.label} hint={field.about} error={errors[field.name]} checked={draft.neural_engine === true}
+              onchange={(on) => (draft!.neural_engine = on)} />
+          {:else if field.name === "model_dir"}
+            <TextField label={field.label} hint={field.about} error={errors[field.name]}
+              bind:value={() => draft!.model_dir as string, (v) => (draft!.model_dir = String(v ?? ""))} />
+          {:else}
+            <TextField label={field.label} type="number" min={got.limits[field.name]?.min} max={got.limits[field.name]?.max}
+              hint="{field.about}{range(field.name)}{field.name === 'port' && moved ? ` The new address is ${moved}.` : ''}" error={errors[field.name]}
+              bind:value={() => draft![field.name] as number | null, (v) => (draft![field.name] = v)} />
+          {/if}
+        {/each}
+        <div class="save">
+          <Button label="Save settings" type="submit" size="compact" />
+          {#if changed}
+            <Button label="Discard changes" variant="quiet" size="compact" onclick={() => ((draft = { ...got!.settings }), (errors = {}), (said = ""))} />
+          {/if}
+          <p role="status" data-next>{said || (changed ? "Not saved yet." : "")}</p>
+        </div>
+      </form>
+    {:else if !failed}
+      <Waiting label="Fetching the settings…" />
+    {/if}
+  </div>
+</AppScreen>
+
+<style>
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h1,
+  h2 {
+    font-size: var(--tv-size-base);
+  }
+
+  .space {
+    margin-left: auto;
+  }
+
+  .settings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--tv-space-6);
+    max-width: 36rem;
+    padding: var(--tv-space-4);
+  }
+
+  .later {
+    display: grid;
+    gap: var(--tv-space-2);
+    padding: var(--tv-space-4);
+    border: 1px solid var(--tv-accent-orange-light);
+    border-radius: var(--tv-radius-panel);
+    overflow-wrap: anywhere;
+  }
+
+  .why {
+    color: var(--tv-accent-orange-light);
+    overflow-wrap: anywhere;
+  }
+
+  .why:empty {
+    display: none;
+  }
+
+  .save {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--tv-space-3);
+  }
+</style>

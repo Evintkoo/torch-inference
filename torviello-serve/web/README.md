@@ -13,9 +13,12 @@ work. Search opens with ⌘K or Ctrl K. The rules it follows are in
 
 ## Screens
 
-Playground (with the first start) and Models. Each has its own address (`#/playground`, `#/models`), and so has a
-selected model (`#/models/<id>`). Activity, Logs, API and Settings are not built yet; each is one more entry in
-`src/route.ts`.
+Playground (with the first start), Models, Activity, Logs, API and Settings. Each has its own address
+(`#/playground`, `#/models`, `#/activity`, `#/logs`, `#/api`, `#/settings`), and so has a model that is selected or
+counted (`#/models/<id>`, `#/activity/<id>`). On a phone the last two are under More.
+
+**Activity** shows the last hour and the latest requests; Pause also stops the request strip. **Logs** holds at most
+5,000 lines and shows every one as text. **Settings** asks before unsaved changes are left.
 
 **Add your own** reads the chosen `.onnx` file in the page, without sending it, and obeys its `config.json` and
 `preprocessor_config.json` when they are chosen too. What it cannot read it guesses and says so. The usual names for

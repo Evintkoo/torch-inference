@@ -7,7 +7,16 @@
   import type { Task } from "./api";
   import { codeFor, LANGUAGES, type Language } from "./calls";
 
-  let { task, model, file, origin }: { task: Task; model: string; file: string; origin: string } = $props();
+  interface Props {
+    task: Task;
+    model: string;
+    file: string;
+    origin: string;
+    /** Keeps the tabs' ids apart where the page holds more than one block. */
+    scope?: string;
+  }
+
+  let { task, model, file, origin, scope = "" }: Props = $props();
 
   let language = $state<Language>("curl");
   const code = $derived(codeFor(language, task, model, file, origin));
@@ -27,9 +36,10 @@
   <h2 class="tv-semibold">Call it from your code</h2>
   <TextButton tone="plain" onclick={copy}>Copy</TextButton>
 </div>
-<ViewTabs quiet label="Language" views={LANGUAGES} active={language} onselect={(id) => (language = id as Language)} />
+<ViewTabs quiet label="Language" views={LANGUAGES.map((l) => ({ id: scope + l.id, label: l.label }))} active={scope + language}
+  onselect={(id) => (language = id.slice(scope.length) as Language)} />
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<pre class="tv-mono tv-size-xs" id="view-panel-{language}" role="tabpanel" aria-labelledby="view-tab-{language}" tabindex="0"><code>{code}</code></pre>
+<pre class="tv-mono tv-size-xs" id="view-panel-{scope}{language}" role="tabpanel" aria-labelledby="view-tab-{scope}{language}" tabindex="0"><code>{code}</code></pre>
 <p class="tv-type-muted" role="status">{copied.code === code ? copied.words : ""}</p>
 <p class="tv-type-muted">Run it in the folder that holds {file}.</p>
 

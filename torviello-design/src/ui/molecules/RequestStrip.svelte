@@ -4,6 +4,8 @@
      right move, Enter opens, a click opens the nearest request that can be
      opened. On a phone a tap opens the list of them instead. -->
 <script lang="ts">
+  import { untrack } from "svelte";
+
   interface Request {
     id: string;
     /** The model that answered. */
@@ -25,9 +27,11 @@
     /** The request on view. */
     current?: string;
     onopen: (id: string) => void;
+    /** The strip keeps what it shows; a screen may pause it with its own button. */
+    paused?: boolean;
   }
 
-  let { requests, kept, empty = "No requests yet.", current = "", onopen }: Props = $props();
+  let { requests, kept, empty = "No requests yet.", current = "", onopen, paused = $bindable(false) }: Props = $props();
 
   const uid = $props.id();
   // a 9px bar and the space beside it
@@ -45,6 +49,12 @@
   let tipAt = $state(0);
 
   const all = $derived(frozen ?? requests);
+
+  // taken as the pause begins, whoever began it
+  $effect.pre(() => {
+    if (!paused) frozen = null;
+    else untrack(() => (frozen ??= [...requests]));
+  });
   const shown = $derived(width ? all.slice(-Math.max(1, Math.floor(width / SLOT))) : all);
   const at = $derived.by(() => {
     const found = shown.findIndex((r) => r.id === picked);
@@ -160,7 +170,7 @@
     {/if}
   </div>
   <p class="tv-strip__legend tv-type-muted">Taller is slower. Hollow failed.<br />Orange with a dot is from this page.</p>
-  <button type="button" class="tv-strip__pause" onclick={() => (frozen = frozen ? null : [...requests])}>{frozen ? "Continue" : "Pause"}</button>
+  <button type="button" class="tv-strip__pause" onclick={() => (paused = !paused)}>{paused ? "Continue" : "Pause"}</button>
   <p class="tv-strip__said" role="status">{said}</p>
 </div>
 

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect } from "bun:test";
 import type { Browser, Page } from "playwright-core";
 
 import { DETR, onnx } from "../onnx-bytes";
-import { detector, engine, model, serve, type State, type TestServer } from "../server";
+import { detector, engine, line, model, points, serve, settings, type State, type TestServer } from "../server";
 import { addPhoto, build, launch, picture, watched, test } from "./built";
 import { misses, trackContrast } from "./measure";
 
@@ -100,6 +100,43 @@ const STATES: Record<string, Look> = {
     },
   },
 };
+
+const PER_MODEL = [{ id: "mobilenet", requests: 6, errors: 1, p50_ms: 12, p99_ms: 48 }];
+const LOG = [line(1), line(2, { level: "warn" }), line(3, { level: "error", text: "It failed." })];
+
+Object.assign(STATES, {
+  activity: {
+    state: { ...loaded, points: points([0, 4, null, 2]), perModel: PER_MODEL },
+    hash: "/#/activity",
+    async reach(page: Page, server: TestServer) {
+      server.note("mobilenet", "classification", { error: "Not a picture." });
+      await see("Failed: Not a picture.")(page);
+    },
+  },
+  "activity, empty": { state: loaded, hash: "/#/activity", reach: see("No requests to list.") },
+  logs: {
+    state: { ...loaded, logs: LOG }, hash: "/#/logs",
+    async reach(page: Page) {
+      await page.locator(".tv-log__lines [role=option]").nth(2).click();
+    },
+  },
+  api: { state: loaded, hash: "/#/api", reach: see("Your address") },
+  settings: {
+    state: { ...loaded, settings: settings({ port: 8430 }) }, hash: "/#/settings",
+    async reach(page: Page) {
+      await page.getByLabel("Threads").fill("2");
+      await see("Waiting for a restart")(page);
+    },
+  },
+  "settings, leaving": {
+    state: loaded, hash: "/#/settings",
+    async reach(page: Page) {
+      await page.getByLabel("Threads").fill("2");
+      await page.evaluate(() => (location.hash = "#/logs"));
+      await page.getByRole("button", { name: "Stay here" }).waitFor();
+    },
+  },
+});
 
 for (const [width, smallest] of [[1440, 24], [390, 44]] as const) {
   test(`T-APP-8: targets and contrast at ${width} px`, async () => {

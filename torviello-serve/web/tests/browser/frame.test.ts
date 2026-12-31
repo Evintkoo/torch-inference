@@ -6,7 +6,7 @@ import type { Browser, Page } from "playwright-core";
 
 import { jpegWith, pngWith } from "../exif";
 import { declaredJpeg } from "../jpeg-bytes";
-import { detector, engine, model, serve, type State, type TestServer } from "../server";
+import { detector, engine, line, model, points, serve, settings, type State, type TestServer } from "../server";
 import { addPhoto, build, launch, picture, sideways, watched, test } from "./built";
 
 const SLOW = 120_000;
@@ -61,7 +61,11 @@ const overflow = async (page: Page) => ({
 
 test("T-APP-1: the window does not scroll as a whole, and a phone never scrolls sideways", async () => {
   const long = "a-very-long-model-name-".repeat(5);
-  const state = { models: [detector({ state: "loaded" }), model({ name: long, state: "ready" })], detections: BOXES };
+  const state = {
+    models: [detector({ state: "loaded" }), model({ name: long, state: "ready" })], detections: BOXES,
+    points: points([1, 2, 3]), perModel: [{ id: "mobilenet", requests: 6, errors: 1, p50_ms: 12, p99_ms: 48 }],
+    logs: [line(1, { text: "w".repeat(3000), model: long })], settings: settings({ model_dir: `/Users/someone/${long}`, port: 8430 }),
+  };
   for (const [width, height] of [[1440, 900], [1024, 768], [390, 844]] as const) {
     await withPage(state, async (page) => {
       const check = async (screen: string) => {
@@ -78,6 +82,11 @@ test("T-APP-1: the window does not scroll as a whole, and a phone never scrolls 
       await page.getByRole("button", { name: "Add your own" }).click();
       await page.getByRole("region", { name: "Add your own" }).waitFor();
       await check("add");
+      for (const [screen, ready] of [["activity", ".tv-chart"], ["logs", ".tv-log [role=option]"], ["api", "section[aria-label=API] pre"], ["settings", "form"]] as const) {
+        await page.goto(`${page.url().split("#")[0]}#/${screen}`);
+        await page.locator(ready).first().waitFor();
+        await check(screen);
+      }
     }, { width, height });
   }
 }, SLOW);

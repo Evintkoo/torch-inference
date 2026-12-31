@@ -53,6 +53,8 @@
   }
 
   .tv-screen__details {
+    /* what is hidden for the eye stays inside, not below the window */
+    position: relative;
     min-width: 0;
     min-height: 0;
     overflow: auto;
