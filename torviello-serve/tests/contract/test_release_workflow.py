@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Torviello.
 """What release.yml must hold to for Serve's downloads."""
 
+import importlib.util
 import json
 import re
 import subprocess
@@ -57,3 +58,24 @@ def test_the_packaging_notes_name_scripts_that_exist():
     scripts = json.loads((ROOT / "torviello-serve/web/package.json").read_text(encoding="utf-8"))["scripts"]
     named = re.findall(r"bun run ([\w:]+)", notes)
     assert named and set(named) <= set(scripts), named
+
+
+def test_signing_secrets_reach_one_step_of_a_tag_or_main_run_only():
+    triggers = RELEASE[True]  # YAML reads the key `on` as true
+    assert set(triggers) == {"push", "workflow_dispatch"} and set(triggers["push"]) == {"tags"}
+    allowed = " ".join(JOBS["build-serve"]["env"]["SIGNING_ALLOWED"].split())
+    assert allowed == ("${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || "
+                       "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}")
+    text = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("serve_signing", ROOT / "torviello-serve/packaging/signing.py")
+    signing = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(signing)
+    names = [name for system in signing.SECRETS.values() for name in system]
+    (step,) = [s for s in steps("build-serve") if "package_serve.py build" in s.get("run", "")]
+    for name, system in [(n, s) for s, ns in signing.SECRETS.items() for n in ns]:
+        runner = {"apple": "macOS", "windows": "Windows"}[system]
+        assert step["env"][name] == (
+            f"${{{{ env.SIGNING_ALLOWED == 'true' && runner.os == '{runner}' && secrets.{name} || '' }}}}")
+    assert len(re.findall(r"secrets\.(?!GITHUB_TOKEN)", text)) == len(names)
+    # Nothing is compiled while they are there.
+    assert "cargo" not in step["run"] and "--serve" in step["run"]

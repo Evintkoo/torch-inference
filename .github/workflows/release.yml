@@ -147,12 +147,21 @@ jobs:
         include:
           - os: ubuntu-latest
             archive: torviello-serve-linux-x86_64.tar.gz
+            exe: ""
           - os: macos-latest
             archive: torviello-serve-macos-arm64.tar.gz
+            exe: ""
           - os: windows-latest
             archive: torviello-serve-windows-x86_64.zip
+            exe: .exe
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    env:
+      # The only runs that may see a certificate: a pushed version tag, and a
+      # run started by hand on main. There is no pull request trigger.
+      SIGNING_ALLOWED: >-
+        ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+        || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
     defaults:
       run:
         shell: bash
@@ -185,7 +194,8 @@ jobs:
           path: .
       - run: python torviello-engine/packaging/torviello_package.py prepare --profile serve
       - run: python torviello-engine/packaging/torviello_package.py build --profile serve --offline
-      - run: cargo fetch --locked
+      # Built before the step that holds the certificates.
+      - run: cargo build --release --locked
         working-directory: torviello-serve
       # The licences of ONNX Runtime and of what it links, from its own wheel.
       - name: Fetch ONNX Runtime's notices
@@ -193,12 +203,23 @@ jobs:
           version=$(python -c "import sys; sys.path.insert(0, 'torviello-serve/packaging'); import notices; print(notices.ONNXRUNTIME)")
           python -m pip download --no-deps --only-binary=:all: "onnxruntime==$version" --dest dist/ort
           python -m zipfile -e dist/ort/*.whl dist/ort/unpacked
+      # Signs when the certificates are there, else records that it did not
+      # (torviello-serve/packaging/signing.py).
       - name: Pack and start the download
+        env:
+          MACOS_CERTIFICATE_P12: ${{ env.SIGNING_ALLOWED == 'true' && runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_P12 || '' }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ env.SIGNING_ALLOWED == 'true' && runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
+          APPLE_API_KEY_P8: ${{ env.SIGNING_ALLOWED == 'true' && runner.os == 'macOS' && secrets.APPLE_API_KEY_P8 || '' }}
+          APPLE_API_KEY_ID: ${{ env.SIGNING_ALLOWED == 'true' && runner.os == 'macOS' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER_ID: ${{ env.SIGNING_ALLOWED == 'true' && runner.os == 'macOS' && secrets.APPLE_API_ISSUER_ID || '' }}
+          WINDOWS_CERTIFICATE_PFX: ${{ env.SIGNING_ALLOWED == 'true' && runner.os == 'Windows' && secrets.WINDOWS_CERTIFICATE_PFX || '' }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ env.SIGNING_ALLOWED == 'true' && runner.os == 'Windows' && secrets.WINDOWS_CERTIFICATE_PASSWORD || '' }}
         run: |
           python torviello-serve/packaging/package_serve.py build \
             --engine-manifest dist/torviello-engine-*-serve-*.manifest.json \
             --page-notices dist/page-notices.txt \
-            --onnxruntime dist/ort/unpacked/onnxruntime
+            --onnxruntime dist/ort/unpacked/onnxruntime \
+            --serve torviello-serve/target/release/torviello-serve${{ matrix.exe }}
       - name: Check what the download holds
         env:
           TORVIELLO_SERVE_PACKAGE: ${{ github.workspace }}/dist/${{ matrix.archive }}

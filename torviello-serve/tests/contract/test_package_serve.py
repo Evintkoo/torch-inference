@@ -131,6 +131,8 @@ def test_the_built_archive():
     assert archive.name in packer.ARCHIVES.values()
     suffix = ".exe" if archive.suffix == ".zip" else ""
     assert sorted(listed(archive)) == packer.names(suffix)
+    record = json.loads(archive.with_name(f"{archive.name}.manifest.json").read_text(encoding="utf-8"))
+    assert isinstance(record["signing"]["signed"], bool) and record["signing"]["how"]
     third_party = packer.member(archive, "torviello-serve/THIRD_PARTY_LICENSES.txt").decode()
     for needed in [notices.IJG, "libjpeg-turbo", f"ONNX Runtime {notices.ONNXRUNTIME}", "SIL OPEN FONT LICENSE",
                    "In the page: svelte", "Scalar", "axum ", "ort-sys "]:

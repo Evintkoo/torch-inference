@@ -8,11 +8,21 @@ No model is inside; the catalog, the labels and the page are part of the program
 
 - `package_serve.py`: packs, and `require` checks that a release has all three.
 - `smoke.py`: starts the packed programs and loads a model with them.
+- `signing.py`: signs both programs when the certificates are there, else records that they are not signed.
 - `notices.py`: the licences of what is built into the programs.
 
 The engine is the `serve` profile of
 [packaging.toml](../../torviello-engine/packaging/packaging.toml): the `engine`
 profile with `turbojpeg`.
+
+## Signing
+
+The manifest beside each archive has `signing` (`signed`, `notarized`, `how`), and the job summary says the same.
+With the secrets, macOS programs are signed with a Developer ID, the hardened runtime and a time stamp, and
+notarised (a bare program cannot be stapled, so macOS asks Apple when it first starts); Windows programs are signed
+with `signtool`. Some secrets of a system set and others not stops the build. Linux programs carry no signature.
+The certificates reach one step, of a pushed version tag or a run started by hand on `main`. What has to be provided is
+in the ticket `torviello-roles/tickets/*-sign-*.md`. Neither real path has been run.
 
 ## Build on this system
 

@@ -23,6 +23,7 @@ import logging
 import os
 import sys
 import tarfile
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -30,6 +31,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import notices  # noqa: E402
+import signing  # noqa: E402
 import smoke  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location(
@@ -107,7 +109,22 @@ def build_serve(target: str) -> Path:
     return unit / "target" / "release" / f"torviello-serve{suffix}"
 
 
+def signed(target: str, programs: dict[str, bytes], given: dict[str, str]) -> tuple[list[bytes], dict]:
+    """The programs' bytes, signed where the certificates are there."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
+        folder = Path(temporary)
+        for name, data in programs.items():
+            (folder / name).write_bytes(data)
+            (folder / name).chmod(0o755)
+        work = folder / "work"
+        work.mkdir(mode=0o700)
+        record = signing.apply(target, [folder / name for name in programs], given, work)
+        return [(folder / name).read_bytes() for name in programs], record
+
+
 def pack(args: argparse.Namespace) -> int:
+    # Taken before anything is started, the programs under test included.
+    given = signing.take(os.environ)
     manifest, engine = engine_of(Path(args.engine_manifest).resolve())
     target = manifest["target"]
     if target not in ARCHIVES:
@@ -117,7 +134,9 @@ def pack(args: argparse.Namespace) -> int:
         ROOT, features=manifest["features"], target=target,
         page_notices=Path(args.page_notices), ort=Path(args.onnxruntime))
     suffix = ".exe" if "windows" in target else ""
-    packed = entries(serve.read_bytes(), engine, third_party, suffix=suffix)
+    programs = {f"torviello-serve{suffix}": serve.read_bytes(), f"torviello-engine{suffix}": engine}
+    (serve_bytes, engine_bytes), signature = signed(target, programs, given)
+    packed = entries(serve_bytes, engine_bytes, third_party, suffix=suffix)
 
     output = Path(args.out).resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -137,6 +156,7 @@ def pack(args: argparse.Namespace) -> int:
         "engine_version": manifest["version"],
         "engine_features": manifest["features"],
         "target": target,
+        "signing": signature,
         "source_revision": driver.source_revision(),
         "source_state": driver.source_state(),
         "artifact": {"name": archive.name, "sha256": digest, "bytes": archive.stat().st_size},
@@ -195,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.handler(args)
-    except (driver.PackagingError, notices.NoticeError) as error:
+    except (driver.PackagingError, notices.NoticeError, signing.SigningError) as error:
         LOG.error("packaging error: %s", error)
         return 1
 
