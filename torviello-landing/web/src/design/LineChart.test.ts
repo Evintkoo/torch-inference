@@ -50,7 +50,9 @@ test("empty, all-gap, one-point, equal and non-finite series never print NaN", (
   }
   const one = chart([5]);
   expect(lineOf(one)).toBe("M50 50h0");
-  expect(one).toContain("Memory: 1 reading ");
+  expect(one).toContain(`Memory: 1 reading at ${time(0)}: 5 MB.`);
+  // the time is the reading's own, not the span of the series
+  expect(chart([null, 7, null])).toContain(`Memory: 1 reading at ${time(10)}: 7 MB.`);
   const equal = chart([5, 5, 5]);
   expect(lineOf(equal)).toBe("M0 50L50 50L100 50");
   expect(equal.match(/>5 MB</g)).toHaveLength(1);

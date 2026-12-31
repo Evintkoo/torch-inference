@@ -1,6 +1,6 @@
 # Torviello Serve: design of the local web app
 
-Status: approved by the owner on 2026-12-30. No code exists yet. Plan for stage 1: [stage 1 plan](../evaluations/2026-12-30-stage-1-plan.md).
+Status: approved by the owner on 2026-12-30; the layout of the screens was revised the same day. In progress. Plan for stage 1: [stage 1 plan](../evaluations/2026-12-30-stage-1-plan.md).
 
 "Owner" marks what the owner decided on 2026-12-30. "Proposed" marks our calls, open to correction.
 
@@ -67,15 +67,33 @@ components are Svelte.
 
 ## The screens
 
+The rules for the page, with their sources, are in [ui-guidelines.md](ui-guidelines.md).
+
+**Owner, 2026-12-30:** the page must look and work like a modern web app, not like a document. The owner saw a clickable
+mockup of the layout below and told us to go on with it.
+
 ```
-┌ Torviello Serve ───────────── engine: running · Neural Engine · 1.2 GB ┐
-│ Playground │ Models │ Activity │ Logs │ API │ Settings                 │
-├────────────────────────────────────────────────────────────────────────┤
-│ [Image] [Voice] [Chat]              model: ResNet-50 ▾                 │
-│ ┌ drop a photo ┐   tabby cat   82%                                     │
-│ └──────────────┘   tiger cat   11%     9 ms · copy as curl             │
-└────────────────────────────────────────────────────────────────────────┘
+┌ torviello Serve ┬ D-FINE small ▾   Finds objects in a photo   [Search ⌘K] [Add photo] ┐
+│ Playground      │                                        │ 4 objects found     365 ms  │
+│ Models          │                                        │ person  ▬▬▬▬▬▬▬▬▬▬▬▬▬  95%  │
+│ Activity        │        the photo, as large as          │ laptop  ▬▬▬▬▬▬▬▬▬▬▬▬   90%  │
+│ Logs            │        the window allows, with         ├─────────────────────────────┤
+│ API             │        the boxes on it                 │ Hide weak results   below 50%│
+│ Settings        │                                        ├─────────────────────────────┤
+│                 │                                        │ curl  Python  JavaScript    │
+│ Engine running  ├────────────────────────────────────────┴─────────────────────────────┤
+│ memory, device  │ Requests ▂▂▇▂▇▂▂▂▇▇▂▂▂▇▂▂▂   taller is slower, orange is this page     │
+└─────────────────┴──────────────────────────────────────────────────────────────────────┘
 ```
+
+- The window is one frame that does not scroll as a whole: screens on the left with the engine's state under them, the work
+  in the middle, the details of what is selected on the right. On a phone the screens are a bar at the bottom and the
+  details follow the work.
+- The request strip is on every screen: one bar per request the engine answered, its height the time it took. A click on a
+  request made from this page brings its photo and answer back.
+- Pointing at a result lights up its box in the photo, and the other way round.
+- ⌘K or Ctrl+K opens a search over screens, models and actions. Everything in it can also be reached without it.
+- The Models screen shows the memory loaded models use, and what the selected model would add.
 
 | Screen | What it does |
 |---|---|

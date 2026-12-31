@@ -1,14 +1,16 @@
 <!-- Copyright (c) 2026 Torviello. -->
 <!-- The state of one thing. Words, shape and border carry it; colour only
-     reinforces. A change of the words is announced. -->
+     reinforces. Announcing a change is the page's to do, once. -->
 <script lang="ts">
   interface Props {
     state: "ok" | "busy" | "warn" | "bad" | "off";
     /** The state in words. */
     label: string;
+    /** Without the border, for a row or a rail. */
+    bare?: boolean;
   }
 
-  let { state, label }: Props = $props();
+  let { state, label, bare = false }: Props = $props();
 
   const shapes: Record<Props["state"], string> = {
     ok: "M2 6.5 5 9.5 10 3",
@@ -19,7 +21,7 @@
   };
 </script>
 
-<span class="tv-status tv-size-sm tv-semibold" role="status" data-state={state}>
+<span class="tv-status tv-size-sm tv-semibold" data-state={state} data-bare={bare || undefined}>
   <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path d={shapes[state]} /></svg>
   <span>{label}</span>
 </span>
@@ -68,5 +70,11 @@
   [data-state="off"] {
     color: var(--tv-text-muted);
     border-style: dashed;
+  }
+
+  .tv-status[data-bare] {
+    padding: 0;
+    border: 0;
+    font-weight: var(--tv-weight-regular);
   }
 </style>

@@ -1,0 +1,177 @@
+// Copyright (c) 2026 Torviello.
+// A real HTTP server that answers Serve's calls with the shapes written in
+// ../../contracts/serve-api.md. Tests change `state` and read `requests`.
+import { join } from "node:path";
+
+import type { Detection, Model, Prediction, RequestEntry, Status } from "../src/api";
+
+export const CSP = "default-src 'self'; img-src 'self' blob:";
+
+export const model = (over: Partial<Model> = {}): Model => ({
+  id: "mobilenet", name: "MobileNetV4 small", task: "classification", description: "Names what is in a photo.",
+  source: "catalog", size_bytes: 15_086_122,
+  licence: { name: "Apache-2.0", url: "https://www.apache.org/licenses/LICENSE-2.0", note: "Trained on ImageNet." },
+  memory_bytes: 90_000_000, speed_ms: 4, measured_on: "Apple M4", recommended: true,
+  state: "absent", downloaded_bytes: null, error: null, ...over,
+});
+
+export const detector = (over: Partial<Model> = {}): Model =>
+  model({ id: "dfine", name: "D-FINE small", task: "detection", size_bytes: 41_535_197, ...over });
+
+export const engine = (over: Partial<Status["engine"]> = {}): Status["engine"] => ({
+  state: "running", version: "1.4.0", device: "Neural Engine", memory_bytes: 1_200_000_000,
+  started_at: 1_798_600_000_000, reason: null, ...over,
+});
+
+export interface Sent {
+  method: string;
+  path: string;
+  /** Multipart fields; a file is kept as its name and bytes. */
+  form: Record<string, string | { name: string; bytes: Uint8Array }>;
+  body: string;
+}
+
+export interface State {
+  engine: Status["engine"];
+  models: Model[];
+  predictions: Prediction[];
+  detections: Detection[];
+  /** What Serve has answered, from any program; the engine routes add to it. */
+  requests: RequestEntry[];
+  computerMemory: number | null;
+  availableMemory: number | null;
+  /** When this Serve started; a test moves it to stand for a restart. */
+  startedAt: number;
+  /** Milliseconds to wait before answering "METHOD /path". */
+  slow: Record<string, number>;
+  /** Answer the next call to this "METHOD /path" with a problem. */
+  refuse: Record<string, { status: number; detail: string }>;
+}
+
+const problem = (status: number, detail: string) =>
+  new Response(JSON.stringify({ title: "Refused", status, code: "test.refused", detail }),
+    { status, headers: { "content-type": "application/problem+json" } });
+
+const envelope = (data: unknown, id: string, request: string) =>
+  Response.json({ data, meta: { latency_ms: 9, model_id: id, postprocessing_applied: true, version: "1", request_id: request } });
+
+export function serve(start: Partial<State> = {}, files?: string) {
+  const state: State = {
+    engine: engine(), models: [model()], refuse: {}, requests: [], computerMemory: 16_000_000_000, availableMemory: 8_000_000_000,
+    startedAt: 1_798_500_000_000, slow: {},
+    predictions: [{ label: "tabby cat", score: 0.82 }, { label: "tiger cat", score: 0.114 }],
+    detections: [{ class_id: 16, label: "dog", confidence: 0.91, box: { x: 2, y: 4, width: 8, height: 6 } }],
+    ...start,
+  };
+  const requests: Sent[] = [];
+  const set = (id: string, over: Partial<Model>) => {
+    state.models = state.models.map((m) => (m.id === id ? { ...m, ...over } : m));
+  };
+
+  /** Adds one answered request, as Serve would, and gives its id. */
+  const note = (id: string, task: Model["task"], over: Partial<RequestEntry> = {}): string => {
+    const seq = (state.requests.at(-1)?.seq ?? 0) + 1;
+    const request_id = `req-${seq}`;
+    state.requests.push({ seq, at: 1_798_600_000_000 + seq, request_id, model: id, task, ms: 9, error: null, ...over });
+    return request_id;
+  };
+
+  async function record(request: Request, path: string): Promise<Sent> {
+    const sent: Sent = { method: request.method, path, form: {}, body: "" };
+    if (request.headers.get("content-type")?.startsWith("multipart/")) {
+      for (const [key, value] of await request.formData()) {
+        sent.form[key] = typeof value === "string" ? value : { name: value.name, bytes: await value.bytes() };
+      }
+    } else sent.body = await request.text();
+    return sent;
+  }
+
+  function answer(method: string, path: string, sent: Sent, query: URLSearchParams): Response {
+    const call = `${method} ${path}`;
+    const refusal = state.refuse[call];
+    if (refusal) {
+      delete state.refuse[call];
+      return problem(refusal.status, refusal.detail);
+    }
+    if (call === "GET /api/status") return Response.json({ serve_version: "1.4.0", port: server.port, serve_started_at: state.startedAt, engine: state.engine });
+    if (call === "GET /api/models") return Response.json({
+      models: state.models, disk_free_bytes: 20_000_000_000, computer_memory_bytes: state.computerMemory, available_memory_bytes: state.availableMemory,
+    });
+    if (call === "GET /api/requests") {
+      const after = Number(query.get("after") ?? 0);
+      const newer = state.requests.filter((r) => r.seq > after).slice(-Number(query.get("limit") ?? 200));
+      return Response.json({ requests: newer, next: state.requests.at(-1)?.seq ?? 0 });
+    }
+    if (call === "POST /api/engine/restart") {
+      state.engine = engine({ state: "starting" });
+      return new Response(null, { status: 202 });
+    }
+    if (call === "POST /api/models/import") {
+      const added = model({ id: "mine", name: String(sent.form.name), task: sent.form.task as Model["task"], source: "user", licence: null, recommended: false, state: "ready" });
+      state.models = [...state.models, added];
+      return Response.json(added, { status: 201 });
+    }
+    if (call === "POST /engine/classify") {
+      const id = String(sent.form.model_id);
+      return envelope([{ index: 0, predictions: state.predictions }], id, note(id, "classification"));
+    }
+    if (call === "POST /engine/detect") {
+      const id = String(sent.form.model_id);
+      return envelope({ detection_count: state.detections.length, detections: state.detections }, id, note(id, "detection"));
+    }
+    const route = /^\/engine\/(?:api\/v1\/)?models\/([^/]+)(?:\/(download|load|unload))?$/.exec(path);
+    if (route) {
+      const id = decodeURIComponent(route[1]!);
+      const change: Record<string, Partial<Model>> = {
+        "POST download": { state: "downloading", downloaded_bytes: 0, error: null },
+        "DELETE download": { state: "absent", downloaded_bytes: null },
+        "POST load": { state: "loading" },
+        "POST unload": { state: "ready" },
+        "DELETE undefined": { state: "absent", downloaded_bytes: null },
+      };
+      const over = change[`${method} ${route[2]}`];
+      if (over) {
+        set(id, over);
+        return new Response(null, { status: route[2] ? 202 : 204 });
+      }
+    }
+    return problem(404, "No such route.");
+  }
+
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    async fetch(request) {
+      const { pathname: path, searchParams } = new URL(request.url);
+      if (path.startsWith("/api/") || path.startsWith("/engine/")) {
+        const sent = await record(request, path);
+        requests.push(sent);
+        const wait = state.slow[`${request.method} ${path}`];
+        if (wait) await Bun.sleep(wait);
+        return answer(request.method, path, sent, searchParams);
+      }
+      // the page's own label files, as the built page would send them
+      const gone = path.startsWith("/labels/") ? state.refuse[`GET ${path}`] : undefined;
+      if (gone) {
+        delete state.refuse[`GET ${path}`];
+        return problem(gone.status, gone.detail);
+      }
+      if (path.startsWith("/labels/")) return new Response(Bun.file(join(import.meta.dir, "../../catalog", path)));
+      const file = files ? Bun.file(join(files, path === "/" ? "index.html" : path)) : null;
+      if (!file || !(await file.exists())) return new Response("Not found", { status: 404 });
+      return new Response(file, { headers: { "content-security-policy": CSP } });
+    },
+  });
+
+  return {
+    url: `http://127.0.0.1:${server.port}`,
+    state,
+    requests,
+    set,
+    note,
+    sent: (call: string) => requests.filter((r) => `${r.method} ${r.path}` === call),
+    stop: () => server.stop(true),
+  };
+}
+
+export type TestServer = ReturnType<typeof serve>;

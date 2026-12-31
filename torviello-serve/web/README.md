@@ -1,0 +1,52 @@
+# torviello-serve/web
+
+The page of Torviello Serve: try image models on your own computer. A Svelte 5 app built with Vite and Bun, with the
+design unit's parts and tokens. It is static files; the Serve program sends them and answers the calls in
+[`../contracts/serve-api.md`](../contracts/serve-api.md). That program does not exist yet.
+
+## The frame
+
+The window does not scroll as a whole: screens in a rail with the engine's state, the work with its top bar, the details of
+what is selected, and a strip with one bar per request. On a phone the screens are a bottom bar and the details follow the
+work. Search opens with ⌘K or Ctrl K. The rules it follows are in
+[`../specifications/ui-guidelines.md`](../specifications/ui-guidelines.md).
+
+## Screens
+
+Playground (with the first start) and Models. Each has its own address (`#/playground`, `#/models`), and so has a
+selected model (`#/models/<id>`). Activity, Logs, API and Settings are not built yet; each is one more entry in
+`src/route.ts`.
+
+**Add your own** reads the chosen `.onnx` file in the page, without sending it, and obeys its `config.json` and
+`preprocessor_config.json` when they are chosen too. What it cannot read it guesses and says so. The usual names for
+1,000 and 80 answers are in `../catalog/labels/`.
+
+Photos and answers of the page's own requests are kept in memory only, the newest 50.
+
+## Commands
+
+Run them in this folder, after `bun install --frozen-lockfile`.
+
+| Command | Does |
+| --- | --- |
+| `bun run dev` | Vite's development server (the calls have no server there) |
+| `bun run typecheck` | `tsc --noEmit` |
+| `bun run test` | logic, and the shown calls run by a real shell, Bun and Python |
+| `bun run test:interaction` | the whole app in a DOM, against a real HTTP server on localhost |
+| `bun run test:browser` | the built app in Chrome (installed): pictures, policy, frame, strip, search, target sizes, contrast |
+| `bun run build` | static files in `dist/`, with relative asset paths |
+
+The test server is `tests/server.ts`. It answers with the documented shapes; it is not the engine.
+
+## What the server must do
+
+- Send the files of `dist/` so that the page is at `/`. The policy it is tested under is
+  `default-src 'self'; img-src 'self' blob:` (previews are `blob:` addresses).
+- Fill in the body of `POST /engine/models/{id}/download`: the page sends none, because the contract gives it no source
+  address.
+
+## Known limits
+
+The engine does not apply a picture's rotation tag, so the page turns such a picture before sending it. A transparent PNG
+and a picture with a colour profile are sent as they are, so the preview can differ from the pixels the engine reads.
+A config with `do_rescale: false` (colours from 0 to 255) is not used for the preparation, which is then a guess.

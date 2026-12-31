@@ -1,6 +1,6 @@
 <!-- Copyright (c) 2026 Torviello. -->
-<!-- A labelled text or number input with its hint and error. A number field
-     binds a number, or null when it is empty. -->
+<!-- A labelled text, multiline or number input with its hint and error. A
+     number field binds a number, or null when it is empty. -->
 <script lang="ts">
   import type { HTMLInputAttributes } from "svelte/elements";
 
@@ -10,7 +10,7 @@
     hint?: string;
     /** What is wrong and how to fix it; marks the field invalid. */
     error?: string;
-    type?: "text" | "number";
+    type?: "text" | "number" | "multiline";
     /** Number fields only. */
     min?: number;
     max?: number;
@@ -30,9 +30,11 @@
 
 <div class="tv-field">
   <label class="tv-type-meta" for={uid}>{label}</label>
-  <!-- two inputs, because a two-way binding needs a fixed type -->
+  <!-- an element each, because a two-way binding needs a fixed type -->
   {#if type === "number"}
     <input {...shared} type="number" {min} {max} bind:value />
+  {:else if type === "multiline"}
+    <textarea id={uid} {disabled} aria-invalid={error ? "true" : undefined} aria-describedby={shared["aria-describedby"]} rows="6" bind:value></textarea>
   {:else}
     <input {...shared} type="text" bind:value />
   {/if}
@@ -52,7 +54,8 @@
     margin-bottom: var(--tv-space-2);
   }
 
-  input {
+  input,
+  textarea {
     box-sizing: border-box;
     width: 100%;
     min-height: 52px;
@@ -66,19 +69,29 @@
     font-size: var(--tv-size-ui);
   }
 
-  input:hover:not(:disabled) {
+  textarea {
+    padding-block: var(--tv-space-3);
+    line-height: var(--tv-leading-ui);
+    resize: vertical;
+  }
+
+  input:hover:not(:disabled),
+  textarea:hover:not(:disabled) {
     background: var(--tv-surface-raised);
   }
 
-  input:focus-visible {
+  input:focus-visible,
+  textarea:focus-visible {
     outline-offset: -1px;
   }
 
-  input[aria-invalid="true"] {
+  input[aria-invalid="true"],
+  textarea[aria-invalid="true"] {
     border: 2px solid var(--tv-accent-orange-light);
   }
 
-  input:disabled {
+  input:disabled,
+  textarea:disabled {
     border-style: dashed;
     border-color: var(--tv-border-glass);
     background: transparent;

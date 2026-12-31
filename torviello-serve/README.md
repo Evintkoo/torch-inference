@@ -10,10 +10,13 @@ root-hygiene section and root `AGENTS.md`.
 ## Layout
 
 - `domain/` — domain model, invariants, and ownership.
-- `specifications/` — use cases, requirement IDs, and acceptance criteria.
+- `specifications/` — use cases, requirement IDs, and acceptance criteria; the page follows
+  [ui-guidelines.md](specifications/ui-guidelines.md).
 - `contracts/` — machine-readable interfaces and event schemas.
 - `src/` — the local app's server: `domain/` (rules), `application/` (the engine), `infrastructure/` (files, network, browser).
 - `tests/` — unit, contract, and integration tests (Rust), and the manifest tests (Python).
+- `catalog/labels/` — the usual class names (ImageNet 1,000 and COCO 80), one per line.
+- `web/` — the page of the local app, Torviello Serve ([web/README.md](web/README.md)).
 - `evaluations/` — plans, datasets, reports, and release decisions.
 
 ## Packaging
@@ -60,7 +63,7 @@ manifests exist and the manifest tests pass. The image was built and run
 locally on arm64 (ticket 0083). Nothing has been deployed to a cloud VM or a
 Kubernetes cluster, the amd64 image was not built, no image is published, and
 no release evidence is recorded. CI runs the manifest tests in `rules-check` and
-the local app's checks in `serve`. `contracts/openapi.yaml`
-covers what the app answers.
+the local app's checks in `serve`. `contracts/openapi.yaml` and
+`contracts/serve-api.md` cover what the app answers.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

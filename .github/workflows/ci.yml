@@ -345,6 +345,21 @@ jobs:
       - run: cd torviello-landing/web && bun run test:interaction
       - run: cd torviello-landing/web && bun run build
 
+  serve-web:
+    name: serve-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: cd torviello-serve/web && bun install --frozen-lockfile
+      - run: cd torviello-serve/web && bun run typecheck
+      - run: cd torviello-serve/web && bun run test
+      - run: cd torviello-serve/web && bun run test:interaction
+      # the browser tests use the Chrome the runner image carries
+      - run: cd torviello-serve/web && bun run test:browser
+      - run: cd torviello-serve/web && bun run build
+
   python:
     name: python
     runs-on: ubuntu-latest

@@ -5,6 +5,7 @@ __pycache__/
 /torviello-engine/target/
 node_modules/
 /torviello-landing/web/dist/
+/torviello-serve/web/dist/
 coverage/
 *.pyc
 .DS_Store

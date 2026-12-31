@@ -1,0 +1,19 @@
+# Serve's own API (controller's decision; the page and the server both follow it)
+All under `http://127.0.0.1:<port>`. JSON, `snake_case`, times in ms since 1970, sizes in bytes, durations in ms. `null` means "not known", never 0.
+Errors: `application/problem+json` as the engine sends them (`title`, `status`, `code`, `detail`); the page shows `detail` as text.
+
+`/engine/<route>` forwards to the engine's listed routes unchanged: `POST /engine/classify`, `POST /engine/detect`, `POST /engine/models/{id}/download`, `DELETE /engine/models/{id}/download`, `POST /engine/models/{id}/load`, `POST /engine/models/{id}/unload`, `DELETE /engine/api/v1/models/{id}`. Bodies and answers: `torviello-engine/contracts/openapi.yaml`.
+
+| Call | Answer |
+|---|---|
+| `GET /api/status` | `{serve_version, port, serve_started_at, engine: {state: "starting"\|"running"\|"restarting"\|"stopped", version, device, memory_bytes, started_at, reason}}`; `reason` is plain text when stopped |
+| `POST /api/engine/restart` | 202 |
+| `GET /api/models` | `{models: [Model], disk_free_bytes, computer_memory_bytes, available_memory_bytes}`; `available_memory_bytes` is what the system says can be used now |
+| `POST /api/models/import` | multipart `file`, `name`, `task` ("classification"\|"detection"), `size` (input side), `preparation` (JSON: `resize_shorter, resize_filter, image_mean, image_std, detector_output`), `labels` (one per line); 201 with a `Model`; 422 with the reason and nothing kept |
+| `GET /api/activity?minutes=60&model=` | `{now, points: [{at, rps, p50_ms, p99_ms, errors, memory_bytes, queue}], models: [{id, requests, errors, p50_ms, p99_ms}]}`; `model` empty = all |
+| `GET /api/logs?after=<seq>&level=&model=` | `{lines: [{seq, at, level: "error"\|"warn"\|"info"\|"debug", event, model, text}], next}`; `seq` is unique and rises; `level` means this level and worse |
+| `GET /api/requests?after=<seq>&limit=200` | `{requests: [{seq, at, request_id, model, task, ms, error}], next}`, oldest first; the newest `limit` ones when `after` is missing. One entry per answered `classify` or `detect`, from any program, through Serve; `error` is the plain reason or `null`. Kept in memory only, never the content of a request |
+| `GET /api/settings` | `{settings, active, limits}`; `settings = {model_dir, port, neural_engine, sessions, threads, max_upload_mb, max_loaded_models}`; `active` holds the values in use, so a difference means "needs a restart"; `limits = {<name>: {min, max}}`; `neural_engine` is `null` where the computer has none |
+| `PUT /api/settings` | body `settings`; 200 like GET; 422 `{..., errors: {<name>: text}}` and nothing changes |
+
+`Model = {id, name, task, description, source: "catalog"\|"user", size_bytes, licence: {name, url, note}\|null, memory_bytes, speed_ms, measured_on, recommended, state: "absent"\|"downloading"\|"ready"\|"loading"\|"loaded"\|"failed", downloaded_bytes, error}`. `ready` = on disk, not loaded. The page polls `/api/models` every second while something is downloading or loading, otherwise every 5 seconds, and not while the tab is hidden.

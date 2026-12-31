@@ -5,11 +5,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const DESIGN = join(import.meta.dir, "..", "..", "..", "..", "torviello-design", "src");
-const PARTS = ["DataTable", "FileDrop", "StatusPill", "TextField", "LineChart"];
+const PARTS = [
+  "ui/molecules/DataTable", "ui/molecules/FileDrop", "ui/molecules/StatusPill", "ui/molecules/TextField",
+  "ui/molecules/LineChart", "ui/molecules/Progress", "ui/molecules/PictureBoxes", "ui/molecules/SelectField",
+  "ui/molecules/MenuButton", "ui/molecules/SearchDialog", "ui/molecules/RequestStrip", "ui/molecules/MemoryBar",
+  "ui/molecules/Slider", "layout/AppFrame", "layout/AppScreen",
+];
 const COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(|:\s*[^;{}]*\b(?:white|black|red|green|blue|gray|grey|orange|yellow|teal)\b/i;
 
 describe.each(PARTS)("%s", (part) => {
-  const source = readFileSync(join(DESIGN, "ui", "molecules", `${part}.svelte`), "utf8");
+  const source = readFileSync(join(DESIGN, `${part}.svelte`), "utf8");
   const style = /<style>([\s\S]*)<\/style>/.exec(source)![1]!;
 
   test("no raw colour", () => {

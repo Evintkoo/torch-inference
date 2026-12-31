@@ -16,6 +16,7 @@ Schemas lint or validate in required checks; contract tests verify both sides.
 
 ## Status
 
-Repository shape only. No artifact, implementation, or evaluation evidence is recorded here yet.
+[serve-api.md](serve-api.md) is the interface between the page and the Serve program. The page follows it; the program is not
+built, so nothing verifies the server side yet.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.
