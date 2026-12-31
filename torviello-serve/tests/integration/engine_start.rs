@@ -4,24 +4,16 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use torviello_serve::application::engine_process::{EngineProcess, Phase, Settings};
+use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::log::Log;
 
-use crate::support::{PATIENCE, Serve, command, folder, free_port};
-
-/// A program in `folder` that runs `script`.
-fn program(folder: &Path, script: &str) -> PathBuf {
-    let path = folder.join("not-the-engine");
-    std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    path
-}
+use crate::support::{PATIENCE, Serve, command, folder, free_port, program};
 
 fn serve_with(data: &Path, program: &Path) -> Serve {
     let mut start = command(data, free_port());
@@ -63,6 +55,7 @@ async fn an_engine_that_never_listens_is_given_up_after_one_restart() {
         max_upload_mb: 1,
         debug: false,
         start_limit: Duration::from_millis(500),
+        health: HealthRule::default(),
         log,
         history: Arc::new(History::default()),
     })

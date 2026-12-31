@@ -162,8 +162,16 @@ async fn send(
         .body(Body::new(body));
     match onward {
         Ok(onward) => {
-            let sent = app.client.request(onward).await;
-            sent.map_err(|error| Failed::of(&error, &caller_left))
+            let mut gone = engine.gone.clone();
+            tokio::select! {
+                biased;
+                // Dropped with the call: it is not tried again on a port that
+                // another program may hold by now.
+                _ = gone.changed() => Err(Failed::Engine),
+                sent = app.client.request(onward) => {
+                    sent.map_err(|error| Failed::of(&error, &caller_left))
+                }
+            }
         }
         Err(_) => Err(Failed::Engine),
     }

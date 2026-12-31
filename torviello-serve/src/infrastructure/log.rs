@@ -19,8 +19,9 @@ pub const FILE_LIMIT: u64 = 10 * 1024 * 1024;
 const OLDER_FILES: [&str; 2] = ["serve.log.1", "serve.log.2"];
 /// Lines that may wait for standard error before the next ones are left out.
 const WAITING: usize = 1024;
-/// How long the end waits for standard error to take what is left.
-const FLUSH_LIMIT: Duration = Duration::from_secs(1);
+/// How long the end waits for standard error to take what is left. It comes
+/// after the wait for the engine, and both fit in the five seconds of FR-4.
+const FLUSH_LIMIT: Duration = Duration::from_millis(200);
 
 pub struct Log {
     debug: bool,
@@ -176,6 +177,11 @@ impl Log {
     pub fn engine_gave_up(&self, exits_in_minute: u32, reason: &'static str) {
         let fields = json!({ "exits_in_minute": exits_in_minute, "reason": reason });
         self.write("error", "engine_gave_up", &fields);
+    }
+
+    /// The engine runs and gave no answer to `checks` health checks in a row.
+    pub fn engine_unresponsive(&self, checks: u32) {
+        self.write("warn", "engine_unresponsive", &json!({ "checks": checks }));
     }
 
     /// A call Serve had to answer itself; both are fixed words.

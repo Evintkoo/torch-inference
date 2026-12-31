@@ -177,6 +177,8 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | `request_refused`, `origin` | another web page called Serve | close that page |
 | `request_refused`, `route` | a call under `/engine/` that Serve does not pass on | use a listed call |
 | `engine_exited` with `restarting: true` | the engine ended and is started again | read the Logs screen for its last lines |
+| `engine_unresponsive` | the engine ran but gave no answer to six health checks in a row (about half a minute); it is ended and treated as a crash | read the Logs screen for its last lines |
+| `engine_gave_up`, `hung` | it stopped answering again within a minute | read its lines, then "Restart engine" |
 | `engine_gave_up`, `crashed_twice` | it ended twice within a minute | read its lines, then "Restart engine" |
 | `engine_gave_up`, `not_ready` | it was started again and never answered; a start gets 60 s | read its lines, then "Restart engine" |
 | `engine_call_failed` | the engine did not answer a call, which got a 502 | read the engine's lines around that time |

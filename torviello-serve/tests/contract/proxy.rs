@@ -8,7 +8,8 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::support::{
-    Answer, FORM, PATIENCE, Serve, add_tiny_model, call, classify_body, folder, png,
+    Answer, FORM, PATIENCE, Serve, add_tiny_model, broken_engine, call, classify_body, command,
+    folder, free_port, png,
 };
 
 /// The value of the answer's header `name`.
@@ -16,6 +17,29 @@ fn header<'a>(answer: &'a Answer, name: &str) -> Option<&'a str> {
     let prefix = format!("{name}: ");
     let of = |line: &'a String| line.strip_prefix(&prefix);
     answer.headers.iter().find_map(of)
+}
+
+#[cfg(unix)]
+#[test]
+fn an_answer_that_would_let_another_page_read_it_is_filtered() {
+    let (root, data) = folder();
+    let program = broken_engine(root.path(), "none", &root.path().join("died"));
+    let mut start = command(&data, free_port());
+    start.arg("--engine").arg(program);
+    let serve = Serve::spawn(start);
+    serve.wait_for("running");
+    let answer = serve.submit("/engine/classify", "application/json", b"{}");
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    assert!(
+        answer
+            .headers
+            .iter()
+            .any(|h| h.starts_with("x-request-id:")),
+        "{:?}",
+        answer.headers
+    );
+    let theirs = |h: &&String| h.starts_with("set-cookie") || h.starts_with("access-control-");
+    assert_eq!(answer.headers.iter().find(theirs), None);
 }
 
 #[test]

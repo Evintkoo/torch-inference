@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use torviello_serve::application::engine_process::{EngineProcess, Settings};
+use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::http::{App, listen, router, stop_asked};
 use torviello_serve::infrastructure::instance::{self, Instance};
@@ -127,6 +128,7 @@ async fn run(options: Options) -> Result<(), String> {
         max_upload_mb: UPLOAD_MB,
         debug,
         start_limit: Duration::from_mins(1),
+        health: HealthRule::default(),
         log: Arc::clone(&log),
         history: Arc::clone(&history),
     })

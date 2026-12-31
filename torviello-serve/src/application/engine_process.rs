@@ -5,25 +5,24 @@
 
 use std::io;
 use std::path::PathBuf;
-use std::process::Stdio;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::process::ExitStatus;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
-use tokio::process::{Child, ChildStdin, Command};
-use tokio::sync::{Notify, oneshot, watch};
-use tokio::time::{interval, sleep, timeout};
+use tokio::process::{Child, ChildStdin};
+use tokio::sync::{Notify, watch};
+use tokio::time::{MissedTickBehavior, interval, sleep};
 
-use super::{engine_output, engine_setup};
-use crate::domain::engine_log::{EngineLog, Level, Line, listening_port};
+use super::engine_child::{self, Spawned};
+use super::engine_state::Shared;
+pub use super::engine_state::{EngineStatus, Phase, Upstream};
+use super::{engine_probe, engine_setup};
+use crate::domain::engine_log::{Level, Line};
+use crate::domain::health::{HealthRule, PROBE_LIMIT};
 use crate::domain::history::History;
 use crate::domain::restart::Restarts;
 use crate::infrastructure::log::{Log, now_ms};
 use crate::infrastructure::memory;
-
-/// The engine ends itself within 4.5 s of its input closing.
-const STOP_LIMIT: Duration = Duration::from_millis(4_800);
-const SAMPLE_EVERY: Duration = Duration::from_secs(2);
 
 pub struct Settings {
     /// The engine's program.
@@ -35,79 +34,9 @@ pub struct Settings {
     pub debug: bool,
     /// How long a start may take before it counts as failed.
     pub start_limit: Duration,
+    pub health: HealthRule,
     pub log: Arc<Log>,
     pub history: Arc<History>,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Phase {
-    Starting,
-    Running,
-    Restarting,
-    #[default]
-    Stopped,
-}
-
-impl Phase {
-    #[must_use]
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Starting => "starting",
-            Self::Running => "running",
-            Self::Restarting => "restarting",
-            Self::Stopped => "stopped",
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct EngineStatus {
-    pub state: Phase,
-    pub version: Option<String>,
-    pub device: Option<String>,
-    pub memory_bytes: Option<u64>,
-    pub started_at: Option<u64>,
-    /// Why it is stopped, in plain words.
-    pub reason: Option<&'static str>,
-}
-
-/// Where the running engine answers, and the token it takes.
-#[derive(Clone)]
-pub struct Upstream {
-    pub port: u16,
-    pub token: String,
-}
-
-#[derive(Default)]
-struct State {
-    status: EngineStatus,
-    upstream: Option<Upstream>,
-}
-
-#[derive(Default)]
-struct Shared {
-    state: Mutex<State>,
-    lines: Mutex<EngineLog>,
-}
-
-impl Shared {
-    fn state(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn lines(&self) -> MutexGuard<'_, EngineLog> {
-        self.lines.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn set(&self, state: Phase, reason: Option<&'static str>) {
-        let mut shared = self.state();
-        shared.upstream = None;
-        shared.status = EngineStatus {
-            state,
-            reason,
-            ..EngineStatus::default()
-        };
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -212,8 +141,17 @@ enum End {
         uptime_ms: u64,
         /// It had answered.
         ready: bool,
+        /// Serve ended it, because it no longer answered.
+        hung: bool,
     },
     CannotRun,
+    Asked(Order),
+}
+
+/// Why a running engine is no longer watched.
+enum Watched {
+    Exited(io::Result<ExitStatus>),
+    Hung,
     Asked(Order),
 }
 
@@ -253,6 +191,7 @@ impl Supervisor {
                     code,
                     uptime_ms,
                     ready,
+                    hung,
                 } => {
                     let now = Instant::now();
                     let exits = if restarts.recent(now) { 2 } else { 1 };
@@ -263,7 +202,9 @@ impl Supervisor {
                         self.shared.set(phase, None);
                     } else {
                         go = false;
-                        let (word, reason) = if ready {
+                        let (word, reason) = if hung {
+                            ("hung", "The engine stopped answering twice in a row.")
+                        } else if ready {
                             ("crashed_twice", "The engine stopped twice within a minute.")
                         } else {
                             (
@@ -296,36 +237,52 @@ impl Supervisor {
         self.shared.set(phase, None);
         let begun = Instant::now();
         let millis = |from: Instant| u64::try_from(from.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let Ok((mut child, input, mut announced, token)) = self.spawn() else {
+        let shared = Arc::clone(&self.shared);
+        let spawned = engine_child::spawn(&self.settings, &self.folder, move |line| {
+            shared.lines().push(now_ms(), line);
+        });
+        let Ok(Spawned {
+            mut child,
+            input,
+            mut announced,
+            token,
+        }) = spawned
+        else {
             return End::CannotRun;
         };
         let pid = child.id().unwrap_or_default();
         self.settings.log.engine_started(pid, millis(begun));
-        let exited = |status: io::Result<std::process::ExitStatus>, ready| End::Exited {
+        let exited = |status: io::Result<ExitStatus>, ready| End::Exited {
             code: status.ok().and_then(|status| status.code()),
             uptime_ms: millis(begun),
             ready,
+            hung: false,
         };
         let mut port = None;
         let upstream = loop {
             tokio::select! {
                 status = child.wait() => return exited(status, false),
-                order = self.order() => return end(child, input, order).await,
+                order = self.order() => return ended(child, input, order).await,
                 () = sleep(Duration::from_millis(50)) => {}
             }
             // Nothing is sent anywhere before the engine has named its port.
             port = port.or_else(|| announced.try_recv().ok());
             if let Some(port) = port
-                && self.healthy(port).await
+                && engine_probe::health(&self.client, port, PROBE_LIMIT)
+                    .await
+                    .is_some_and(|status| status.is_success())
             {
-                break Upstream { port, token };
+                break (port, token);
             }
             if begun.elapsed() > self.settings.start_limit {
                 let _ = child.kill().await;
                 return exited(child.wait().await, false);
             }
         };
-        let described = self.describe(&upstream).await;
+        let (there, gone) = watch::channel(());
+        let (port, token) = upstream;
+        let upstream = Upstream { port, token, gone };
+        let described = engine_probe::describe(&self.client, &upstream, PROBE_LIMIT).await;
         let memory = memory::resident_bytes(pid).await;
         {
             let mut state = self.shared.state();
@@ -338,101 +295,69 @@ impl Supervisor {
                 reason: None,
             };
             state.upstream = Some(upstream.clone());
+            state.there = Some(there);
         }
         self.settings.log.engine_ready(pid, millis(begun));
-        let mut ticks = interval(SAMPLE_EVERY);
-        loop {
-            tokio::select! {
-                status = child.wait() => {
-                    self.shared.set(Phase::Restarting, None);
-                    return exited(status, true);
+        match self.watch(&mut child, pid, &upstream).await {
+            Watched::Exited(status) => {
+                self.shared.set(Phase::Restarting, None);
+                exited(status, true)
+            }
+            Watched::Hung => {
+                self.shared.set(Phase::Restarting, None);
+                let _ = child.kill().await;
+                let mut end = exited(child.wait().await, true);
+                if let End::Exited { hung, .. } = &mut end {
+                    *hung = true;
                 }
-                order = self.order() => {
-                    self.shared.set(Phase::Restarting, None);
-                    return end(child, input, order).await;
-                }
-                _ = ticks.tick() => self.sample(pid, &upstream).await,
+                end
+            }
+            Watched::Asked(order) => {
+                self.shared.set(Phase::Restarting, None);
+                ended(child, input, order).await
             }
         }
     }
 
-    /// The child, its input, the port it will name and the token it takes.
-    fn spawn(&self) -> io::Result<(Child, Option<ChildStdin>, oneshot::Receiver<u16>, String)> {
-        let secret = engine_setup::new_secret()?;
-        let token = engine_setup::token(&secret)?;
-        let mut command = Command::new(std::path::absolute(&self.settings.program)?);
-        engine_setup::environment(&mut command, &self.folder, &self.settings, &secret);
-        command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
-        // A Ctrl-C at the terminal reaches Serve alone, which then ends the engine.
-        #[cfg(unix)]
-        command.process_group(0);
-        #[cfg(windows)]
-        command.creation_flags(0x0000_0200);
-        let mut child = command.spawn()?;
-        let (announce, announced) = oneshot::channel();
-        if let Some(out) = child.stdout.take() {
-            let shared = Arc::clone(&self.shared);
-            let mut announce = Some(announce);
-            // Only here: the engine reports on standard output, its first line
-            // of this kind, before it has taken any request.
-            tokio::spawn(engine_output::lines(out, move |line| {
-                shared.lines().push(now_ms(), line);
-                if let Some(port) = listening_port(line)
-                    && let Some(announce) = announce.take()
-                {
-                    let _ = announce.send(port);
-                }
-            }));
+    /// Stays with a running engine. Its end comes first, also while it is being
+    /// asked something: nothing more may go to a port it no longer holds.
+    async fn watch(&mut self, child: &mut Child, pid: u32, upstream: &Upstream) -> Watched {
+        let rule = self.settings.health;
+        let mut ticks = interval(rule.every);
+        ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        let mut misses = 0;
+        let mut stop = self.stop.clone();
+        loop {
+            let check = async {
+                ticks.tick().await;
+                self.sample(pid, upstream).await
+            };
+            let answered = tokio::select! {
+                biased;
+                status = child.wait() => return Watched::Exited(status),
+                () = stopped(&mut stop) => return Watched::Asked(Order::Stop),
+                () = self.restart.notified() => return Watched::Asked(Order::Restart),
+                answered = check => answered,
+            };
+            misses = if answered { 0 } else { misses + 1 };
+            if misses >= rule.misses {
+                self.settings.log.engine_unresponsive(misses);
+                return Watched::Hung;
+            }
         }
-        if let Some(err) = child.stderr.take() {
-            let shared = Arc::clone(&self.shared);
-            tokio::spawn(engine_output::lines(err, move |line| {
-                shared.lines().push(now_ms(), line);
-            }));
-        }
-        // Held here: `Child::wait` would close it, and the engine would end.
-        let input = child.stdin.take();
-        Ok((child, input, announced, token))
     }
 
-    async fn healthy(&self, port: u16) -> bool {
-        let url = format!("http://127.0.0.1:{port}/health/live");
-        let asked = self
-            .client
-            .get(url)
-            .timeout(Duration::from_secs(1))
-            .send()
-            .await;
-        asked.is_ok_and(|answer| answer.status().is_success())
-    }
-
-    /// The engine's version and the device it computes on.
-    async fn describe(&self, upstream: &Upstream) -> (Option<String>, Option<String>) {
-        let url = format!("http://127.0.0.1:{}/system", upstream.port);
-        let asked = self
-            .client
-            .get(url)
-            .bearer_auth(&upstream.token)
-            .timeout(Duration::from_secs(1))
-            .send()
-            .await;
-        let Ok(answer) = asked else {
-            return (None, None);
+    async fn sample(&self, pid: u32, upstream: &Upstream) -> bool {
+        let limit = self.settings.health.limit;
+        // Any answer shows that it is alive, a refusal included.
+        let answered = engine_probe::health(&self.client, upstream.port, limit)
+            .await
+            .is_some();
+        let (version, device) = if answered {
+            engine_probe::describe(&self.client, upstream, limit).await
+        } else {
+            (None, None)
         };
-        let Ok(body) = answer.bytes().await else {
-            return (None, None);
-        };
-        let system: Value = serde_json::from_slice(&body).unwrap_or(json!(null));
-        let word = |name: &str| system[name].as_str().map(str::to_owned);
-        (word("version"), word("device"))
-    }
-
-    async fn sample(&self, pid: u32, upstream: &Upstream) {
-        let (version, device) = self.describe(upstream).await;
         let memory = memory::resident_bytes(pid).await;
         let history = &self.settings.history;
         history.gauge(now_ms(), memory, history.queue());
@@ -441,14 +366,12 @@ impl Supervisor {
         status.memory_bytes = memory;
         status.version = version.or(status.version.take());
         status.device = device.or(status.device.take());
+        answered
     }
 }
 
-/// Ends a running engine by closing its input, and by force if that takes long.
-async fn end(mut child: Child, input: Option<ChildStdin>, order: Order) -> End {
-    drop(input);
-    if timeout(STOP_LIMIT, child.wait()).await.is_err() {
-        let _ = child.kill().await;
-    }
+/// Ends a running engine that was asked to end.
+async fn ended(child: Child, input: Option<ChildStdin>, order: Order) -> End {
+    engine_child::end(child, input).await;
     End::Asked(order)
 }

@@ -1,0 +1,85 @@
+// Copyright (c) 2026 Torviello.
+//! What is known about the engine, shared between whoever watches it and
+//! whoever asks.
+
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use tokio::sync::watch;
+
+use crate::domain::engine_log::EngineLog;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Phase {
+    Starting,
+    Running,
+    Restarting,
+    #[default]
+    Stopped,
+}
+
+impl Phase {
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Starting => "starting",
+            Self::Running => "running",
+            Self::Restarting => "restarting",
+            Self::Stopped => "stopped",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct EngineStatus {
+    pub state: Phase,
+    pub version: Option<String>,
+    pub device: Option<String>,
+    pub memory_bytes: Option<u64>,
+    pub started_at: Option<u64>,
+    /// Why it is stopped, in plain words.
+    pub reason: Option<&'static str>,
+}
+
+/// Where the running engine answers, and the token it takes.
+#[derive(Clone)]
+pub struct Upstream {
+    pub port: u16,
+    pub token: String,
+    /// Changes, by closing, when the engine is no longer to be called there.
+    pub gone: watch::Receiver<()>,
+}
+
+#[derive(Default)]
+pub(super) struct State {
+    pub(super) status: EngineStatus,
+    pub(super) upstream: Option<Upstream>,
+    /// Dropped with the address, which tells the calls under way.
+    pub(super) there: Option<watch::Sender<()>>,
+}
+
+#[derive(Default)]
+pub(super) struct Shared {
+    state: Mutex<State>,
+    lines: Mutex<EngineLog>,
+}
+
+impl Shared {
+    pub(super) fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn lines(&self) -> MutexGuard<'_, EngineLog> {
+        self.lines.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn set(&self, state: Phase, reason: Option<&'static str>) {
+        let mut shared = self.state();
+        shared.upstream = None;
+        shared.there = None;
+        shared.status = EngineStatus {
+            state,
+            reason,
+            ..EngineStatus::default()
+        };
+    }
+}

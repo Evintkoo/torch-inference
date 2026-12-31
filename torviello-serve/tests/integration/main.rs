@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Torviello.
 //! The program itself, started as a person starts it, but never with a browser.
 
+#[cfg(unix)]
+mod engine_gone;
 mod engine_process;
 #[cfg(unix)]
 mod engine_start;

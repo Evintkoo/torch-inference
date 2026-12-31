@@ -5,10 +5,10 @@
 #[path = "../support/process.rs"]
 mod process;
 
-use std::io::{Read as _, Write as _};
-use std::net::{TcpListener, TcpStream};
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::net::TcpStream;
 use std::path::PathBuf;
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, ChildStdout, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 const SECRET: &str = "parent-exit-test-secret-0123456789-abcdef";
@@ -17,6 +17,10 @@ struct Engine {
     child: Child,
     port: u16,
     root: PathBuf,
+    /// The pipe the engine's output comes through, once it has said its port.
+    stdout: Option<BufReader<ChildStdout>>,
+    /// The output read so far.
+    said: String,
 }
 
 impl Drop for Engine {
@@ -27,14 +31,13 @@ impl Drop for Engine {
 }
 
 /// Start an engine with every standard stream a pipe to this process, as a
-/// parent that runs it would, and wait until it answers.
+/// parent that runs it would, and wait until it listens. The system chooses the
+/// port and the engine says which: a port chosen here could be taken by another
+/// process before the engine binds it.
 fn start(name: &str, setting: Option<&str>, stdin: Stdio) -> Engine {
-    let port = TcpListener::bind("127.0.0.1:0")
-        .expect("port")
-        .local_addr()
-        .expect("addr")
-        .port();
-    start_on(name, port, setting, stdin)
+    let mut engine = start_on(name, 0, setting, stdin);
+    engine.port = reported_port(&mut engine);
+    engine
 }
 
 fn start_on(name: &str, port: u16, setting: Option<&str>, stdin: Stdio) -> Engine {
@@ -52,6 +55,9 @@ fn start_on(name: &str, port: u16, setting: Option<&str>, stdin: Stdio) -> Engin
     let child = command
         .env("TORCH_PORT", port.to_string())
         .env("TORCH_AUTH_JWT_SECRET", SECRET)
+        // The download test asks for the state many times; on a busy computer
+        // the default limit of 120 a minute is reached first.
+        .env("TORCH_RATE_LIMIT_PER_MINUTE", "100000")
         .env("TORCH_MODEL_ROOT", root.join("models"))
         .env(
             "TORCH_MODEL_REGISTRY",
@@ -66,17 +72,27 @@ fn start_on(name: &str, port: u16, setting: Option<&str>, stdin: Stdio) -> Engin
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn");
-    Engine { child, port, root }
+    Engine {
+        child,
+        port,
+        root,
+        stdout: None,
+        said: String::new(),
+    }
 }
 
-fn wait_alive(engine: &Engine) {
-    for _ in 0..200 {
-        if TcpStream::connect(("127.0.0.1", engine.port)).is_ok() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(50));
+/// How the engine ended, and everything it wrote that was still to be read.
+fn report(engine: &mut Engine) -> String {
+    process::stop(&mut engine.child);
+    let status = engine.child.try_wait();
+    let mut said = std::mem::take(&mut engine.said);
+    if let Some(mut out) = engine.stdout.take() {
+        let _ = out.read_to_string(&mut said);
     }
-    panic!("engine did not start");
+    if let Some(mut err) = engine.child.stderr.take() {
+        let _ = err.read_to_string(&mut said);
+    }
+    format!("engine: {status:?}\n{said}")
 }
 
 fn exit_within(engine: &mut Engine, limit: Duration) -> Option<ExitStatus> {
@@ -105,6 +121,7 @@ fn token() -> String {
 /// Close every pipe at once, as the death of the parent does.
 fn abandon(engine: &mut Engine) {
     drop(engine.child.stdin.take());
+    drop(engine.stdout.take());
     drop(engine.child.stdout.take());
     drop(engine.child.stderr.take());
 }
@@ -112,21 +129,26 @@ fn abandon(engine: &mut Engine) {
 #[test]
 fn a_closed_standard_input_stops_the_engine_and_bytes_do_not() {
     let mut engine = start("closed", Some("true"), Stdio::piped());
-    wait_alive(&engine);
     let stdin = engine.child.stdin.as_mut().expect("pipe");
     stdin.write_all(b"ignored\nbytes").expect("write");
     stdin.flush().expect("flush");
-    assert!(exit_within(&mut engine, Duration::from_secs(1)).is_none());
+    let early = exit_within(&mut engine, Duration::from_secs(1));
+    assert!(
+        early.is_none(),
+        "ended with its input open\n{}",
+        report(&mut engine)
+    );
     abandon(&mut engine);
-    let status = exit_within(&mut engine, Duration::from_secs(5)).expect("stopped");
-    assert!(status.success(), "{status}");
+    let Some(status) = exit_within(&mut engine, Duration::from_secs(5)) else {
+        panic!("still running\n{}", report(&mut engine));
+    };
+    assert!(status.success(), "{}", report(&mut engine));
 }
 
 /// A request that never finishes holds the graceful stop to its limit.
 #[test]
 fn a_running_request_does_not_hold_the_engine_past_five_seconds() {
     let mut engine = start("request", Some("true"), Stdio::piped());
-    wait_alive(&engine);
     let mut client = TcpStream::connect(("127.0.0.1", engine.port)).expect("connect");
     // With a token the engine reads the body, which never comes.
     let token = token();
@@ -167,7 +189,6 @@ fn call(engine: &Engine, method: &str, uri: &str, body: &str) -> String {
 #[test]
 fn a_running_download_does_not_hold_the_engine_past_five_seconds() {
     let mut engine = start("download", Some("true"), Stdio::piped());
-    wait_alive(&engine);
     let models = engine.root.join("models");
     let large = std::fs::File::create(models.join("large.bin")).expect("source");
     large.set_len(768 << 20).expect("sparse");
@@ -218,7 +239,6 @@ fn a_runtime_that_cannot_start_says_why() {
 fn with_the_setting_off_a_closed_standard_input_stops_nothing() {
     for (name, setting) in [("unset", None), ("false", Some("false"))] {
         let mut engine = start(name, setting, Stdio::piped());
-        wait_alive(&engine);
         drop(engine.child.stdin.take());
         assert!(
             exit_within(&mut engine, Duration::from_secs(2)).is_none(),
@@ -226,46 +246,61 @@ fn with_the_setting_off_a_closed_standard_input_stops_nothing() {
         );
     }
     let mut engine = start("null", None, Stdio::null());
-    wait_alive(&engine);
     assert!(exit_within(&mut engine, Duration::from_secs(2)).is_none());
 }
 
 /// The `port` of the engine's `listening` line.
 fn reported_port(engine: &mut Engine) -> u16 {
-    let out = std::io::BufReader::new(engine.child.stdout.take().expect("pipe"));
+    let mut out = BufReader::new(engine.child.stdout.take().expect("pipe"));
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        // Read on, so that a full pipe does not hold the engine.
-        for line in std::io::BufRead::lines(out).map_while(Result::ok) {
-            let line: serde_json::Value = serde_json::from_str(&line).unwrap_or_default();
+        let mut said = String::new();
+        loop {
+            let from = said.len();
+            if out.read_line(&mut said).unwrap_or(0) == 0 {
+                break;
+            }
+            let line: serde_json::Value = serde_json::from_str(&said[from..]).unwrap_or_default();
             if line["fields"]["event"] == "listening" {
-                let _ = send.send(line["fields"]["port"].as_u64());
+                let port = line["fields"]["port"].as_u64();
+                let _ = send.send((port, said, out));
+                return;
             }
         }
+        let _ = send.send((None, said, out));
     });
-    let port = receive
-        .recv_timeout(Duration::from_secs(20))
-        .expect("a line");
-    u16::try_from(port.expect("a number")).expect("a port")
+    let Ok((port, said, out)) = receive.recv_timeout(Duration::from_secs(20)) else {
+        process::stop(&mut engine.child);
+        panic!("the engine did not say its port");
+    };
+    engine.said = said;
+    engine.stdout = Some(out);
+    match port.and_then(|port| u16::try_from(port).ok()) {
+        Some(port) => port,
+        None => panic!("no port\n{}", report(engine)),
+    }
 }
 
 /// Port 0 leaves the choice to the system, so only the engine knows the port: a
 /// parent reads it from the engine's own output and no other program can have it.
 #[test]
 fn the_engine_reports_the_port_it_listens_on() {
-    let mut chosen = start_on("zero", 0, Some("true"), Stdio::piped());
-    let port = reported_port(&mut chosen);
-    assert_ne!(port, 0);
-    chosen.port = port;
+    let chosen = start("zero", Some("true"), Stdio::piped());
+    assert_ne!(chosen.port, 0);
     let answer = call(&chosen, "GET", "/health/live", "");
     assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
-    let mut fixed = start("fixed", Some("true"), Stdio::piped());
-    assert_eq!(reported_port(&mut fixed), fixed.port);
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .expect("port")
+        .local_addr()
+        .expect("addr")
+        .port();
+    let mut fixed = start_on("fixed", port, Some("true"), Stdio::piped());
+    assert_eq!(reported_port(&mut fixed), port);
 }
 
 #[test]
 fn a_value_that_is_not_true_or_false_is_refused_at_start() {
-    let mut engine = start("refused", Some("yes"), Stdio::piped());
+    let mut engine = start_on("refused", 0, Some("yes"), Stdio::piped());
     let status = exit_within(&mut engine, Duration::from_secs(10)).expect("refused");
     assert_eq!(status.code(), Some(2));
 }

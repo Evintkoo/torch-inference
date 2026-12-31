@@ -34,6 +34,28 @@ pub fn engine_program() -> PathBuf {
     program
 }
 
+/// A program in `folder` that runs `script`.
+#[cfg(unix)]
+pub fn program(folder: &Path, script: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = folder.join("not-the-engine");
+    std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+/// `broken_engine.py` as a program: it dies when asked for `die_on`.
+#[cfg(unix)]
+pub fn broken_engine(folder: &Path, die_on: &str, marker: &Path) -> PathBuf {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/support/broken_engine.py");
+    let script = format!(
+        "exec python3 '{}' '{die_on}' '{}'",
+        script.display(),
+        marker.display()
+    );
+    program(folder, &script)
+}
+
 /// A data folder of its own, with the spaces and letters of T-PROC-5.
 pub fn folder() -> (tempfile::TempDir, PathBuf) {
     let root = tempfile::tempdir().unwrap();
