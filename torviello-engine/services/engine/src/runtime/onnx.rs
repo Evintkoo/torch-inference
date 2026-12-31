@@ -104,7 +104,7 @@ pub(super) fn load_on(
     let environment = environment()?;
     let accelerated = match request.filter(|_| head == Head::Classifier) {
         Some(request) => match (0..sessions.coreml)
-            .map(|_| coreml::session(&environment, &record.id, path, request))
+            .map(|_| coreml::session(&environment, &record.id, path, request, image_spec))
             .collect::<Result<Vec<_>, _>>()
         {
             Ok(built) => Some(built),

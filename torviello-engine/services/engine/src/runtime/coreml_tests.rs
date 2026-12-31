@@ -178,6 +178,126 @@ mod on_a_mac {
         assert_eq!(batch, singles);
     }
 
+    /// Height and width open and not named `batch`, as the public exports have them.
+    #[test]
+    fn open_image_axes_do_not_change_the_answers() {
+        let dir = Dir::new();
+        let path = dir.model("tiny-conv-open");
+        let coreml = load(&path, "sha256:open", true).expect("coreml");
+        assert_right(&coreml, &path, &images(3));
+    }
+
+    #[test]
+    fn an_open_axis_without_a_name_is_not_run_on_coreml() {
+        let dir = Dir::new();
+        let path = dir.model("tiny-conv-unnamed");
+        let (loaded, events) =
+            capture(|| load(&path, "sha256:unnamed", false).expect("cpu fallback"));
+        assert_eq!(loaded.backend(), "cpu");
+        // Refused before anything is compiled, not found out by comparing.
+        assert_eq!(
+            fields(&events, "coreml_session_failed")[0]["reason"],
+            "input_shape_open"
+        );
+        assert!(fields(&events, "coreml_answers_checked").is_empty());
+        assert!(matches!(
+            load(&path, "sha256:unnamed", true),
+            Err(AppError::BackendUnavailable)
+        ));
+    }
+
+    fn assert_right(runtime: &Arc<dyn Runtime>, path: &Path, data: &[f32]) {
+        let cpu = load_on(&spec(), path, 1 << 20, THREADS, None).expect("cpu");
+        let (ours, theirs) = (scores(runtime, data), scores(&cpu, data));
+        assert!(close(&ours, &theirs, 1e-2), "{ours:?} against {theirs:?}");
+    }
+
+    fn fields<'a>(events: &'a [serde_json::Value], name: &str) -> Vec<&'a serde_json::Value> {
+        events
+            .iter()
+            .map(|event| &event["fields"])
+            .filter(|fields| fields["event"] == name)
+            .collect()
+    }
+
+    /// The fault this engine shipped with, put back by leaving the sizes open:
+    /// the comparison at load has to see it on its own.
+    #[test]
+    fn wrong_answers_are_found_at_load_and_the_processor_answers() {
+        let dir = Dir::new();
+        let path = dir.model("tiny-conv-open");
+        let mut request = Request::new(&path, "sha256:open", false);
+        request.unpinned = true;
+        let asked = || load_on(&spec(), &path, 1 << 20, THREADS, Some(&request));
+        let (loaded, events) = capture(|| asked().expect("cpu fallback"));
+        assert_eq!((loaded.backend(), loaded.device()), ("cpu", "cpu"));
+        assert_right(&loaded, &path, &images(2));
+        let refused = fields(&events, "coreml_session_failed");
+        assert_eq!(refused.len(), 1, "{events:?}");
+        assert_eq!(refused[0]["reason"], "answers_differ");
+        assert_eq!(refused[0]["fallback"], "cpu");
+        let checked = fields(&events, "coreml_answers_checked");
+        assert!(checked[0]["difference"].as_f64().expect("number") > 0.1);
+
+        // The result is kept: nothing is compiled or compared again.
+        let (loaded, events) = capture(|| asked().expect("cpu fallback"));
+        assert_eq!(loaded.backend(), "cpu");
+        assert!(fields(&events, "coreml_answers_checked").is_empty());
+        assert_eq!(
+            fields(&events, "coreml_session_failed")[0]["reason"],
+            "answers_differ"
+        );
+        let mut required = Request::new(&path, "sha256:open", true);
+        required.unpinned = true;
+        assert!(matches!(
+            load_on(&spec(), &path, 1 << 20, THREADS, Some(&required)),
+            Err(AppError::BackendUnavailable)
+        ));
+    }
+
+    #[test]
+    fn a_model_is_compared_once_for_all_its_sessions() {
+        let dir = Dir::new();
+        let path = dir.model("tiny-conv-open");
+        let asked = || load(&path, "sha256:open", true).expect("coreml");
+        let (loaded, events) = capture(asked);
+        let checked = fields(&events, "coreml_answers_checked");
+        assert_eq!(checked.len(), 1, "{events:?}");
+        assert!(checked[0]["difference"].as_f64().expect("number") < 0.1);
+        assert_eq!(fields(&events, "coreml_session_ready").len(), 2);
+        let (_, events) = capture(asked);
+        assert!(fields(&events, "coreml_answers_checked").is_empty());
+        // Both sessions, at work together.
+        let data = images(1);
+        std::thread::scope(|scope| {
+            for _ in 0..2 {
+                scope.spawn(|| {
+                    for _ in 0..20 {
+                        assert_right(&loaded, &path, &data);
+                    }
+                });
+            }
+        });
+    }
+
+    /// An older version compiled straight into the cache folder, with open sizes.
+    #[test]
+    fn what_an_older_version_compiled_is_removed_and_not_used() {
+        let dir = Dir::new();
+        let path = dir.model("tiny-conv-open");
+        let cache = dir.0.join(".coreml-open");
+        std::fs::create_dir_all(cache.join("13804402092009355494/0_dynamic_nn")).expect("old");
+        std::fs::create_dir_all(cache.join("kept")).expect("other");
+        let (_, events) = capture(|| load(&path, "sha256:open", true).expect("coreml"));
+        assert_eq!(
+            fields(&events, "coreml_session_ready")[0]["cache_hit"],
+            false
+        );
+        assert_eq!(fields(&events, "coreml_old_cache_removed")[0]["entries"], 1);
+        assert!(!cache.join("13804402092009355494").exists());
+        assert!(cache.join("kept").is_dir() && cache.join("static-3x16x16").is_dir());
+    }
+
     #[test]
     fn new_weights_use_a_new_cache_and_a_reload_reuses_it() {
         let dir = Dir::new();

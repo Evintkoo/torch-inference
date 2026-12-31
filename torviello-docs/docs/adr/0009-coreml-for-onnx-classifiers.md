@@ -26,3 +26,15 @@ PyTorch on the CPU. The ONNX Runtime library that macOS builds link already cont
 - macOS does not say which chip CoreML used, so reports say "Neural Engine requested".
 - A request with several images runs them one at a time.
 - The benchmark model has random weights: parity shows numeric closeness, not accuracy on real photos.
+
+## Amendment, 2026-12-31: what CoreML compiles is checked
+
+Version 1.3.0 answered wrongly here: with an input of open height and width, ONNX Runtime's CoreML provider pooled one pixel
+where the graph asks for the mean. The benchmark model has fixed sizes, so the parity check could not see it.
+
+- Every open axis of the input is pinned to the size for one image before compiling; a model with an axis that stays open does
+  not use CoreML. Compiled models are kept per asset digest and input size, so that nothing 1.3.0 compiled is used again.
+- The provider is not trusted on its own: on the first compile for an engine version, fixed pictures go through CoreML and the
+  CPU, and a difference above 0.1 of the spread of the scores keeps the model off CoreML. Measured on the catalog's classifiers,
+  fp16 gave at most 0.02 and the fault at least 0.8. This also covers faults that pinning does not.
+- The comparison is of a few pictures. It is a guard against a graph compiled wrongly, not a measure of accuracy.

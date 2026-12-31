@@ -127,5 +127,10 @@ Readiness (`GET /health/ready`) reports which device is in use under
 5. If verification fails, follow the rollback path in
    [DEPLOYMENT.md](DEPLOYMENT.md).
 
+**Updating from 1.3.0 with `accelerators.coreml = true`:** that version gave
+wrong classes, without any error, for ONNX classifiers whose input has an open
+height and width. Answers it gave with that setting should not be relied on. See
+[CoreML on Apple silicon](CONFIGURATION.md#coreml-on-apple-silicon).
+
 Migration is forward-only, so keep the pre-upgrade backup until the release has
 passed its observation window.

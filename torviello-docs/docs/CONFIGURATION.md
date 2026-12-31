@@ -177,15 +177,36 @@ feature or provider exists, so enabling one fails startup with
 Set `coreml = true` under `[accelerators]` to run ONNX image classifiers on the
 Neural Engine. It needs a macOS build with the `onnx` feature, which the
 downloadable engine has. It is off by default because it computes in fp16:
-scores differ slightly from the CPU (at most 0.004 on a log scale in our
-ResNet-18 test, with the same top class). Check your own model before you rely on it.
+scores differ slightly from the CPU, and two classes that the CPU scores almost
+alike can change places. Check your own model before you rely on it.
+
+**Version 1.3.0 gave wrong answers here.** With `coreml = true` on macOS, an
+ONNX classifier whose input has an open height and width (as most public exports
+do) was answered from one pixel instead of the whole picture: wrong classes,
+with no error and no log line. A model with a fixed height and width, such as
+the ResNet-18 of our benchmarks, was answered correctly, and so was every model
+with `coreml` off. Until you have updated, leave `accelerators.coreml` off, or
+use a model with a fixed height and width.
+
+- The image sizes are fixed from the registry entry before CoreML compiles the
+  model. An input axis that stays open (no name, or one name for two sizes)
+  keeps the model off CoreML (`input_shape_open`).
+- What CoreML compiled is compared with the CPU before it is first used: a few
+  fixed pictures go through both. If they differ by more than fp16 explains, the
+  model does not use CoreML (`answers_differ`). The result is kept beside the
+  compiled model, so later loads do not repeat it; another engine version
+  compares again. The event is `coreml_answers_checked` (`difference`,
+  `agrees`, `check_ms`). It shows that the two agree on those pictures, not that
+  they agree on every picture.
 
 - The first load compiles the model and keeps the result next to the asset, in a
-  folder named `.coreml-` plus the asset's digest. Later loads reuse it. You can
-  delete the folder; the next load builds it again.
+  folder named `.coreml-` plus the asset's digest, under the input size. Later
+  loads reuse it. You can delete the folder; the next load builds it again. What
+  version 1.3.0 compiled there is removed when the model is loaded.
 - If CoreML cannot run the whole model, the engine logs `coreml_session_failed`
   with a reason. With `accelerator_fallback = "cpu"` the model then runs on the
-  CPU and its slot reports `cpu`; with `fail` the load is refused.
+  CPU, and its slot and its answers report `cpu`; with `fail` the load is
+  refused.
 - Detection, speech and tensor models stay on the CPU.
 
 ## Telemetry export
