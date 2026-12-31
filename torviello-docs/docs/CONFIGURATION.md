@@ -273,11 +273,10 @@ for a model that already has its files changes nothing: `import_file` is ignored
 and the file stays in `import/`. Registering does not load the model:
 load it to see that it works, and delete it if it does not.
 
-One short window loses track of a file. If the engine or the computer stops after
-the file has moved into the model's folder and before the entry is saved, the
-file stays there as `<model_root>/<id>/asset.bin` and the model is not listed.
-Before you add the same id again, move that file back to `<model_root>/import/`:
-adding the id writes over it.
+If the engine or the computer stops while a model is being added, the file can
+be left in `<model_root>/<id>/` as `asset.bin` or `asset.bin.tmp`, and the model
+is not listed. Move that file back to `<model_root>/import/` before you add the
+same id again: adding it writes over the file.
 
 Deleting a model you added removes its files and its entry. Deleting a model of
 the registry file removes its files only, so it is listed as not downloaded. A

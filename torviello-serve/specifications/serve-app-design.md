@@ -125,7 +125,7 @@ Every screen works at 390 px and by keyboard. New reusable parts (tables, meters
   packaged engine; a known input gives the expected answer; speed and memory were measured on one named computer.
 - Proposed size: 2 image classifiers and 1 detector at stage 1; 1 or 2 per voice direction at stage 2; 2 chat models at
   stage 3. Which ones is decided by those checks, not here.
-- Proposed: files are used exactly as their makers publish them, so we host no models. The engine learns to prepare their
+- Proposed: files are used exactly as published (converted copies on Hugging Face), so we host no models. The engine learns to prepare their
   input and read their output instead (see the table below).
 - Proposed: "licence allows commercial use" means the licence of the model file. If the training data has its own terms,
   the entry says so in plain words.

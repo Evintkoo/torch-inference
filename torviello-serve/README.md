@@ -92,7 +92,7 @@ torviello-serve/catalog/check.py release            # fails unless every entry m
 ```
 
 `measure` compares the engine's answers with ONNX Runtime given the preparation
-in the maker's own config (Pillow 13.0.0, pinned), on the photos of `photos.txt` (those without a path
+in the config published with each file (Pillow 13.0.0, pinned), on the photos of `photos.txt` (those without a path
 are in a folder of your own, `--photos-dir`; git does not hold them). It
 measures memory, and measures speed only with a release engine on a calm
 computer. Every entry asks the engine for `resample = "pillow"`, so both

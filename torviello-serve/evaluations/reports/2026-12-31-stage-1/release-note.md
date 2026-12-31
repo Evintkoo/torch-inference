@@ -15,4 +15,4 @@ Install it with one command from the [install guide](https://evintkoo.github.io/
 This version works with images only, its programs are not signed, and no person has tried it on Linux or Windows yet.
 
 For the engine: models can be added and deleted while it runs, a download can be cancelled, a model can ask for Pillow's
-preparation of pictures, and detectors of the D-FINE and RT-DETR kind are read.
+preparation of pictures, and it can use D-FINE and RT-DETR detectors.

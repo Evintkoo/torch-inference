@@ -4,7 +4,8 @@ The run is in [check.md](check.md) and [results.json](results.json).
 
 ## Outcome
 
-All three models answer as their makers' preparation does on all 24 photos (H4):
+All three models answer as the preparation published with each file does on all
+24 photos (H4):
 no score differs at the five digits kept, and no object is missing. Speed was
 measured with a release engine (5.0, 15.0 and 81.5 ms for one photo), so all
 three entries are marked `passed` in the catalog and Serve offers them.

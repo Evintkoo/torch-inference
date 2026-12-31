@@ -56,7 +56,8 @@ if ($sum -and (Select-String -Quiet -SimpleMatch "$($sum.ToLower())  $zip" check
    shows. It is `http://127.0.0.1:8421`, or a number up to 8431 when that one is
    taken.
 2. The page offers a small model (MobileNetV4, 15 MB) with its size and its
-   licence. Press Download. It comes from its maker, not from us.
+   licence. Press Download. It is downloaded from Hugging Face, not from us. It is
+   a converted copy of the maker's model.
 3. Drop a photo on the page. The names it finds and the time it took appear
    beside the photo.
 
@@ -70,7 +71,7 @@ of the one that runs.
 - Images only: naming what is in a photo and finding objects. No chat, no
   speech.
 - Your own model must be an ONNX file of up to 1 GiB, a classifier or a
-  detector. The output layout of YOLOv8 is not read.
+  detector. YOLOv8 models do not work.
 - As many models are loaded at once as Settings allows: 4 unless you change it.
 - Every program and every logged-in user of this computer can use Serve while it
   runs. Other computers cannot reach it.
@@ -79,21 +80,28 @@ of the one that runs.
   classifiers only, and their scores can differ slightly.
 - The two classifiers on offer learned from ImageNet, whose terms allow research
   use only. Read the licence note of a model before you use it for more.
-- The programs are not signed. The commands above set no "from the internet"
-  mark. A copy that a web browser downloads is marked: macOS then does not start
-  it, and Windows warns first. Use the command.
-- Linux and Windows are tested by machine at each release. No person has tried
-  them yet.
+- The programs are not signed. Files fetched by these commands are not blocked.
+  A copy that a web browser downloads is marked: macOS then does not start it,
+  and Windows warns first. Use the command.
+- It was tried on macOS 26.6.2 on an Apple M4. Linux and Windows will be tested
+  by machine at each release; no person has tried them. The Linux programs are
+  built on GitHub's current Ubuntu image, so an older Linux may not start them.
 
-On one computer (Apple M4, 24 GB, processor only, 31 December 2026) one photo
-took 5.0 ms with MobileNetV4, 15.0 ms with ResNet-50 and 81.5 ms with D-FINE
-small, and on 24 photos all three answered as their makers' own preparation
-does. Your computer will differ.
+On one computer (Apple M4, 24 GB, macOS 26.6.2, processor only, 31 December
+2026) the engine took 5.0 ms for one photo with MobileNetV4, 15.0 ms with
+ResNet-50 and 81.5 ms with D-FINE small: the median of repeats of one photo,
+timed by the engine itself. The page adds to that. On 24 photos all three
+answered as the preparation published with each file does. Your computer will
+differ.
 
 ### Update and remove
 
-To update, stop Serve and run the command again. Your models and settings stay:
-they are in a folder of their own, not beside the programs.
+To update, stop Serve first (Ctrl+C in its window), then run the command again.
+If Serve is still running, on macOS and Linux the command only opens the page of
+the old one: stop it and start Serve again. On Windows the files in use cannot be
+replaced, so nothing is started: stop Serve and run the command again. Your
+models and settings stay: they are in a folder of their own, not beside the
+programs.
 
 | System | Models, settings and log |
 | --- | --- |
