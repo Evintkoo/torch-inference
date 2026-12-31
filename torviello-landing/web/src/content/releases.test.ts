@@ -55,7 +55,7 @@ test("an answer that is not a list of releases stops the build", () => {
 
 test("the Serve files are the three the Release workflow publishes", () => {
   const workflow = readFileSync(join(import.meta.dir, "../../../../.github/workflows/release.yml"), "utf8");
-  const archives = [...workflow.matchAll(/^\s+archive: (torviello-serve-\S+)$/gm)].map(([, name]) => name);
+  const archives = [...workflow.matchAll(/\barchive: (torviello-serve-[^\s,}]+)/g)].map(([, name]) => name);
   expect(archives.sort()).toEqual([...serveFiles].sort());
 });
 
