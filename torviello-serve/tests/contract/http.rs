@@ -192,13 +192,15 @@ async fn a_foreign_origin_is_refused_on_every_route_and_method() {
     }
 }
 
+/// What a browser says of a link that is followed.
+const LINK: [&str; 2] = ["Sec-Fetch-Mode: navigate", "Sec-Fetch-Dest: document"];
+
 /// A browser does not send `Origin` with every request of a page, but says in
 /// `Sec-Fetch-Site` where it came from. Only a link may bring another page here.
 #[tokio::test]
 async fn what_another_page_asks_for_is_refused_on_every_route_and_method() {
     let server = Server::start().await;
     let own = server.own();
-    const LINK: [&str; 2] = ["Sec-Fetch-Mode: navigate", "Sec-Fetch-Dest: document"];
     for method in METHODS {
         for path in paths() {
             let line = format!("{method} {path} HTTP/1.1");
@@ -209,8 +211,8 @@ async fn what_another_page_asks_for_is_refused_on_every_route_and_method() {
                 assert_eq!(answer.status, 403, "{line} {site}");
                 answer.assert_guarded();
                 let answer = server.send(&line, &[&own, &site, LINK[0], LINK[1]]).await;
-                let link = method == "GET" && !call;
-                assert_eq!(answer.status != 403, link, "{line} {site} link");
+                let followed = method == "GET" && !call;
+                assert_eq!(answer.status != 403, followed, "{line} {site} link");
             }
             for site in ["same-origin", "none"] {
                 let site = format!("Sec-Fetch-Site: {site}");
