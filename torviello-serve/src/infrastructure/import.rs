@@ -204,7 +204,7 @@ async fn discard(mut body: Body, idle: Duration) {
 
 /// What can be said before anything is read.
 async fn admit(
-    app: &App,
+    app: &Arc<App>,
     declared: Option<u64>,
     models: &Path,
 ) -> Result<OwnedMutexGuard<()>, Refusal> {
@@ -217,8 +217,15 @@ async fn admit(
         code: "import_busy",
         detail: "Another model is being added. Try again when it is done.".to_owned(),
     })?;
-    // What an earlier import could not remove goes first.
-    if !leftovers::forget(&app.imports.data, &app.engine, &app.kept).await {
+    // What an earlier import could not remove goes first, in a task that keeps
+    // the one place: a page that goes away does not end a removal half way.
+    let asked = Arc::clone(app);
+    let removal = tokio::spawn(async move {
+        let gone = leftovers::forget(&asked.imports.data, &asked.engine, &asked.kept).await;
+        (gone, held)
+    });
+    let (gone, held) = removal.await.map_err(|_| Refusal::internal())?;
+    if !gone {
         return Err(Refusal::away());
     }
     let most = app.imports.most;
@@ -337,7 +344,7 @@ async fn add(
         .import(&id, asked.detection, &registration, &app.log)
         .await;
     if let Err(failed) = tried {
-        drop(scratch);
+        // `scratch` lives on: the next import waits for the removal to end.
         if !leftovers::forget(&app.imports.data, &app.engine, &app.kept).await {
             app.log.import_left_over();
         }

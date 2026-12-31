@@ -116,13 +116,14 @@ impl Slot {
         self.lock().state
     }
 
-    fn fail(&self, code: &'static str) {
+    fn fail(&self, stage: &'static str, code: &'static str) {
         let mut inner = self.lock();
         // Once per failure: an unload of a failed slot sets the code again.
         if inner.state != LoadState::Failed {
             tracing::warn!(
                 event = "model_load_failed",
                 model_id = %self.model_id,
+                stage,
                 error_code = code,
                 "the model could not be loaded"
             );
@@ -338,14 +339,14 @@ impl ModelManager {
             return Ok(slot.snapshot());
         }
         if self.max_loaded > 0 && self.loaded_models() >= self.max_loaded {
-            slot.fail("model.capacity_exceeded");
+            slot.fail("capacity", "model.capacity_exceeded");
             return Err(AppError::CapacityExceeded);
         }
         let (path, manifest, served) =
             match self.assets.ready_variant(model_id, self.variant.as_str()) {
                 Ok(asset) => asset,
                 Err(error) => {
-                    slot.fail(error.code());
+                    slot.fail("asset", error.code());
                     return Err(error);
                 }
             };
@@ -364,7 +365,7 @@ impl ModelManager {
                 "this build cannot prepare pictures as the model asks"
             );
             let error = AppError::BackendRefused(reason);
-            slot.fail(error.code());
+            slot.fail("options", error.code());
             return Err(error);
         }
         {
@@ -406,7 +407,7 @@ impl ModelManager {
                 Ok(slot.snapshot())
             }
             Err(error) => {
-                slot.fail(error.code());
+                slot.fail("open", error.code());
                 Err(error)
             }
         }
@@ -422,7 +423,9 @@ impl ModelManager {
             LoadState::Unloaded => return Ok(slot.snapshot()),
             LoadState::Ready => {}
             LoadState::Failed => {
-                slot.fail(slot.snapshot().error_code.unwrap_or("model.not_ready"));
+                // Sets the code again; a failed slot writes no second line.
+                let code = slot.snapshot().error_code.unwrap_or("model.not_ready");
+                slot.fail("unload", code);
                 return Ok(slot.snapshot());
             }
             LoadState::Queued | LoadState::Loading | LoadState::Draining => {

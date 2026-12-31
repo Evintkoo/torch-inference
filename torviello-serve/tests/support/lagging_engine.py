@@ -3,8 +3,9 @@
 program, what to do, and the file written when it is done. "list": once a model
 has been unloaded, the question for the list of models gets no answer. "hold":
 the trial run gets none. "ids": the first question for the list of models gets
-none. "die": the trial run ends the engine. It ends with the
-engine, and after two minutes at the latest, so that no test leaves it behind."""
+none. "delete": the first removal of a model reaches the engine 4 s late.
+"die": the trial run ends the engine. It ends with the engine, and after two
+minutes at the latest, so that no test leaves it behind."""
 
 import os
 import signal
@@ -12,6 +13,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 
 LISTENING = '"event":"listening"'
 what, marker = sys.argv[2], sys.argv[3]
@@ -52,6 +54,10 @@ def pump(source, sink, asking):
             if not os.path.exists(marker):
                 open(marker, "w").close()
                 continue
+        if asking and what == "delete" and data.startswith(b"DELETE "):
+            if not os.path.exists(marker):
+                open(marker, "w").close()
+                time.sleep(4)
         # Once: the next engine finds the file written and does none of it.
         trial = asking and data.startswith(b"POST /classify ")
         if trial and what in ("hold", "die") and not os.path.exists(marker):

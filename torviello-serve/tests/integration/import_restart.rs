@@ -124,3 +124,43 @@ fn a_restart_while_the_ids_are_asked_says_to_add_the_model_again() {
     assert!(told.contains("Add the model again"), "{told}");
     nothing_anywhere(&data, &data.join("models"));
 }
+
+/// A second import starts only once a failed one has been removed, or the
+/// removal would take the second one's model with it.
+#[test]
+fn the_next_import_waits_for_the_removal_of_a_failed_one() {
+    let (root, data) = folder();
+    let held = root.path().join("held");
+    let serve = serve_with(&data, lagging_engine(root.path(), "delete", &held));
+    // Loads, and fails its trial run.
+    let bad = Form::tiny("twin").set("size", "32");
+    let open = bad.begin(&serve, bad.body().len());
+    wait_for("nothing was removed", || held.exists());
+    let second = Form::tiny("twin").send(&serve);
+    assert_eq!(second.status, 409, "{}", second.body);
+    let told = answer(open);
+    assert!(told.starts_with("HTTP/1.1 422"), "{told}");
+    let third = Form::tiny("twin").send(&serve);
+    assert_eq!(third.status, 201, "{}", third.body);
+    let models = data.join("models");
+    assert_eq!(files(&models), ["twin/asset.bin", "twin/manifest.json"]);
+    assert_eq!(listed_on_disk(&models), ["twin"]);
+}
+
+/// The same for what an earlier import left behind, when the page that asked
+/// goes away while it is being removed.
+#[test]
+fn a_page_that_goes_away_does_not_end_the_removal_of_what_was_left() {
+    let (root, data) = folder();
+    let held = root.path().join("held");
+    let serve = serve_with(&data, lagging_engine(root.path(), "delete", &held));
+    let left = serde_json::json!({"model_dir": data.join("models"), "id": "left"});
+    std::fs::write(data.join("import-pending.json"), left.to_string()).unwrap();
+    let form = Form::tiny("twin");
+    let open = form.begin(&serve, form.body().len());
+    wait_for("nothing was removed", || held.exists());
+    drop(open);
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let second = Form::tiny("twin").send(&serve);
+    assert_eq!(second.status, 409, "{}", second.body);
+}

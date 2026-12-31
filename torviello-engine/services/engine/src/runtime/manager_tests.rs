@@ -53,7 +53,7 @@ async fn unloading_a_failed_slot_keeps_its_error_code() {
     manager
         .slot(ID)
         .expect("slot")
-        .fail("model.digest_mismatch");
+        .fail("open", "model.digest_mismatch");
     let slot = manager.unload(ID).await.expect("unload");
     assert_eq!(slot.state, LoadState::Failed);
     assert_eq!(slot.error_code, Some("model.digest_mismatch"));
@@ -188,4 +188,5 @@ fn a_failed_load_is_logged_once_with_its_code() {
     assert_eq!(failed.len(), 1, "{events:?}");
     assert_eq!(failed[0]["fields"]["model_id"], ID);
     assert_eq!(failed[0]["fields"]["error_code"], code);
+    assert_eq!(failed[0]["fields"]["stage"], "open");
 }

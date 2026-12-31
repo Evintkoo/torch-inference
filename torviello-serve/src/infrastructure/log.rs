@@ -12,6 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
+use crate::domain::engine_log::LoadFailure;
 use crate::domain::origin::Refused;
 
 /// The largest one of the three files grows.
@@ -212,6 +213,18 @@ impl Log {
         let code = Some(code).filter(|code| code.len() <= 64 && code.chars().all(word));
         let fields = json!({ "step": step, "status": status, "code": code });
         self.write("warn", "model_import_failed", &fields);
+    }
+
+    /// The engine's own lines are kept in memory only; why it could not load a
+    /// model is kept here too.
+    pub fn engine_load_failed(&self, failure: &LoadFailure) {
+        let fields = json!({
+            "source": failure.source,
+            "stage": failure.stage,
+            "ort_code": failure.ort_code,
+            "error_code": failure.error_code,
+        });
+        self.write("warn", "engine_load_failed", &fields);
     }
 
     /// A refused model that could not be removed; the next start removes it.
