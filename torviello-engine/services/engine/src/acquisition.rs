@@ -31,7 +31,7 @@ pub use history::History;
 #[cfg(test)]
 use source::redirect_target_allowed;
 use source::{host_allowed, huggingface_url, redirect_policy};
-use transfer::download_to_staging;
+use transfer::{Limits, download_to_staging};
 pub use types::{
     DownloadJob, DownloadProgressEvent, DownloadRequest, DownloadState, SourceRequest,
 };
@@ -47,7 +47,7 @@ pub struct Acquisition {
     tasks: std::sync::Mutex<HashMap<String, JoinHandle<()>>>,
     permits: Arc<Semaphore>,
     max_jobs: usize,
-    timeout: Duration,
+    limits: Limits,
     allowlist: Vec<String>,
     client: reqwest::Client,
     history: std::sync::OnceLock<History>,
@@ -71,7 +71,11 @@ impl Acquisition {
             tasks: std::sync::Mutex::default(),
             permits: Arc::new(Semaphore::new(config.download_concurrency)),
             max_jobs: config.max_queue_depth,
-            timeout: Duration::from_millis(config.download_timeout_ms),
+            limits: Limits {
+                total: Duration::from_millis(config.download_timeout_ms),
+                idle: (config.download_idle_timeout_ms > 0)
+                    .then(|| Duration::from_millis(config.download_idle_timeout_ms)),
+            },
             allowlist: config.model_source_allowlist.clone(),
             client,
             history: std::sync::OnceLock::new(),
@@ -148,7 +152,7 @@ impl Acquisition {
             store: Arc::clone(&self.store),
             permits: Arc::clone(&self.permits),
             client: self.client.clone(),
-            timeout: self.timeout,
+            limits: self.limits,
             history: self.history(),
         };
         let request = JobRequest {
@@ -242,7 +246,7 @@ struct JobRuntime {
     store: Arc<AssetStore>,
     permits: Arc<Semaphore>,
     client: reqwest::Client,
-    timeout: Duration,
+    limits: Limits,
     history: History,
 }
 
@@ -278,7 +282,7 @@ async fn run_job(runtime: JobRuntime, request: JobRequest, job: JobRef) {
                 &url,
                 &task_id,
                 job,
-                runtime.timeout,
+                runtime.limits,
             )
             .await
         }
@@ -355,6 +359,7 @@ fn installed_job(model_id: &str, size: u64) -> DownloadJob {
 fn reason(code: &str) -> &'static str {
     match code {
         "model.source_unreachable" => "network",
+        "model.source_timeout" => "timeout",
         "model.source_unavailable" => "status",
         "model.digest_mismatch" => "digest",
         "model.storage_full" => "disk",

@@ -100,6 +100,10 @@ pub(super) fn environment(
         .env("TORCH_MODEL_REGISTRY", "registry.toml")
         .env("TORCH_MODEL_ROOT", &values.model_dir)
         .env("TORCH_MAX_MODEL_BYTES", MODEL_BYTES.to_string())
+        // A whole download may take an hour, so that a slow line can fetch
+        // every catalog model; a server that sends nothing is given up.
+        .env("TORCH_DOWNLOAD_TIMEOUT_MS", "3600000")
+        .env("TORCH_DOWNLOAD_IDLE_TIMEOUT_MS", "30000")
         .env(
             "TORCH_MAX_LOADED_MODELS",
             values.max_loaded_models.to_string(),

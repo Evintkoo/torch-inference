@@ -1321,6 +1321,8 @@ assigned:
   - data
   error_codes:
   - model.source_unavailable
+  - model.source_unreachable
+  - model.source_timeout
   error_category: upstream
   retryable: true
 - code: 503

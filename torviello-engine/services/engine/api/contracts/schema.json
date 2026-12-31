@@ -259,6 +259,11 @@
       "type": "integer",
       "minimum": 1
     },
+    "download_idle_timeout_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The longest a download may bring no byte; 0, the default, sets no such limit."
+    },
     "model_source_allowlist": {
       "type": "array",
       "items": {

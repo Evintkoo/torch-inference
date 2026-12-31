@@ -11,6 +11,8 @@ use crate::fixtures::{dead_end, passed_catalog};
 use crate::support::{
     PATIENCE, Serve, add_tiny_model, call, command, engine_program, folder, free_port,
 };
+#[cfg(unix)]
+use crate::support::program;
 
 fn model<'a>(list: &'a Value, id: &str) -> &'a Value {
     let models = list["models"].as_array().unwrap();
@@ -205,4 +207,30 @@ fn an_entry_that_did_not_pass_is_neither_listed_nor_downloaded() {
         let answer = call(serve.port, "POST", &path, &[], b"");
         assert_eq!(answer.status, 404, "{}", answer.body);
     }
+}
+
+/// A slow line must be able to fetch every catalog model, and a silent server
+/// must not be waited for.
+#[cfg(unix)]
+#[test]
+fn the_engine_gets_an_hour_for_a_download_and_thirty_seconds_of_silence() {
+    let (root, data) = folder();
+    let told = root.path().join("told");
+    let script = format!(
+        "env | grep ^TORCH_DOWNLOAD > '{}'\nexec '{}' \"$@\"",
+        told.display(),
+        engine_program().display()
+    );
+    let mut start = command(&data, free_port());
+    start.arg("--engine").arg(program(root.path(), &script));
+    let serve = Serve::spawn(start);
+    serve.wait_for("running");
+    let told = std::fs::read_to_string(told).unwrap();
+    let mut told: Vec<&str> = told.lines().collect();
+    told.sort_unstable();
+    let limits = [
+        "TORCH_DOWNLOAD_IDLE_TIMEOUT_MS=30000",
+        "TORCH_DOWNLOAD_TIMEOUT_MS=3600000",
+    ];
+    assert_eq!(told, limits);
 }

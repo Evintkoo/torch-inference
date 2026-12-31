@@ -47,6 +47,7 @@ pub(crate) fn config() -> Config {
         max_loaded_models: 4,
         download_concurrency: 2,
         download_timeout_ms: 1000,
+        download_idle_timeout_ms: 0,
         model_source_allowlist: vec!["models.example".to_owned()],
         max_frame_bytes: 1024,
         shutdown_timeout_ms: 1000,

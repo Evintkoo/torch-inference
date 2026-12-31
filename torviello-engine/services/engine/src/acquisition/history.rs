@@ -62,11 +62,12 @@ mod durable {
         }
     }
 
-    const KNOWN_CODES: [&str; 10] = [
+    const KNOWN_CODES: [&str; 11] = [
         INTERRUPTED_CODE,
         "model.digest_mismatch",
         "model.source_unavailable",
         "model.source_unreachable",
+        "model.source_timeout",
         "model.too_large",
         "model.storage_full",
         "model.invalid_source",

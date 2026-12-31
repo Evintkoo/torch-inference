@@ -8,20 +8,34 @@ use super::JobRef;
 use crate::asset::{AssetStore, write_failed};
 use crate::error::{AppError, AppResult};
 
+/// How long a download may take.
+#[derive(Clone, Copy)]
+pub(super) struct Limits {
+    /// The whole of it.
+    pub total: Duration,
+    /// Without a byte from the source; `None` sets no such limit.
+    pub idle: Option<Duration>,
+}
+
+impl From<Duration> for Limits {
+    fn from(total: Duration) -> Self {
+        Self { total, idle: None }
+    }
+}
+
 pub(super) async fn download_to_staging(
     client: &reqwest::Client,
     store: &AssetStore,
     url: &str,
     task_id: &str,
     job: &JobRef,
-    timeout: Duration,
+    limits: impl Into<Limits>,
 ) -> AppResult<std::path::PathBuf> {
     let staging = store.staging_path(task_id)?;
-    let response = client
-        .get(url)
-        .timeout(timeout)
-        .send()
-        .await
+    let limits = limits.into();
+    let asked = client.get(url).timeout(limits.total).send();
+    let response = in_time(limits.idle, asked)
+        .await?
         // A redirect the allowlist refuses is an answer; the rest is none.
         .map_err(|error| {
             if error.is_redirect() || error.is_builder() {
@@ -44,9 +58,8 @@ pub(super) async fn download_to_staging(
     let mut file = File::create(&staging).map_err(|error| write_failed(&error))?;
     let mut response = response;
     let mut written: u64 = 0;
-    while let Some(chunk) = response
-        .chunk()
-        .await
+    while let Some(chunk) = in_time(limits.idle, response.chunk())
+        .await?
         .map_err(|_| AppError::SourceUnreachable)?
     {
         written = written.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
@@ -66,4 +79,14 @@ pub(super) async fn download_to_staging(
     }
     file.flush().map_err(|error| write_failed(&error))?;
     Ok(staging)
+}
+
+/// What `coming` brings, unless the source stays silent past the idle limit.
+async fn in_time<T>(idle: Option<Duration>, coming: impl Future<Output = T>) -> AppResult<T> {
+    match idle {
+        Some(idle) => tokio::time::timeout(idle, coming)
+            .await
+            .map_err(|_| AppError::SourceTimeout),
+        None => Ok(coming.await),
+    }
 }

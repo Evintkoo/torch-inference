@@ -86,6 +86,9 @@ Model asset settings:
 - `max_loaded_models` is the capacity policy. A positive value rejects a load
   that would exceed it; `0` disables the limit explicitly.
 - `download_concurrency` and `download_timeout_ms` bound acquisition work.
+  `download_timeout_ms` covers a whole download. `download_idle_timeout_ms` ends
+  one whose source sends nothing for that long, with `model.source_timeout`; `0`,
+  the default, sets no such limit.
 - `model_source_allowlist` restricts remote acquisition to those hosts. `local`
   sources are relative to `model_root`; `file://` URLs are rejected.
 

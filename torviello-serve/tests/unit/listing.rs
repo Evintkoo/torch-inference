@@ -67,6 +67,11 @@ fn a_failure_says_what_went_wrong() {
             "model.source_unavailable",
             "The download failed. Download it again.",
         ),
+        (
+            "model.source_timeout",
+            "The download stopped: the model's server sent nothing for 30 seconds. Download it \
+             again.",
+        ),
         ("internal", "The download failed. Download it again."),
     ] {
         let model = shown(&failed, Some(json!({"error_code": code})), false);

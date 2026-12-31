@@ -16,7 +16,7 @@ async fn failed(url: String) -> (Option<&'static str>, String) {
         store: Arc::clone(&acquisition.store),
         permits: Arc::clone(&acquisition.permits),
         client: acquisition.client.clone(),
-        timeout: std::time::Duration::from_secs(2),
+        limits: std::time::Duration::from_secs(2).into(),
         history: acquisition.history(),
     };
     let request = JobRequest {

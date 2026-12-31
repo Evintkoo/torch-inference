@@ -41,6 +41,10 @@ fn reason(summary: &Value, job: Option<&Value>) -> &'static str {
             "The download failed: no connection to the model's server. Check the internet \
              connection and download it again."
         }
+        Some("model.source_timeout") => {
+            "The download stopped: the model's server sent nothing for 30 seconds. Download it \
+             again."
+        }
         _ => "The download failed. Download it again.",
     }
 }

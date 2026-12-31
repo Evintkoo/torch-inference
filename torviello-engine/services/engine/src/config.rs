@@ -75,6 +75,8 @@ pub struct Config {
     pub max_loaded_models: usize,
     pub download_concurrency: usize,
     pub download_timeout_ms: u64,
+    /// The longest a download may bring no byte; 0 sets no such limit.
+    pub download_idle_timeout_ms: u64,
     pub model_source_allowlist: Vec<String>,
     pub max_frame_bytes: usize,
     pub shutdown_timeout_ms: u64,
@@ -138,6 +140,7 @@ struct FileConfig {
     max_loaded_models: Option<usize>,
     download_concurrency: Option<usize>,
     download_timeout_ms: Option<u64>,
+    download_idle_timeout_ms: Option<u64>,
     model_source_allowlist: Option<Vec<String>>,
 }
 
@@ -254,6 +257,9 @@ impl Config {
         let download_timeout_ms = env_parse("TORCH_DOWNLOAD_TIMEOUT_MS")?
             .or(file.download_timeout_ms)
             .unwrap_or(300_000);
+        let download_idle_timeout_ms = env_parse("TORCH_DOWNLOAD_IDLE_TIMEOUT_MS")?
+            .or(file.download_idle_timeout_ms)
+            .unwrap_or(0);
         let model_source_allowlist = env_allowlist("TORCH_MODEL_SOURCE_ALLOWLIST")?
             .or(file.model_source_allowlist)
             .unwrap_or_else(default_allowlist);
@@ -323,6 +329,7 @@ impl Config {
             max_loaded_models,
             download_concurrency,
             download_timeout_ms,
+            download_idle_timeout_ms,
             model_source_allowlist,
             max_frame_bytes,
             shutdown_timeout_ms,

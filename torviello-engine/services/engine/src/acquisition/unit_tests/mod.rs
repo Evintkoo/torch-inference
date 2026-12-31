@@ -53,6 +53,7 @@ fn config(root: &str, max_bytes: u64) -> Config {
         max_loaded_models: 2,
         download_concurrency: 2,
         download_timeout_ms: 2_000,
+        download_idle_timeout_ms: 0,
         model_source_allowlist: vec!["127.0.0.1".to_owned()],
         max_frame_bytes: 1024,
         shutdown_timeout_ms: 1000,
@@ -284,6 +285,7 @@ fn states_have_wire_names_and_progress_events() {
 mod cancel;
 mod download;
 mod gaps;
+mod limits;
 mod reasons;
 mod remote;
 mod storage;

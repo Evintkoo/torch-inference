@@ -153,7 +153,7 @@ async fn a_settled_job_is_durable_before_any_reader_can_see_it() {
             store: assets,
             permits: Arc::new(tokio::sync::Semaphore::new(1)),
             client: reqwest::Client::new(),
-            timeout: std::time::Duration::from_secs(2),
+            limits: std::time::Duration::from_secs(2).into(),
             history: history.clone(),
         };
         let request = crate::acquisition::JobRequest {

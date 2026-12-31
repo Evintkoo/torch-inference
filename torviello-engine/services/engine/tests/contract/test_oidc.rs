@@ -70,6 +70,7 @@ fn config(jwks_url: String) -> Config {
         max_loaded_models: 2,
         download_concurrency: 2,
         download_timeout_ms: 300_000,
+        download_idle_timeout_ms: 0,
         model_source_allowlist: vec!["models.torviello.local".to_owned()],
         max_frame_bytes: 262_144,
         shutdown_timeout_ms: 15_000,
