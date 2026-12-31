@@ -118,3 +118,19 @@ test("the commands on the page are the commands of the install guide (TD-10)", (
   const guide = readFileSync(join(import.meta.dir, "../../../../torviello-docs/docs/INSTALL.md"), "utf8");
   for (const system of serveCopy.systems) expect(guide).toContain(system.command);
 });
+
+// No PowerShell here: the block is judged as text and has not been run.
+test("the Windows command starts Serve only after a real checksum and a complete unpacking (TD-10)", () => {
+  const windows = serveCopy.systems.find((system) => system.id === "windows")!.command;
+  const order = [
+    "$sum = $null",
+    "(Get-FileHash $zip -Algorithm SHA256).Hash",
+    'if ($sum -and (Select-String -Quiet -SimpleMatch "$($sum.ToLower())  $zip" checksums.txt))',
+    "tar.exe -xf $zip -C $HOME",
+    'if ($LASTEXITCODE -eq 0) { & "$HOME\\torviello-serve\\torviello-serve.exe" }',
+  ].map((part) => windows.indexOf(part));
+  expect(order.every((at, i) => at > (order[i - 1] ?? -1))).toBe(true);
+  expect(windows.match(/torviello-serve\.exe/g)).toHaveLength(1);
+  const readme = readFileSync(join(import.meta.dir, "../../../../torviello-serve/README.md"), "utf8");
+  expect(readme).toContain(windows);
+});

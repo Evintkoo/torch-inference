@@ -14,9 +14,11 @@ curl -fLO $base/${file} && curl -fLO $base/checksums.txt \\
 const windows = `$base = "${latest}"
 $zip = "torviello-serve-windows-x86_64.zip"
 curl.exe -fLO "$base/$zip"; curl.exe -fLO "$base/checksums.txt"
-$sum = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-if (Select-String -Quiet -SimpleMatch "$sum  $zip" checksums.txt) {
-  tar.exe -xf $zip -C $HOME; & "$HOME\\torviello-serve\\torviello-serve.exe"
+$sum = $null
+$sum = (Get-FileHash $zip -Algorithm SHA256).Hash
+if ($sum -and (Select-String -Quiet -SimpleMatch "$($sum.ToLower())  $zip" checksums.txt)) {
+  tar.exe -xf $zip -C $HOME
+  if ($LASTEXITCODE -eq 0) { & "$HOME\\torviello-serve\\torviello-serve.exe" }
 } else { "The download does not match its checksum." }`;
 
 export const serveCopy = {
@@ -24,10 +26,10 @@ export const serveCopy = {
   lines: ["Try it on your computer"],
   body: "Torviello Serve is one download with a web page. It finds objects in your photos and names what is in them. Your photos stay on your computer.",
   picture: "Torviello Serve after a photo was added: a box and a score for the bicycle, the person and the backpack in it.",
-  caption: "The D-FINE small model finding objects in a photo, on the computer that shows the page.",
+  caption: "Torviello Serve on the computer it runs on.",
   steps: [
     { title: "1. Start it", body: "Copy the command for your system into a terminal. It downloads Torviello Serve, checks the file and starts it. The page opens in your browser." },
-    { title: "2. Get a model", body: "The page offers a small model of 15\u00a0MB, fetched from its maker. Press Download once." },
+    { title: "2. Get a model", body: "The page offers a small model of 15\u00a0MB, a converted copy of its maker's model. It comes from Hugging Face, not from us. Press Download once." },
     { title: "3. Add a photo", body: "Drop a photo on the page. The answer and the time it took appear beside it." },
   ],
   systems: [
@@ -35,6 +37,6 @@ export const serveCopy = {
     { id: "linux", label: "Linux", command: unix("torviello-serve-linux-x86_64.tar.gz", "sha256sum") },
     { id: "windows", label: "Windows", command: windows },
   ],
-  limits: "This version works with images only: no chat and no speech. It needs a Mac with Apple silicon, or Linux or Windows on x86-64. Linux and Windows are tested by machine; no person has tried them yet. The programs are not signed, so use the command: a copy that a web browser downloads is held back by macOS and Windows.",
+  limits: "This version works with images only: no chat and no speech. It needs a Mac with Apple silicon, or Linux or Windows on x86-64. Linux and Windows will be tested by machine at each release; no person has tried them. The programs are not signed, so use the command: a copy that a web browser downloads is held back by macOS and Windows.",
   guide: { label: "Read the install guide", href: `${links.install}#torviello-serve` },
 } as const;

@@ -11,7 +11,6 @@
 
   /** Whether the newest release holds Torviello Serve (TD-10). */
   let { serve = false }: { serve?: boolean } = $props();
-  const primary = $derived(serve ? serveCopy.action : heroCopy.primary);
 
   let Engine = $state<Component | null>(null);
 
@@ -24,14 +23,24 @@
 
 <div>
   <div class="tv-wrap">
-  <header class="tv-hero" class:tv-hero--serve={serve}>
+  <header class="tv-hero">
     <div>
       <Heading variant="display" lines={heroCopy.lines} />
       <p class="tv-hero__body tv-type-muted">{heroCopy.body}</p>
-      <div class="tv-hero__actions">
-        <Button label={primary.label} href={primary.href} />
+      {#snippet actions(action: { label: string; href: string })}
+        <Button label={action.label} href={action.href} />
         <a class="tv-hero__secondary" href={heroCopy.secondary.href}>{heroCopy.secondary.label}</a>
-      </div>
+      {/snippet}
+      {#if serve}
+        <!-- The longer label wraps at widths where today's does not. An unseen
+             copy of today's row keeps its place, so nothing else moves. -->
+        <div class="tv-hero__kept">
+          <div class="tv-hero__actions tv-hero__actions--over">{@render actions(serveCopy.action)}</div>
+          <div class="tv-hero__actions tv-hero__actions--unseen" aria-hidden="true" inert>{@render actions(heroCopy.primary)}</div>
+        </div>
+      {:else}
+        <div class="tv-hero__actions">{@render actions(heroCopy.primary)}</div>
+      {/if}
     </div>
     <div class="tv-hero__visual">
       {#if Engine}<Engine />{/if}
@@ -67,6 +76,28 @@
     align-items: center;
     gap: var(--tv-space-6);
     margin-top: var(--tv-space-8);
+  }
+
+  .tv-hero__kept {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tv-hero__kept > div {
+    grid-area: 1 / 1;
+  }
+
+  /* no height of its own: a second line runs on into the room below */
+  .tv-hero__actions--over {
+    position: relative;
+    z-index: 1;
+    align-self: start;
+    align-content: flex-start;
+    height: 0;
+  }
+
+  .tv-hero__actions--unseen {
+    visibility: hidden;
   }
 
   .tv-hero__secondary {
@@ -116,23 +147,6 @@
 
     .tv-facts {
       grid-template-columns: 1fr 1fr;
-    }
-  }
-
-  /* Below this width the longer main action puts the second link on a line of
-     its own. The room under the drawing gives up that line (a row of 44px and
-     its gap), so nothing below the hero moves. */
-  @media (max-width: 466px) {
-    .tv-hero--serve {
-      padding-bottom: calc(var(--tv-space-12) - 44px);
-    }
-
-    .tv-hero--serve .tv-hero__actions {
-      row-gap: var(--tv-space-4);
-    }
-
-    .tv-hero--serve .tv-hero__visual {
-      margin-top: 0;
     }
   }
 </style>

@@ -52,4 +52,4 @@ where the design differs.
   be "Try it on your computer" and lead to `#try`, right after the fact strip: a screenshot of the real app, three steps,
   the install command for each system (equal to the install guide's) and what the version does not do. Otherwise the page
   MUST NOT mention Serve. The state comes from the release data the page is built from. Between the two states nothing
-  in or above the hero and the fact strip may move at 1440 or 390 px. (Added 2026-12-31.)
+  in or above the hero and the fact strip may move, at any width. (Added 2026-12-31.)

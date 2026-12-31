@@ -43,9 +43,11 @@ curl -fLO $base/torviello-serve-macos-arm64.tar.gz && curl -fLO $base/checksums.
 $base = "https://github.com/Evintkoo/torch-inference/releases/latest/download"
 $zip = "torviello-serve-windows-x86_64.zip"
 curl.exe -fLO "$base/$zip"; curl.exe -fLO "$base/checksums.txt"
-$sum = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-if (Select-String -Quiet -SimpleMatch "$sum  $zip" checksums.txt) {
-  tar.exe -xf $zip -C $HOME; & "$HOME\torviello-serve\torviello-serve.exe"
+$sum = $null
+$sum = (Get-FileHash $zip -Algorithm SHA256).Hash
+if ($sum -and (Select-String -Quiet -SimpleMatch "$($sum.ToLower())  $zip" checksums.txt)) {
+  tar.exe -xf $zip -C $HOME
+  if ($LASTEXITCODE -eq 0) { & "$HOME\torviello-serve\torviello-serve.exe" }
 } else { "The download does not match its checksum." }
 ```
 
