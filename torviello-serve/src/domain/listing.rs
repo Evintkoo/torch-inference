@@ -67,6 +67,10 @@ fn reason(summary: &Value, job: Option<&Value>, load_error: Option<&str>) -> &'s
             "The download stopped: the model's server sent nothing for 30 seconds. Download it \
              again."
         }
+        // Serve gives its engine an hour for a whole download.
+        Some("timeout") => {
+            "The download took longer than an hour and was stopped. Download it again."
+        }
         Some("model.interrupted") => INTERRUPTED,
         _ => "The download failed. Download it again.",
     }

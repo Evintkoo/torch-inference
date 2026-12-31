@@ -78,6 +78,10 @@ fn a_failure_says_what_went_wrong() {
              again.",
         ),
         (
+            "timeout",
+            "The download took longer than an hour and was stopped. Download it again.",
+        ),
+        (
             "model.interrupted",
             "The download stopped because the engine ended. Download it again.",
         ),
