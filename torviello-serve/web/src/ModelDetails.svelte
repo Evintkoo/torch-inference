@@ -121,7 +121,7 @@
   </div>
   <p class="tv-alert" role="alert">{controls.errors[model.id] ?? ""}</p>
   {#if controls.slow[model.id]}<TakingLong onstop={() => controls.stop(model.id)} />{/if}
-  {#if model.state === "failed" && model.error}<p class="tv-alert">{model.error} Download it again.</p>{/if}
+  {#if model.state === "failed" && model.error}<p class="tv-alert">{model.error}</p>{/if}
   {#if model.state === "downloading"}<Downloading {model} />{/if}
   {#if model.state === "loading"}<p data-next tabindex="-1">Loading it into memory…</p>{/if}
   {#if short}<p class="tv-alert">{short}</p>{/if}

@@ -15,7 +15,7 @@
   const off = $derived(!controls.up || !!controls.pending[model.id]);
   const refused = $derived(controls.errors[model.id] ?? "");
   // the page's status region says this one aloud
-  const failed = $derived(!refused && model.state === "failed" && model.error ? `${model.error} Download it again.` : "");
+  const failed = $derived(!refused && model.state === "failed" && model.error ? model.error : "");
 </script>
 
 <section class="offer" aria-label={title} tabindex="-1" data-region>

@@ -50,7 +50,8 @@ test("T-WEB-4: each model offers only what its state allows", async () => {
   expect((await row("Model downloading")).querySelector("progress")!.value).toBe(1_000_000);
   expect((await row("Model failed")).textContent).toContain("Failed");
   await select("failed", "Model failed");
-  expect(details().textContent).toContain("No space left. Download it again.");
+  expect(details().textContent).toContain("No space left.");
+  expect(details().textContent).not.toContain("Download it again");
   expect((await row("Model absent")).textContent).toContain("90 MB");
   expect(page.text()).toContain("20 GB free");
 });

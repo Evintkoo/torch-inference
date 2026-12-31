@@ -49,7 +49,9 @@ test("one region says what became of a model, and nothing on a poll that changes
   server.set("mobilenet", { state: "failed", error: "No space left." });
   await says("MobileNetV4 small: failed: No space left.");
   // on the page it stands; only one place says it aloud
-  await page.shows("No space left. Download it again.");
+  await page.shows("No space left.");
+  // the sentence is Serve's, whole: the page puts no advice of its own after it
+  expect(page.text()).not.toContain("Download it again");
   expect(live().filter((words) => words.includes("No space left."))).toHaveLength(1);
 });
 
