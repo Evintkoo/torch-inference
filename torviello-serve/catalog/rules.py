@@ -68,26 +68,36 @@ def overlap(a, b):
     return both / either if either > 0 else 0.0
 
 
-def unmatched(expected, said):
-    """Objects clearly above the threshold that the other side lacks. Each
-    object answers for one of the other side only."""
+def judge_boxes(expected, said):
+    """(worst score difference, objects one side lacks, scores that are off).
+
+    Two objects are one when they are of a kind and their boxes overlap; each
+    answers for one of the other side only, those with like scores first. A
+    score is compared within such a pair and nowhere else."""
     pairs = sorted(
-        ((overlap(one["box"], other["box"]), i, j)
+        ((abs(one["confidence"] - other["confidence"]) <= T_SCORE, shared, i, j)
          for i, one in enumerate(expected) for j, other in enumerate(said)
-         if one["label"] == other["label"] and abs(one["confidence"] - other["confidence"]) <= T_SCORE),
+         if one["label"] == other["label"]
+         and (shared := overlap(one["box"], other["box"])) >= SAME_BOX),
         reverse=True,
     )
-    used = [set(), set()]
-    for shared, i, j in pairs:
-        if shared >= SAME_BOX and i not in used[0] and j not in used[1]:
-            used[0].add(i)
-            used[1].add(j)
-    wrong = []
-    for side, objects, where in [(0, expected, "reference"), (1, said, "engine")]:
-        wrong += [f"{one['label']} {one['confidence']:.3f} is in the {where} only"
-                  for index, one in enumerate(objects)
-                  if index not in used[side] and one["confidence"] >= CONFIDENCE + T_SCORE]
-    return wrong
+    used, worst, off = [set(), set()], 0.0, []
+    for _, _, i, j in pairs:
+        if i in used[0] or j in used[1]:
+            continue
+        used[0].add(i)
+        used[1].add(j)
+        difference = abs(expected[i]["confidence"] - said[j]["confidence"])
+        worst = max(worst, difference)
+        if difference > T_SCORE:
+            off.append(f"{expected[i]['label']} {expected[i]['confidence']:.3f} off by {difference:.4f}")
+    unmatched = [
+        f"{one['label']} {one['confidence']:.3f} is in the {where} only"
+        for side, objects, where in [(0, expected, "reference"), (1, said, "engine")]
+        for index, one in enumerate(objects)
+        if index not in used[side] and one["confidence"] >= CONFIDENCE + T_SCORE
+    ]
+    return worst, unmatched, off
 
 
 def maker(config):

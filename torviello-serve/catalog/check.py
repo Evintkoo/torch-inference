@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Torviello.
 # /// script
 # requires-python = ">=3.11,<3.15"
-# dependencies = ["numpy", "onnxruntime", "pillow"]
+# dependencies = ["numpy", "onnxruntime==1.32.0", "pillow==13.0.0"]
 # ///
 """Checks every catalog model through the real Serve and engine (FR-8).
 
@@ -133,7 +133,7 @@ def reference_boxes(logits, boxes, size, labels):
 
 
 def compare(task, wanted, session, labels, photo, answer):
-    """(worst score difference, what is wrong or None) for one photo."""
+    """(worst score difference, what is wrong or None, unmatched objects) for one photo."""
     inputs = {session.get_inputs()[0].name: prepared(wanted, photo)}
     names = [output.name for output in session.get_outputs()]
     outputs = dict(zip(names, session.run(None, inputs)))
@@ -142,20 +142,13 @@ def compare(task, wanted, session, labels, photo, answer):
         shares = np.exp(logits - logits.max())
         shares /= shares.sum()
         reference = {label: float(share) for label, share in zip(labels, shares)}
-        return rules.judge_scores(answer["data"][0]["predictions"], reference)
+        return (*rules.judge_scores(answer["data"][0]["predictions"], reference), [])
     with Image.open(photo) as picture:
         size = picture.size
     expected = reference_boxes(outputs["logits"][0], outputs["pred_boxes"][0], size, labels)
-    said = answer["data"]["detections"]
-    wrong = rules.unmatched(expected, said)
-    worst = max(
-        (
-            min(abs(o["confidence"] - e["confidence"]) for o in said if o["label"] == e["label"])
-            for e in expected if any(o["label"] == e["label"] for o in said)
-        ),
-        default=0.0,
-    )
-    return worst, f"objects that differ: {', '.join(wrong)}" if wrong else None
+    worst, unmatched, off = rules.judge_boxes(expected, answer["data"]["detections"])
+    wrong = off + unmatched
+    return worst, f"objects that differ: {', '.join(wrong)}" if wrong else None, unmatched
 
 
 class Serve:
@@ -268,10 +261,11 @@ def check(entry, args, listed):
         rows = []
         for number, (photo, licence) in enumerate(listed):
             answer = first if number == 0 else serve.ask(entry, photo)
-            worst, wrong = compare(entry["task"], wanted, session, labels, photo, answer)
+            worst, wrong, unmatched = compare(entry["task"], wanted, session, labels, photo, answer)
             name = str(photo.relative_to(ROOT)) if photo.is_relative_to(ROOT) else photo.name
             rows.append({"photo": name, "licence": licence,
-                         "worst_score_difference": round(float(worst), 5), "wrong": wrong})
+                         "worst_score_difference": round(float(worst), 5), "wrong": wrong,
+                         "unmatched": unmatched})
         speed_ms, unrecorded = speed(serve, entry, listed[0][0], args)
     finally:
         serve.close()

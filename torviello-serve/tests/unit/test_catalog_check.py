@@ -45,12 +45,24 @@ def box(x, confidence=0.9):
 
 
 def test_each_object_is_matched_once():
-    assert rules.unmatched([box(0), box(50)], [box(0), box(50)]) == []
-    assert rules.unmatched([box(0), box(0)], [box(0)]) == ["cup 0.900 is in the reference only"]
-    assert rules.unmatched([box(0)], [box(0), box(0)]) == ["cup 0.900 is in the engine only"]
-    assert rules.unmatched([box(0)], [box(0, 0.9 - rules.T_SCORE - 0.001)])
+    worst, unmatched, off = rules.judge_boxes([box(0), box(50)], [box(50), box(0)])
+    assert (worst, unmatched, off) == (0.0, [], [])
+    assert rules.judge_boxes([box(0), box(0)], [box(0)])[1] == ["cup 0.900 is in the reference only"]
+    assert rules.judge_boxes([box(0)], [box(0), box(0)])[1] == ["cup 0.900 is in the engine only"]
     near = rules.CONFIDENCE + rules.T_SCORE / 2
-    assert rules.unmatched([box(0, near)], []) == []
+    assert rules.judge_boxes([box(0, near)], [])[1] == []
+    # Two boxes on one spot are paired so that as many as can be agree.
+    assert rules.judge_boxes([box(0, 0.9), box(0, 0.5)], [box(0, 0.5), box(0, 0.9)])[2] == []
+
+
+def test_scores_are_compared_for_one_box_only():
+    """Two objects of one kind apart from each other are not one object whose
+    score differs."""
+    worst, unmatched, off = rules.judge_boxes([box(0, 0.9)], [box(50, 0.36)])
+    assert (worst, off) == (0.0, [])
+    assert len(unmatched) == 2
+    worst, unmatched, off = rules.judge_boxes([box(0, 0.9)], [box(0, 0.9 - rules.T_SCORE - 0.001)])
+    assert worst > rules.T_SCORE and unmatched == [] and "cup" in off[0]
 
 
 MEAN, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
