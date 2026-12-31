@@ -131,15 +131,22 @@
   const bars = $derived.by(() => {
     void kept;
     const usable = onDisk(models ?? []);
+    // A request is keyed by its id only where this page sent it, and only once:
+    // Serve has none for one it refused, and a program may send one id twice.
+    const keyed = new Set<string>();
     return (requests ?? []).map((r) => {
-      const entry = history.get(r.request_id);
+      const sent = r.request_id ?? "";
+      const entry = history.get(sent);
+      const first = (own.has(sent) || !!entry) && !keyed.has(sent);
+      if (first) keyed.add(sent);
+      const openable = first && !!entry && usable.some((m) => m.id === entry.model);
       return {
-        id: r.request_id,
-        name: models?.find((m) => m.id === r.model)?.name ?? r.model,
+        id: first ? sent : `#${r.seq}`,
+        name: models?.find((m) => m.id === r.model)?.name ?? r.model ?? "No model named",
         ms: r.ms,
         error: r.error,
-        own: own.has(r.request_id),
-        openable: !!entry && usable.some((m) => m.id === entry.model),
+        own: own.has(sent),
+        openable,
       };
     });
   });

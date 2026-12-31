@@ -125,3 +125,23 @@ test("an answer that was on its way when Pause was pressed changes nothing", asy
   await Bun.sleep(400);
   expect(summary("Requests per second")).toContain("highest 4 req/s");
 });
+
+// Serve sends null for both when a request was refused before the engine read
+// it: a picture over the limit, or a call that names no model.
+test("a refused request without a model or an id is listed, in both lists", async () => {
+  start(two());
+  server.note("mobilenet", "classification");
+  server.note("mobilenet", "classification", { request_id: null, model: null, error: "Payload Too Large" });
+  // and a program may send one id twice
+  server.note("dfine", "detection", { request_id: "twice", model: null, error: "no model" });
+  server.note("dfine", "detection", { request_id: "twice" });
+  await until(() => table("Latest requests") && rows("Latest requests").length === 4, "the requests");
+  expect(rows("Latest requests").map((r) => r.slice(1, 4))).toEqual([
+    ["D-FINE small", "9 ms", "Answered"],
+    ["No model named", "9 ms", "Failed: no model"],
+    ["No model named", "9 ms", "Failed: Payload Too Large"],
+    ["MobileNetV4 small", "9 ms", "Answered"],
+  ]);
+  expect(page.target.querySelectorAll('[role="option"]')).toHaveLength(4);
+  expect(page.text()).not.toContain("cannot read");
+});

@@ -49,7 +49,7 @@ export const models = shape({
 
 export const requests = shape({
   next: num,
-  requests: list(shape({ seq: num, at: num, request_id: str, model: str, task: str, ms: orNull(num), error: orNull(str) })),
+  requests: list(shape({ seq: num, at: num, request_id: orNull(str), model: orNull(str), task: str, ms: orNull(num), error: orNull(str) })),
 });
 
 export const activity = shape({

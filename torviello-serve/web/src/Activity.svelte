@@ -53,6 +53,7 @@
   const repeated = $derived(listError === AWAY && failed === AWAY);
   const list = $derived((listed ?? []).filter((r) => !model || r.model === model).toReversed());
   const nameOf = (id: string) => models?.find((m) => m.id === id)?.name ?? id;
+  const askedOf = (id: string | null) => (id === null ? "No model named" : nameOf(id));
   // every model that is here or was asked in the hour
   const choices = $derived.by(() => {
     const ids = new Set([...(models ?? []).map((m) => m.id), ...(data?.models.map((m) => m.id) ?? []), ...(model ? [model] : [])]);
@@ -84,7 +85,7 @@
   const modelRows = $derived(
     listedModels.map((m) => ({ id: m.id, name: nameOf(m.id), requests: m.requests, errors: m.errors, p50: took(m.p50_ms), p99: took(m.p99_ms) })),
   );
-  const requestRows = $derived(list.map((r) => ({ id: r.request_id, request: r })));
+  const requestRows = $derived(list.map((r) => ({ id: r.seq, request: r })));
 
   async function ask(): Promise<void> {
     if (paused) return;
@@ -131,15 +132,15 @@
   {#if column.key === "at"}
     <span class="tv-mono">{clock(request.at)}</span>
   {:else if column.key === "model"}
-    {nameOf(request.model)}
+    {askedOf(request.model)}
   {:else if column.key === "took"}
     <span class="tv-mono">{took(request.ms)}</span>
   {:else if column.key === "result"}
     {#if request.error === null}<span class="tv-type-muted">Answered</span>{:else}<span class="tv-alert">Failed: {request.error}</span>{/if}
-  {:else if own.get(request.request_id)}
-    <Button label="Open" variant="quiet" size="compact" onclick={() => onopen(request.request_id)} />
+  {:else if request.request_id !== null && own.get(request.request_id)}
+    <Button label="Open" variant="quiet" size="compact" onclick={() => onopen(request.request_id!)} />
   {:else}
-    <span class="tv-type-muted">{own.has(request.request_id) ? "This page, photo not kept" : "Another program"}</span>
+    <span class="tv-type-muted">{request.request_id !== null && own.has(request.request_id) ? "This page, photo not kept" : "Another program"}</span>
   {/if}
 {/snippet}
 

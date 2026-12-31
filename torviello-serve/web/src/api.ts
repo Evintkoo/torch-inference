@@ -64,8 +64,9 @@ export interface Detection {
 export interface RequestEntry {
   seq: number;
   at: number;
-  request_id: string;
-  model: string;
+  /** Both are null for a request Serve refused before the engine read it. */
+  request_id: string | null;
+  model: string | null;
   task: Task;
   ms: number | null;
   error: string | null;
