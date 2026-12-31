@@ -7,14 +7,22 @@
 //! from a full decode, so this is opt-in (`inference_scaled_jpeg`). The library is C code
 //! reading untrusted bytes: it decodes pixels only after their declared size passed the
 //! shared limits, and with its own memory and scan limits set.
+//!
+//! A reduced decode takes every warning of the library for damage. A whole one has to
+//! read what Pillow reads, so it lets the [`harmless`] warnings pass, asks for the end
+//! marker itself, and logs why it refused a file.
 use image::{DynamicImage, RgbImage};
-use turbojpeg::{Colorspace, Decompressor, Image, PixelFormat, ScalingFactor};
+use turbojpeg::{Colorspace, DecompressHeader, Decompressor, Image, PixelFormat, ScalingFactor};
 
 use super::{MAX_DECODE_ALLOC_BYTES, MAX_DECODE_DIMENSION};
 use crate::error::{AppError, AppResult};
 use crate::runtime::ImageSpec;
 
 const RGB: usize = 3;
+/// What the library may hold while it works. The largest picture the shared limits
+/// let through, 8,192 a side, progressive and without colour subsampling, keeps
+/// 2 bytes for each of its 201 million values, 384 MiB, beside the row buffers.
+const MAX_WORKING_BYTES: usize = 512 * 1024 * 1024;
 /// A progressive file may repeat scans to burn CPU; real encoders write about ten.
 const MAX_SCANS: u32 = 100;
 const JPEG_MAGIC: [u8; 3] = [0xFF, 0xD8, 0xFF];
@@ -23,22 +31,6 @@ const JPEG_MAGIC: [u8; 3] = [0xFF, 0xD8, 0xFF];
 /// the regular decoder: not a JPEG, a colour space this path does not take, or no smaller
 /// size covers the input.
 pub(super) fn decode(bytes: &[u8], spec: ImageSpec) -> Option<AppResult<DynamicImage>> {
-    open(bytes, |width, height| reduction(width, height, spec))
-}
-
-/// Decode a JPEG at its full size, with the pixels Pillow gets from the same
-/// library. `None` hands the image to the regular decoder: not a JPEG, or a
-/// colour space this path does not take.
-pub(super) fn decode_full(bytes: &[u8]) -> Option<AppResult<DynamicImage>> {
-    open(bytes, |_, _| Some(ScalingFactor::ONE))
-}
-
-/// The checks before any pixel is decoded, then a decode at the size `factor`
-/// picks from the declared one.
-fn open(
-    bytes: &[u8],
-    factor: impl FnOnce(usize, usize) -> Option<ScalingFactor>,
-) -> Option<AppResult<DynamicImage>> {
     if !bytes.starts_with(&JPEG_MAGIC) {
         return None;
     }
@@ -51,17 +43,96 @@ fn open(
     if !within_limits(header.width, header.height) {
         return Some(Err(AppError::InvalidInput));
     }
-    if header.is_lossless || matches!(header.colorspace, Colorspace::CMYK | Colorspace::YCCK) {
+    if left_to_the_regular_decoder(&header) {
         return None;
     }
-    let factor = factor(header.width, header.height)?;
+    let factor = reduction(header.width, header.height, spec)?;
     let size = (factor.scale(header.width), factor.scale(header.height));
     Some(run(&mut decoder, bytes, factor, size).ok_or(AppError::InvalidInput))
 }
 
+/// Decode a JPEG at its full size, with the pixels Pillow gets from the same
+/// library. `None` hands the image to the regular decoder: not a JPEG, or a
+/// colour space this path does not take.
+pub(super) fn decode_full(bytes: &[u8]) -> Option<AppResult<DynamicImage>> {
+    if !bytes.starts_with(&JPEG_MAGIC) {
+        return None;
+    }
+    let Ok(mut decoder) = limited_decoder() else {
+        return Some(Err(AppError::Internal));
+    };
+    decoder.set_accept_warnings(true);
+    let Ok(header) = decoder.read_header(bytes) else {
+        return Some(Err(refused("header")));
+    };
+    if !decoder.warning().is_none_or(harmless) {
+        return Some(Err(refused("damaged")));
+    }
+    if !within_limits(header.width, header.height) {
+        return Some(Err(refused("too_large")));
+    }
+    if left_to_the_regular_decoder(&header) {
+        return None;
+    }
+    // The library tells only its first warning: a harmless one would hide that
+    // the file ends early.
+    if !reaches_the_end_marker(bytes) {
+        return Some(Err(refused("cut_off")));
+    }
+    let size = (header.width, header.height);
+    let image = run(&mut decoder, bytes, ScalingFactor::ONE, size)
+        .filter(|_| decoder.warning().is_none_or(harmless));
+    Some(image.ok_or_else(|| refused("damaged")))
+}
+
+/// Flaws cameras write into files whose pixels are whole: stray bytes before a
+/// marker, a scan header that names no last coefficient, a newer JFIF version.
+fn harmless(warning: &str) -> bool {
+    (warning.starts_with("Corrupt JPEG data: ")
+        && warning.contains(" extraneous bytes before marker "))
+        || warning == "Invalid SOS parameters for sequential JPEG"
+        || warning.starts_with("Warning: unknown JFIF revision number ")
+}
+
+/// Whether the file's markers, walked segment by segment, lead to the end of the
+/// image. One inside a segment, as a thumbnail has, does not count, and nothing
+/// after the first is looked at.
+fn reaches_the_end_marker(bytes: &[u8]) -> bool {
+    let mut at = JPEG_MAGIC.len() - 1;
+    while let Some(&[first, code]) = bytes.get(at..at + 2) {
+        at += match (first, code) {
+            (0xFF, 0xD9) => return true,
+            // Entropy data, a stuffed or fill byte, or stray bytes.
+            (0xFF, 0x00 | 0xFF) => 1,
+            // Markers that stand alone.
+            (0xFF, 0x01 | 0xD0..=0xD8) => 2,
+            (0xFF, _) => match bytes.get(at + 2..at + 4) {
+                Some(&[high, low]) => 2 + usize::from(u16::from_be_bytes([high, low])),
+                _ => return false,
+            },
+            _ => 1,
+        };
+    }
+    false
+}
+
+/// The answer and the log for a file that is not read; `reason` is a fixed name.
+fn refused(reason: &'static str) -> AppError {
+    tracing::warn!(event = "jpeg_refused", reason, "a JPEG was refused");
+    if reason == "cut_off" {
+        AppError::Refused("This JPEG file is cut off.".to_owned())
+    } else {
+        AppError::InvalidInput
+    }
+}
+
+fn left_to_the_regular_decoder(header: &DecompressHeader) -> bool {
+    header.is_lossless || matches!(header.colorspace, Colorspace::CMYK | Colorspace::YCCK)
+}
+
 fn limited_decoder() -> turbojpeg::Result<Decompressor> {
     let mut decoder = Decompressor::new()?;
-    decoder.set_max_memory(usize::try_from(MAX_DECODE_ALLOC_BYTES).ok())?;
+    decoder.set_max_memory(Some(MAX_WORKING_BYTES))?;
     decoder.set_scan_limit(MAX_SCANS)?;
     Ok(decoder)
 }

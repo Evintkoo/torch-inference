@@ -204,6 +204,6 @@ fn a_pillow_model_is_framed_with_pillows_arithmetic() {
     let expected = open("crop.bicubic.png").crop_imm(6, 2, 20, 20);
     assert_eq!(cropped.as_bytes(), expected.as_bytes());
     // One channel from a colour picture: Pillow's grey, then Pillow's resize.
-    let grey = framed(&pillow(0, ResizeFilter::Triangle), "luma.png", 1, 23, 19);
-    assert_eq!(grey.as_bytes(), open("luma.grey.png").as_bytes());
+    let grey = framed(&pillow(0, ResizeFilter::Triangle), "luma.png", 1, 11, 9);
+    assert_eq!(grey.as_bytes(), open("luma.small.png").as_bytes());
 }

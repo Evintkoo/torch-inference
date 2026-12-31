@@ -67,6 +67,27 @@ def photo(size):
     return Image.blend(ramps, noise("RGB", size, "grain"), 0.15)
 
 
+def flaws(data):
+    """Files as some cameras write them, which Pillow reads all the same."""
+    jfif = data.index(b"JFIF\0") + 5
+    scan = data.index(b"\xff\xda")
+    spectral_end = scan + 2 + int.from_bytes(data[scan + 2:scan + 4]) - 2
+    second = 4 + int.from_bytes(data[4:6])  # the marker after the first segment
+    assert data[spectral_end] == 63 and data[second] == 0xFF and data.endswith(b"\xff\xd9")
+
+    def changed(at, byte):
+        return data[:at] + bytes([byte]) + data[at + 1:]
+
+    return {
+        "jfif_2": changed(jfif, 2),
+        # Samsung phones write 0 where the last coefficient, 63, belongs.
+        "sos_se_0": changed(spectral_end, 0),
+        "stray_before_end": data[:-2] + bytes(range(1, 9)) + data[-2:],
+        "stray_in_header": data[:second] + b"\x00\x01" + data[second:],
+        "trailer": data + b"trailer\xff\xd9\xff" + data[:64],
+    }
+
+
 def main():
     for name, (mode, source, target) in RESIZES.items():
         picture = blocks(source) if name == "edges" else noise(mode, source, name)
@@ -87,10 +108,17 @@ def main():
         picture.save(path, quality=85, **options)
         with Image.open(path) as saved:
             saved.convert("RGB").save(HERE / f"{name}.decoded.png", optimize=True)
+    for name, data in flaws((HERE / "photo.jpg").read_bytes()).items():
+        path = HERE / f"{name}.jpg"
+        path.write_bytes(data)
+        with Image.open(path) as flawed, Image.open(HERE / "photo.decoded.png") as whole:
+            assert flawed.convert("RGB").tobytes() == whole.tobytes(), name
     colour.convert("CMYK").save(HERE / "cmyk.jpg", quality=85)
     # A colour picture for a one channel model, as `convert("L")` makes it.
     noise("RGB", (23, 19), "luma").save(HERE / "luma.png")
-    noise("RGB", (23, 19), "luma").convert("L").save(HERE / "luma.grey.png")
+    grey = noise("RGB", (23, 19), "luma").convert("L")
+    grey.save(HERE / "luma.grey.png")
+    grey.resize((11, 9), Image.Resampling.BILINEAR).save(HERE / "luma.small.png")
 
 
 if __name__ == "__main__":

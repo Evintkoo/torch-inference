@@ -365,16 +365,28 @@ code does takes `resample = "pillow"`:
 
 This holds for JPEG and 8-bit PNG. A CMYK, YCCK or lossless JPEG is read by the
 engine's own decoder, so its pixels can differ from Pillow's. A 16-bit PNG can
-differ too. EXIF orientation is not applied, as without the key. A damaged or
-cut-off JPEG, and one libjpeg-turbo warns about, is refused as invalid input,
-though the engine's own decoder takes some of them. The limits on size stay;
-libjpeg-turbo may also hold at most 256 MiB while it works and reads at most
-100 progressive scans.
+differ too. EXIF orientation is not applied, as without the key.
+
+Some cameras write small flaws into files whose picture is whole. Such a file is
+read as Pillow reads it when libjpeg-turbo's first warning is one of these:
+stray bytes before a marker, "Invalid SOS parameters for sequential JPEG" (a
+scan header that names no last coefficient), or an unknown JFIF version. Any
+other warning refuses the file as invalid input, though the engine's own decoder
+takes some of those files. A file that never reaches its end marker is refused
+with "This JPEG file is cut off.". The library tells only its first warning, so
+damage behind a harmless flaw is read as Pillow reads it, not refused. Each
+refusal logs `jpeg_refused` (warn: `reason`, one of `cut_off`, `damaged`,
+`header`, `too_large`).
+
+The limits on size stay. libjpeg-turbo may hold at most 512 MiB while it works,
+which covers a progressive picture of 8,192 a side without colour subsampling
+(384 MiB of coefficients), and reads at most 100 progressive scans.
 
 The key needs `input_channels` 1 or 3 (`registry_entry_refused` otherwise), and
 a build with `--features turbojpeg`, which needs cmake, and nasm on x86. In a
-build without it the model does not load (`model.backend_unavailable`, with the
-event `resample_unavailable`: `model_id`, `reason`). libjpeg-turbo is C code
+build without it the model does not load: the answer is
+`model.backend_unavailable` with the reason in `detail`, and the event is
+`resample_unavailable` (`model_id`, `reason`). libjpeg-turbo is C code
 that reads the uploaded bytes
 ([ADR 0010](adr/0010-libjpeg-turbo-for-large-photos.md)).
 

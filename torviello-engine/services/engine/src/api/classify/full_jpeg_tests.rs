@@ -10,6 +10,7 @@ use super::{decode_for, decode_image, normalize_as};
 use crate::error::AppError;
 use crate::runtime::ImageSpec;
 use crate::runtime::layout::InputLayout;
+use crate::runtime::test_support::capture;
 
 const SPEC: ImageSpec = ImageSpec {
     channels: 3,
@@ -67,29 +68,117 @@ fn other_files_are_read_as_ever() {
     ));
 }
 
+/// What cameras write wrong and Pillow reads: the same pixels, no refusal.
+#[test]
+fn a_harmless_flaw_is_read_as_pillow_reads_it() {
+    let whole = image::open(fixture("photo.decoded.png")).expect("fixture");
+    let whole = whole.to_rgb8().into_raw();
+    for name in [
+        "jfif_2",
+        "sos_se_0",
+        "stray_before_end",
+        "stray_in_header",
+        "trailer",
+    ] {
+        let decoded = decode_for(&pillow(), &read(&format!("{name}.jpg")));
+        let decoded = decoded.unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert!(decoded.to_rgb8().into_raw() == whole, "{name}");
+    }
+}
+
+/// Where the first of `marker` begins.
+fn marker(bytes: &[u8], marker: u8) -> usize {
+    let found = bytes.windows(2).position(|pair| pair == [0xFF, marker]);
+    found.expect("marker")
+}
+
+/// The refusal's answer and the one reason logged, which names nothing of the file.
+fn refusal(bytes: &[u8]) -> (String, String) {
+    let (decoded, events) = capture(|| decode_for(&pillow(), bytes));
+    let answer = decoded.expect_err("refused").to_string();
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0]["level"], "WARN");
+    let fields = events[0]["fields"].as_object().expect("fields");
+    assert_eq!(fields["event"], "jpeg_refused");
+    assert_eq!(fields.len(), 3, "event, reason and message: {fields:?}");
+    (
+        answer,
+        fields["reason"].as_str().expect("reason").to_owned(),
+    )
+}
+
+#[test]
+fn a_cut_off_jpeg_is_refused_and_said_to_be_cut_off() {
+    let photo = read("photo.jpg");
+    let flawed = read("jfif_2.jpg");
+    // An end marker inside a segment, as an EXIF thumbnail leaves one, is not the end.
+    let mut thumbnail = photo[..2].to_vec();
+    thumbnail.extend([0xFF, 0xE1, 0x00, 0x04, 0xFF, 0xD9]);
+    thumbnail.extend(&photo[2..photo.len() - 2]);
+    for (name, bytes) in [
+        ("half", &photo[..photo.len() / 2]),
+        ("no end marker", &photo[..photo.len() - 2]),
+        ("half, after a harmless flaw", &flawed[..flawed.len() / 2]),
+        ("an end marker within", &thumbnail),
+    ] {
+        let expected = (
+            "This JPEG file is cut off.".to_owned(),
+            "cut_off".to_owned(),
+        );
+        assert_eq!(refusal(bytes), expected, "{name}");
+    }
+    // Where the two ways differ: the engine's own decoder takes half a file.
+    assert!(decode_image(&photo[..photo.len() / 2]).is_ok());
+}
+
 #[test]
 fn a_damaged_or_oversized_jpeg_is_refused() {
     let photo = read("photo.jpg");
-    let cut = &photo[..photo.len() / 2];
-    let header_only = &photo[..4];
-    let frame = photo
-        .windows(2)
-        .position(|pair| pair == [0xFF, 0xC0])
-        .expect("frame header");
+    let scan = marker(&photo, 0xDA);
+    // The data ends early, though the end marker is there.
+    let mut short = photo[..scan + (photo.len() - scan) / 2].to_vec();
+    short.extend([0xFF, 0xD9]);
+    // Sixteen one bits are no Huffman code.
+    let mut bad_code = photo.clone();
+    let middle = scan + (photo.len() - scan) / 2;
+    bad_code[middle..middle + 16].copy_from_slice(&[0xFF, 0x00].repeat(8));
+    let frame = marker(&photo, 0xC0);
     let mut oversized = photo.clone();
     oversized[frame + 5..frame + 9].copy_from_slice(&[0xFD, 0xE8, 0xFD, 0xE8]);
-    for (name, bytes) in [
-        ("cut in half", cut),
-        ("header only", header_only),
-        ("65,000 pixels a side", &oversized),
+    for (name, bytes, reason) in [
+        ("data ends early", &short[..], "damaged"),
+        ("no such code", &bad_code, "damaged"),
+        ("header only", &photo[..4], "header"),
+        ("65,000 pixels a side", &oversized, "too_large"),
     ] {
-        assert!(
-            matches!(decode_for(&pillow(), bytes), Err(AppError::InvalidInput)),
-            "{name}"
-        );
+        let expected = ("invalid input".to_owned(), reason.to_owned());
+        assert_eq!(refusal(bytes), expected, "{name}");
     }
-    // Where the two ways differ: the engine's own decoder takes half a file.
-    assert!(decode_image(cut).is_ok());
+}
+
+/// The largest picture the shared limits let through, in the form that needs the
+/// most working memory: progressive, no colour subsampling.
+#[test]
+fn a_progressive_picture_at_the_size_limit_is_decoded() {
+    const SIDE: usize = 8_192;
+    let pixels = vec![90_u8; SIDE * SIDE * 3];
+    let mut compressor = turbojpeg::Compressor::new().expect("compressor");
+    compressor
+        .set_subsamp(turbojpeg::Subsamp::None)
+        .expect("444");
+    compressor.set_progressive(true).expect("progressive");
+    let jpeg = compressor
+        .compress_to_vec(turbojpeg::Image {
+            pixels: pixels.as_slice(),
+            width: SIDE,
+            pitch: SIDE * 3,
+            height: SIDE,
+            format: turbojpeg::PixelFormat::RGB,
+        })
+        .expect("jpeg");
+    drop(pixels);
+    let decoded = decode_for(&pillow(), &jpeg).expect("within every limit");
+    assert_eq!((decoded.width(), decoded.height()), (8_192, 8_192));
 }
 
 /// Classify: the full picture through libjpeg-turbo, never a reduced one.

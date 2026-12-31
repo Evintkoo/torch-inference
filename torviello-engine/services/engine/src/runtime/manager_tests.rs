@@ -148,7 +148,9 @@ async fn a_pillow_model_loads_only_where_libjpeg_turbo_is_built_in() {
         manager.load(ID).await.expect("load");
         return;
     }
-    assert!(matches!(loaded, Some(Err(AppError::BackendUnavailable))));
+    let answer = loaded.expect("answered").expect_err("refused");
+    assert_eq!(answer.code(), "model.backend_unavailable");
+    assert!(answer.to_string().contains("turbojpeg"), "{answer}");
     let refusal = refusal.expect("the reason is logged");
     assert_eq!(refusal["level"], "ERROR");
     assert_eq!(refusal["fields"]["model_id"], ID);
