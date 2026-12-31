@@ -18,3 +18,4 @@ mod paths;
 mod release;
 mod restart;
 mod route;
+mod version;

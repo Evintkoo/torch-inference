@@ -192,3 +192,21 @@ fn a_hundred_waiting_restarts_do_not_delay_the_end() {
         );
     }
 }
+
+/// An engine of an earlier release ignores settings it does not know, and would
+/// answer with other scores without saying so.
+#[test]
+fn an_engine_older_than_serve_is_not_used() {
+    let (root, data) = folder();
+    let engine = crate::support::broken_engine(root.path(), "old", &root.path().join("no"));
+    let serve = serve_with(&data, &engine);
+    serve.wait_for("stopped");
+    let status = serve.fetch("/api/status");
+    let reason = status["engine"]["reason"].as_str().unwrap();
+    assert!(reason.contains("older"), "{reason}");
+    std::thread::sleep(Duration::from_millis(500));
+    let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
+    let starts = log.matches(r#""event":"engine_started""#).count();
+    assert_eq!(starts, 1, "it is not started again: {log}");
+    assert!(log.contains(r#""reason":"too_old""#), "{log}");
+}

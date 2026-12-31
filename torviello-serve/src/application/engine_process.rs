@@ -22,9 +22,18 @@ use crate::domain::engine_log::{Level, Line};
 use crate::domain::health::{HealthRule, PROBE_LIMIT};
 use crate::domain::history::History;
 use crate::domain::restart::{Restarts, give_up};
+use crate::domain::version;
 use crate::infrastructure::log::{Log, now_ms};
 use crate::infrastructure::memory;
 use crate::infrastructure::settings::Store;
+
+/// The version of the engine that was built with this program.
+const ENGINE_VERSION: &str = env!("TORVIELLO_ENGINE_VERSION");
+const TOO_OLD: &str = concat!(
+    "The engine is older than version ",
+    env!("TORVIELLO_ENGINE_VERSION"),
+    ", which this Serve needs. Download Torviello Serve again."
+);
 
 pub struct Settings {
     /// The engine's program.
@@ -159,6 +168,7 @@ enum End {
         hung: bool,
     },
     CannotRun,
+    TooOld,
     Asked(Order),
 }
 
@@ -229,6 +239,11 @@ impl Supervisor {
                     self.settings.log.engine_start_failed("cannot_run");
                     self.shared
                         .set(Phase::Stopped, Some("The engine could not be started."));
+                }
+                End::TooOld => {
+                    go = false;
+                    self.settings.log.engine_start_failed("too_old");
+                    self.shared.set(Phase::Stopped, Some(TOO_OLD));
                 }
                 End::Asked(Order::Restart) => {
                     restarts.reset();
@@ -303,6 +318,13 @@ impl Supervisor {
         };
         if let Ok(Some(status)) = child.try_wait() {
             return exited(Ok(status), false);
+        }
+        // One that does not say its version was too busy to be asked.
+        if let Some(found) = &described.0
+            && version::older(found, ENGINE_VERSION)
+        {
+            ended(child, input, Order::Stop).await;
+            return End::TooOld;
         }
         // Before anyone can call it: its settings are the ones in use.
         self.settings.kept.in_use();

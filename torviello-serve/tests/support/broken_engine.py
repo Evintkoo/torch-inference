@@ -2,7 +2,7 @@
 """Stands where the engine is and misbehaves in ways the real one cannot be
 asked to. Arguments: the path on which it dies ("/system" only once the file
 <marker>.now is there), or "describe" to die when first asked what it is, or
-"none", or "flaky" to leave every second health check unanswered, or "record" to
+"none", or "old" to say it is an earlier engine, or "flaky" to leave every second health check unanswered, or "record" to
 keep what a download asks; and the file it writes then. Every answer carries
 headers Serve must not pass on.
 It ends when its standard input closes, as the engine does, and after two minutes
@@ -79,9 +79,13 @@ while True:
             missed.write("missed\n")
         connection.close()
         continue
+    body = b"{}"
+    if die_on == "old" and path == "/system":
+        body = b'{"version":"1.3.0"}'
     connection.sendall(
-        b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 2\r\n"
+        b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n"
+        b"content-length: %d\r\n" % len(body) +
         b"set-cookie: a=b\r\naccess-control-allow-origin: *\r\nx-request-id: 7\r\n"
-        b"connection: close\r\n\r\n{}"
+        b"connection: close\r\n\r\n" + body
     )
     connection.close()

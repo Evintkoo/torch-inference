@@ -110,7 +110,7 @@ def test_a_missing_or_changed_photo_stops_the_check(tmp_path):
 
 
 def test_a_release_asks_for_a_check_of_this_entry_and_these_photos():
-    block = ('id = "a"\nmemory_bytes = 1\nspeed_ms = 2.0\nmeasured_on = "x"\nlabels = "l"\n'
+    block = ('id = "a"\npassed = true\nmemory_bytes = 1\nspeed_ms = 2.0\nmeasured_on = "x"\nlabels = "l"\n'
              f'[model.licence]\nurl = "https://x"\n[[model.files]]\nsha256 = "{"0" * 64}"\n')
     catalog = "# head\n[[model]]\n" + block
     photos = "a\tb\tc\td\n"
@@ -134,3 +134,15 @@ def test_a_release_asks_for_a_check_of_this_entry_and_these_photos():
         (catalog.replace("memory_bytes = 1\n", "memory_bytes = 2\n"), facts, photos),
     ]:
         assert rules.release_gaps(changed_catalog, changed_facts, changed_photos, labels)
+
+
+def test_a_release_offers_at_least_one_model_and_every_entry():
+    """Serve lists only entries marked passed: an empty list must not ship."""
+    assert rules.release_gaps("# nothing\n", None, "", {}) == ["the catalog has no entry"]
+    block = ('id = "a"\nmemory_bytes = 1\nspeed_ms = 2.0\nmeasured_on = "x"\nlabels = "l"\n'
+             f'[model.licence]\nurl = "https://x"\n[[model.files]]\nsha256 = "{"0" * 64}"\n')
+    facts = {"t_score": rules.T_SCORE, "photos_sha256": rules.photos_digest(""), "results": [
+        {"id": "a", "passed": True, "entry_sha256": rules.entry_digest(block, b"one\n"), "photos": [{}] * 20,
+         "memory_bytes": 1, "speed_ms": 2.0}]}
+    assert rules.release_gaps("[[model]]\n" + block, facts, "", {"l": b"one\n"}) == ["a: passed = true"]
+    assert rules.release_gaps("[[model]]\npassed = true\n" + block, facts, "", {"l": b"one\n"}) == []

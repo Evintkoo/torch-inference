@@ -187,7 +187,7 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | `engine_gave_up`, `crashed_twice` | it ended twice within a minute | read its lines, then "Restart engine" |
 | `engine_gave_up`, `not_ready` | it was started again and never answered; a start gets 60 s | read its lines, then "Restart engine" |
 | `engine_call_failed` | the engine did not answer a call, which got a 502 | read the engine's lines around that time |
-| `engine_start_failed` | the engine program is missing (`not_found`) or cannot be run | put `torviello-engine` beside Serve, or pass `--engine` |
+| `engine_start_failed` | the engine program is missing (`not_found`), cannot be run, or is older than Serve (`too_old`) | put the `torviello-engine` of the same download beside Serve, or pass `--engine` |
 | `serve_started` with `data_dir_ok: false` | the record, or the log, could not be written; without a log the line is on standard error only | check the folder's rights and free space |
 | `serve_start_failed`, `no_free_port` | all eleven ports are taken | pass `--port` |
 | `serve_start_failed`, `catalog` | the built-in model catalog cannot be read: a fault in this build | install another build |

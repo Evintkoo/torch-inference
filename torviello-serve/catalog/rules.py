@@ -137,12 +137,14 @@ def release_gaps(catalog_text, facts, photos_text, labels):
     checked = {result["id"]: result for result in facts.get("results", [])}
     same_photos = facts.get("photos_sha256") == photos_digest(photos_text)
     same_threshold = facts.get("t_score") == T_SCORE
-    gaps = []
+    gaps = [] if blocks(catalog_text) else ["the catalog has no entry"]
     for entry, block in blocks(catalog_text).items():
         missing = [name for name in ("memory_bytes", "speed_ms", "measured_on")
                    if not re.search(rf"^{name} *=", block, re.M)]
         if not re.search(r'^url = "https://', block, re.M):
             missing.append("licence link")
+        if not re.search(r"^passed = true$", block, re.M):
+            missing.append("passed = true")
         if not re.search(r'^sha256 = "[0-9a-f]{64}"', block, re.M):
             missing.append("sha256")
         result = checked.get(entry, {})

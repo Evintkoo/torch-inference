@@ -12,3 +12,4 @@ pub mod origin;
 pub mod restart;
 pub mod route;
 pub mod settings;
+pub mod version;
