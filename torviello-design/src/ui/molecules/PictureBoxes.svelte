@@ -102,6 +102,15 @@
     onmark?.(box);
   }
 
+  /** A finger leaves after every tap, also one on the box that holds the focus
+      and so is not focused anew: the mark stays with the focus. */
+  function leave(event: PointerEvent & { currentTarget: Element }): void {
+    if (event.pointerType === "mouse") return point(null);
+    const boxes = event.currentTarget.closest(".tv-picture__frame")?.querySelectorAll(".tv-picture__box");
+    const held = [...(boxes ?? [])].indexOf(document.activeElement!);
+    point(held < 0 ? null : held);
+  }
+
   /** A label lies outside its box's button, so a press on it is handed on. */
   function press(event: MouseEvent & { currentTarget: Element }, box: number): void {
     if (!onmark) return;
@@ -127,7 +136,7 @@
           class="tv-picture__box" aria-label={onmark ? box.label : undefined} data-marked={marked === i || undefined}
           style:left={share(box.x, size.width)} style:top={share(box.y, size.height)}
           style:width={share(box.width, size.width)} style:height={share(box.height, size.height)} style:z-index={rank[i]}
-          onpointerenter={() => point(i)} onpointerleave={() => point(null)} onfocus={() => point(i)} onblur={() => point(null)}></svelte:element>
+          onpointerenter={() => point(i)} onpointerleave={leave} onfocus={() => point(i)} onblur={() => point(null)}></svelte:element>
       {/each}
       {#if marked !== null && shown[marked]}
         {@const box = shown[marked]!}
@@ -144,7 +153,7 @@
           style:left={at ? `${at.x}px` : share(box.x + (end ? box.width : 0), size.width)}
           style:top={at ? `${at.y}px` : share(box.y, size.height)} style:width={at ? `${at.width}px` : undefined}
           style:translate={!at && end ? "-100%" : undefined}
-          onpointerenter={() => point(i)} onpointerleave={() => point(null)} onmousedown={(event) => press(event, i)}>{layout?.words[i] ?? box.label}</span>
+          onpointerenter={() => point(i)} onpointerleave={leave} onmousedown={(event) => press(event, i)}>{layout?.words[i] ?? box.label}</span>
       {/each}
     </div>
     <span class="tv-picture__probe tv-size-xs tv-semibold" bind:this={probe} bind:offsetHeight={probeHeight} aria-hidden="true">Ag</span>

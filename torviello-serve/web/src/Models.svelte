@@ -30,6 +30,7 @@
     computerMemory: number | null;
     availableMemory: number | null;
     engineMemory: number | null;
+    engineDevice: string | null;
     /** The addresses of the usual names, for a model of one's own. */
     labels: { imagenet: string; coco: string };
     /** The model named by the address, if any. */
@@ -40,7 +41,7 @@
     onadded: () => Promise<void>;
   }
 
-  let { api, models, controls, diskFree, waited, computerMemory, availableMemory, engineMemory, labels, wanted, adding = $bindable(false), onsearch, onadded }: Props = $props();
+  let { api, models, controls, diskFree, waited, computerMemory, availableMemory, engineMemory, engineDevice, labels, wanted, adding = $bindable(false), onsearch, onadded }: Props = $props();
 
   const columns = [
     { key: "name", label: "Model" },
@@ -127,7 +128,7 @@
     {#if adding}
       <AddModel {api} {controls} usual={labels} onadded={add} onclose={() => (adding = false)} />
     {:else if selected}
-      {#key selected.id}<ModelDetails model={selected} {controls} computer={computerMemory} left={availableMemory} others={!!models?.some((m) => m.state === "loaded" && m.id !== selected.id)} fresh={selected.id === added} />{/key}
+      {#key selected.id}<ModelDetails model={selected} {controls} computer={computerMemory} left={availableMemory} others={!!models?.some((m) => m.state === "loaded" && m.id !== selected.id)} fresh={selected.id === added} {engineDevice} />{/key}
     {:else}
       <p class="none tv-type-muted">{models ? "Select a model to see it here." : ""}</p>
     {/if}

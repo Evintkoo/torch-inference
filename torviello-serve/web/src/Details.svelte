@@ -7,6 +7,7 @@
 
   import type { Detection, Model, Prediction } from "./api";
   import CodeCall from "./CodeCall.svelte";
+  import RunsOn from "./RunsOn.svelte";
   import TakingLong from "./TakingLong.svelte";
   import { ms, percent } from "./format";
 
@@ -30,9 +31,11 @@
     /** The sent picture's name, its address, and whether it is the person's own file. */
     photo: { name: string; url: string; own: boolean } | null;
     origin: string;
+    /** What the engine would choose for a new model. */
+    engineDevice: string | null;
   }
 
-  let { model, answer, found, all, limit = $bindable(), marked, onmark, waiting, failed, onretry, onstop, photo, origin }: Props = $props();
+  let { model, answer, found, all, limit = $bindable(), marked, onmark, waiting, failed, onretry, onstop, photo, origin, engineDevice }: Props = $props();
 
   const detects = $derived(model.task === "detection");
   const rows = $derived(
@@ -78,6 +81,9 @@
 <div class="section">
   <CodeCall task={model.task} model={model.id} file={photo?.name ?? "photo.jpg"} {origin} />
 </div>
+{#if model.state === "loaded" && model.runs_on}
+  <div class="section"><RunsOn {model} {engineDevice} /></div>
+{/if}
 
 <style>
   .section {

@@ -3,10 +3,14 @@
 <script lang="ts">
   import StatusPill from "@torviello/design/src/ui/molecules/StatusPill.svelte";
 
-  import type { Status } from "./api";
-  import { device, memory } from "./format";
+  import type { Model, Status } from "./api";
+  import { devices, memory } from "./format";
 
-  let { engine, unreachable, waited }: { engine: Status["engine"] | null; unreachable: boolean; waited: boolean } = $props();
+  let { engine, models, unreachable, waited }: {
+    engine: Status["engine"] | null; models: readonly Model[] | null; unreachable: boolean; waited: boolean;
+  } = $props();
+
+  const loaded = $derived((models ?? []).filter((m) => m.state === "loaded").map((m) => m.runs_on));
 
   const SHOWN = {
     running: ["ok", "Engine running"],
@@ -22,7 +26,7 @@
   {#if engine || unreachable || waited}<StatusPill state={shown[0]} label={shown[1]} bare />{/if}
   {#if !unreachable && engine?.state === "running"}
     <dl>
-      <div><dt class="tv-type-muted">Runs on</dt><dd>{device(engine.device)}</dd></div>
+      <div><dt class="tv-type-muted">Runs on</dt><dd>{devices(loaded, engine.device)}</dd></div>
       <div><dt class="tv-type-muted">Memory</dt><dd>{memory(engine.memory_bytes)}</dd></div>
     </dl>
   {/if}
@@ -44,6 +48,10 @@
     display: flex;
     justify-content: space-between;
     gap: var(--tv-space-2);
+  }
+
+  dt {
+    white-space: nowrap;
   }
 
   dd {

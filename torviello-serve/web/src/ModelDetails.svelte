@@ -10,6 +10,7 @@
   import Downloading from "./Downloading.svelte";
   import { bytes, memory, ms } from "./format";
   import Licence from "./Licence.svelte";
+  import RunsOn from "./RunsOn.svelte";
   import TakingLong from "./TakingLong.svelte";
   import { actionsFor, type Action } from "./models";
   import { address } from "./route";
@@ -23,11 +24,13 @@
     left: number | null;
     /** Another model is loaded, so unloading it would free memory. */
     others: boolean;
+    /** What the engine would choose for a new model. */
+    engineDevice: string | null;
     /** Just added here, so a try is offered. */
     fresh?: boolean;
   }
 
-  let { model, controls, computer, left, others, fresh = false }: Props = $props();
+  let { model, controls, computer, left, others, engineDevice, fresh = false }: Props = $props();
 
   const BUTTONS: Record<Action, [string, ModelCall | null]> = {
     download: ["Download", "download"],
@@ -124,11 +127,12 @@
   {#if short}<p class="tv-alert">{short}</p>{/if}
 </div>
 <div class="section">
+  {#if model.state === "loaded" && model.runs_on}<RunsOn {model} {engineDevice} />{/if}
   <dl>
     <div><dt class="tv-type-muted">Task</dt><dd>{model.task === "detection" ? "Detect" : "Classify"}</dd></div>
     <div><dt class="tv-type-muted">Download</dt><dd class="tv-mono">{bytes(model.size_bytes)}</dd></div>
     <div><dt class="tv-type-muted">Memory when loaded</dt><dd class="tv-mono">{memory(model.memory_bytes)}</dd></div>
-    <div><dt class="tv-type-muted">Speed</dt><dd class="tv-mono">{model.speed_ms === null ? "not known" : ms(model.speed_ms)}</dd></div>
+    <div><dt class="tv-type-muted">Speed on the processor</dt><dd class="tv-mono">{model.speed_ms === null ? "not known" : ms(model.speed_ms)}</dd></div>
     {#if model.measured_on}<div><dt class="tv-type-muted">Measured on</dt><dd>{model.measured_on}</dd></div>{/if}
     <div><dt class="tv-type-muted">From</dt><dd>{model.source === "user" ? "Your file" : model.recommended ? "Catalog, recommended" : "Catalog"}</dd></div>
     <div><dt class="tv-type-muted">Licence</dt><dd><Licence licence={model.licence} /></dd></div>

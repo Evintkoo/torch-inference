@@ -54,6 +54,8 @@
     /** This screen is the one on view. */
     active: boolean;
     origin: string;
+    /** What the engine would choose for a new model. */
+    engineDevice: string | null;
     /** The address of the sample photo; none in a test without one. */
     sample: string;
     onchoose: (model: string) => void;
@@ -66,7 +68,7 @@
     onview: (id: string) => void;
   }
 
-  let { api, models, controls, chosen, active, origin, sample, onchoose, onsearch, onphoto, onrequest, onview }: Props = $props();
+  let { api, models, controls, chosen, active, origin, engineDevice, sample, onchoose, onsearch, onphoto, onrequest, onview }: Props = $props();
 
   const ACCEPT = "image/*,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp,.heic,.heif,.tif,.tiff";
   const OFFERS: { task: Task; title: string }[] = [
@@ -318,7 +320,7 @@
 {#snippet details()}
   {#if model}
     <Details {model} answer={shown} {found} all={shown?.detections.length ?? 0} bind:limit {marked} onmark={(i) => (marked = i)}
-      waiting={slow ? "Reading the photo…" : stands} onstop={long && !shown && !failed ? () => inFlight?.abort() : undefined} {failed} onretry={retry} photo={photo && { name: photo.file.name, url: photo.url, own: photo.own }} {origin} />
+      waiting={slow ? "Reading the photo…" : stands} onstop={long && !shown && !failed ? () => inFlight?.abort() : undefined} {failed} onretry={retry} photo={photo && { name: photo.file.name, url: photo.url, own: photo.own }} {origin} {engineDevice} />
   {/if}
   {#each offers as offer (offer.model.id)}
     <div class="offer"><Offer title={offer.title} model={offer.model} {controls} /></div>

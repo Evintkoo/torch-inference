@@ -27,6 +27,15 @@ const DEVICES: Record<string, string> = {
 /** Where the engine runs, in plain words; a name not known here as it is. */
 export const device = (name: string | null): string => (name === null ? "not known" : Object.hasOwn(DEVICES, name) ? DEVICES[name]! : name);
 
+/** What the loaded models run on, or with none said, what a new one would. */
+export function devices(loaded: readonly (string | null | undefined)[], chosen: string | null): string {
+  const names = [...new Set(loaded.filter((name): name is string => !!name))];
+  if (!names.length) return device(chosen);
+  // the processor last, as the plain remainder
+  names.sort((a, b) => Number(a === "cpu") - Number(b === "cpu"));
+  return [...new Set(names.map((name, i) => (i && name === "cpu" ? "processor" : device(name))))].join(" and ");
+}
+
 /** A confidence, as a whole percent. */
 export const percent = (share: number): string => (share < 0.01 ? "under 1%" : `${Math.round(share * 100)}%`);
 
