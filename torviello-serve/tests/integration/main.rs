@@ -15,6 +15,7 @@ mod history;
 mod import;
 #[cfg(unix)]
 mod import_restart;
+mod offline;
 mod settings;
 mod start;
 #[path = "../support/mod.rs"]
