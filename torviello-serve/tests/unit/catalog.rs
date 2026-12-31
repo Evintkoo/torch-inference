@@ -116,7 +116,7 @@ fn only_an_entry_that_passed_is_offered() {
 fn every_entry_asks_the_engine_for_pillows_preparation() {
     let registry: toml::Table = toml::from_str(&every_entry().engine_registry()).unwrap();
     let models = registry["models"].as_array().unwrap();
-    assert!(!models.is_empty());
+    assert_ne!(models.len(), 0);
     for model in models {
         assert_eq!(
             model.get("resample").and_then(toml::Value::as_str),

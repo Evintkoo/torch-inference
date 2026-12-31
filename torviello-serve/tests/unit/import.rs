@@ -38,7 +38,7 @@ fn missing_names_are_counted_only_up_to_the_engines_most() {
     let mut request = Request::read(&fields).unwrap();
     assert!(request.name_answers(Some(u64::MAX)).is_err());
     assert!(request.name_answers(None).is_err());
-    assert!(request.labels.is_empty());
+    assert_eq!(request.labels, Vec::<String>::new());
     request.name_answers(Some(2)).unwrap();
     assert_eq!(request.labels, ["Class 1", "Class 2"]);
 }

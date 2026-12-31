@@ -10,7 +10,7 @@ use crate::support::program;
 use crate::support::{
     Answer, FORM, Serve, add_tiny_model, call, command, engine_program, folder, free_port,
 };
-use crate::uploads::{Form, files, finish, own};
+use crate::uploads::{Form, files, finish, listed_on_disk, own};
 
 fn put(serve: &Serve, settings: &Value) -> Answer {
     let kind = "content-type: application/json";
@@ -427,4 +427,60 @@ fn a_second_serve_on_the_same_model_folder_says_so() {
     // Once the first one is gone, the second may have the folder.
     drop(first);
     restart(&second);
+}
+
+/// A note of an unfinished import can point into a folder that another Serve has
+/// since taken: what is there now is that one's.
+#[test]
+fn a_note_that_points_into_a_folder_another_serve_holds_is_left_alone() {
+    let (_root, data) = folder();
+    add_tiny_model(&data);
+    let _first = Serve::with_engine(&data);
+    let shared = data.join("models");
+    let note = json!({"model_dir": shared, "id": "tiny"}).to_string();
+    let (_other, second_data) = folder();
+    std::fs::create_dir_all(&second_data).unwrap();
+    let noted = second_data.join("import-pending.json");
+    let untouched = |when: &str| {
+        assert!(shared.join("tiny/asset.bin").is_file(), "{when}");
+        assert_eq!(listed_on_disk(&shared), ["tiny"], "{when}");
+    };
+
+    // Found at the start.
+    std::fs::write(&noted, &note).unwrap();
+    let own_folder = second_data.join("models");
+    let settings = json!({"model_dir": own_folder, "port": free_port()});
+    let second = as_saved(&second_data, &settings);
+    second.wait_for("running");
+    untouched("at the start");
+    assert_eq!(std::fs::read_to_string(&noted).unwrap(), note);
+
+    // Found before the next import.
+    let added = Form::tiny("own").send(&second);
+    assert_eq!(added.status, 201, "{}", added.body);
+    untouched("before an import");
+
+    // And a folder that only this Serve holds is cleared as before.
+    let mine = json!({"model_dir": own_folder, "id": "own"}).to_string();
+    std::fs::write(&noted, mine).unwrap();
+    let again = Form::tiny("next").send(&second);
+    assert_eq!(again.status, 201, "{}", again.body);
+    assert_eq!(listed_on_disk(&own_folder), ["next"]);
+}
+
+/// A folder that is there and cannot be written is not a drive to be connected.
+#[cfg(unix)]
+#[test]
+fn a_model_folder_that_cannot_be_written_to_says_so() {
+    use std::os::unix::fs::PermissionsExt;
+    let (root, data) = folder();
+    let shut = root.path().join("shut");
+    std::fs::create_dir(&shut).unwrap();
+    std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let serve = as_saved(&data, &json!({"model_dir": shut, "port": free_port()}));
+    serve.wait_for("stopped");
+    let reason = serve.fetch("/api/status")["engine"]["reason"].clone();
+    let reason = reason.as_str().unwrap();
+    assert!(reason.contains("cannot be written to"), "{reason}");
+    assert!(!reason.contains("Connect its drive"), "{reason}");
 }

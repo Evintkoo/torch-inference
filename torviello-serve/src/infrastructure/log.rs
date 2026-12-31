@@ -125,7 +125,6 @@ impl Log {
             &json!({
                 "version": env!("CARGO_PKG_VERSION"),
                 "port": port,
-                "engine_version": null,
                 "data_dir_ok": data_dir_ok,
             }),
         );

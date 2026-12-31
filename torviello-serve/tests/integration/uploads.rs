@@ -118,7 +118,12 @@ pub fn files(models: &Path) -> Vec<String> {
     walk(models, &mut found);
     let mut names: Vec<String> = found
         .iter()
-        .map(|path| path.strip_prefix(models).unwrap().display().to_string())
+        // Joined with "/" on every system, as the tests write them.
+        .map(|path| {
+            let parts = path.strip_prefix(models).unwrap().iter();
+            let parts: Vec<_> = parts.map(|part| part.to_string_lossy()).collect();
+            parts.join("/")
+        })
         .filter(|name| {
             ![".staging/.owners", ".serve-models.lock", "user-models.toml"].contains(&name.as_str())
         })

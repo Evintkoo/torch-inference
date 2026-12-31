@@ -308,26 +308,30 @@ impl Supervisor {
         }
         self.models = None;
         let shown = folder.display();
-        let (word, reason) = match instance::hold_models(&folder) {
+        let (word, what) = match instance::hold_models(&folder) {
             Ok(held) => {
                 self.models = Some(held);
                 return None;
             }
-            Err(NoModels::Unreachable) => (
+            Err(NoModels::Unwritable) => (
                 "model_folder_unreachable",
                 format!(
-                    "The model folder {shown} cannot be reached. Connect its drive, or choose \
-                     another \"Model folder\" in Settings, then restart the engine."
+                    "The model folder {shown} cannot be written to. Give yourself the right to \
+                     write there"
                 ),
+            ),
+            Err(NoModels::Unreachable) => (
+                "model_folder_unreachable",
+                format!("The model folder {shown} cannot be reached. Connect its drive"),
             ),
             Err(NoModels::Taken) => (
                 "model_folder_taken",
-                format!(
-                    "Another Torviello Serve uses the model folder {shown}. Stop it, or choose \
-                     another \"Model folder\" in Settings, then restart the engine."
-                ),
+                format!("Another Torviello Serve uses the model folder {shown}. Stop it"),
             ),
         };
+        let reason = format!(
+            "{what}, or choose another \"Model folder\" in Settings, then restart the engine."
+        );
         Some(End::Refused(word, reason.into()))
     }
 

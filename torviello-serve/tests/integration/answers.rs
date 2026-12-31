@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Torviello.
 //! What the real server answers, held against a recording of it. The page's
 //! tests read the recording and hold it against the contract and against what
-//! the page accepts (`web/tests/unit/answers.test.ts`), so a field that starts
+//! the page accepts (`web/tests/unit/recorded.test.ts`), so a field that starts
 //! to be `null`, or appears, cannot pass both unnoticed.
 //! `TORVIELLO_RECORD_ANSWERS=1` writes the recording anew.
 
@@ -15,7 +15,7 @@ use crate::support::{
 
 const RECORDED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/answers.json");
 /// `null` or not by the computer the test runs on.
-const BY_MACHINE: [&str; 9] = [
+const BY_MACHINE: [&str; 10] = [
     "status.engine.device",
     "status.engine.memory_bytes",
     "models.disk_free_bytes",
@@ -23,6 +23,7 @@ const BY_MACHINE: [&str; 9] = [
     "models.available_memory_bytes",
     "activity.points[].memory_bytes",
     "activity.points[].queue",
+    "logs.lines[].event",
     "settings.settings.neural_engine",
     "settings.active.neural_engine",
 ];

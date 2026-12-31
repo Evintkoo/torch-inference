@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use tokio::sync::OwnedMutexGuard;
 
-use super::instance::models_taken;
+use super::instance::held_by_another;
 use super::paths;
 use super::settings::Store;
 use crate::application::engine_process::{EngineProcess, Phase};
@@ -188,7 +188,10 @@ async fn engine_gone(models: &Path) {
 
 /// Removes what an earlier run of Serve left, before the engine starts.
 pub async fn clear(data: &Path, models: &Path) {
-    if let Some((noted_in, id)) = noted(data) {
+    // A noted folder that another Serve has since taken keeps its note.
+    if let Some((noted_in, id)) = noted(data)
+        && !held_by_another(&noted_in)
+    {
         engine_gone(&noted_in).await;
         sweep(&noted_in);
         if id.is_none_or(|id| remove(&noted_in, &id).is_ok()) {
@@ -196,7 +199,7 @@ pub async fn clear(data: &Path, models: &Path) {
         }
     }
     // What another Serve is writing there is not a leftover.
-    if !models_taken(models) {
+    if !held_by_another(models) {
         sweep(models);
     }
 }
@@ -207,6 +210,10 @@ pub(super) async fn forget(data: &Path, engine: &EngineProcess, kept: &Store) ->
     let Some((models, id)) = noted(data) else {
         return true;
     };
+    // Nothing there is this one's to remove, and nothing here waits for it.
+    if held_by_another(&models) {
+        return true;
+    }
     let Some(id) = id else {
         sweep(&models);
         proven(data);

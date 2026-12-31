@@ -26,7 +26,6 @@ fn serve_started_says_version_port_and_that_no_engine_is_known() {
     assert_eq!(line["level"], "info");
     assert_eq!(line["version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(line["port"], 8421);
-    assert_eq!(line["engine_version"], Value::Null);
     assert_eq!(line["data_dir_ok"], true);
     assert!(line["at"].as_u64().unwrap() > 1_700_000_000_000);
 }
@@ -55,7 +54,7 @@ fn step_lines_are_written_only_when_debugging() {
     Log::open(folder.path(), 1_000_000, false)
         .unwrap()
         .step("port_bound");
-    assert!(lines(folder.path()).is_empty());
+    assert_eq!(lines(folder.path()), Vec::<Value>::new());
     Log::open(folder.path(), 1_000_000, true)
         .unwrap()
         .step("port_bound");

@@ -6,6 +6,7 @@
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::settings::usable;
 use std::time::Duration;
@@ -71,15 +72,40 @@ async fn answers(port: u16) -> bool {
 
 const MODELS_LOCK: &str = ".serve-models.lock";
 
+/// The model folders this process holds: its own lock reads as taken to a
+/// second look at the same file.
+static HELD: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn held() -> MutexGuard<'static, Vec<PathBuf>> {
+    HELD.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// One folder, however its path is spelled.
+fn real(folder: &Path) -> PathBuf {
+    fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf())
+}
+
 /// A model folder, held for as long as this Serve keeps its models there.
 pub struct ModelFolder {
     pub path: PathBuf,
+    real: PathBuf,
     _lock: File,
+}
+
+impl Drop for ModelFolder {
+    fn drop(&mut self) {
+        let mut held = held();
+        if let Some(at) = held.iter().position(|one| *one == self.real) {
+            held.swap_remove(at);
+        }
+    }
 }
 
 /// Why a model folder cannot be had.
 pub enum NoModels {
     Unreachable,
+    /// It is there, and nothing can be written to it.
+    Unwritable,
     /// Another Serve holds it.
     Taken,
 }
@@ -88,26 +114,40 @@ pub enum NoModels {
 /// system that cannot lock is used without.
 ///
 /// # Errors
-/// The folder cannot be written to, or another Serve holds it.
+/// The folder cannot be reached or written to, or another Serve holds it.
 pub fn hold_models(folder: &Path) -> Result<ModelFolder, NoModels> {
-    usable(folder).map_err(|_| NoModels::Unreachable)?;
+    let refused = || {
+        if folder.is_dir() {
+            NoModels::Unwritable
+        } else {
+            NoModels::Unreachable
+        }
+    };
+    usable(folder).map_err(|_| refused())?;
     let mut options = OpenOptions::new();
     options.create(true).truncate(false).write(true);
     let lock = options
         .open(folder.join(MODELS_LOCK))
-        .map_err(|_| NoModels::Unreachable)?;
+        .map_err(|_| refused())?;
     if matches!(lock.try_lock(), Err(TryLockError::WouldBlock)) {
         return Err(NoModels::Taken);
     }
+    let real = real(folder);
+    held().push(real.clone());
     Ok(ModelFolder {
         path: folder.to_path_buf(),
+        real,
         _lock: lock,
     })
 }
 
-/// Whether another Serve holds the model folder. Makes nothing.
+/// Whether another Serve holds the model folder: nothing in it is then this
+/// one's to remove. Makes nothing.
 #[must_use]
-pub fn models_taken(folder: &Path) -> bool {
+pub fn held_by_another(folder: &Path) -> bool {
+    if held().contains(&real(folder)) {
+        return false;
+    }
     let lock = OpenOptions::new()
         .write(true)
         .open(folder.join(MODELS_LOCK));
