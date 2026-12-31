@@ -1,0 +1,194 @@
+// Copyright (c) 2026 Torviello.
+//! What the running engine is asked to import a model, to try it once and to
+//! remove it.
+
+use std::collections::BTreeSet;
+use std::time::Duration;
+
+use reqwest::{Client, Method, StatusCode, header};
+use serde_json::Value;
+
+use super::engine_process::{EngineProcess, Upstream};
+
+/// Hashing and loading a large file take a while.
+const LIMIT: Duration = Duration::from_mins(5);
+/// A black picture of 1 by 1 pixel; the engine brings it to the model's size.
+const PICTURE: &[u8] =
+    b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x01\x00\x00\
+\x00\x01\x08\x02\x00\x00\x00\x90\x77\x53\xde\x00\x00\x00\x0c\x49\x44\x41\x54\x78\x9c\x63\
+\x60\x60\x60\x00\x00\x00\x04\x00\x01\xf6\x17\x38\x55\x00\x00\x00\x00\x49\x45\x4e\x44\xae\
+\x42\x60\x82";
+
+/// Why a model was not imported.
+pub enum Failed {
+    /// The reason, for the person.
+    Refused(String),
+    NoEngine,
+}
+
+pub struct Engine<'a> {
+    process: &'a EngineProcess,
+    upstream: Upstream,
+    client: Client,
+}
+
+struct Answer {
+    status: StatusCode,
+    body: Value,
+}
+
+impl<'a> Engine<'a> {
+    /// `None` while no engine runs.
+    #[must_use]
+    pub fn new(engine: &'a EngineProcess) -> Option<Self> {
+        let client = Client::builder().no_proxy().timeout(LIMIT).build().ok()?;
+        Some(Self {
+            upstream: engine.upstream()?,
+            process: engine,
+            client,
+        })
+    }
+
+    async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<(&str, Vec<u8>)>,
+    ) -> Option<Answer> {
+        let url = format!("http://127.0.0.1:{}{path}", self.upstream.port);
+        let mut request = self
+            .client
+            .request(method, url)
+            .bearer_auth(&self.upstream.token);
+        if let Some((kind, bytes)) = body {
+            request = request.header(header::CONTENT_TYPE, kind).body(bytes);
+        }
+        let asked = async {
+            let answer = request.send().await.ok()?;
+            let status = answer.status();
+            let bytes = answer.bytes().await.ok()?;
+            let body = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+            Some(Answer { status, body })
+        };
+        let mut gone = self.upstream.gone.clone();
+        tokio::select! {
+            biased;
+            // Nothing goes to a port the engine no longer has.
+            _ = gone.changed() => None,
+            answer = asked => answer,
+        }
+    }
+
+    /// The ids of the models the engine lists.
+    pub async fn ids(&self) -> Option<BTreeSet<String>> {
+        let listed = self.process.ask("/models").await?;
+        let entries = listed["data"].as_array()?;
+        Some(
+            entries
+                .iter()
+                .filter_map(|entry| entry["model_id"].as_str().map(str::to_owned))
+                .collect(),
+        )
+    }
+
+    /// Registers the model, loads it, runs it once and unloads it.
+    ///
+    /// # Errors
+    /// Why it cannot be used. What the engine holds of it then stays for
+    /// [`Self::remove`].
+    pub async fn import(
+        &self,
+        id: &str,
+        detection: bool,
+        registration: &Value,
+    ) -> Result<(), Failed> {
+        let body = registration.to_string().into_bytes();
+        let registered = self
+            .send(
+                Method::POST,
+                "/api/v1/models",
+                Some(("application/json", body)),
+            )
+            .await
+            .ok_or_else(|| self.lost())?;
+        if registered.status != StatusCode::CREATED {
+            // The engine's words for what it refuses are written for people.
+            let told = [
+                StatusCode::BAD_REQUEST,
+                StatusCode::PAYLOAD_TOO_LARGE,
+                StatusCode::INSUFFICIENT_STORAGE,
+            ];
+            let detail = registered.body["detail"]
+                .as_str()
+                .filter(|_| told.contains(&registered.status));
+            let detail = detail.unwrap_or("The engine could not take this model.");
+            return Err(Failed::Refused(detail.to_owned()));
+        }
+        let loaded = self
+            .send(Method::POST, &format!("/models/{id}/load"), None)
+            .await
+            .ok_or_else(|| self.lost())?;
+        if !loaded.status.is_success() {
+            let detail = if loaded.body["code"] == "model.capacity_exceeded" {
+                "As many models are loaded as the settings allow. Unload one, then add this model."
+            } else {
+                "The engine could not load this file. It may not be a whole ONNX model, or one the engine can run."
+            };
+            return Err(Failed::Refused(detail.to_owned()));
+        }
+        self.run(id, detection).await?;
+        self.send(Method::POST, &format!("/models/{id}/unload"), None)
+            .await
+            .ok_or_else(|| self.lost())?;
+        Ok(())
+    }
+
+    /// One inference, which proves the side of the picture, the task and the
+    /// number of names.
+    async fn run(&self, id: &str, detection: bool) -> Result<(), Failed> {
+        let (route, field) = if detection {
+            ("/detect", "image")
+        } else {
+            ("/classify", "images")
+        };
+        let mut body = format!(
+            "--part\r\ncontent-disposition: form-data; name=\"model_id\"\r\n\r\n{id}\r\n\
+             --part\r\ncontent-disposition: form-data; name=\"{field}\"; filename=\"a.png\"\r\n\
+             content-type: image/png\r\n\r\n"
+        )
+        .into_bytes();
+        body.extend_from_slice(PICTURE);
+        body.extend_from_slice(b"\r\n--part--\r\n");
+        let kind = "multipart/form-data; boundary=part";
+        let answer = self
+            .send(Method::POST, route, Some((kind, body)))
+            .await
+            .ok_or_else(|| self.lost())?;
+        if answer.status == StatusCode::OK {
+            return Ok(());
+        }
+        Err(Failed::Refused(
+            "The model loaded but gave no usable answer. Check the task, the side of the picture and the number of names."
+                .to_owned(),
+        ))
+    }
+
+    /// A call without an answer: the engine went, which the file may have done.
+    fn lost(&self) -> Failed {
+        if self.upstream.gone.has_changed().is_err() {
+            return Failed::Refused("The engine stopped while it tried this model.".to_owned());
+        }
+        Failed::NoEngine
+    }
+
+    /// Unloads and deletes the model. `false` when the engine did not do it.
+    pub async fn remove(&self, id: &str) -> bool {
+        let unload = format!("/models/{id}/unload");
+        let _ = self.send(Method::POST, &unload, None).await;
+        let delete = format!("/api/v1/models/{id}");
+        let answer = self.send(Method::DELETE, &delete, None).await;
+        answer.is_some_and(|answer| {
+            answer.status.is_success() || answer.body["code"] == "model.not_found"
+        })
+    }
+}

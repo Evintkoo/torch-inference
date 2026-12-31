@@ -195,6 +195,30 @@ impl Log {
         self.write("error", "engine_start_failed", &json!({ "reason": reason }));
     }
 
+    pub fn model_imported(&self, bytes: u64, ms: u64) {
+        let fields = json!({ "bytes": bytes, "ms": ms });
+        self.write("info", "model_imported", &fields);
+    }
+
+    /// `reason` is a fixed word.
+    pub fn import_refused(&self, reason: &'static str) {
+        self.write("warn", "model_import_refused", &json!({ "reason": reason }));
+    }
+
+    /// A refused model that could not be removed; the next start removes it.
+    pub fn import_left_over(&self) {
+        self.write("error", "model_import_left_over", &json!({}));
+    }
+
+    pub fn settings_saved(&self) {
+        self.write("info", "settings_saved", &json!({}));
+    }
+
+    /// The file was set aside and the first values are used.
+    pub fn settings_unreadable(&self) {
+        self.write("warn", "settings_unreadable", &json!({}));
+    }
+
     /// A step, named as in the code, for debugging.
     pub fn step(&self, step: &'static str) {
         if self.debug {

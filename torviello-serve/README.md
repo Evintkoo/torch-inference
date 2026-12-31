@@ -49,6 +49,14 @@ TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page cargo clippy --all-targets --locked
 TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page cargo test --locked
 ```
 
+### A person's own models and settings
+
+`POST /api/models/import` writes the file into the model folder as it arrives,
+has the engine register, load and run it once, and keeps it only if that works.
+An interrupted import is removed, at once or at the next start of Serve.
+Settings are kept in `settings.json` in the data folder; a file that cannot be
+used is kept as `settings.json.broken` and the first values are used.
+
 ### Catalog check
 
 ```sh

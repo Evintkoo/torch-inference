@@ -11,6 +11,7 @@ use torviello_serve::domain::catalog::Catalog;
 use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::http::{App, api_paths, listen, router};
+use torviello_serve::infrastructure::import::Imports;
 use torviello_serve::infrastructure::inventory::Inventory;
 use torviello_serve::infrastructure::log::Log;
 use torviello_serve::infrastructure::proxy;
@@ -49,6 +50,7 @@ impl Server {
         let folder = tempfile::tempdir().unwrap();
         let log = Arc::new(Log::open(folder.path(), 1_000_000, false).unwrap());
         let history = Arc::new(History::default());
+        let kept = crate::support::kept(folder.path());
         let app = App {
             port,
             page: PAGE,
@@ -57,7 +59,7 @@ impl Server {
             engine: EngineProcess::start(Settings {
                 program: folder.path().join("no-engine"),
                 data: folder.path().to_path_buf(),
-                max_upload_mb: 1,
+                kept: Arc::clone(&kept),
                 debug: false,
                 start_limit: Duration::from_secs(1),
                 health: HealthRule::default(),
@@ -69,7 +71,9 @@ impl Server {
             history,
             client: proxy::client(),
             catalog: Catalog::load().unwrap(),
-            inventory: Inventory::new(folder.path().to_path_buf()),
+            inventory: Inventory::new(Arc::clone(&kept)),
+            kept,
+            imports: Imports::new(folder.path().to_path_buf(), 1),
         };
         tokio::spawn(async move { axum::serve(listener, router(Arc::new(app))).await.unwrap() });
         Self { port, log: folder }

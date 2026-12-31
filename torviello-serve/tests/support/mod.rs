@@ -10,6 +10,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
+use torviello_serve::infrastructure::settings::Store;
 
 pub const PATIENCE: Duration = Duration::from_secs(30);
 
@@ -61,6 +62,13 @@ pub fn folder() -> (tempfile::TempDir, PathBuf) {
     let root = tempfile::tempdir().unwrap();
     let data = root.path().join("my data é").join("Torviello Serve");
     (root, data)
+}
+
+/// Settings that give the engine a body limit of 1 MiB.
+pub fn kept(data: &Path) -> std::sync::Arc<Store> {
+    std::fs::create_dir_all(data).unwrap();
+    std::fs::write(data.join("settings.json"), r#"{"max_upload_mb": 1}"#).unwrap();
+    std::sync::Arc::new(Store::open(data, 8421).0)
 }
 
 /// Puts the model `tiny` where the engine finds it at its start, ready to load.

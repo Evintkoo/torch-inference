@@ -4,15 +4,19 @@
 use std::sync::Arc;
 
 use axum::Json;
+use axum::body::Bytes;
 use axum::extract::{RawQuery, State};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 
-use super::http::App;
+use super::http::{App, problem};
 use super::log::now_ms;
 use super::memory;
+use super::settings::Unsaved;
 use crate::domain::engine_log::Level;
 use crate::domain::history::Task;
+use crate::domain::settings::{Wrong, limits};
 
 pub(super) async fn status(State(app): State<Arc<App>>) -> Json<Value> {
     let engine = app.engine.status();
@@ -125,11 +129,11 @@ pub(super) async fn requests(
 }
 
 pub(super) async fn models(State(app): State<Arc<App>>) -> Json<Value> {
-    let data = app.inventory.data();
+    let folder = app.kept.models();
     let (models, (computer, available), disk_free) = tokio::join!(
         app.inventory.models(&app.catalog, &app.engine),
         memory::computer_bytes(),
-        memory::disk_free_bytes(data),
+        memory::disk_free_bytes(&folder),
     );
     Json(json!({
         "models": models,
@@ -137,4 +141,38 @@ pub(super) async fn models(State(app): State<Arc<App>>) -> Json<Value> {
         "computer_memory_bytes": computer,
         "available_memory_bytes": available,
     }))
+}
+
+pub(super) async fn settings(State(app): State<Arc<App>>) -> Json<Value> {
+    Json(json!({
+        "settings": app.kept.saved(),
+        "active": app.kept.active(),
+        "limits": limits(),
+    }))
+}
+
+fn refused(wrong: &Wrong) -> Response {
+    let body = json!({
+        "title": "Unprocessable Entity", "status": 422, "code": "invalid_settings",
+        "detail": "Nothing was saved: some settings cannot be used.", "errors": wrong,
+    });
+    let kind = [(header::CONTENT_TYPE, "application/problem+json")];
+    (StatusCode::UNPROCESSABLE_ENTITY, kind, body.to_string()).into_response()
+}
+
+pub(super) async fn save_settings(State(app): State<Arc<App>>, body: Bytes) -> Response {
+    let Ok(given) = serde_json::from_slice(&body) else {
+        return refused(&Wrong::new());
+    };
+    match app.kept.save(&given) {
+        Ok(()) => {
+            app.log.settings_saved();
+            settings(State(app)).await.into_response()
+        }
+        Err(Unsaved::Refused(wrong)) => refused(&wrong),
+        Err(Unsaved::NotWritten) => {
+            let detail = "The settings could not be written to disk.";
+            problem(StatusCode::INTERNAL_SERVER_ERROR, "internal", detail)
+        }
+    }
 }

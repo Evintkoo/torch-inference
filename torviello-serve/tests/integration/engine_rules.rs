@@ -15,7 +15,7 @@ use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::log::Log;
 
 use crate::fixtures::{dead_end, passed_catalog};
-use crate::support::{PATIENCE, TINY, TINY_SHA256, engine_program, folder};
+use crate::support::{PATIENCE, TINY, TINY_SHA256, engine_program, folder, kept};
 
 struct Running {
     engine: EngineProcess,
@@ -29,7 +29,7 @@ impl Running {
         let engine = EngineProcess::start(Settings {
             program,
             data: data.to_path_buf(),
-            max_upload_mb: 1,
+            kept: kept(data),
             debug: false,
             start_limit: PATIENCE,
             health: HealthRule::default(),

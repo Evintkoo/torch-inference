@@ -24,14 +24,15 @@ use crate::domain::history::History;
 use crate::domain::restart::{Restarts, give_up};
 use crate::infrastructure::log::{Log, now_ms};
 use crate::infrastructure::memory;
+use crate::infrastructure::settings::Store;
 
 pub struct Settings {
     /// The engine's program.
     pub program: PathBuf,
     /// Serve's data folder.
     pub data: PathBuf,
-    /// The largest request body the engine takes.
-    pub max_upload_mb: u64,
+    /// The settings the engine starts with.
+    pub kept: Arc<Store>,
     pub debug: bool,
     /// How long a start may take before it counts as failed.
     pub start_limit: Duration,
@@ -51,7 +52,7 @@ enum Order {
 pub struct EngineProcess {
     client: reqwest::Client,
     shared: Arc<Shared>,
-    max_body_bytes: usize,
+    kept: Arc<Store>,
     /// Holds one wake-up at most, so that waiting restarts are one.
     restart: Arc<Notify>,
     stop: watch::Sender<bool>,
@@ -76,7 +77,7 @@ impl EngineProcess {
             settings.log.engine_start_failed("not_found");
             shared.set(Phase::Stopped, Some("The engine program is missing."));
         }
-        let max_body_bytes = engine_setup::max_body_bytes(&settings);
+        let kept = Arc::clone(&settings.kept);
         let restart = Arc::new(Notify::new());
         let (stop, stopping) = watch::channel(false);
         let supervisor = Supervisor {
@@ -91,7 +92,7 @@ impl EngineProcess {
         Ok(Self {
             client: asking,
             shared,
-            max_body_bytes,
+            kept,
             restart,
             stop,
         })
@@ -102,10 +103,10 @@ impl EngineProcess {
         self.shared.state().status.clone()
     }
 
-    /// The largest request body the engine is told to take.
+    /// The largest request body the running engine is told to take.
     #[must_use]
     pub fn max_body_bytes(&self) -> usize {
-        self.max_body_bytes
+        engine_setup::max_body_bytes(&self.kept.active())
     }
 
     #[must_use]

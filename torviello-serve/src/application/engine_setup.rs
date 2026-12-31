@@ -13,6 +13,8 @@ use serde_json::json;
 use tokio::process::Command;
 
 use super::engine_process::Settings;
+use crate::domain::import::MODEL_BYTES;
+use crate::domain::settings::Values;
 use crate::infrastructure::log::now_ms;
 use crate::infrastructure::paths;
 
@@ -31,7 +33,6 @@ private_routes = []
 pub(super) fn write_files(data: &Path, registry: &str) -> io::Result<PathBuf> {
     let folder = std::path::absolute(data)?.join("engine");
     paths::create_private(&folder)?;
-    fs::write(folder.join("config.toml"), CONFIG)?;
     fs::write(folder.join("schema.json"), "{}")?;
     fs::write(folder.join("registry.toml"), registry)?;
     Ok(folder)
@@ -59,11 +60,25 @@ pub(super) fn token(secret: &str) -> io::Result<String> {
     jsonwebtoken::encode(&Header::default(), &claims, &key).map_err(io::Error::other)
 }
 
-pub(super) fn max_body_bytes(settings: &Settings) -> usize {
-    usize::try_from(settings.max_upload_mb << 20).unwrap_or(usize::MAX)
+pub(super) fn max_body_bytes(values: &Values) -> usize {
+    usize::try_from(values.max_upload_mb << 20).unwrap_or(usize::MAX)
 }
 
-pub(super) fn environment(command: &mut Command, folder: &Path, settings: &Settings, secret: &str) {
+/// Writes the engine's configuration and sets its environment: the saved
+/// settings come into use here.
+pub(super) fn environment(
+    command: &mut Command,
+    folder: &Path,
+    settings: &Settings,
+    secret: &str,
+) -> io::Result<()> {
+    let values = settings.kept.take_up();
+    // The engine has no variable for this one.
+    let neural = match values.neural_engine {
+        Some(true) => "\n[accelerators]\ncoreml = true\n",
+        _ => "",
+    };
+    fs::write(folder.join("config.toml"), format!("{CONFIG}{neural}"))?;
     // What the person's shell holds for another engine does not reach this one.
     for (name, _) in env::vars_os() {
         let theirs = name
@@ -73,7 +88,6 @@ pub(super) fn environment(command: &mut Command, folder: &Path, settings: &Setti
             command.env_remove(name);
         }
     }
-    let models = folder.with_file_name("models");
     command
         .current_dir(folder)
         .env("TORCH_CONFIG", "config.toml")
@@ -84,14 +98,22 @@ pub(super) fn environment(command: &mut Command, folder: &Path, settings: &Setti
         .env("TORCH_AUTH_JWT_SECRET", secret)
         .env("TORCH_EXIT_ON_STDIN_CLOSE", "true")
         .env("TORCH_MODEL_REGISTRY", "registry.toml")
-        .env("TORCH_MODEL_ROOT", models)
+        .env("TORCH_MODEL_ROOT", &values.model_dir)
+        .env("TORCH_MAX_MODEL_BYTES", MODEL_BYTES.to_string())
+        .env(
+            "TORCH_MAX_LOADED_MODELS",
+            values.max_loaded_models.to_string(),
+        )
+        .env("TORCH_ONNX_SESSIONS", values.sessions.to_string())
+        .env("TORCH_INTRA_THREADS", values.threads.to_string())
         .env("TORCH_DATABASE_URL", "sqlite://engine.db")
         .env(
             "INFERENCE_MAX_BODY_BYTES",
-            max_body_bytes(settings).to_string(),
+            max_body_bytes(&values).to_string(),
         )
         // One person's own programs call it; the engine's default of 120 a
         // minute would stop the page's own polling.
         .env("TORCH_RATE_LIMIT_PER_MINUTE", "1000000")
         .env("RUST_LOG", if settings.debug { "debug" } else { "info" });
+    Ok(())
 }

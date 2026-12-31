@@ -14,22 +14,26 @@ use torviello_serve::application::engine_process::{EngineProcess, Settings};
 use torviello_serve::domain::catalog::Catalog;
 use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
+use torviello_serve::domain::import::MODEL_BYTES;
 use torviello_serve::infrastructure::http::{App, listen, router, stop_asked};
+use torviello_serve::infrastructure::import::Imports;
 use torviello_serve::infrastructure::instance::{self, Instance};
 use torviello_serve::infrastructure::inventory::Inventory;
 use torviello_serve::infrastructure::log::{FILE_LIMIT, Log, now_ms};
-use torviello_serve::infrastructure::{browser, paths, proxy, web};
+use torviello_serve::infrastructure::settings::Store;
+use torviello_serve::infrastructure::{browser, leftovers, paths, proxy, web};
 
 const PORT: u16 = 8421;
-/// The largest photo or other body the engine is told to take.
-const UPLOAD_MB: u64 = 32;
 const USAGE: &str = "usage: torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>] [--engine <program>]";
 
 struct Options {
     open: bool,
     data: Option<PathBuf>,
-    port: u16,
+    /// In place of the saved port.
+    port: Option<u16>,
     engine: Option<PathBuf>,
+    /// A smaller limit for a model file, for the tests; debug builds only.
+    model_bytes: u64,
     /// Another catalog file, for the tests and for `catalog/check.py`. A
     /// release build takes none, so it downloads only what was built in.
     catalog: Option<PathBuf>,
@@ -39,8 +43,9 @@ fn options(mut arguments: impl Iterator<Item = OsString>) -> Option<Options> {
     let mut options = Options {
         open: true,
         data: None,
-        port: PORT,
+        port: None,
         engine: None,
+        model_bytes: MODEL_BYTES,
         catalog: None,
     };
     while let Some(argument) = arguments.next() {
@@ -51,8 +56,11 @@ fn options(mut arguments: impl Iterator<Item = OsString>) -> Option<Options> {
             "--catalog" if cfg!(debug_assertions) => {
                 options.catalog = Some(arguments.next()?.into());
             }
+            "--max-model-bytes" if cfg!(debug_assertions) => {
+                options.model_bytes = arguments.next()?.to_str()?.parse().ok()?;
+            }
             "--port" => {
-                options.port = arguments
+                let port = arguments
                     .next()?
                     .to_str()?
                     .parse()
@@ -60,6 +68,7 @@ fn options(mut arguments: impl Iterator<Item = OsString>) -> Option<Options> {
                     // Browsers leave port 80 out of `Host`; ports below 1024
                     // may need rights.
                     .filter(|port| *port >= 1024)?;
+                options.port = Some(port);
             }
             _ => return None,
         }
@@ -112,14 +121,18 @@ async fn run(options: Options) -> Result<(), String> {
     let opened = Log::open(&data, FILE_LIMIT, debug);
     let log_ok = opened.is_ok();
     let log = Arc::new(opened.unwrap_or_else(|_| Log::stderr_only(debug)));
-    let listener = listen(options.port).await.map_err(|error| {
+    let kept = settings(&data, options.port, &log);
+    let first = options.port.unwrap_or_else(|| kept.saved().port);
+    let listener = listen(first).await.map_err(|error| {
         log.serve_start_failed("no_free_port");
-        format!("no free port from {} on ({error})", options.port)
+        format!("no free port from {first} on ({error})")
     })?;
     let port = listener
         .local_addr()
         .map_err(|error| error.to_string())?
         .port();
+    kept.listening(port);
+    leftovers::clear(&data, &kept.models()).await;
 
     let data_dir_ok = instance::write_record(&data, port).is_ok() && log_ok;
     log.step("port_bound");
@@ -145,7 +158,7 @@ async fn run(options: Options) -> Result<(), String> {
     let engine = EngineProcess::start(Settings {
         program,
         data: data.clone(),
-        max_upload_mb: UPLOAD_MB,
+        kept: Arc::clone(&kept),
         debug,
         start_limit: Duration::from_mins(1),
         health: HealthRule::default(),
@@ -166,7 +179,9 @@ async fn run(options: Options) -> Result<(), String> {
         history,
         client: proxy::client(),
         catalog,
-        inventory: Inventory::new(data),
+        inventory: Inventory::new(Arc::clone(&kept)),
+        kept,
+        imports: Imports::new(data, options.model_bytes),
     };
     let open = options.open;
     // Opening waits for the system's command, so it must not hold up answers.
@@ -181,6 +196,15 @@ async fn run(options: Options) -> Result<(), String> {
             Ok(())
         }
     }
+}
+
+/// The saved settings; `port` stands where none was saved.
+fn settings(data: &Path, port: Option<u16>, log: &Log) -> Arc<Store> {
+    let (kept, broken) = Store::open(data, port.unwrap_or(PORT));
+    if broken {
+        log.settings_unreadable();
+    }
+    Arc::new(kept)
 }
 
 /// The engine that is packaged with Serve.

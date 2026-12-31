@@ -4,12 +4,13 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::settings::Store;
 use crate::application::engine_process::{EngineProcess, Phase};
 use crate::domain::catalog::Catalog;
 use crate::domain::listing;
@@ -22,8 +23,8 @@ struct Heard {
 }
 
 pub struct Inventory {
-    /// Serve's data folder.
-    data: PathBuf,
+    /// Says where the models are.
+    kept: Arc<Store>,
     /// What was last heard, and when the engine that said it was started.
     last: Mutex<Option<(Option<u64>, Heard)>>,
 }
@@ -44,8 +45,8 @@ struct UserModel {
 
 /// The length of the model's file, when its record and the file are both there
 /// and agree.
-fn length(data: &Path, id: &str) -> Option<u64> {
-    let folder = data.join("models").join(id);
+fn length(models: &Path, id: &str) -> Option<u64> {
+    let folder = models.join(id);
     let record = fs::read(folder.join("manifest.json")).ok()?;
     let record: Value = serde_json::from_slice(&record).ok()?;
     let length = fs::metadata(folder.join("asset.bin")).ok()?.len();
@@ -54,8 +55,8 @@ fn length(data: &Path, id: &str) -> Option<u64> {
 
 /// Whether a model's file is there and whole; `size` is what the catalog says.
 #[must_use]
-pub fn installed(data: &Path, id: &str, size: Option<u64>) -> bool {
-    length(data, id).is_some_and(|length| size.is_none_or(|size| size == length))
+pub fn installed(models: &Path, id: &str, size: Option<u64>) -> bool {
+    length(models, id).is_some_and(|length| size.is_none_or(|size| size == length))
 }
 
 /// The models the engine is downloading, or failed to; only these have more to
@@ -79,27 +80,23 @@ async fn ask(engine: &EngineProcess) -> Option<Heard> {
 
 impl Inventory {
     #[must_use]
-    pub fn new(data: PathBuf) -> Self {
+    pub fn new(kept: Arc<Store>) -> Self {
         Self {
-            data,
+            kept,
             last: Mutex::new(None),
         }
     }
 
-    #[must_use]
-    pub fn data(&self) -> &Path {
-        &self.data
-    }
-
     /// The person's models as their file on disk has them.
     fn own_on_disk(&self) -> Vec<Value> {
-        let file = self.data.join("models").join("user-models.toml");
+        let models = self.kept.models();
+        let file = models.join("user-models.toml");
         let own = fs::read_to_string(file)
             .ok()
             .and_then(|text| toml::from_str::<UserFile>(&text).ok());
         let own = own.into_iter().flat_map(|file| file.models);
         own.map(|model| {
-            let size = length(&self.data, &model.id);
+            let size = length(&models, &model.id);
             json!({
                 "model_id": model.id, "display_name": model.display_name,
                 "task": model.task, "size_bytes": size,
@@ -132,9 +129,10 @@ impl Inventory {
             summaries: self.own_on_disk(),
             jobs: BTreeMap::new(),
         });
+        let folder = self.kept.models();
         let installed = |id: &str| {
             let size = catalog.find(id).map(|entry| entry.files[0].size_bytes);
-            installed(&self.data, id, size)
+            installed(&folder, id, size)
         };
         listing::models(catalog, &heard.summaries, &heard.jobs, installed)
     }

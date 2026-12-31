@@ -1,0 +1,301 @@
+// Copyright (c) 2026 Torviello.
+//! `POST /api/models/import`: the upload goes to disk as it arrives, and the
+//! engine then imports and tries it. Whatever does not end well is removed, at
+//! once or at the next start (FR-7).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
+
+use axum::Json;
+use axum::body::{Body, HttpBody};
+use axum::extract::multipart::Field;
+use axum::extract::{FromRequest, Multipart, Request, State};
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use http_body_util::{BodyExt, Limited};
+use tokio::sync::{Mutex, OwnedMutexGuard};
+
+use super::http::{App, problem};
+use super::leftovers::{self, Scratch};
+use super::sink::Sink;
+use crate::application::import::{Engine, Failed};
+use crate::domain::import::{FIELD_BYTES, Request as Asked, free_id};
+use crate::domain::onnx;
+
+/// The room a form takes beside its file.
+const FORM_BYTES: u64 = 1024 * 1024;
+const FIELDS: [&str; 5] = ["name", "task", "size", "preparation", "labels"];
+
+pub struct Imports {
+    /// Serve's data folder.
+    data: PathBuf,
+    /// The largest model file taken.
+    most: u64,
+    /// One import at a time.
+    busy: Arc<Mutex<()>>,
+}
+
+impl Imports {
+    #[must_use]
+    pub fn new(data: PathBuf, most: u64) -> Self {
+        Self {
+            data,
+            most,
+            busy: Arc::default(),
+        }
+    }
+}
+
+/// Why an import is refused.
+#[derive(Debug)]
+pub struct Refusal {
+    status: StatusCode,
+    code: &'static str,
+    detail: String,
+}
+
+impl Refusal {
+    #[must_use]
+    pub fn detail(&self) -> &str {
+        &self.detail
+    }
+
+    pub(super) fn file(detail: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::UNPROCESSABLE_ENTITY,
+            code: "import_refused",
+            detail: detail.into(),
+        }
+    }
+
+    pub(super) fn no_room() -> Self {
+        Self::file("There is not enough disk space for this model.")
+    }
+
+    pub(super) fn too_large(most: u64) -> Self {
+        let most = most >> 20;
+        Self::file(format!(
+            "The file is larger than the {most} MB a model may have."
+        ))
+    }
+
+    fn away() -> Self {
+        Self {
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            code: "engine_unavailable",
+            detail: "The engine is not running.".to_owned(),
+        }
+    }
+
+    fn internal() -> Self {
+        Self {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            code: "internal",
+            detail: "Serve could not write the model to disk.".to_owned(),
+        }
+    }
+
+    fn answer(&self) -> Response {
+        problem(self.status, self.code, &self.detail)
+    }
+}
+
+/// What has arrived of the form.
+struct Arrived {
+    fields: BTreeMap<String, String>,
+    sha256: String,
+    size_bytes: u64,
+}
+
+async fn text(mut field: Field<'_>) -> Result<String, Refusal> {
+    let mut bytes = Vec::new();
+    while let Some(chunk) = field.chunk().await.map_err(|_| cut())? {
+        if bytes.len() + chunk.len() > FIELD_BYTES {
+            return Err(Refusal::file("A field of the form is too long."));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    String::from_utf8(bytes).map_err(|_| Refusal::file("A field of the form is not text."))
+}
+
+fn cut() -> Refusal {
+    Refusal::file("The upload ended before it was whole.")
+}
+
+async fn receive(form: &mut Multipart, to: &Path, most: u64) -> Result<Arrived, Refusal> {
+    let mut fields = BTreeMap::new();
+    let mut file = None;
+    while let Some(mut field) = form.next_field().await.map_err(|_| cut())? {
+        let name = field.name().unwrap_or_default().to_owned();
+        if name == "file" && file.is_none() {
+            // The name the file came with is not used.
+            let mut sink = Sink::create(to, most).await?;
+            while let Some(chunk) = field.chunk().await.map_err(|_| cut())? {
+                sink.push(&chunk).await?;
+            }
+            file = Some(sink.finish().await?);
+        } else if FIELDS.contains(&name.as_str()) && !fields.contains_key(&name) {
+            fields.insert(name, text(field).await?);
+        } else {
+            return Err(Refusal::file(
+                "The form has a field twice, or one Serve does not know.",
+            ));
+        }
+    }
+    let (sha256, size_bytes) = file.ok_or_else(|| Refusal::file("The form has no file."))?;
+    Ok(Arrived {
+        fields,
+        sha256,
+        size_bytes,
+    })
+}
+
+/// Reads and forgets the rest of the form, so that the answer reaches a browser
+/// that is still sending.
+async fn drain(form: &mut Multipart) {
+    while let Ok(Some(mut field)) = form.next_field().await {
+        while let Ok(Some(_)) = field.chunk().await {}
+    }
+}
+
+async fn discard(mut body: Body) {
+    while let Some(Ok(_)) = body.frame().await {}
+}
+
+/// What can be said before anything is read.
+async fn admit(
+    app: &App,
+    declared: Option<u64>,
+    models: &Path,
+) -> Result<OwnedMutexGuard<()>, Refusal> {
+    if app.engine.upstream().is_none() {
+        return Err(Refusal::away());
+    }
+    let busy = Arc::clone(&app.imports.busy);
+    let held = busy.try_lock_owned().map_err(|_| Refusal {
+        status: StatusCode::CONFLICT,
+        code: "import_busy",
+        detail: "Another model is being added. Try again when it is done.".to_owned(),
+    })?;
+    // What an earlier import could not remove goes first.
+    if !leftovers::forget(&app.imports.data, &app.engine, models).await {
+        return Err(Refusal::away());
+    }
+    let most = app.imports.most;
+    if declared.is_some_and(|length| length > most + FORM_BYTES) {
+        return Err(Refusal::too_large(most));
+    }
+    if !super::sink::fits(models, declared.unwrap_or(0)).await {
+        return Err(Refusal::no_room());
+    }
+    Ok(held)
+}
+
+pub(super) async fn import(State(app): State<Arc<App>>, request: Request) -> Response {
+    let begun = Instant::now();
+    let models = app.kept.models();
+    let declared = request.body().size_hint().exact();
+    let held = match admit(&app, declared, &models).await {
+        Ok(held) => held,
+        Err(refusal) => {
+            discard(request.into_body()).await;
+            app.log.import_refused(refusal.code);
+            return refusal.answer();
+        }
+    };
+    let most = app.imports.most;
+    let (parts, body) = request.into_parts();
+    let limit = usize::try_from(most + FORM_BYTES).unwrap_or(usize::MAX);
+    let request = Request::from_parts(parts, Body::new(Limited::new(body, limit)));
+    let Ok(mut form) = Multipart::from_request(request, &()).await else {
+        app.log.import_refused("import_refused");
+        return Refusal::file("The request is not a form with a file.").answer();
+    };
+    let Ok(scratch) = Scratch::in_models(&models) else {
+        app.log.import_refused("internal");
+        return Refusal::internal().answer();
+    };
+    let arrived = receive(&mut form, &scratch.upload, most).await;
+    let outcome = match arrived {
+        Err(refusal) => {
+            drop(scratch);
+            drain(&mut form).await;
+            Err(refusal)
+        }
+        // Its own task, so a page that goes away cannot stop it half way.
+        Ok(arrived) => tokio::spawn(add(Arc::clone(&app), models, scratch, arrived, held))
+            .await
+            .unwrap_or_else(|_| Err(Refusal::internal())),
+    };
+    match outcome {
+        Ok((model, bytes)) => {
+            let ms = u64::try_from(begun.elapsed().as_millis()).unwrap_or(u64::MAX);
+            app.log.model_imported(bytes, ms);
+            (StatusCode::CREATED, Json(model)).into_response()
+        }
+        Err(refusal) => {
+            app.log.import_refused(refusal.code);
+            refusal.answer()
+        }
+    }
+}
+
+/// The ids in use: what the engine lists and what has a folder.
+async fn taken(engine: &Engine<'_>, models: &Path) -> Result<BTreeSet<String>, Refusal> {
+    let mut taken = engine.ids().await.ok_or_else(Refusal::away)?;
+    let folders = fs::read_dir(models).map_err(|_| Refusal::internal())?;
+    taken.extend(
+        folders
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok()),
+    );
+    Ok(taken)
+}
+
+/// Checks the file against its fields, lets the engine import and try it, and
+/// removes it again if that fails.
+async fn add(
+    app: Arc<App>,
+    models: PathBuf,
+    mut scratch: Scratch,
+    arrived: Arrived,
+    _held: OwnedMutexGuard<()>,
+) -> Result<(serde_json::Value, u64), Refusal> {
+    let mut asked = Asked::read(&arrived.fields).map_err(Refusal::file)?;
+    let upload = scratch.upload.clone();
+    let outputs = tokio::task::spawn_blocking(move || {
+        fs::File::open(upload).map_or_else(|_| Vec::new(), onnx::outputs)
+    })
+    .await
+    .map_err(|_| Refusal::internal())?;
+    let detr = asked.preparation.detector_output.as_deref() == Some("detr");
+    let answers = onnx::answers(&outputs, asked.detection, detr);
+    asked.name_answers(answers).map_err(Refusal::file)?;
+    let engine = Engine::new(&app.engine).ok_or_else(Refusal::away)?;
+    let id = free_id(&asked.name, &taken(&engine, &models).await?);
+    // Noted before the engine knows of it: should Serve end now, the next start
+    // removes what is not proven.
+    leftovers::note(&app.imports.data, &models, &id).map_err(|_| Refusal::internal())?;
+    let file = scratch.offer().map_err(|_| Refusal::internal())?;
+    let registration = asked.registration(&id, &arrived.sha256, &file);
+    let tried = engine.import(&id, asked.detection, &registration).await;
+    if let Err(failed) = tried {
+        drop(scratch);
+        let in_use = app.kept.models();
+        if !leftovers::forget(&app.imports.data, &app.engine, &in_use).await {
+            app.log.import_left_over();
+        }
+        return Err(match failed {
+            Failed::Refused(detail) => Refusal::file(detail),
+            Failed::NoEngine => Refusal::away(),
+        });
+    }
+    leftovers::proven(&app.imports.data);
+    let listed = app.inventory.models(&app.catalog, &app.engine).await;
+    let model = listed.into_iter().find(|model| model["id"] == id.as_str());
+    let model = model.ok_or_else(Refusal::internal)?;
+    Ok((model, arrived.size_bytes))
+}

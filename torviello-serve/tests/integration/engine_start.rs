@@ -13,7 +13,7 @@ use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::log::Log;
 
-use crate::support::{PATIENCE, Serve, command, folder, free_port, program};
+use crate::support::{PATIENCE, Serve, command, folder, free_port, kept, program};
 
 fn serve_with(data: &Path, program: &Path) -> Serve {
     let mut start = command(data, free_port());
@@ -52,7 +52,7 @@ async fn an_engine_that_never_listens_is_given_up_after_one_restart() {
     let engine = EngineProcess::start(Settings {
         program: program(root.path(), "exec cat > /dev/null"),
         data: root.path().to_path_buf(),
-        max_upload_mb: 1,
+        kept: kept(root.path()),
         debug: false,
         start_limit: Duration::from_millis(500),
         health: HealthRule::default(),

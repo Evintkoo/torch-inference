@@ -37,7 +37,7 @@ pub(super) fn spawn(
     let secret = engine_setup::new_secret()?;
     let token = engine_setup::token(&secret)?;
     let mut command = Command::new(std::path::absolute(&settings.program)?);
-    engine_setup::environment(&mut command, folder, settings, &secret);
+    engine_setup::environment(&mut command, folder, settings, &secret)?;
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

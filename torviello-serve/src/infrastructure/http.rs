@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use axum::extract::{Request, State};
+use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -15,8 +15,10 @@ use axum::routing::{MethodRouter, get, post};
 use serde_json::json;
 use tokio::net::{TcpListener, TcpStream};
 
+use super::import::{self, Imports};
 use super::inventory::Inventory;
 use super::log::Log;
+use super::settings::Store;
 use super::web::{self, Asset};
 use super::{api, proxy};
 use crate::application::engine_process::EngineProcess;
@@ -39,6 +41,8 @@ pub struct App {
     pub client: proxy::Client,
     pub catalog: Catalog,
     pub inventory: Inventory,
+    pub kept: Arc<Store>,
+    pub imports: Imports,
 }
 
 /// Serve can be ended with this; the engine is ended first.
@@ -87,12 +91,18 @@ fn route(path: &'static str, calls: MethodRouter<Arc<App>>) -> Route {
 /// Every address Serve answers itself, apart from the page. The test of the
 /// `Host` and `Origin` rule asks each of [`api_paths`], so a route added here
 /// cannot be left out of it.
-fn api_routes() -> [Route; 6] {
+fn api_routes() -> [Route; 8] {
     [
         route("/api/status", get(api::status)),
         route("/api/engine/restart", post(api::restart)),
         route("/api/activity", get(api::activity)),
         route("/api/models", get(api::models)),
+        // The handler holds the file to its own limit, chunk by chunk.
+        route(
+            "/api/models/import",
+            post(import::import).layer(DefaultBodyLimit::disable()),
+        ),
+        route("/api/settings", get(api::settings).put(api::save_settings)),
         route("/api/logs", get(api::logs)),
         route("/api/requests", get(api::requests)),
     ]

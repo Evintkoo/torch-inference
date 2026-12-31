@@ -10,6 +10,9 @@ mod engine_rules;
 #[cfg(unix)]
 mod engine_start;
 mod fixtures;
+mod import;
+mod settings;
 mod start;
 #[path = "../support/mod.rs"]
 mod support;
+mod uploads;

@@ -100,6 +100,95 @@ paths:
                 $ref: "#/components/schemas/Models"
         "403":
           $ref: "#/components/responses/Refused"
+  /api/models/import:
+    post:
+      operationId: importModel
+      summary: Add a person's own ONNX file. It is copied, loaded and run once before it is kept.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, name, task, size, preparation, labels]
+              properties:
+                file: { type: string, format: binary, description: At most 1 GiB. }
+                name: { type: string, minLength: 1, maxLength: 100, description: "Without /, \\, .. or control characters. The id is made from it." }
+                task: { type: string, enum: [classification, detection] }
+                size: { type: integer, description: The side of the square picture the model reads. }
+                preparation: { type: string, description: "JSON with resize_shorter, resize_filter, image_mean, image_std and detector_output, and nothing else." }
+                labels: { type: string, description: "One per line. Empty: Class 1 to Class N, as many as the file says it gives." }
+      responses:
+        "201":
+          description: The model, kept and not loaded. An id that is taken gets a number.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Model"
+        "409":
+          description: Another model is being added.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Refused, with the reason in `detail`; nothing is kept.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: No engine runs.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/settings:
+    get:
+      operationId: getSettings
+      summary: The saved settings, those in use and their ranges.
+      responses:
+        "200":
+          description: A difference between the two means a restart is needed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsAnswer"
+        "403":
+          $ref: "#/components/responses/Refused"
+    put:
+      operationId: saveSettings
+      summary: Save all settings, or none.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Settings"
+      responses:
+        "200":
+          description: Saved. A port is used when Serve next starts, the others when the engine next starts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsAnswer"
+        "422":
+          description: "Nothing changed; `errors` says what is wrong with each field."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: The file could not be written; nothing changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          $ref: "#/components/responses/Refused"
   /engine/classify:
     post:
       operationId: forwardClassify
@@ -226,6 +315,30 @@ components:
         code: { type: string }
         detail: { type: string }
     ModelId: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" }
+    Model:
+      type: object
+      required: [id, name, task, description, source, size_bytes, licence, memory_bytes, speed_ms, measured_on, recommended, state, downloaded_bytes, error]
+      properties:
+        id: { $ref: "#/components/schemas/ModelId" }
+        name: { type: string }
+        task: { type: string }
+        description: { type: string }
+        source: { type: string, enum: [catalog, user] }
+        size_bytes: { type: [integer, "null"] }
+        licence:
+          type: [object, "null"]
+          required: [name, url, note]
+          properties:
+            name: { type: string }
+            url: { type: string }
+            note: { type: [string, "null"] }
+        memory_bytes: { type: [integer, "null"] }
+        speed_ms: { type: [number, "null"] }
+        measured_on: { type: [string, "null"] }
+        recommended: { type: boolean }
+        state: { type: string, enum: [absent, downloading, ready, loading, loaded, failed] }
+        downloaded_bytes: { type: [integer, "null"] }
+        error: { type: [string, "null"] }
     Models:
       type: object
       required: [models, disk_free_bytes, computer_memory_bytes, available_memory_bytes]
@@ -236,29 +349,7 @@ components:
         models:
           type: array
           items:
-            type: object
-            required: [id, name, task, description, source, size_bytes, licence, memory_bytes, speed_ms, measured_on, recommended, state, downloaded_bytes, error]
-            properties:
-              id: { $ref: "#/components/schemas/ModelId" }
-              name: { type: string }
-              task: { type: string }
-              description: { type: string }
-              source: { type: string, enum: [catalog, user] }
-              size_bytes: { type: [integer, "null"] }
-              licence:
-                type: [object, "null"]
-                required: [name, url, note]
-                properties:
-                  name: { type: string }
-                  url: { type: string }
-                  note: { type: [string, "null"] }
-              memory_bytes: { type: [integer, "null"] }
-              speed_ms: { type: [number, "null"] }
-              measured_on: { type: [string, "null"] }
-              recommended: { type: boolean }
-              state: { type: string, enum: [absent, downloading, ready, loading, loaded, failed] }
-              downloaded_bytes: { type: [integer, "null"] }
-              error: { type: [string, "null"] }
+            $ref: "#/components/schemas/Model"
     Activity:
       type: object
       required: [now, points, models]
@@ -323,3 +414,30 @@ components:
               task: { type: string, enum: [classification, detection] }
               ms: { type: number }
               error: { type: [string, "null"], description: The problem's title. }
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [model_dir, port, neural_engine, sessions, threads, max_upload_mb, max_loaded_models]
+      properties:
+        model_dir: { type: string, description: A whole path. Changing it moves no files. }
+        port: { type: integer, minimum: 1024, maximum: 65535 }
+        neural_engine: { type: [boolean, "null"], description: Null where the computer has none. }
+        sessions: { type: integer, minimum: 0, maximum: 16 }
+        threads: { type: integer, minimum: 0, maximum: 1024 }
+        max_upload_mb: { type: integer, minimum: 1, maximum: 512, description: The largest request for the engine. }
+        max_loaded_models: { type: integer, minimum: 0, maximum: 64 }
+    SettingsAnswer:
+      type: object
+      additionalProperties: false
+      required: [settings, active, limits]
+      properties:
+        settings: { $ref: "#/components/schemas/Settings" }
+        active: { $ref: "#/components/schemas/Settings" }
+        limits:
+          type: object
+          additionalProperties:
+            type: object
+            required: [min, max]
+            properties:
+              min: { type: integer }
+              max: { type: integer }

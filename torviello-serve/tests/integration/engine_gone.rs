@@ -13,14 +13,14 @@ use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::log::Log;
 
-use crate::support::{Serve, broken_engine, command, engine_program, folder, free_port};
+use crate::support::{Serve, broken_engine, command, engine_program, folder, free_port, kept};
 
 fn start(data: &Path, program: std::path::PathBuf, health: HealthRule) -> EngineProcess {
     std::fs::create_dir_all(data).unwrap();
     EngineProcess::start(Settings {
         program,
         data: data.to_path_buf(),
-        max_upload_mb: 1,
+        kept: kept(data),
         debug: false,
         start_limit: Duration::from_secs(30),
         health,
