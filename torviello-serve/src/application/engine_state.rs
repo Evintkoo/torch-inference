@@ -7,6 +7,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use tokio::sync::watch;
 
 use crate::domain::engine_log::EngineLog;
+use crate::infrastructure::log::now_ms;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Phase {
@@ -81,5 +82,26 @@ impl Shared {
             reason,
             ..EngineStatus::default()
         };
+    }
+
+    /// The engine answered: from now on it can be called at `upstream`.
+    pub(super) fn running(
+        &self,
+        (version, device): (Option<String>, Option<String>),
+        memory_bytes: Option<u64>,
+        upstream: Upstream,
+        there: watch::Sender<()>,
+    ) {
+        let mut shared = self.state();
+        shared.status = EngineStatus {
+            state: Phase::Running,
+            version,
+            device,
+            memory_bytes,
+            started_at: Some(now_ms()),
+            reason: None,
+        };
+        shared.upstream = Some(upstream);
+        shared.there = Some(there);
     }
 }

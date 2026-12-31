@@ -3,7 +3,8 @@
 asked to. Arguments: the path on which it dies ("/system" only once the file
 <marker>.now is there), or "describe" to die when first asked what it is, or
 "none", or "old" to say it is an earlier engine, or
-"nameless" to say no version, or "flaky" to leave every second health check unanswered, or "record" to
+"nameless" to say no version, "late" to say its version only after a while,
+"busy" to refuse to say it, or "flaky" to leave every second health check unanswered, or "record" to
 keep what a download asks; and the file it writes then. Every answer carries
 headers Serve must not pass on.
 It ends when its standard input closes, as the engine does, and after two minutes
@@ -14,6 +15,7 @@ import signal
 import socket
 import sys
 import threading
+import time
 
 die_on, marker = sys.argv[1], sys.argv[2]
 listener = socket.create_server(("127.0.0.1", 0))
@@ -82,6 +84,12 @@ while True:
         continue
     version = {"old": b'"1.3.0"', "nameless": b"null"}.get(die_on, b'"999.0.0"')
     body = b'{"version":%s}' % version if path == "/system" else b"{}"
+    if die_on == "late" and path == "/system":
+        time.sleep(1.5)
+    if die_on == "busy" and path == "/system":
+        connection.sendall(b"HTTP/1.1 503 Busy\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+        connection.close()
+        continue
     connection.sendall(
         b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n"
         b"content-length: %d\r\n" % len(body) +
