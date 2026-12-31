@@ -159,19 +159,25 @@
     {:else if !failed}
       <Waiting label="Fetching the last hour…" />
     {/if}
-    <p class="tv-alert" role="alert">{requestsError}</p>
-    {#if requests === null && !requestsError}
-      <Waiting label="Fetching the latest requests…" />
-    {:else if requestRows.length || !requestsError}
-      <DataTable caption="Latest requests" rowKey="id" rows={requestRows} cell={requestCell} empty="No requests to list."
-        columns={[
-          { key: "at", label: "Time" },
-          { key: "model", label: "Model" },
-          { key: "took", label: "Took", numeric: true },
-          { key: "result", label: "Result" },
-          { key: "open", label: "Sent by" },
-        ]} />
-    {/if}
+    <div class="latest">
+      <!-- the table's caption is the heading; without a table it is written here -->
+      {#if !requestRows.length && (requests === null || requestsError)}
+        <h2 class="tv-size-md tv-semibold">Latest requests</h2>
+      {/if}
+      {#if requests === null && !requestsError}
+        <Waiting label="Fetching the latest requests…" />
+      {:else if requestRows.length || !requestsError}
+        <DataTable caption="Latest requests" rowKey="id" rows={requestRows} cell={requestCell} empty="No requests to list."
+          columns={[
+            { key: "at", label: "Time" },
+            { key: "model", label: "Model" },
+            { key: "took", label: "Took", numeric: true },
+            { key: "result", label: "Result" },
+            { key: "open", label: "Sent by" },
+          ]} />
+      {/if}
+      <p class="tv-alert" role="alert">{requestsError}</p>
+    </div>
   </div>
 </AppScreen>
 
@@ -188,8 +194,15 @@
     padding: var(--tv-space-4);
   }
 
+  h2,
   p {
     margin: 0;
+  }
+
+  .latest {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--tv-space-3);
   }
 
   .charts {

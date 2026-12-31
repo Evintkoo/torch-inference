@@ -53,12 +53,16 @@ test("a chart's words give the readings, not the floor of its axis", async () =>
 test("the latest requests are loading, then listed or empty; a list that cannot be read is said", async () => {
   await at({ slow: { "GET /api/requests": 3000 } }, "/#/activity", async (page) => {
     await page.getByText("Fetching the latest requests…").waitFor();
+    // the heading names what is loading
+    expect(await page.getByText("Latest requests", { exact: true }).isVisible()).toBe(true);
     expect(await words(page, "Activity")).not.toContain(EMPTY);
     await page.getByText(EMPTY).waitFor();
   });
   await at({ garbled: { "GET /api/requests": '{"requests":3}' } }, "/#/activity", async (page, server) => {
     await screen(page, "Activity").getByText("Serve sent an answer this page cannot read.", { exact: false }).waitFor();
     expect(await words(page, "Activity")).not.toContain(EMPTY);
+    // and the reason stands under its own heading, not under the table before
+    expect(await words(page, "Activity")).toContain("Latest requests Serve sent an answer this page cannot read.");
     expect(await page.locator(".tv-strip").innerText()).not.toContain("request shows here");
     delete server.state.garbled["GET /api/requests"];
     await page.getByText(EMPTY).waitFor();
