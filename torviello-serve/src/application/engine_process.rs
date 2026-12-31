@@ -304,6 +304,8 @@ impl Supervisor {
         if let Ok(Some(status)) = child.try_wait() {
             return exited(Ok(status), false);
         }
+        // Before anyone can call it: its settings are the ones in use.
+        self.settings.kept.in_use();
         {
             let mut state = self.shared.state();
             state.status = EngineStatus {

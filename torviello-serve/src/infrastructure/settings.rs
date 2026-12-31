@@ -18,7 +18,21 @@ const BROKEN: &str = "settings.json.broken";
 
 struct Held {
     saved: Values,
+    /// What the engine that is starting was given.
+    starting: Values,
     active: Values,
+}
+
+/// What was wrong with the settings file when it was opened.
+pub enum Problem {
+    /// Not an object of settings: set aside, and the first values are used.
+    Unreadable,
+    /// The settings named were refused, and `unknown` more have no such name;
+    /// the others are used.
+    Partly {
+        refused: Vec<String>,
+        unknown: usize,
+    },
 }
 
 pub struct Store {
@@ -34,20 +48,43 @@ pub enum Unsaved {
     NotWritten,
 }
 
-/// What the file holds, over the first values: a setting it lacks keeps its
-/// first value.
-fn read(text: &[u8], first: &Values) -> Option<Values> {
+/// What the file holds, over the first values: a setting it lacks, or holds a
+/// value it cannot take, keeps its first value. `None` when the file is not an
+/// object.
+fn read(text: &[u8], first: &Values) -> Option<(Values, Option<Problem>)> {
     let given: Map<String, Value> = serde_json::from_slice(text).ok()?;
     let mut whole = serde_json::to_value(first).ok()?.as_object()?.clone();
-    whole.extend(given);
-    check(&whole).ok()
+    let mut refused = Vec::new();
+    let mut unknown = 0;
+    for (name, value) in given {
+        let Some(before) = whole.get(&name).cloned() else {
+            unknown += 1;
+            continue;
+        };
+        whole.insert(name.clone(), value);
+        // One setting at a time, so that what is wrong is this one's.
+        if check(&whole).is_err_and(|wrong| wrong.contains_key(&name)) {
+            whole.insert(name.clone(), before);
+            refused.push(name);
+        }
+    }
+    let values = serde_json::from_value(Value::Object(whole)).ok()?;
+    let problem = (!refused.is_empty() || unknown > 0).then(|| {
+        refused.sort();
+        Problem::Partly { refused, unknown }
+    });
+    Some((values, problem))
 }
 
-/// The folder is there, or is made now, and takes a file.
+/// The folder is there, or is made now, and takes a file. The file tried with
+/// is a new one: what is in the folder, a link included, is not touched.
 fn usable(folder: &Path) -> io::Result<()> {
     paths::create_private(folder)?;
-    let probe = folder.join(".serve-probe");
-    File::create(&probe)?;
+    let mut bytes = [0_u8; 8];
+    getrandom::fill(&mut bytes).map_err(io::Error::other)?;
+    let name = format!(".serve-probe-{:016x}", u64::from_le_bytes(bytes));
+    let probe = folder.join(name);
+    File::create_new(&probe)?;
     fs::remove_file(probe)
 }
 
@@ -61,28 +98,29 @@ fn write(data: &Path, values: &Values) -> io::Result<()> {
 }
 
 impl Store {
-    /// The settings of `data`, with `port` where none was saved. A file that
-    /// cannot be used is set aside, and then `true` comes with the first values.
+    /// The settings of `data`, with `port` where none was saved, and what was
+    /// wrong with the file.
     #[must_use]
-    pub fn open(data: &Path, port: u16) -> (Self, bool) {
+    pub fn open(data: &Path, port: u16) -> (Self, Option<Problem>) {
         let data = std::path::absolute(data).unwrap_or_else(|_| data.to_path_buf());
         let models = data.join("models").to_string_lossy().into_owned();
         let first = Values::first(models, port);
         let path = data.join(FILE);
-        let (values, broken) = match fs::read(&path) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => (first, false),
+        let (values, problem) = match fs::read(&path) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => (first, None),
             found => {
-                if let Some(saved) = found.ok().and_then(|text| read(&text, &first)) {
-                    (saved, false)
+                if let Some(read) = found.ok().and_then(|text| read(&text, &first)) {
+                    read
                 } else {
                     // Kept for the person; the next save writes a new one.
                     let _ = fs::rename(&path, data.join(BROKEN));
-                    (first, true)
+                    (first, Some(Problem::Unreadable))
                 }
             }
         };
         let held = Held {
             saved: values.clone(),
+            starting: values.clone(),
             active: values,
         };
         let store = Self {
@@ -90,7 +128,7 @@ impl Store {
             held: Mutex::new(held),
             writing: Mutex::default(),
         };
-        (store, broken)
+        (store, problem)
     }
 
     fn held(&self) -> std::sync::MutexGuard<'_, Held> {
@@ -118,14 +156,20 @@ impl Store {
         self.held().active.port = port;
     }
 
-    /// The saved values come into use, for an engine that starts now.
+    /// The saved values, for an engine that starts now.
     pub fn take_up(&self) -> Values {
         let mut held = self.held();
-        held.active = Values {
+        held.starting = Values {
             port: held.active.port,
             ..held.saved.clone()
         };
-        held.active.clone()
+        held.starting.clone()
+    }
+
+    /// The engine that started last is ready: what it was given is in use.
+    pub fn in_use(&self) {
+        let mut held = self.held();
+        held.active = held.starting.clone();
     }
 
     /// Saves all of `given`, or nothing.

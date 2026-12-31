@@ -64,8 +64,8 @@ pub(super) fn max_body_bytes(values: &Values) -> usize {
     usize::try_from(values.max_upload_mb << 20).unwrap_or(usize::MAX)
 }
 
-/// Writes the engine's configuration and sets its environment: the saved
-/// settings come into use here.
+/// Writes the engine's configuration and sets its environment from the saved
+/// settings, which are in use once it is ready.
 pub(super) fn environment(
     command: &mut Command,
     folder: &Path,

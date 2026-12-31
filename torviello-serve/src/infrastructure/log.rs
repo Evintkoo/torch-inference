@@ -214,6 +214,13 @@ impl Log {
         self.write("info", "settings_saved", &json!({}));
     }
 
+    /// Settings of the file that are not used: `refused` holds names Serve
+    /// itself knows, `unknown` counts the others.
+    pub fn settings_partly_used(&self, refused: &[String], unknown: usize) {
+        let fields = json!({ "refused": refused, "unknown": unknown });
+        self.write("warn", "settings_partly_used", &fields);
+    }
+
     /// The file was set aside and the first values are used.
     pub fn settings_unreadable(&self) {
         self.write("warn", "settings_unreadable", &json!({}));

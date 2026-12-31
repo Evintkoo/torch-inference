@@ -159,7 +159,9 @@ which needs libjpeg-turbo.
 
 It listens on `127.0.0.1`, on port 8421 or the next free one up to ten later,
 prints its address and opens it. One Serve runs for each data folder: a second
-start opens the first and ends.
+start opens the first and ends. Every program and every logged-in user of this
+computer can use Serve while it runs, so on a computer with several users treat
+its models and settings as shared.
 
 | System | Data folder |
 | --- | --- |

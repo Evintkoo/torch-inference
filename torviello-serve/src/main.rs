@@ -15,12 +15,13 @@ use torviello_serve::domain::catalog::Catalog;
 use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::domain::import::MODEL_BYTES;
+use torviello_serve::domain::settings::browser_opens;
 use torviello_serve::infrastructure::http::{App, listen, router, stop_asked};
 use torviello_serve::infrastructure::import::Imports;
 use torviello_serve::infrastructure::instance::{self, Instance};
 use torviello_serve::infrastructure::inventory::Inventory;
 use torviello_serve::infrastructure::log::{FILE_LIMIT, Log, now_ms};
-use torviello_serve::infrastructure::settings::Store;
+use torviello_serve::infrastructure::settings::{Problem, Store};
 use torviello_serve::infrastructure::{browser, leftovers, paths, proxy, web};
 
 const PORT: u16 = 8421;
@@ -200,9 +201,14 @@ async fn run(options: Options) -> Result<(), String> {
 
 /// The saved settings; `port` stands where none was saved.
 fn settings(data: &Path, port: Option<u16>, log: &Log) -> Arc<Store> {
-    let (kept, broken) = Store::open(data, port.unwrap_or(PORT));
-    if broken {
-        log.settings_unreadable();
+    // Asked for on the command line, a port no browser opens is only where the
+    // search for a free one starts.
+    let port = port.filter(|port| browser_opens(*port)).unwrap_or(PORT);
+    let (kept, problem) = Store::open(data, port);
+    match problem {
+        Some(Problem::Unreadable) => log.settings_unreadable(),
+        Some(Problem::Partly { refused, unknown }) => log.settings_partly_used(&refused, unknown),
+        None => {}
     }
     Arc::new(kept)
 }

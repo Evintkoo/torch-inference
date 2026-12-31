@@ -35,6 +35,19 @@ pub const LIMITS: [(&str, u64, u64); 5] = [
 
 const PATH_LIMIT: usize = 4096;
 
+/// The ports from 1024 up that browsers refuse to open
+/// (<https://fetch.spec.whatwg.org/#port-blocking>): a page saved there could
+/// not be reached to undo it.
+const BLOCKED_PORTS: [u16; 19] = [
+    1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669,
+    6679, 6697, 10080,
+];
+
+#[must_use]
+pub fn browser_opens(port: u16) -> bool {
+    !BLOCKED_PORTS.contains(&port)
+}
+
 /// What is wrong with each setting, by its name.
 pub type Wrong = BTreeMap<String, String>;
 
@@ -99,6 +112,15 @@ pub fn check(given: &Map<String, Value>) -> Result<Values, Wrong> {
         if !fits {
             say(name, format!("Enter a whole number from {min} to {max}."));
         }
+    }
+    let port = value("port")
+        .as_u64()
+        .and_then(|port| u16::try_from(port).ok());
+    if port.is_some_and(|port| !browser_opens(port)) {
+        say(
+            "port",
+            "Browsers do not open this port. Choose another one.".to_owned(),
+        );
     }
     if let Err(why) = folder(value("model_dir")) {
         say("model_dir", why.to_owned());

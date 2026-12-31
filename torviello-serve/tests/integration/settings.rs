@@ -5,8 +5,10 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+#[cfg(unix)]
+use crate::support::program;
 use crate::support::{
-    Answer, FORM, Serve, add_tiny_model, call, engine_program, folder, free_port,
+    Answer, FORM, Serve, add_tiny_model, call, command, engine_program, folder, free_port,
 };
 use crate::uploads::{Form, files};
 
@@ -109,10 +111,10 @@ fn the_engine_takes_the_largest_settings_offered() {
             "max_upload_mb": 512, "neural_engine": neural}),
     );
     restart(&serve);
-    serve.load_tiny();
+    let loaded = call(serve.port, "POST", "/engine/models/tiny/load", &[], b"");
+    let device = if apple { "coreml" } else { "cpu" };
+    assert_eq!(loaded.json()["data"]["backend"], device, "{}", loaded.body);
     assert_eq!(serve.classify_tiny().status, 200);
-    let lines = serve.fetch("/api/logs?level=debug")["lines"].to_string();
-    assert_eq!(lines.contains("coreml_session"), apple, "{lines}");
 }
 
 #[test]
@@ -177,7 +179,8 @@ fn a_file_that_cannot_be_written_whole_leaves_the_old_one() {
 
 #[test]
 fn a_broken_file_is_kept_beside_and_the_defaults_are_used() {
-    for broken in ["{\"threads\":", "{\"threads\": 4096}", "{\"other\": 1}"] {
+    // Neither is an object; an object is read setting by setting.
+    for broken in ["{\"threads\":", "[1]", "7"] {
         let (_root, data) = folder();
         std::fs::create_dir_all(&data).unwrap();
         std::fs::write(data.join("settings.json"), broken).unwrap();
@@ -225,4 +228,115 @@ fn models_are_added_to_the_chosen_folder_after_a_restart() {
     let listed = serve.fetch("/api/models");
     assert_eq!(listed["models"][0]["id"], "there", "{listed}");
     assert_eq!(listed["models"][0]["state"], "ready", "{listed}");
+}
+
+/// A link named like a file Serve tries the folder with leads to a file of the
+/// person's, which stays as it was; a file a crash left does not block.
+#[cfg(unix)]
+#[test]
+fn trying_a_folder_touches_nothing_that_is_in_it() {
+    let (root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    let chosen = root.path().join("shared");
+    std::fs::create_dir_all(&chosen).unwrap();
+    let theirs = root.path().join("theirs");
+    std::fs::write(&theirs, "keep me").unwrap();
+    std::os::unix::fs::symlink(&theirs, chosen.join(".serve-probe")).unwrap();
+    save(&serve, &json!({"model_dir": chosen}));
+    assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "keep me");
+    assert!(chosen.join(".serve-probe").is_symlink());
+    std::fs::remove_file(chosen.join(".serve-probe")).unwrap();
+    std::fs::write(chosen.join(".serve-probe"), "left").unwrap();
+    save(&serve, &json!({"model_dir": chosen}));
+    assert_eq!(std::fs::read_dir(&chosen).unwrap().count(), 1);
+}
+
+#[test]
+fn a_port_browsers_do_not_open_is_refused() {
+    let (_root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    for port in [1719, 2049, 5060, 6000, 6667, 10080] {
+        let answer = put(&serve, &changed(&serve, &json!({"port": port})));
+        assert_eq!(answer.status, 422, "{port}: {}", answer.body);
+        let why = answer.json()["errors"]["port"].as_str().unwrap().to_owned();
+        assert!(why.contains("Browsers"), "{why}");
+    }
+    assert_eq!(file(&data), None);
+}
+
+#[test]
+fn serve_does_not_listen_on_a_port_browsers_do_not_open() {
+    let (_root, data) = folder();
+    let mut command = command(&data, 6665);
+    command.arg("--engine").arg(engine_program());
+    let serve = Serve::spawn(command);
+    assert!(serve.port >= 6670 && serve.port != 6679, "{}", serve.port);
+}
+
+#[test]
+fn a_bad_value_costs_only_that_setting() {
+    let (root, data) = folder();
+    std::fs::create_dir_all(&data).unwrap();
+    let chosen = root.path().join("my models");
+    let held = json!({"model_dir": chosen, "sessions": 2, "threads": 4096, "port": 6000,
+        "colour of my cat": "red"});
+    std::fs::write(data.join("settings.json"), held.to_string()).unwrap();
+    let serve = Serve::with_engine(&data);
+    let settings = serve.fetch("/api/settings")["settings"].clone();
+    assert_eq!(settings["model_dir"], json!(chosen), "{settings}");
+    assert_eq!(settings["sessions"], 2);
+    assert_eq!(settings["threads"], 0);
+    assert_eq!(settings["port"], serve.port);
+    assert!(!data.join("settings.json.broken").exists());
+    let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
+    let line = log
+        .lines()
+        .find(|line| line.contains("settings_partly_used"));
+    let line: Value = serde_json::from_str(line.expect("no line")).unwrap();
+    assert_eq!(line["refused"], json!(["port", "threads"]));
+    assert_eq!(line["unknown"], 1);
+    assert!(!log.contains("cat"), "{log}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_setting_is_in_use_only_once_an_engine_is_ready_with_it() {
+    let (root, data) = folder();
+    let marker = root.path().join("hold");
+    let script = format!(
+        "if [ -e '{}' ]; then exec cat > /dev/null; fi\nexec '{}' \"$@\"",
+        marker.display(),
+        engine_program().display()
+    );
+    let mut command = command(&data, free_port());
+    command.arg("--engine").arg(program(root.path(), &script));
+    let serve = Serve::spawn(command);
+    serve.wait_for("running");
+    save(&serve, &json!({"max_upload_mb": 1}));
+    std::fs::write(&marker, "").unwrap();
+    assert_eq!(
+        call(serve.port, "POST", "/api/engine/restart", &[], b"").status,
+        202
+    );
+    serve.wait_for("restarting");
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    assert_eq!(serve.fetch("/api/settings")["active"]["max_upload_mb"], 32);
+    std::fs::remove_file(&marker).unwrap();
+    restart(&serve);
+    assert_eq!(serve.fetch("/api/settings")["active"]["max_upload_mb"], 1);
+}
+
+#[test]
+fn no_more_models_load_than_the_setting_allows() {
+    let (_root, data) = folder();
+    add_tiny_model(&data);
+    let serve = Serve::with_engine(&data);
+    let added = Form::tiny("second").send(&serve);
+    assert_eq!(added.status, 201, "{}", added.body);
+    save(&serve, &json!({"max_loaded_models": 1}));
+    restart(&serve);
+    serve.load_tiny();
+    let second = call(serve.port, "POST", "/engine/models/second/load", &[], b"");
+    assert_eq!(second.status, 409, "{}", second.body);
+    assert_eq!(second.json()["code"], "model.capacity_exceeded");
 }

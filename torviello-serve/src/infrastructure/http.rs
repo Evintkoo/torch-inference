@@ -25,6 +25,7 @@ use crate::application::engine_process::EngineProcess;
 use crate::domain::catalog::Catalog;
 use crate::domain::history::History;
 use crate::domain::origin::{Refused, allowed};
+use crate::domain::settings::browser_opens;
 
 /// How many ports after the first one are tried (FR-1: 8421 up to 8431).
 const LATER_PORTS: u16 = 10;
@@ -113,11 +114,12 @@ pub fn api_paths() -> Vec<&'static str> {
     api_routes().into_iter().map(|(path, _)| path).collect()
 }
 
-/// The first free port from `first` on, on the loopback address only.
+/// The first free port from `first` on that a browser opens, on the loopback
+/// address only.
 pub async fn listen(first: u16) -> io::Result<TcpListener> {
     let mut failed = io::Error::from(io::ErrorKind::AddrInUse);
     for port in first..=first.saturating_add(LATER_PORTS) {
-        if answered(port).await {
+        if !browser_opens(port) || answered(port).await {
             failed = io::Error::from(io::ErrorKind::AddrInUse);
             continue;
         }
