@@ -10,7 +10,7 @@ use crate::support::program;
 use crate::support::{
     Answer, FORM, Serve, add_tiny_model, call, command, engine_program, folder, free_port,
 };
-use crate::uploads::{Form, files};
+use crate::uploads::{Form, files, finish};
 
 fn put(serve: &Serve, settings: &Value) -> Answer {
     let kind = "content-type: application/json";
@@ -339,4 +339,23 @@ fn no_more_models_load_than_the_setting_allows() {
     let second = call(serve.port, "POST", "/engine/models/second/load", &[], b"");
     assert_eq!(second.status, 409, "{}", second.body);
     assert_eq!(second.json()["code"], "model.capacity_exceeded");
+}
+
+#[test]
+fn a_restart_into_another_folder_during_an_upload_is_said_in_words() {
+    let (root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    let form = Form::tiny("moved");
+    let open = form.begin(&serve, 400);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let chosen = root.path().join("elsewhere");
+    save(&serve, &json!({"model_dir": chosen}));
+    restart(&serve);
+    let told = finish(open, &form, 400);
+    assert!(told.starts_with("HTTP/1.1 422"), "{told}");
+    assert!(told.contains("The engine restarted"), "{told}");
+    assert!(told.contains("Add the model again"), "{told}");
+    assert_eq!(files(&data.join("models")), Vec::<String>::new());
+    assert_eq!(files(&chosen), Vec::<String>::new());
+    assert!(!data.join("import-pending.json").exists());
 }

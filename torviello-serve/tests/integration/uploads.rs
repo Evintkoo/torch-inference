@@ -82,12 +82,23 @@ impl Form {
     }
 }
 
-/// Stops sending and reads what comes back, which may be nothing.
-pub fn give_up(mut stream: TcpStream) -> String {
-    stream.shutdown(Shutdown::Write).unwrap();
+/// Sends the rest of a form begun with `sent` bytes, and reads the answer.
+pub fn finish(mut stream: TcpStream, form: &Form, sent: usize) -> String {
+    let _ = stream.write_all(&form.body()[sent..]);
+    answer(stream)
+}
+
+/// What comes back on a connection, which may be nothing.
+pub fn answer(mut stream: TcpStream) -> String {
     let mut answer = Vec::new();
     let _ = stream.read_to_end(&mut answer);
     String::from_utf8_lossy(&answer).into_owned()
+}
+
+/// Stops sending and reads what comes back, which may be nothing.
+pub fn give_up(stream: TcpStream) -> String {
+    stream.shutdown(Shutdown::Write).unwrap();
+    answer(stream)
 }
 
 fn walk(folder: &Path, found: &mut Vec<PathBuf>) {

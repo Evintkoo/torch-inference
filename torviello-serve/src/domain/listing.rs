@@ -87,6 +87,23 @@ fn user_model(summary: &Value, id: &str, now: &Now) -> Value {
     })
 }
 
+/// A person's model that was just kept: on disk and not loaded.
+#[must_use]
+pub fn added(id: &str, name: &str, detection: bool, size_bytes: u64) -> Value {
+    let task = if detection {
+        "detection"
+    } else {
+        "classification"
+    };
+    let summary = json!({"display_name": name, "task": task, "size_bytes": size_bytes});
+    let now = Now {
+        state: "ready",
+        downloaded_bytes: None,
+        error: None,
+    };
+    user_model(&summary, id, &now)
+}
+
 /// The catalog's models in its order, then the person's. `summaries` is what
 /// the engine lists and `jobs` its download status by id; `installed` says which
 /// files are on disk, for the catalog models the engine does not speak of.

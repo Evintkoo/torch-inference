@@ -73,7 +73,7 @@ impl Server {
             catalog: Catalog::load().unwrap(),
             inventory: Inventory::new(Arc::clone(&kept)),
             kept,
-            imports: Imports::new(folder.path().to_path_buf(), 1),
+            imports: Imports::new(folder.path().to_path_buf(), 1, Duration::from_secs(1)),
         };
         tokio::spawn(async move { axum::serve(listener, router(Arc::new(app))).await.unwrap() });
         Self { port, log: folder }

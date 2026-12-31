@@ -9,6 +9,7 @@ use reqwest::{Client, Method, StatusCode, header};
 use serde_json::Value;
 
 use super::engine_process::{EngineProcess, Upstream};
+use crate::domain::listing;
 
 /// Hashing and loading a large file take a while.
 const LIMIT: Duration = Duration::from_mins(5);
@@ -18,6 +19,23 @@ const PICTURE: &[u8] =
 \x00\x01\x08\x02\x00\x00\x00\x90\x77\x53\xde\x00\x00\x00\x0c\x49\x44\x41\x54\x78\x9c\x63\
 \x60\x60\x60\x00\x00\x00\x04\x00\x01\xf6\x17\x38\x55\x00\x00\x00\x00\x49\x45\x4e\x44\xae\
 \x42\x60\x82";
+
+pub const NO_PLACE: &str =
+    "As many models are loaded as the settings allow. Unload one, then add this model.";
+
+/// Whether the engine can load no more, `most` being its limit and 0 none. Asked
+/// before a file is taken: the trial run needs a place.
+pub async fn no_place(engine: &EngineProcess, most: u32) -> bool {
+    if most == 0 {
+        return false;
+    }
+    let Some(listed) = engine.ask("/models").await else {
+        return false;
+    };
+    let entries = listed["data"].as_array().into_iter().flatten();
+    let loaded = entries.filter(|one| matches!(listing::state(one), "loaded" | "loading"));
+    loaded.count() >= most as usize
+}
 
 /// Why a model was not imported.
 pub enum Failed {
@@ -129,8 +147,9 @@ impl<'a> Engine<'a> {
             .await
             .ok_or_else(|| self.lost())?;
         if !loaded.status.is_success() {
+            // Another was loaded since the file was taken.
             let detail = if loaded.body["code"] == "model.capacity_exceeded" {
-                "As many models are loaded as the settings allow. Unload one, then add this model."
+                NO_PLACE
             } else {
                 "The engine could not load this file. It may not be a whole ONNX model, or one the engine can run."
             };

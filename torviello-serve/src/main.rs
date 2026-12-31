@@ -17,7 +17,7 @@ use torviello_serve::domain::history::History;
 use torviello_serve::domain::import::MODEL_BYTES;
 use torviello_serve::domain::settings::browser_opens;
 use torviello_serve::infrastructure::http::{App, listen, router, stop_asked};
-use torviello_serve::infrastructure::import::Imports;
+use torviello_serve::infrastructure::import::{IDLE, Imports};
 use torviello_serve::infrastructure::instance::{self, Instance};
 use torviello_serve::infrastructure::inventory::Inventory;
 use torviello_serve::infrastructure::log::{FILE_LIMIT, Log, now_ms};
@@ -35,6 +35,8 @@ struct Options {
     engine: Option<PathBuf>,
     /// A smaller limit for a model file, for the tests; debug builds only.
     model_bytes: u64,
+    /// A shorter wait for a stalled upload, for the tests; debug builds only.
+    upload_idle: Duration,
     /// Another catalog file, for the tests and for `catalog/check.py`. A
     /// release build takes none, so it downloads only what was built in.
     catalog: Option<PathBuf>,
@@ -47,6 +49,7 @@ fn options(mut arguments: impl Iterator<Item = OsString>) -> Option<Options> {
         port: None,
         engine: None,
         model_bytes: MODEL_BYTES,
+        upload_idle: IDLE,
         catalog: None,
     };
     while let Some(argument) = arguments.next() {
@@ -59,6 +62,10 @@ fn options(mut arguments: impl Iterator<Item = OsString>) -> Option<Options> {
             }
             "--max-model-bytes" if cfg!(debug_assertions) => {
                 options.model_bytes = arguments.next()?.to_str()?.parse().ok()?;
+            }
+            "--upload-idle-ms" if cfg!(debug_assertions) => {
+                let millis = arguments.next()?.to_str()?.parse().ok()?;
+                options.upload_idle = Duration::from_millis(millis);
             }
             "--port" => {
                 let port = arguments
@@ -182,7 +189,7 @@ async fn run(options: Options) -> Result<(), String> {
         catalog,
         inventory: Inventory::new(Arc::clone(&kept)),
         kept,
-        imports: Imports::new(data, options.model_bytes),
+        imports: Imports::new(data, options.model_bytes, options.upload_idle),
     };
     let open = options.open;
     // Opening waits for the system's command, so it must not hold up answers.

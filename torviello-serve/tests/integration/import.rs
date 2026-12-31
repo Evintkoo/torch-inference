@@ -7,11 +7,15 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+#[cfg(unix)]
+use crate::support::program;
 use crate::support::{
     FORM, PATIENCE, Serve, TINY, TINY_SHA256, add_tiny_model, classify_body, command,
     engine_program, folder, free_port, png,
 };
-use crate::uploads::{DETR, Form, files, give_up, listed_on_disk, nothing_stayed, plain};
+use crate::uploads::{
+    DETR, Form, answer, files, finish, give_up, listed_on_disk, nothing_stayed, plain,
+};
 
 fn labels(serve: &Serve, id: &str) -> Vec<String> {
     let load = serve.submit(&format!("/engine/models/{id}/load"), "text/plain", b"");
@@ -293,4 +297,71 @@ fn an_import_serve_did_not_finish_is_removed_at_the_next_start() {
     assert!(!data.join("import-pending.json").exists());
     let listed = serve.fetch("/api/models");
     assert_eq!(listed["models"].as_array().unwrap().len(), 1, "{listed}");
+}
+
+#[test]
+fn an_upload_that_stalls_is_ended_and_the_next_one_runs() {
+    let (_root, data) = folder();
+    let mut command = command(&data, free_port());
+    command.arg("--engine").arg(engine_program());
+    command.args(["--upload-idle-ms", "500"]);
+    let serve = Serve::spawn(command);
+    serve.wait_for("running");
+    let form = Form::tiny("slow");
+    // Within the file and then within a field.
+    for sent in [400, form.body().len() - 20] {
+        let open = form.begin(&serve, sent);
+        let told = answer(open);
+        assert!(told.starts_with("HTTP/1.1 422"), "{told}");
+        assert!(told.contains("The upload stopped"), "{told}");
+        nothing_stayed(&serve, &data);
+    }
+    let added = Form::tiny("after").send(&serve);
+    assert_eq!(added.status, 201, "{}", added.body);
+}
+
+/// The engine is asked for its list after the model is proven; an answer that
+/// does not come must not turn a kept model into a failure.
+#[cfg(unix)]
+#[test]
+fn a_model_that_is_kept_is_answered_for_though_the_list_does_not_come() {
+    let (root, data) = folder();
+    let door = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/support/lagging_engine.py");
+    let script = format!(
+        "exec python3 '{}' '{}'",
+        door.display(),
+        engine_program().display()
+    );
+    let mut command = command(&data, free_port());
+    command.arg("--engine").arg(program(root.path(), &script));
+    let serve = Serve::spawn(command);
+    serve.wait_for("running");
+    serve.fetch("/api/models");
+    let added = Form::tiny("Kept one").send(&serve);
+    assert_eq!(added.status, 201, "{}", added.body);
+    let added = added.json();
+    assert_eq!(added["id"], "kept-one", "{added}");
+    assert_eq!(added["name"], "Kept one");
+    assert_eq!(added["state"], "ready");
+    assert_eq!(added["source"], "user");
+    assert_eq!(added["size_bytes"], TINY.len());
+    assert_eq!(listed_on_disk(&data.join("models")), ["kept-one"]);
+}
+
+#[test]
+fn with_no_place_to_load_the_file_is_not_taken() {
+    let (_root, data) = folder();
+    add_tiny_model(&data);
+    std::fs::write(data.join("settings.json"), r#"{"max_loaded_models": 1}"#).unwrap();
+    let serve = Serve::with_engine(&data);
+    serve.load_tiny();
+    let form = Form::tiny("more");
+    let open = form.begin(&serve, 400);
+    std::thread::sleep(Duration::from_millis(500));
+    let models = data.join("models");
+    assert_eq!(files(&models), ["tiny/asset.bin", "tiny/manifest.json"]);
+    let told = finish(open, &form, 400);
+    assert!(told.starts_with("HTTP/1.1 422"), "{told}");
+    assert!(told.contains("Unload one"), "{told}");
+    assert_eq!(listed_on_disk(&models), ["tiny"]);
 }

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::Json;
 use axum::body::{Body, HttpBody};
@@ -17,16 +17,20 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use http_body_util::{BodyExt, Limited};
 use tokio::sync::{Mutex, OwnedMutexGuard};
+use tokio::time::timeout;
 
 use super::http::{App, problem};
 use super::leftovers::{self, Scratch};
 use super::sink::Sink;
-use crate::application::import::{Engine, Failed};
+use crate::application::import::{self as engine, Engine, Failed};
 use crate::domain::import::{FIELD_BYTES, Request as Asked, free_id};
-use crate::domain::onnx;
+use crate::domain::{listing, onnx};
 
 /// The room a form takes beside its file.
 const FORM_BYTES: u64 = 1024 * 1024;
+/// How long an upload may send nothing; it holds the one place there is.
+pub const IDLE: Duration = Duration::from_secs(30);
+const STALLED: &str = "upload_stalled";
 const FIELDS: [&str; 5] = ["name", "task", "size", "preparation", "labels"];
 
 pub struct Imports {
@@ -34,16 +38,19 @@ pub struct Imports {
     data: PathBuf,
     /// The largest model file taken.
     most: u64,
+    /// The longest wait for the next byte.
+    idle: Duration,
     /// One import at a time.
     busy: Arc<Mutex<()>>,
 }
 
 impl Imports {
     #[must_use]
-    pub fn new(data: PathBuf, most: u64) -> Self {
+    pub fn new(data: PathBuf, most: u64, idle: Duration) -> Self {
         Self {
             data,
             most,
+            idle,
             busy: Arc::default(),
         }
     }
@@ -82,6 +89,19 @@ impl Refusal {
         ))
     }
 
+    fn stalled() -> Self {
+        Self {
+            code: STALLED,
+            ..Self::file("The upload stopped. Add the model again.")
+        }
+    }
+
+    fn restarted() -> Self {
+        Self::file(
+            "The engine restarted with another model folder while the file arrived. Add the model again.",
+        )
+    }
+
     fn away() -> Self {
         Self {
             status: StatusCode::SERVICE_UNAVAILABLE,
@@ -110,9 +130,20 @@ struct Arrived {
     size_bytes: u64,
 }
 
-async fn text(mut field: Field<'_>) -> Result<String, Refusal> {
+/// The next part of the form, if it comes in time.
+async fn next<T, E>(
+    idle: Duration,
+    coming: impl Future<Output = Result<T, E>>,
+) -> Result<T, Refusal> {
+    match timeout(idle, coming).await {
+        Ok(came) => came.map_err(|_| cut()),
+        Err(_) => Err(Refusal::stalled()),
+    }
+}
+
+async fn text(mut field: Field<'_>, idle: Duration) -> Result<String, Refusal> {
     let mut bytes = Vec::new();
-    while let Some(chunk) = field.chunk().await.map_err(|_| cut())? {
+    while let Some(chunk) = next(idle, field.chunk()).await? {
         if bytes.len() + chunk.len() > FIELD_BYTES {
             return Err(Refusal::file("A field of the form is too long."));
         }
@@ -125,20 +156,25 @@ fn cut() -> Refusal {
     Refusal::file("The upload ended before it was whole.")
 }
 
-async fn receive(form: &mut Multipart, to: &Path, most: u64) -> Result<Arrived, Refusal> {
+async fn receive(
+    form: &mut Multipart,
+    to: &Path,
+    most: u64,
+    idle: Duration,
+) -> Result<Arrived, Refusal> {
     let mut fields = BTreeMap::new();
     let mut file = None;
-    while let Some(mut field) = form.next_field().await.map_err(|_| cut())? {
+    while let Some(mut field) = next(idle, form.next_field()).await? {
         let name = field.name().unwrap_or_default().to_owned();
         if name == "file" && file.is_none() {
             // The name the file came with is not used.
             let mut sink = Sink::create(to, most).await?;
-            while let Some(chunk) = field.chunk().await.map_err(|_| cut())? {
+            while let Some(chunk) = next(idle, field.chunk()).await? {
                 sink.push(&chunk).await?;
             }
             file = Some(sink.finish().await?);
         } else if FIELDS.contains(&name.as_str()) && !fields.contains_key(&name) {
-            fields.insert(name, text(field).await?);
+            fields.insert(name, text(field, idle).await?);
         } else {
             return Err(Refusal::file(
                 "The form has a field twice, or one Serve does not know.",
@@ -155,14 +191,14 @@ async fn receive(form: &mut Multipart, to: &Path, most: u64) -> Result<Arrived, 
 
 /// Reads and forgets the rest of the form, so that the answer reaches a browser
 /// that is still sending.
-async fn drain(form: &mut Multipart) {
-    while let Ok(Some(mut field)) = form.next_field().await {
-        while let Ok(Some(_)) = field.chunk().await {}
+async fn drain(form: &mut Multipart, idle: Duration) {
+    while let Ok(Some(mut field)) = next(idle, form.next_field()).await {
+        while let Ok(Some(_)) = next(idle, field.chunk()).await {}
     }
 }
 
-async fn discard(mut body: Body) {
-    while let Some(Ok(_)) = body.frame().await {}
+async fn discard(mut body: Body, idle: Duration) {
+    while let Ok(Some(Ok(_))) = timeout(idle, body.frame()).await {}
 }
 
 /// What can be said before anything is read.
@@ -188,6 +224,9 @@ async fn admit(
     if declared.is_some_and(|length| length > most + FORM_BYTES) {
         return Err(Refusal::too_large(most));
     }
+    if engine::no_place(&app.engine, app.kept.active().max_loaded_models).await {
+        return Err(Refusal::file(engine::NO_PLACE));
+    }
     if !super::sink::fits(models, declared.unwrap_or(0)).await {
         return Err(Refusal::no_room());
     }
@@ -201,12 +240,12 @@ pub(super) async fn import(State(app): State<Arc<App>>, request: Request) -> Res
     let held = match admit(&app, declared, &models).await {
         Ok(held) => held,
         Err(refusal) => {
-            discard(request.into_body()).await;
+            discard(request.into_body(), app.imports.idle).await;
             app.log.import_refused(refusal.code);
             return refusal.answer();
         }
     };
-    let most = app.imports.most;
+    let (most, idle) = (app.imports.most, app.imports.idle);
     let (parts, body) = request.into_parts();
     let limit = usize::try_from(most + FORM_BYTES).unwrap_or(usize::MAX);
     let request = Request::from_parts(parts, Body::new(Limited::new(body, limit)));
@@ -218,11 +257,14 @@ pub(super) async fn import(State(app): State<Arc<App>>, request: Request) -> Res
         app.log.import_refused("internal");
         return Refusal::internal().answer();
     };
-    let arrived = receive(&mut form, &scratch.upload, most).await;
+    let arrived = receive(&mut form, &scratch.upload, most, idle).await;
     let outcome = match arrived {
         Err(refusal) => {
-            drop(scratch);
-            drain(&mut form).await;
+            drop((scratch, held));
+            // Who stopped sending gets the answer without being waited for.
+            if refusal.code != STALLED {
+                drain(&mut form, idle).await;
+            }
             Err(refusal)
         }
         // Its own task, so a page that goes away cannot stop it half way.
@@ -276,6 +318,9 @@ async fn add(
     asked.name_answers(answers).map_err(Refusal::file)?;
     let engine = Engine::new(&app.engine).ok_or_else(Refusal::away)?;
     let id = free_id(&asked.name, &taken(&engine, &models).await?);
+    if app.kept.models() != models {
+        return Err(Refusal::restarted());
+    }
     // Noted before the engine knows of it: should Serve end now, the next start
     // removes what is not proven.
     leftovers::note(&app.imports.data, &models, &id).map_err(|_| Refusal::internal())?;
@@ -288,14 +333,17 @@ async fn add(
         if !leftovers::forget(&app.imports.data, &app.engine, &in_use).await {
             app.log.import_left_over();
         }
+        if in_use != models {
+            return Err(Refusal::restarted());
+        }
         return Err(match failed {
             Failed::Refused(detail) => Refusal::file(detail),
             Failed::NoEngine => Refusal::away(),
         });
     }
     leftovers::proven(&app.imports.data);
-    let listed = app.inventory.models(&app.catalog, &app.engine).await;
-    let model = listed.into_iter().find(|model| model["id"] == id.as_str());
-    let model = model.ok_or_else(Refusal::internal)?;
+    // From what is known: a list that does not come must not turn a kept model
+    // into a failure.
+    let model = listing::added(&id, &asked.name, asked.detection, arrived.size_bytes);
     Ok((model, arrived.size_bytes))
 }
