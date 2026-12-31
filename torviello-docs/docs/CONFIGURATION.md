@@ -209,7 +209,8 @@ was every model with `coreml` off. Until you have updated, leave
   pictures.
 - A comparison that cannot be made (the CPU gives a value that is not a number,
   or either side cannot run the pictures) is `check_failed`: the model does not
-  use CoreML this time, nothing is kept, and the next load tries again.
+  use CoreML this time, nothing is kept, and the next load tries again. When the
+  disk takes no more, the reason is `disk_full`.
 - The result is kept beside the compiled model with what it was reached with: the
   engine version, ONNX Runtime, the macOS build, the chip and the names of the
   compiled graphs. Later loads do not repeat the comparison unless one of these
@@ -224,6 +225,10 @@ was every model with `coreml` off. Until you have updated, leave
   folder named `.coreml-` plus the asset's digest, under the input size. Later
   loads reuse it. You can delete the folder; the next load builds it again. What
   version 1.3.0 compiled there is removed when the model is loaded.
+- Leave room on the disk: what is compiled takes about twice the model's size
+  (204 MB for our ResNet-50), and while a model is compiled anew the old copy is
+  still there. What a killed load left behind is removed by the next load of the
+  model once it is an hour old.
 - If CoreML cannot run the whole model, the engine logs `coreml_session_failed`
   with a reason. With `accelerator_fallback = "cpu"` the model then runs on the
   CPU, and its slot and its answers report `cpu`; with `fail` the load is

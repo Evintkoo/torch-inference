@@ -87,15 +87,21 @@ const ABANDONED: Duration = Duration::from_hours(1);
 pub(super) fn workspace(dir: &Path) -> PathBuf {
     let mut name = dir.file_name().unwrap_or_default().to_os_string();
     name.push(".new-");
-    sweep(dir, &name.to_string_lossy());
     name.push(uuid::Uuid::new_v4().to_string());
     dir.with_file_name(name)
 }
 
-fn sweep(dir: &Path, start: &str) {
-    let beside = dir.parent().and_then(|parent| fs::read_dir(parent).ok());
-    for entry in beside.into_iter().flatten().flatten() {
-        let ours = entry.file_name().to_string_lossy().starts_with(start);
+/// Remove the folders that loads long dead were compiling in, for any input
+/// size. A young one may be another engine's, at work now. A link is not a
+/// folder of ours: its own type is asked, and nothing behind it is touched.
+pub(super) fn sweep(cache: &Path) {
+    let inside = fs::read_dir(cache).into_iter().flatten().flatten();
+    for entry in inside {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let ours = name.starts_with("static-")
+            && name.contains(".new-")
+            && entry.file_type().is_ok_and(|kind| kind.is_dir());
         let abandoned = ours
             && entry
                 .metadata()
@@ -105,6 +111,18 @@ fn sweep(dir: &Path, start: &str) {
             discard(&entry.path());
         }
     }
+}
+
+/// Whether the disk that `dir` is on takes no more. Asked after a failed build:
+/// neither ONNX Runtime nor `CoreML` says why.
+pub(super) fn disk_full(dir: &Path) -> bool {
+    let Some(there) = dir.ancestors().find(|folder| folder.is_dir()) else {
+        return false;
+    };
+    let probe = there.join(format!(".space-{}", uuid::Uuid::new_v4().simple()));
+    let written = fs::write(&probe, vec![0_u8; 1 << 16]);
+    let _ = fs::remove_file(probe);
+    written.is_err_and(|error| error.kind() == std::io::ErrorKind::StorageFull)
 }
 
 /// Put what `work` holds in place of `dir`. When another engine got there first,

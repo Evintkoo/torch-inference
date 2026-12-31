@@ -71,6 +71,7 @@ pub(super) fn session(
         width,
     } = image;
     remove_old_entries(model_id, &request.cache_dir);
+    cache::sweep(&request.cache_dir);
     // The compiled graph holds these sizes, and ONNX Runtime's cache key does not.
     let cache_dir = request
         .cache_dir
@@ -136,11 +137,23 @@ fn anew(
     compile: &impl Fn(&Path) -> Result<Session, &'static str>,
 ) -> Result<Session, &'static str> {
     let work = cache::workspace(cache_dir);
-    writable(&work).ok_or("cache_unwritable")?;
-    let judged = compile(&work).and_then(|mut session| {
-        compare(environment, model_id, asset, &mut session, image, &work)?;
-        Ok(session)
-    });
+    if writable(&work).is_none() {
+        let full = cache::disk_full(&work);
+        return Err(if full {
+            "disk_full"
+        } else {
+            "cache_unwritable"
+        });
+    }
+    let judged = compile(&work)
+        .and_then(|mut session| {
+            compare(environment, model_id, asset, &mut session, image, &work)?;
+            Ok(session)
+        })
+        .map_err(|reason| {
+            let failed = reason != "answers_differ" && cache::disk_full(&work);
+            if failed { "disk_full" } else { reason }
+        });
     match &judged {
         Ok(_) | Err("answers_differ") => cache::publish(&work, cache_dir),
         Err(_) => cache::discard(&work),
