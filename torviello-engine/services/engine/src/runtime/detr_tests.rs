@@ -141,7 +141,7 @@ fn a_missing_output_is_named_once_at_load() {
     let found: Vec<usize> = (0..bytes.len() - 10)
         .filter(|&at| &bytes[at..at + 10] == b"pred_boxes")
         .collect();
-    assert!(!found.is_empty());
+    assert_ne!(found.len(), 0);
     for at in found {
         bytes[at + 9] = b'z';
     }

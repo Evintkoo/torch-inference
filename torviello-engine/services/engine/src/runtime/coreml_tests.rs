@@ -222,7 +222,7 @@ pub(super) mod on_a_mac {
             fields(&events, "coreml_session_failed")[0]["reason"],
             "input_shape_open"
         );
-        assert!(fields(&events, "coreml_answers_checked").is_empty());
+        assert_eq!(fields(&events, "coreml_answers_checked").len(), 0);
         assert!(matches!(
             load(&path, "sha256:unnamed", true),
             Err(AppError::BackendUnavailable)
@@ -284,7 +284,7 @@ pub(super) mod on_a_mac {
         // The result is kept: nothing is compiled or compared again.
         let (loaded, events) = capture(|| asked().expect("cpu fallback"));
         assert_eq!(loaded.backend(), "cpu");
-        assert!(fields(&events, "coreml_answers_checked").is_empty());
+        assert_eq!(fields(&events, "coreml_answers_checked").len(), 0);
         assert_eq!(
             fields(&events, "coreml_session_failed")[0]["reason"],
             "answers_differ"
@@ -344,7 +344,7 @@ pub(super) mod on_a_mac {
         assert!(checked[0]["logit_difference"].is_number());
         assert_eq!(fields(&events, "coreml_session_ready").len(), 2);
         let (_, events) = capture(asked);
-        assert!(fields(&events, "coreml_answers_checked").is_empty());
+        assert_eq!(fields(&events, "coreml_answers_checked").len(), 0);
         // Both sessions, at work together.
         let data = images(1);
         std::thread::scope(|scope| {

@@ -118,9 +118,8 @@ impl History {
     #[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
     pub async fn forget(&self, _model_id: &str) {}
 
-    #[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
     pub async fn latest(&self, _model_id: &str) -> Option<DownloadJob> {
-        None
+        std::future::ready(None).await
     }
 }
 

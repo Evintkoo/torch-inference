@@ -131,12 +131,12 @@ fn mean_and_deviation_are_applied_per_channel() {
     let expected = [2.2489_f32, 2.4286, 2.64];
     let near = |value: f32, channel: usize| (value - expected[channel]).abs() < 1e-4;
     let planes = prepared(&prep, InputLayout::Nchw, &white);
-    for (channel, plane) in planes.chunks_exact(224 * 224).enumerate() {
+    for (channel, plane) in planes.as_chunks::<{ 224 * 224 }>().0.iter().enumerate() {
         assert!(plane.iter().all(|&v| near(v, channel)), "channel {channel}");
     }
     let pixels = prepared(&prep, InputLayout::ChannelsLast, &white);
     assert_eq!(pixels.len(), planes.len());
-    for pixel in pixels.chunks_exact(3) {
+    for pixel in pixels.as_chunks::<3>().0 {
         assert!(
             pixel.iter().enumerate().all(|(c, &v)| near(v, c)),
             "{pixel:?}"

@@ -20,7 +20,7 @@ fn fuse(logits: &[f32], boxes: &[f32], classes: usize, spec: ImageSpec) -> AppRe
     }
     let (width, height) = (spec.width as f32, spec.height as f32);
     let mut rows = Vec::with_capacity(logits.len() / classes * (5 + classes));
-    for (scores, found) in logits.chunks_exact(classes).zip(boxes.chunks_exact(4)) {
+    for (scores, found) in logits.chunks_exact(classes).zip(boxes.as_chunks::<4>().0) {
         rows.extend([
             found[0] * width,
             found[1] * height,

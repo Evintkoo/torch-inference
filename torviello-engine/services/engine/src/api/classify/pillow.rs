@@ -87,7 +87,7 @@ fn horizontal<const C: usize>(pixels: &[u8], width: usize, taps: &Taps) -> Vec<u
     for row in pixels.chunks_exact(width * C) {
         for (first, weights) in taps.iter() {
             let mut sums = [HALF; C];
-            let source = row[first * C..].chunks_exact(C);
+            let source = row[first * C..].as_chunks::<C>().0.iter();
             for (pixel, &weight) in source.zip(weights) {
                 for (sum, &value) in sums.iter_mut().zip(pixel) {
                     *sum += i32::from(value) * weight;
