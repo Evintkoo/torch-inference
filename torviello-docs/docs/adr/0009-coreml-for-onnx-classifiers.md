@@ -35,10 +35,11 @@ where the graph asks for the mean. The benchmark model has fixed sizes, so the p
 - Every open axis of the input is pinned to the size for one image before compiling; a model with an axis that stays open does
   not use CoreML. Compiled models are kept per asset digest and input size, so that nothing 1.3.0 compiled is used again.
 - The provider is not trusted on its own: three fixed pictures go through CoreML and the CPU. A score more than 0.1 apart,
-  taken as a person gets it, keeps the model off CoreML. Scores can only show a fault where they can move: when the CPU's top
-  score is below 0.5 on all three pictures and the head has three classes or more, the outputs (the logs of probabilities),
-  each answer less its own mean, must also stay within 0.08 of their spread over all three pictures. Outputs that do not move
-  at all cannot be judged (`check_failed`). Two-class heads are judged by scores alone.
+  taken as a person gets it, keeps the model off CoreML. With three classes or more the outputs (the logs of probabilities),
+  each answer less its own mean, must also stay within 0.08 of their spread over all three pictures: always for raw outputs,
+  and for probability outputs when the CPU's top score is below 0.5 on all three pictures. (A healthy head with its logits
+  scaled by 20, read as probabilities, has 0.108 there, so confident probability outputs are left to the scores.) Outputs
+  that should decide and do not move at all cannot be judged (`check_failed`). Two-class heads are judged by scores alone.
 - The verdict holds for the graphs that were compared, with the engine version, ONNX Runtime, macOS build and chip it was
   reached with. Anything else is compared again, in a folder of its own that takes the place of the old one only once it has
   been compared, so that nothing is listed there that was not.
@@ -52,7 +53,11 @@ Measured on one Apple M4, only on the catalog's two classifiers and on heads der
 - Pooling one pixel: scores as published 0.75 and more. With scores flattened (outputs scaled by 0.01, or probabilities at
   temperature 20) the scores moved by 0.001 or less, and only the outputs show it (0.57 and more).
 - Swapped colour channels: at least 0.42 in the scores as published; flat heads are caught by the outputs (0.19 and more).
-- Not caught: either fault in a two-class head whose scores are flat.
+- With raw outputs always compared, 30,000 random heads drawn from the two models' outputs (reviewer's run) gave no healthy
+  one refused and no one-pixel graph accepted.
+- Not caught: a head whose confident answer to the three pictures does not change can hide a fault. That is so for two
+  classes, for probability outputs with any number of classes, and, rarely, for swapped channels with more classes.
 
-Only gross faults are caught. A last layer rounded to 5, 6 or 8 bits stays under the limit (4 bits do not). The comparison is
-of three made-up pictures: it guards against a graph compiled wrongly and does not measure accuracy.
+Most gross faults are caught, small precision faults are not: a last layer rounded to 8 or 6 bits passes on both models, 5 bits
+passes on MobileNetV4 and is refused on ResNet-50, 4 bits and fewer are refused. The comparison is of three made-up pictures:
+it guards against a graph compiled wrongly and does not measure accuracy.

@@ -15,9 +15,13 @@ use crate::runtime::output::softmax_in_place;
 /// same answer. On the catalog's classifiers and cuts of them fp16 gave at most
 /// 0.04; pooling one pixel, as 1.3.0 did, or swapped channels gave at least 0.4.
 pub(super) const LIMIT: f32 = 0.1;
-/// Below this top score on every picture the scores may hardly move whatever
-/// the graph does, and the outputs behind them decide as well. A broken graph
-/// passed the scores alone with top scores up to 0.05.
+/// For a model that answers in probabilities: below this top score on every
+/// picture the scores may hardly move whatever the graph does, and their logs
+/// decide as well. Raw outputs are compared whatever the scores.
+///
+/// Still hidden: a fault in a head whose confident answers to the pictures do
+/// not change (two classes; probabilities, of any number), and with more
+/// classes, rarely, swapped channels.
 const FLAT: f32 = 0.5;
 /// The largest difference of one output, against the spread of the processor's
 /// outputs over all pictures. Healthy classifiers and cuts of them to three or
@@ -33,24 +37,30 @@ pub(super) struct Difference {
     pub(super) logit: f32,
     /// The processor's highest score on any picture.
     pub(super) top: f32,
+    probabilities: bool,
+    classes: usize,
 }
 
 impl Difference {
-    /// Two classes never count as flat, one of them scoring a half or more:
-    /// their outputs have too little spread to judge by.
     pub(super) fn agrees(&self) -> bool {
-        let outputs_decide = self.top < FLAT;
-        self.score <= LIMIT && !(outputs_decide && self.logit > OUTPUT_LIMIT)
+        self.score <= LIMIT && !(self.outputs_decide() && self.logit > OUTPUT_LIMIT)
+    }
+
+    /// With two classes the outputs have too little spread to judge by.
+    fn outputs_decide(&self) -> bool {
+        self.classes > 2 && (!self.probabilities || self.top < FLAT)
     }
 }
 
-/// `None` when nothing can be told: answers that are not numbers, or flat scores
-/// over outputs that do not move at all.
+/// `None` when nothing can be told: answers that are not numbers, or outputs that
+/// should decide and do not move at all.
 fn judge(expected: &[Vec<f32>; 3], got: &[Vec<f32>; 3]) -> Option<Difference> {
     let mut worst = Difference {
         score: 0.0,
         logit: 0.0,
         top: 0.0,
+        probabilities: true,
+        classes: expected[0].len(),
     };
     let (mut low, mut high, mut apart) = (f32::MAX, f32::MIN, 0.0_f32);
     for (expected, got) in expected.iter().zip(got) {
@@ -59,6 +69,7 @@ fn judge(expected: &[Vec<f32>; 3], got: &[Vec<f32>; 3]) -> Option<Difference> {
         }
         worst.score = worst.score.max(score_distance(expected, got));
         let probabilities = are_probabilities(expected);
+        worst.probabilities &= probabilities;
         let top = scores(expected, probabilities)
             .into_iter()
             .fold(0.0, f32::max);
@@ -77,7 +88,7 @@ fn judge(expected: &[Vec<f32>; 3], got: &[Vec<f32>; 3]) -> Option<Difference> {
     }
     let spread = high - low;
     let moves = spread > 1e-5;
-    if !moves && worst.top < FLAT && worst.score <= LIMIT {
+    if !moves && worst.outputs_decide() && worst.score <= LIMIT {
         return None;
     }
     worst.logit = apart / spread.max(1e-5);
@@ -276,15 +287,25 @@ mod tests {
         assert_eq!(agreed(&said, &got), Some(false));
     }
 
-    /// A head with two classes has too little spread, and a confident one shows
-    /// every fault that matters in its scores.
+    /// Raw outputs are compared however sure the head is: a confident answer
+    /// can stay the same while the graph behind it is wrong.
     #[test]
-    fn two_classes_and_confident_heads_are_judged_by_the_scores() {
+    fn raw_outputs_of_three_classes_or_more_always_decide() {
+        let sure: [&[f32]; 3] = [&[9.0, 0.0, 0.0], &[0.0, 9.0, 0.0], &[0.0, 0.0, 9.0]];
+        let behind: [&[f32]; 3] = [&[9.0, 3.0, 0.0], &[0.0, 9.0, 3.0], &[3.0, 0.0, 9.0]];
+        assert_eq!(agreed(&sure, &sure), Some(true));
+        assert_eq!(agreed(&sure, &behind), Some(false));
+    }
+
+    /// A head with two classes has too little spread, and a confident head that
+    /// answers in probabilities is judged by what it says.
+    #[test]
+    fn two_classes_and_confident_probabilities_are_judged_by_the_scores() {
         let two: [&[f32]; 3] = [&[0.01, 0.02], &[0.02, 0.01], &[0.01, 0.02]];
         let other: [&[f32]; 3] = [&[0.02, 0.01], &[0.01, 0.02], &[0.02, 0.01]];
         assert_eq!(agreed(&two, &other), Some(true));
-        let sure: [&[f32]; 3] = [&[9.0, 0.0, 0.0], &[0.0, 9.0, 0.0], &[0.0, 0.0, 9.0]];
-        let behind: [&[f32]; 3] = [&[9.0, 2.0, 0.0], &[0.0, 9.0, 2.0], &[2.0, 0.0, 9.0]];
+        let sure: [&[f32]; 3] = [&[0.98, 0.01, 0.01]; 3];
+        let behind: [&[f32]; 3] = [&[0.98, 0.019, 0.001]; 3];
         assert_eq!(agreed(&sure, &behind), Some(true));
     }
 

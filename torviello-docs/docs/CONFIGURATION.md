@@ -196,13 +196,17 @@ was every model with `coreml` off. Until you have updated, leave
 - What CoreML compiled is compared with the CPU before it is first used: a few
   fixed pictures go through both, and the scores are compared as you get them
   (after softmax; a model that answers in probabilities, by those). A score more
-  than 0.1 apart keeps the model off CoreML (`answers_differ`). Where scores
-  hardly move (the CPU's top score is below 0.5 on every picture) and there are
-  three classes or more, the outputs behind them are compared too. This finds
-  gross faults, such as a graph that pools one pixel or swaps colour channels.
-  With two classes only the scores are compared, so a head of two classes whose
-  scores hardly move can hide such a fault. It does not find small losses of
-  precision, and does not show that the two agree on your pictures.
+  than 0.1 apart keeps the model off CoreML (`answers_differ`). With three
+  classes or more the outputs behind the scores are compared too: always for a
+  model that gives raw outputs, and for one that answers in probabilities when
+  its scores hardly move (the CPU's top score is below 0.5 on every picture).
+  This finds most gross faults, such as a graph that pools one pixel or swaps
+  colour channels. What stays hidden: a head whose confident answer to the three
+  pictures does not change can hide a fault. That is so for a head of two
+  classes, for one that answers in probabilities, with any number of classes,
+  and, rarely, for swapped colour channels with more classes. It does not find
+  small losses of precision, and does not show that the two agree on your
+  pictures.
 - A comparison that cannot be made (the CPU gives a value that is not a number,
   or either side cannot run the pictures) is `check_failed`: the model does not
   use CoreML this time, nothing is kept, and the next load tries again.
