@@ -227,6 +227,47 @@ async fn relay(answer: axum::http::Response<Incoming>) -> (Parts, Body, Option<S
     (parts, body, error)
 }
 
+/// What a call changes about the downloads Serve knows to be under way.
+struct Noted<'a> {
+    method: Method,
+    /// The model of a download call, or of a deletion.
+    model: Option<&'a str>,
+    /// A download this call was the first to start.
+    new: bool,
+}
+
+impl<'a> Noted<'a> {
+    /// Before the engine is asked: its word that a download failed may come
+    /// ahead of its answer.
+    fn before(app: &App, method: &Method, path: &'a str) -> Self {
+        let download = path
+            .strip_prefix("/models/")
+            .and_then(|rest| rest.strip_suffix("/download"));
+        let new = *method == Method::POST
+            && download.is_some_and(|id| {
+                let folder = app.kept.models();
+                app.engine.outcomes().download_started(id, &folder)
+            });
+        Self {
+            method: method.clone(),
+            model: download.or_else(|| path.strip_prefix("/api/v1/models/")),
+            new,
+        }
+    }
+
+    /// Over: a cancelled download, a deleted model, or one that was not begun.
+    fn after(&self, app: &App, sent: &Result<axum::http::Response<Incoming>, Failed>) {
+        let done = sent
+            .as_ref()
+            .is_ok_and(|answer| answer.status().is_success());
+        let over = (self.method == Method::DELETE && done)
+            || (self.method == Method::POST && self.new && !done);
+        if let Some(id) = self.model.filter(|_| over) {
+            app.engine.outcomes().download_over(id);
+        }
+    }
+}
+
 pub(super) async fn forward(State(app): State<Arc<App>>, request: Request) -> Response {
     let (method, uri) = (request.method().clone(), request.uri().clone());
     let Some((call, path)) = listed(method.as_str(), uri.path()) else {
@@ -257,30 +298,11 @@ pub(super) async fn forward(State(app): State<Arc<App>>, request: Request) -> Re
         Call::Detect => Some(Task::Detection),
         Call::Model => None,
     };
-    // Noted before the engine is asked: its word that one failed may come first.
-    let download = path
-        .strip_prefix("/models/")
-        .and_then(|rest| rest.strip_suffix("/download"));
-    let new = method == Method::POST
-        && download.is_some_and(|id| {
-            let folder = app.kept.models();
-            app.engine.outcomes().download_started(id, &folder)
-        });
+    let noted = Noted::before(&app, &method, path);
     let _running = task.map(|_| app.history.begin());
     let begun = Instant::now();
     let sent = send(&app, &engine, request, path).await;
-    let done = sent
-        .as_ref()
-        .is_ok_and(|answer| answer.status().is_success());
-    // A cancelled download, a deleted model, or a download that was not begun.
-    let over = match method {
-        Method::DELETE if done => download.or_else(|| path.strip_prefix("/api/v1/models/")),
-        Method::POST if new && !done => download,
-        _ => None,
-    };
-    if let Some(id) = over {
-        app.engine.outcomes().download_over(id);
-    }
+    noted.after(&app, &sent);
     let record = |status: StatusCode, headers: &HeaderMap, error: Option<String>| {
         let Some(route) = task else { return };
         let word = |name| Some(headers.get(name)?.to_str().ok()?.to_owned());

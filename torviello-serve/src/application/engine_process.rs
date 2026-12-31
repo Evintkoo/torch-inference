@@ -177,6 +177,24 @@ enum Watched {
     Asked(Order),
 }
 
+/// Keeps one line of the engine, and notes what it says of a failed load or
+/// download.
+fn heard(shared: &Shared, log: &Log, line: &str) {
+    shared.lines().push(now_ms(), line);
+    if let Some(failure) = load_failure(line) {
+        log.engine_load_failed(&failure);
+        if failure.source == "model_load_failed"
+            && let (Some(model), Some(code)) = (&failure.model, &failure.error_code)
+        {
+            shared.outcomes().load_failed(model, code);
+        }
+    }
+    if let Some(failure) = download_failure(line) {
+        log.download_failed(&failure);
+        shared.outcomes().download_over(&failure.model);
+    }
+}
+
 /// Resolves when Serve asks for the end, or is gone.
 async fn stopped(stop: &mut watch::Receiver<bool>) {
     let _ = stop.wait_for(|stop| *stop).await;
@@ -276,19 +294,7 @@ impl Supervisor {
         let millis = |from: Instant| u64::try_from(from.elapsed().as_millis()).unwrap_or(u64::MAX);
         let (shared, log) = (Arc::clone(&self.shared), Arc::clone(&self.settings.log));
         let spawned = engine_child::spawn(&self.settings, &self.folder, move |line| {
-            shared.lines().push(now_ms(), line);
-            if let Some(failure) = load_failure(line) {
-                log.engine_load_failed(&failure);
-                if failure.source == "model_load_failed"
-                    && let (Some(model), Some(code)) = (&failure.model, &failure.error_code)
-                {
-                    shared.outcomes().load_failed(model, code);
-                }
-            }
-            if let Some(failure) = download_failure(line) {
-                log.download_failed(&failure);
-                shared.outcomes().download_over(&failure.model);
-            }
+            heard(&shared, &log, line);
         });
         let Ok(Spawned {
             mut child,

@@ -105,9 +105,12 @@ fn now(
         downloaded_bytes: job
             .filter(|_| downloading)
             .and_then(|job| job["bytes_transferred"].as_u64()),
-        error: (state == "failed").then(|| match lost {
-            true => INTERRUPTED,
-            false => reason(summary, job, seen.load_error(id)),
+        error: (state == "failed").then(|| {
+            if lost {
+                INTERRUPTED
+            } else {
+                reason(summary, job, seen.load_error(id))
+            }
         }),
         runs_on: summary["backend"]
             .as_str()
