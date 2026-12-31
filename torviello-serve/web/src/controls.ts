@@ -14,5 +14,9 @@ export interface Controls {
   slow: Readonly<Record<string, boolean>>;
   /** Gives up waiting for the call; the server may still finish it. */
   stop(id: string): void;
+  /** How many times Serve has been asked how it is, and the latest of those it
+      answered: a later answer than a lost call shows that Serve is back. */
+  asked(): number;
+  readonly answered: number;
   run(id: string, call: ModelCall): Promise<void>;
 }

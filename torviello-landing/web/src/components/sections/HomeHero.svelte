@@ -6,7 +6,11 @@
   import type { Component } from "svelte";
 
   import { facts, heroCopy } from "../../content/home";
+  import { serveCopy } from "../../content/serve";
   import Button from "@torviello/design/src/ui/atoms/Button.svelte";
+
+  /** Whether the newest release holds Torviello Serve (TD-10). */
+  let { serve = false }: { serve?: boolean } = $props();
 
   let Engine = $state<Component | null>(null);
 
@@ -23,10 +27,20 @@
     <div>
       <Heading variant="display" lines={heroCopy.lines} />
       <p class="tv-hero__body tv-type-muted">{heroCopy.body}</p>
-      <div class="tv-hero__actions">
-        <Button label={heroCopy.primary.label} href={heroCopy.primary.href} />
+      {#snippet actions(action: { label: string; href: string })}
+        <Button label={action.label} href={action.href} />
         <a class="tv-hero__secondary" href={heroCopy.secondary.href}>{heroCopy.secondary.label}</a>
-      </div>
+      {/snippet}
+      {#if serve}
+        <!-- The longer label wraps at widths where today's does not. An unseen
+             copy of today's row keeps its place, so nothing else moves. -->
+        <div class="tv-hero__kept">
+          <div class="tv-hero__actions tv-hero__actions--over">{@render actions(serveCopy.action)}</div>
+          <div class="tv-hero__actions tv-hero__actions--unseen" aria-hidden="true" inert>{@render actions(heroCopy.primary)}</div>
+        </div>
+      {:else}
+        <div class="tv-hero__actions">{@render actions(heroCopy.primary)}</div>
+      {/if}
     </div>
     <div class="tv-hero__visual">
       {#if Engine}<Engine />{/if}
@@ -62,6 +76,28 @@
     align-items: center;
     gap: var(--tv-space-6);
     margin-top: var(--tv-space-8);
+  }
+
+  .tv-hero__kept {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tv-hero__kept > div {
+    grid-area: 1 / 1;
+  }
+
+  /* no height of its own: a second line runs on into the room below */
+  .tv-hero__actions--over {
+    position: relative;
+    z-index: 1;
+    align-self: start;
+    align-content: flex-start;
+    height: 0;
+  }
+
+  .tv-hero__actions--unseen {
+    visibility: hidden;
   }
 
   .tv-hero__secondary {

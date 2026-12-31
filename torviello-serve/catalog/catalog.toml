@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Torviello.
-# The models Serve offers. Each file is fetched from its maker at a pinned
-# revision and checked against its sha256. `memory_bytes`, `speed_ms` and
+# The models Serve offers. Each file is a converted copy of its maker's model,
+# fetched from Hugging Face at a pinned revision and checked against its sha256. `memory_bytes`, `speed_ms` and
 # `measured_on` are written by check.py from a measurement; an absent value means
 # not known.
 # Serve offers an entry only with `passed = true`, which `check.py --record` writes.

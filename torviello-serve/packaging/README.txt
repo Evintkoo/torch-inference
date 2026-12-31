@@ -13,8 +13,9 @@ Start
 macOS and Linux:   ./torviello-serve
 Windows:           torviello-serve.exe
 
-No model is in this download. The page offers some and fetches the one you
-choose from its maker. After that, everything except downloading works
+No model is in this download. The page offers some and downloads the one you
+choose from Hugging Face, not from us. It is a converted copy of the maker's
+model. After that, everything except downloading works
 without a network.
 
 If your computer refuses to start them

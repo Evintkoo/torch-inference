@@ -9,22 +9,24 @@
   import TextField from "@torviello/design/src/ui/molecules/TextField.svelte";
 
   import { importForm, labels as labelsOf, lines } from "./add";
-  import { Lost, type Api, type Model, type Task } from "./api";
+  import { Lost, UNSURE, type Api, type Model, type Task } from "./api";
   import { describeModel, modelName, type Changes, type Json, type Told } from "./facts";
   import { PRESETS, type Preset } from "./models";
+  import type { Controls } from "./controls";
   import { readOnnx, type OnnxInfo } from "./onnx";
   import TakingLong from "./TakingLong.svelte";
 
   interface Props {
     api: Api;
-    up: boolean;
+    controls: Controls;
     /** Addresses of the usual names, fetched when a model needs them. */
     usual: { imagenet: string; coco: string };
     onadded: (model: Model) => Promise<void>;
     onclose: () => void;
   }
 
-  let { api, up, usual, onadded, onclose }: Props = $props();
+  let { api, controls, usual, onadded, onclose }: Props = $props();
+  const up = $derived(controls.up);
 
   const TASKS = [
     { value: "classification", label: "Names what is in a photo" },
@@ -47,9 +49,8 @@
   /** The import has taken longer than usual; it runs on, so it cannot be left. */
   let long = $state(false);
   let why = $state("");
-  /** The message says Serve was gone, and whether it has been seen gone since. */
-  let gone = false;
-  let away = false;
+  /** Set while the message says Serve was gone: the question last asked then. */
+  let lostAt: number | null = null;
   let unread = $state("");
   /** The count whose usual names could not be fetched. */
   let lost = $state(0);
@@ -170,7 +171,7 @@
     if (!picked || !facts || !sent || sizeError || sending || addedAs === inputs) return;
     sending = true;
     why = "";
-    gone = away = false;
+    lostAt = null;
     const timer = setTimeout(() => (long = true), api.patience);
     try {
       const added = await api.importModel(importForm(picked.file, name, facts, sent));
@@ -178,20 +179,18 @@
       await onadded(added);
     } catch (error) {
       why = (error as Error).message;
-      gone = error instanceof Lost;
+      if (error instanceof Lost) lostAt = controls.asked();
     }
     clearTimeout(timer);
     long = false;
     sending = false;
   }
 
-  // once the engine is reachable again, Serve is answering
+  // Serve has answered since, whatever its engine does
   $effect(() => {
-    if (!up) away = true;
-    else if (away && gone) {
-      why = "";
-      gone = away = false;
-    }
+    if (controls.answered <= (lostAt ?? Infinity)) return;
+    why = UNSURE;
+    lostAt = null;
   });
 
   // files can be dropped anywhere while this is open

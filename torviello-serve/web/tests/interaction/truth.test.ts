@@ -6,7 +6,7 @@ import { open, until } from "./page";
 import { afterEach, expect, test } from "bun:test";
 
 import { CLASSIFIER, onnx } from "../onnx-bytes";
-import { model, points, serve, settings, type State, type TestServer } from "../server";
+import { engine, model, points, serve, settings, type State, type TestServer } from "../server";
 
 let server: TestServer;
 let page: ReturnType<typeof open>;
@@ -90,7 +90,35 @@ test("a call that found Serve gone stops saying so once Serve answers", async ()
   start(state, "#/models");
   await until(() => page.button("Load"), "the button");
   await away(() => page.press("Load"), GONE, state);
+  await until(() => beside(UNSURE), "what became of the press");
 });
+
+const UNSURE = "The connection was lost, so it is not known whether this was done.";
+const LOAD = "POST /engine/models/mobilenet/load";
+
+/** Presses Load on a connection that is cut, with Serve otherwise answering. */
+async function cut(): Promise<void> {
+  start({ models: [model({ state: "ready" })], drop: LOAD }, "#/models");
+  await page.press("Load");
+  for (let i = 0; i < 100 && !beside(UNSURE); i++) await Bun.sleep(100);
+  expect(beside(UNSURE)).toBe(true);
+  delete server.state.drop;
+}
+
+test("one dropped call with Serve alive says that the press may have failed, until the next press", async () => {
+  await cut();
+  await Bun.sleep(300);
+  expect(beside(UNSURE)).toBe(true);
+  server.state.slow[LOAD] = 300;
+  await page.press("Load");
+  expect(beside(UNSURE)).toBe(false);
+}, 20_000);
+
+test("what was said of a dropped call goes when the model's state changes", async () => {
+  await cut();
+  server.set("mobilenet", { state: "loaded" });
+  await until(() => !beside(UNSURE), "the words to go");
+}, 20_000);
 
 test("a save that found Serve gone stops saying so, and the change stays unsaved", async () => {
   start({});
@@ -108,7 +136,17 @@ test("an import that found Serve gone stops saying so", async () => {
   Object.defineProperty(input, "files", { value: [new File([onnx({ ...CLASSIFIER, weights: 10 })], "pets.onnx")], configurable: true });
   input.dispatchEvent(new Event("change", { bubbles: true }));
   await until(() => page.button("Add model") && !page.button("Add model")!.disabled, "ready to add");
-  await away(() => page.press("Add model"), GONE, state);
+  await away(() => page.press("Add model"), GONE, { ...state, engine: engine({ state: "stopped", reason: "Gone." }) });
+  await until(() => beside(UNSURE), "what became of the press");
+});
+
+test("a chosen model that was not asked is spoken of by name, whatever the others did", async () => {
+  const models = [model({ state: "loaded" }), model({ id: "dfine", name: "D-FINE small", task: "detection", state: "loaded" })];
+  start({ models, points: points([0, 0]), perModel: [{ id: "dfine", requests: 7, errors: 0, p50_ms: 5, p99_ms: 9 }] }, "#/activity/mobilenet");
+  await page.shows("MobileNetV4 small was not asked in this hour.");
+  expect(page.text()).toContain("No requests to MobileNetV4 small in this hour.");
+  expect(page.text()).not.toContain("No model was asked");
+  expect(page.text()).not.toContain("No requests in this hour");
 });
 
 test("the queue chart says what it counts, and one model's table lists that model alone", async () => {
@@ -120,4 +158,56 @@ test("the queue chart says what it counts, and one model's table lists that mode
   const table = [...page.target.querySelectorAll("table")].find((t) => t.querySelector("caption")!.textContent === "Each model, in this hour")!;
   await until(() => table.querySelector("tbody th"), "a row");
   expect([...table.querySelectorAll("tbody tr")].map((r) => r.textContent!.includes("dfine"))).toEqual([false]);
+});
+
+const GIVEN = "This start was given a port with --port, and uses 8421; the saved port is used at the next start without --port.";
+const about = () => page.text();
+
+test("a port given at the start is said, and is no reason to start Serve again", async () => {
+  start({ portGiven: true, settings: settings({ port: 8430 }) });
+  await form();
+  expect(about()).toContain(GIVEN);
+  expect(about()).not.toContain("A new one is used once");
+  expect(page.target.querySelector(".later")).toBeNull();
+  type("Port", "8440");
+  await until(() => page.button("Discard changes"), "a change");
+  expect(about()).not.toContain("The new address is");
+  await page.press("Save settings");
+  await page.shows("Saved.");
+  expect(about()).not.toContain("Torviello Serve again");
+  expect(page.target.querySelector(".later")).toBeNull();
+});
+
+test("a given port beside another change asks for the engine alone", async () => {
+  start({ portGiven: true, settings: settings({ port: 8430, threads: 4 }) });
+  await until(waiting, "what waits");
+  expect(waiting()).not.toContain("Port:");
+  expect(waiting()).not.toContain("start it again");
+  expect(page.button("Restart the engine")).toBeDefined();
+});
+
+test("an answer that does not say whether a port was given counts as not", async () => {
+  start({ settings: settings({ port: 8430 }) });
+  await until(waiting, "what waits");
+  expect(waiting()).toContain("Stop Torviello Serve and start it again");
+  expect(about()).not.toContain("--port");
+});
+
+const before = (rps: (number | null)[]) => points(rps).map((p) => (p.rps === null ? { ...p, errors: null } : p));
+
+test("an hour partly before Serve started speaks of the time since it did", async () => {
+  start({ models: [model({ state: "loaded" })], points: before([null, null, 0, 0]) }, "#/activity");
+  await page.shows("No requests since Torviello Serve started.");
+  expect(about()).toContain("No model was asked since Torviello Serve started.");
+  expect(about()).not.toContain("Not known for this hour.");
+  expect(about()).not.toContain("No requests in this hour");
+  page.go("#/activity/mobilenet");
+  await page.shows("MobileNetV4 small was not asked since Torviello Serve started.");
+  expect(about()).toContain("No requests to MobileNetV4 small since Torviello Serve started.");
+  server.state.points = before([0, 0]);
+  await page.shows("MobileNetV4 small was not asked in this hour.");
+  server.state.points = before([null, null]);
+  await page.shows("Not known for this hour.");
+  // the list of latest requests has its own words for being empty
+  expect(about()).not.toMatch(/No requests (since|in this hour|to Mobile)/);
 });

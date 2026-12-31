@@ -4,6 +4,8 @@
  * written from the engine's OpenAPI document at build time, so they never say
  * anything the contract does not.
  */
+import { releaseEntries } from "../../src/content/releases";
+
 type Json = Record<string, any>;
 
 export interface ApiPages {
@@ -29,7 +31,11 @@ const refName = (ref: string): string => ref.split("/").at(-1)!;
 const table = (head: string[], rows: string[][]): string =>
   rows.length === 0 ? "" : `| ${head.join(" | ")} |\n|${head.map(() => "---").join("|")}|\n${rows.map((row) => `| ${row.map(cell).join(" | ")} |`).join("\n")}\n`;
 
-export function apiPages(document: Json, source: string): ApiPages {
+export function apiPages(
+  document: Json,
+  source: string,
+  released: readonly string[] = releaseEntries.map((release) => release.version),
+): ApiPages {
   const { schemas, responses } = document.components as Json;
   const deref = (node: Json): Json => {
     if (!node.$ref) return node;
@@ -123,9 +129,15 @@ export function apiPages(document: Json, source: string): ApiPages {
   if (untagged) throw new Error(`openapi: the tag ${untagged.tag} is not declared`);
 
   const { version, summary, description } = document.info as Json;
+  // The site is built from main, whose contract can be ahead of every release.
+  const unreleased =
+    released.length > 0 && String(version).localeCompare(released[0]!, "en", { numeric: true }) > 0
+      ? `Version ${version} is not released yet. The newest release is ${released[0]}, and what was added since is not in its download.`
+      : "";
   const reference = [
     "# API reference",
     `${words(summary)} This page describes version ${version} and is written from the [API contract](${CONTRACT}).`,
+    ...(unreleased ? [unreleased] : []),
     `## Before you call`,
     `The engine listens on ${code(document.servers[0].url)} by default. Send ${code("Authorization: Bearer <token>")} on every route that needs a token. ${words(deref({ ...document.components.securitySchemes.bearerAuth }).description)}`,
     ...tags.flatMap((tag) => {
@@ -138,6 +150,7 @@ export function apiPages(document: Json, source: string): ApiPages {
   const contractText = [
     "# API contract",
     `The agreement between the engine and the programs that call it: every data shape and every error, for version ${version}. The engine's tests check it against this document. For the routes, read the [API reference](api-reference.html).`,
+    unreleased,
     `<p><a href="openapi.yaml" download>Download openapi.yaml</a></p>`,
     "## What it covers",
     words(description),

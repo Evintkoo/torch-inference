@@ -16,9 +16,19 @@ export interface ReleaseEntry {
   highlights: string[];
   /** Pull requests in GitHub's generated list. */
   changes: number;
+  /** Holds the download of Torviello Serve for every system (TD-10). */
+  serve: boolean;
 }
 
 export const releaseEntries: readonly ReleaseEntry[] = data;
+
+/** The files of Torviello Serve, as .github/workflows/release.yml names them. */
+const SERVE_FILES = ["torviello-serve-linux-x86_64.tar.gz", "torviello-serve-macos-arm64.tar.gz", "torviello-serve-windows-x86_64.zip"];
+
+const holdsServe = (assets: unknown): boolean => {
+  const names = new Set(Array.isArray(assets) ? assets.map((asset) => asset?.name) : []);
+  return SERVE_FILES.every((file) => names.has(file));
+};
 
 /** The release on GitHub, with its downloads. */
 export const releaseUrl = (version: string): string => `${links.githubReleases}/tag/v${version}`;
@@ -41,7 +51,7 @@ function engineChanges(notes: string): string[] {
   });
 }
 
-function describe(body: string): Omit<ReleaseEntry, "version" | "date"> {
+function describe(body: string): Omit<ReleaseEntry, "version" | "date" | "serve"> {
   const text = body.replace(/\r\n/g, "\n");
   const changes = text.match(/^\* .+ in https:\/\/github\.com\/\S+\/pull\/\d+$/gm)?.length ?? 0;
   const written = text.split(/^## What's Changed/m)[0]!;
@@ -62,7 +72,7 @@ export function parseReleases(raw: unknown): ReleaseEntry[] {
       if (!version) throw new Error(`releases: unexpected tag ${JSON.stringify(release.tag_name)}`);
       const date = /^(\d{4}-\d{2}-\d{2})T/.exec(String(release.published_at))?.[1];
       if (!date) throw new Error(`releases: v${version} has no publication date`);
-      return { version, date, ...describe(String(release.body ?? "")) };
+      return { version, date, ...describe(String(release.body ?? "")), serve: holdsServe(release.assets) };
     });
   if (entries.length === 0) throw new Error("releases: no published release found");
   return entries.sort((a, b) => b.version.localeCompare(a.version, "en", { numeric: true }));

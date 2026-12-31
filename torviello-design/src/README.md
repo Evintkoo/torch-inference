@@ -26,7 +26,8 @@ button (inside `data-close="name"`) gives the focus back to the control that
 opened it (`data-opens="name"`). While a control is only disabled, or while a
 field being typed in is away, the area holds the focus and gives it back.
 
-`lib/copy.ts` and `lib/clock.ts` hold copying and times of day; `.tv-alert` in
+`lib/copy.ts` and `lib/clock.ts` hold copying and times of day; `lib/labels.ts`
+places the labels of `PictureBoxes` so that none covers another; `.tv-alert` in
 `type.css` is what went wrong. `AppScreen` styles the `h1` and
 `.tv-screen__space` of its bar.
 

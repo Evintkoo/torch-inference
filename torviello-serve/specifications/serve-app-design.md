@@ -1,6 +1,7 @@
 # Torviello Serve: design of the local web app
 
-Status: approved by the owner on 2026-12-30; the layout of the screens was revised the same day. In progress. Plan for stage 1: [stage 1 plan](../evaluations/2026-12-30-stage-1-plan.md).
+Status: approved by the owner on 2026-12-30; the layout of the screens was revised the same day. Stage 1 is built and not
+released ([proof log](../evaluations/2026-12-30-stage-1-plan.md#proof-log)); stages 2 and 3 are planned, not built. Plan for stage 1: [stage 1 plan](../evaluations/2026-12-30-stage-1-plan.md).
 
 "Owner" marks what the owner decided on 2026-12-30. "Proposed" marks our calls, open to correction.
 
@@ -124,7 +125,7 @@ Every screen works at 390 px and by keyboard. New reusable parts (tables, meters
   packaged engine; a known input gives the expected answer; speed and memory were measured on one named computer.
 - Proposed size: 2 image classifiers and 1 detector at stage 1; 1 or 2 per voice direction at stage 2; 2 chat models at
   stage 3. Which ones is decided by those checks, not here.
-- Proposed: files are used exactly as their makers publish them, so we host no models. The engine learns to prepare their
+- Proposed: files are used exactly as published (converted copies on Hugging Face), so we host no models. The engine learns to prepare their
   input and read their output instead (see the table below).
 - Proposed: "licence allows commercial use" means the licence of the model file. If the training data has its own terms,
   the entry says so in plain words.

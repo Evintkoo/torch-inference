@@ -151,6 +151,9 @@ curl http://127.0.0.1:8000/health/ready   # 200
 
 ## Local app
 
+From version 1.4.0, which is not released yet. To install, update and remove it,
+see the [install guide](../torviello-docs/docs/INSTALL.md#torviello-serve).
+
 `torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>]
 [--engine <program>]`, with a first port of 1024 or more. The engine is the
 `torviello-engine` beside the program, and must be built with `--features onnx,turbojpeg`
@@ -182,10 +185,10 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | `request_refused`, `route` | a call under `/engine/` that Serve does not pass on | use a listed call |
 | `engine_exited` with `restarting: true` | the engine ended and is started again | read the Logs screen for its last lines |
 | `engine_unresponsive` | the engine ran but gave no answer to six health checks in a row (about half a minute); it is ended and treated as a crash | read the Logs screen for its last lines |
-| `engine_gave_up`, `hung` | it stopped answering twice within a minute | read its lines, then "Restart engine" |
-| `engine_gave_up`, `crashed_and_hung` | within a minute it ended by itself once and stopped answering once | read its lines, then "Restart engine" |
-| `engine_gave_up`, `crashed_twice` | it ended twice within a minute | read its lines, then "Restart engine" |
-| `engine_gave_up`, `not_ready` | it was started again and never answered; a start gets 60 s | read its lines, then "Restart engine" |
+| `engine_gave_up`, `hung` | it stopped answering twice within a minute | read its lines, then "Start the engine again" |
+| `engine_gave_up`, `crashed_and_hung` | within a minute it ended by itself once and stopped answering once | read its lines, then "Start the engine again" |
+| `engine_gave_up`, `crashed_twice` | it ended twice within a minute | read its lines, then "Start the engine again" |
+| `engine_gave_up`, `not_ready` | it was started again and never answered; a start gets 60 s | read its lines, then "Start the engine again" |
 | `engine_call_failed` | the engine did not answer a call, which got a 502 | read the engine's lines around that time |
 | `engine_load_failed` | the engine could not load a model: `stage` and `error_code`, and the runtime's `ort_code` when it refused the file; no id | the engine's lines on the Logs screen name the model |
 | `engine_start_failed` | the engine program is missing (`not_found`), cannot be run, is older than Serve (`too_old`) or does not say its version (`no_version`) | put the `torviello-engine` of the same download beside Serve, or pass `--engine` |
@@ -195,3 +198,15 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | `serve_start_failed`, `engine_files` | `engine/` in the data folder cannot be written | check what is there and the folder's rights |
 | `serve_start_failed`, `other_serve_silent` | a Serve holds the folder and does not answer | end that process |
 | `stderr_lines_dropped` | standard error is not read; `serve.log` still has every line | read it, or close it |
+
+### When something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| "Engine stopped" | read the Logs screen, then press "Start the engine again" (in Settings the button is "Restart the engine"). |
+| a download ends with "did not match" | the file that arrived is not the one Serve expects, and nothing was installed. Download again. If it repeats, report it. |
+| a download ends for lack of disk space | free some space and download again. The partial file is already gone. |
+| "Add your own" is refused | the message says why. Your own file is not changed. |
+| Serve or the computer stopped while you added a model | the next start removes the half-added model. Add it again from your own file. |
+| you chose a new port and the address is the same | stop Serve and start it again. |
+| there is a `.serve-upload` folder in a model folder you used before | stop Serve, then delete that folder. It holds only a copy of a file you were adding. |

@@ -47,3 +47,51 @@ for (const [given, words] of [["cpu", "Processor"], ["coreml", "Neural Engine"],
     expect(foot("Runs on")).toBe(words);
   });
 }
+
+const MB = 1024 ** 2;
+const bar = () => page.target.querySelector(".tv-memory")!;
+const barWords = () => bar().textContent!.replace(/\s+/g, " ");
+const drawn = () => [...bar().querySelectorAll<HTMLElement>("[data-part]")].map((p) => [p.dataset.part!, parseFloat(p.style.flexBasis)] as const);
+const two = () => [
+  model({ id: "a", name: "Alpha", state: "loaded", memory_bytes: 57 * MB }),
+  model({ id: "b", name: "Beta", state: "loaded", memory_bytes: 216 * MB }),
+];
+
+test("models measured larger than the engine uses now are drawn inside its one total", async () => {
+  start({ computerMemory: SOLD, models: two(), engine: engine({ memory_bytes: 252 * MB }) }, "#/models");
+  await page.shows("252 MB of 24 GB used by Torviello");
+  expect(foot("Memory")).toBe("252 MB");
+  expect(barWords()).toContain("Alpha 57 MB when loaded");
+  expect(barWords()).toContain("Beta 216 MB when loaded");
+  expect(barWords()).not.toContain("Engine");
+  expect(barWords()).not.toContain("not known");
+  const parts = drawn();
+  expect(parts.map(([name]) => name)).toEqual(["Alpha", "Beta"]);
+  expect(parts[0]![1] / parts[1]![1]).toBeCloseTo(57 / 216, 3);
+  // the bar stands for a stated share of the computer's memory
+  const shown = Number(barWords().match(/The bar shows ([\d.]+) MB/)![1]);
+  expect((parts[0]![1] + parts[1]![1]) / 100 * shown).toBeCloseTo(252, -1);
+});
+
+test("where the engine uses more than its models, the rest is its own", async () => {
+  start({ computerMemory: SOLD, models: two(), engine: engine({ memory_bytes: 400 * MB }) }, "#/models");
+  await page.shows("400 MB of 24 GB used by Torviello");
+  expect(barWords()).toContain("Engine 127 MB");
+  expect(barWords()).toContain("Alpha 57 MB when loaded");
+});
+
+test("a total that is not known is said once", async () => {
+  start({ computerMemory: SOLD, models: two(), engine: engine({ memory_bytes: null }) }, "#/models");
+  await page.shows("Alpha 57 MB when loaded");
+  expect(barWords().split("not known").length - 1).toBe(1);
+  expect(barWords()).toContain("What Torviello uses is not known. This computer has 24 GB.");
+  expect(bar().querySelector("[role=img]")!.getAttribute("aria-label")).not.toContain("..");
+});
+
+test("a model whose size was never measured shares the rest with the engine", async () => {
+  const own = model({ id: "c", name: "Mine", source: "user", state: "loaded", memory_bytes: null });
+  start({ computerMemory: SOLD, models: [...two(), own], engine: engine({ memory_bytes: 400 * MB }) }, "#/models");
+  await page.shows("400 MB of 24 GB used by Torviello");
+  expect(barWords()).toContain("Engine and the rest 127 MB");
+  expect(barWords()).toContain("Mine not measured");
+});

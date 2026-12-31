@@ -26,8 +26,10 @@ Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packagin
 
 ## Install
 
-Once a release holds the download. A signed macOS download that a browser fetched needs the internet the first time it
-starts: a bare program carries no notarisation ticket, so macOS asks Apple. `curl` sets no quarantine flag, so macOS starts the programs; nothing is run with
+From version 1.4.0, once a release holds the download; the [install guide](../torviello-docs/docs/INSTALL.md#torviello-serve) says
+what to expect and what this version does not do. A signed macOS download that a browser fetched needs the internet the
+first time it starts: a bare program carries no notarisation ticket, so macOS asks Apple.
+`curl` sets no quarantine flag, so macOS starts the programs; nothing is run with
 `sudo` and no protection is switched off. A file that a browser downloaded stays as the system marked it.
 
 ```sh
@@ -43,9 +45,11 @@ curl -fLO $base/torviello-serve-macos-arm64.tar.gz && curl -fLO $base/checksums.
 $base = "https://github.com/Evintkoo/torch-inference/releases/latest/download"
 $zip = "torviello-serve-windows-x86_64.zip"
 curl.exe -fLO "$base/$zip"; curl.exe -fLO "$base/checksums.txt"
-$sum = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-if (Select-String -Quiet -SimpleMatch "$sum  $zip" checksums.txt) {
-  tar.exe -xf $zip -C $HOME; & "$HOME\torviello-serve\torviello-serve.exe"
+$sum = $null
+$sum = (Get-FileHash $zip -Algorithm SHA256).Hash
+if ($sum -and (Select-String -Quiet -SimpleMatch "$($sum.ToLower())  $zip" checksums.txt)) {
+  tar.exe -xf $zip -C $HOME
+  if ($LASTEXITCODE -eq 0) { & "$HOME\torviello-serve\torviello-serve.exe" }
 } else { "The download does not match its checksum." }
 ```
 
@@ -90,7 +94,7 @@ torviello-serve/catalog/check.py release            # fails unless every entry m
 ```
 
 `measure` compares the engine's answers with ONNX Runtime given the preparation
-in the maker's own config (Pillow 13.0.0, pinned), on the photos of `photos.txt` (those without a path
+in the config published with each file (Pillow 13.0.0, pinned), on the photos of `photos.txt` (those without a path
 are in a folder of your own, `--photos-dir`; git does not hold them). It
 measures memory, and measures speed only with a release engine on a calm
 computer. Every entry asks the engine for `resample = "pillow"`, so both
@@ -114,8 +118,9 @@ A debug build of Serve takes another catalog file with `--catalog <file>`.
 
 ## Status
 
-Self-hosted deployment support and the first part of the local app; no managed
-service. The local app is not released. The image and the
+Self-hosted deployment support and the local app (images only); no managed
+service. The local app is not released; what stage 1 has proven and what is open
+is in the [stage 1 plan](evaluations/2026-12-30-stage-1-plan.md#proof-log). The image and the
 manifests exist and the manifest tests pass. The image was built and run
 locally on arm64 (ticket 0083). Nothing has been deployed to a cloud VM or a
 Kubernetes cluster, the amd64 image was not built, no image is published, and

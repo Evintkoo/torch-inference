@@ -204,8 +204,9 @@ test("boxes are placed in shares of the picture, whatever size it is shown at", 
   flushSync();
   const box = target.querySelector<HTMLElement>(".tv-picture__box")!;
   expect([box.style.left, box.style.top, box.style.width, box.style.height]).toEqual(["12.5%", "12.5%", "25%", "25%"]);
-  expect(box.textContent!.trim()).toBe("<i>dog</i> 90%");
-  expect(box.querySelector("i")).toBeNull();
+  const label = target.querySelector<HTMLElement>(".tv-picture__label")!;
+  expect(label.textContent).toBe("<i>dog</i> 90%");
+  expect(label.querySelector("i")).toBeNull();
   // another picture: the old boxes wait for the new size
   props.src = "blob:two";
   flushSync();

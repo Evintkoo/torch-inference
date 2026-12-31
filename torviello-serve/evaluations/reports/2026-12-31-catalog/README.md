@@ -4,9 +4,10 @@ The run is in [check.md](check.md) and [results.json](results.json).
 
 ## Outcome
 
-All three models answer as their makers' preparation does on all 24 photos (H4): no score differs at the five digits
-kept, and no object is missing. All three are marked `passed`. The speeds were measured earlier the same day with
-engine 1.3.0 and kept, because this computer was not calm during the last run; `check.md` says so per model.
+All three models answer as the preparation published with each file does on all 24 photos (H4): no score differs at the
+five digits kept, and no object is missing. All three are marked `passed` in the catalog and Serve offers them. The
+speeds (5.0, 15.0 and 81.5 ms for one photo) were measured earlier the same day with engine 1.3.0 and kept, because this
+computer was not calm during the last run; `check.md` says so per model.
 
 The two classifiers were asked a second time with the Neural Engine on, and CoreML answered. Scores differ from the
 reference by at most 0.011 (MobileNetV4) and 0.022 (ResNet-50), under the proposed `T_SCORE_NE` of 0.03, which the

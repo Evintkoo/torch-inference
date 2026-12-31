@@ -2,7 +2,119 @@
 
 Copyright (c) 2026 Torviello.
 
-## Install
+There are two downloads. **Torviello Serve** is the one for trying image models
+on your own computer, with a page in your browser. **The engine** is the one for
+putting inference into your own software or onto a server.
+
+## Torviello Serve
+
+From version 1.4.0. Until 1.4.0 is on the [releases
+page](https://github.com/Evintkoo/torch-inference/releases), this download does
+not exist and the commands below fail.
+
+Serve is one download with two programs that belong together. It runs on a Mac
+with Apple silicon, on Linux x86_64 and on Windows x86_64. Open a terminal,
+copy the command for your system and press Enter. It downloads Serve, checks
+the file, unpacks it into your home folder and starts it. Nothing needs
+administrator rights.
+
+macOS:
+
+```sh
+base=https://github.com/Evintkoo/torch-inference/releases/latest/download
+curl -fLO $base/torviello-serve-macos-arm64.tar.gz && curl -fLO $base/checksums.txt \
+  && grep ' torviello-serve-macos-arm64.tar.gz$' checksums.txt | shasum -a 256 -c - \
+  && tar -xzf torviello-serve-macos-arm64.tar.gz -C "$HOME" && "$HOME/torviello-serve/torviello-serve"
+```
+
+Linux:
+
+```sh
+base=https://github.com/Evintkoo/torch-inference/releases/latest/download
+curl -fLO $base/torviello-serve-linux-x86_64.tar.gz && curl -fLO $base/checksums.txt \
+  && grep ' torviello-serve-linux-x86_64.tar.gz$' checksums.txt | sha256sum -c - \
+  && tar -xzf torviello-serve-linux-x86_64.tar.gz -C "$HOME" && "$HOME/torviello-serve/torviello-serve"
+```
+
+Windows (PowerShell):
+
+```powershell
+$base = "https://github.com/Evintkoo/torch-inference/releases/latest/download"
+$zip = "torviello-serve-windows-x86_64.zip"
+curl.exe -fLO "$base/$zip"; curl.exe -fLO "$base/checksums.txt"
+$sum = $null
+$sum = (Get-FileHash $zip -Algorithm SHA256).Hash
+if ($sum -and (Select-String -Quiet -SimpleMatch "$($sum.ToLower())  $zip" checksums.txt)) {
+  tar.exe -xf $zip -C $HOME
+  if ($LASTEXITCODE -eq 0) { & "$HOME\torviello-serve\torviello-serve.exe" }
+} else { "The download does not match its checksum." }
+```
+
+### First use
+
+1. Your browser opens the page. If it does not, open the address the terminal
+   shows. It is `http://127.0.0.1:8421`, or a number up to 8431 when that one is
+   taken.
+2. The page offers a small model (MobileNetV4, 15 MB) with its size and its
+   licence. Press Download. It is downloaded from Hugging Face, not from us. It is
+   a converted copy of the maker's model.
+3. Drop a photo on the page. The names it finds and the time it took appear
+   beside the photo.
+
+Keep the terminal window open while you use Serve. To stop it, press Ctrl+C
+there. To start it again, run `~/torviello-serve/torviello-serve` (Windows:
+`& "$HOME\torviello-serve\torviello-serve.exe"`). A second start opens the page
+of the one that runs.
+
+### What this version does not do
+
+- Images only: naming what is in a photo and finding objects. No chat, no
+  speech.
+- Your own model must be an ONNX file of up to 1 GiB, a classifier or a
+  detector. YOLOv8 models do not work.
+- As many models are loaded at once as Settings allows: 4 unless you change it.
+- Every program and every logged-in user of this computer can use Serve while it
+  runs. Other computers cannot reach it.
+- A new port in Settings takes effect when you stop Serve and start it again.
+- On a Mac the Neural Engine is off at first. Turned on, it is used for
+  classifiers only, and their scores can differ slightly.
+- The two classifiers on offer learned from ImageNet, whose terms allow research
+  use only. Read the licence note of a model before you use it for more.
+- The programs are not signed. Files fetched by these commands are not blocked.
+  A copy that a web browser downloads is marked: macOS then does not start it,
+  and Windows warns first. Use the command.
+- It was tried on macOS 26.6.2 on an Apple M4. Linux and Windows will be tested
+  by machine at each release; no person has tried them. The Linux programs are
+  built on GitHub's current Ubuntu image, so an older Linux may not start them.
+
+On one computer (Apple M4, 24 GB, macOS 26.6.2, processor only, 31 December
+2026) the engine took 5.0 ms for one photo with MobileNetV4, 15.0 ms with
+ResNet-50 and 81.5 ms with D-FINE small: the median of repeats of one photo,
+timed by the engine itself. The page adds to that. On 24 photos all three
+answered as the preparation published with each file does. Your computer will
+differ.
+
+### Update and remove
+
+To update, stop Serve first (Ctrl+C in its window), then run the command again.
+If Serve is still running, on macOS and Linux the command only opens the page of
+the old one: stop it and start Serve again. On Windows the files in use cannot be
+replaced, so nothing is started: stop Serve and run the command again. Your
+models and settings stay: they are in a folder of their own, not beside the
+programs.
+
+| System | Models, settings and log |
+| --- | --- |
+| macOS | `~/Library/Application Support/Torviello Serve` |
+| Windows | `%LOCALAPPDATA%\Torviello Serve` |
+| Linux | `~/.local/share/Torviello Serve` (or under `$XDG_DATA_HOME`) |
+
+To remove Serve, delete the folder `torviello-serve` in your home folder, the
+downloaded archive and `checksums.txt`, and the folder above. If you chose
+another model folder in Settings, delete that one too. Trouble: see the
+[runbook](../../torviello-serve/RUNBOOK.md#local-app).
+
+## The engine
 
 Each release has one bundle per platform, plus `checksums.txt` and its cosign
 signature. The `Release` workflow builds and signs them. The links below always
@@ -10,7 +122,7 @@ point at the newest release; the files are on the [releases
 page](https://github.com/Evintkoo/torch-inference/releases/latest). The bundle
 is the `engine` profile: one self-contained CPU binary, no libtorch.
 
-### What the download runs
+### What the engine download runs
 
 The `engine` bundle is one self-contained file of about 32 MB (ONNX Runtime is
 linked in). It starts, serves the API, health, metrics and the model catalog,

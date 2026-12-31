@@ -3,7 +3,7 @@
 // starts it, in a real browser. `TORVIELLO_SERVE_PACKAGE` names the archive.
 // `TORVIELLO_E2E_MODELS` names a folder with `<id>/model.onnx`, which then
 // stands in for the download of the first test; without it the model is fetched
-// from its maker.
+// from Hugging Face, where it is a converted copy.
 import { afterAll, beforeAll, expect } from "bun:test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -132,7 +132,7 @@ test("T-E2E-1: the first start of the download leads to a first answer", async (
 }, SLOW);
 
 test("T-E2E-2: closing the tab does not stop a download", async () => {
-  // A proxy that takes the engine's connection to the model's maker and says
+  // A proxy that takes the engine's connection to Hugging Face, where the converted copy is, and says
   // nothing: the download stays under way for as long as the test needs.
   const held: Socket[] = [];
   let asked = "";

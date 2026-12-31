@@ -10,6 +10,7 @@ import { render } from "svelte/server";
 
 import { generatePages, pageHtml, searchIndex, siteData } from "../scripts/docs-plugin";
 import { buildDocsSite } from "../scripts/docs/build-site";
+import { apiPages } from "../scripts/docs/api-pages";
 import { repoPages } from "../scripts/docs/repo-pages";
 import { renderMarkdown } from "../scripts/docs/markdown";
 import { parseSummary } from "../scripts/docs/summary";
@@ -194,4 +195,16 @@ test("the page wraps the article in the landing page's nav and footer, with the 
   expect(html).toContain('rel="prev"');
   expect(html).toContain('rel="next"');
   expect(html).toContain('aria-label="On this page"');
+});
+
+test("a contract that is ahead of the newest release says so", () => {
+  const source = readFileSync(join(REPO, "torviello-engine/contracts/openapi.yaml"), "utf8");
+  const document = Bun.YAML.parse(source) as Record<string, any>;
+  const version = document.info.version as string;
+  const ahead = apiPages(document, source, ["0.9.0"]);
+  for (const page of [ahead.reference, ahead.contract]) {
+    expect(page).toContain(`Version ${version} is not released yet. The newest release is 0.9.0`);
+  }
+  const released = apiPages(document, source, [version, "0.9.0"]);
+  expect(released.reference + released.contract).not.toContain("not released yet");
 });

@@ -58,10 +58,12 @@
     const ids = new Set([...(models ?? []).map((m) => m.id), ...(data?.models.map((m) => m.id) ?? []), ...(model ? [model] : [])]);
     return [{ value: "", label: "All models" }, ...[...ids].map((id) => ({ value: id, label: nameOf(id) }))];
   });
-  /** It is known that nothing was asked in the hour: unknown is not zero. */
+  /** Serve answers null for the time before it started. */
+  const span = $derived(data?.points.some((p) => p.rps === null) ? "since Torviello Serve started" : "in this hour");
+  /** It is known that nothing was asked in that time: unknown is not zero. */
   const quiet = $derived(
     !!data && !listedModels.some((m) => m.requests) && !data.points.some((p) => p.rps) &&
-      (listedModels.length > 0 || (data.points.length > 0 && data.points.every((p) => p.rps === 0))),
+      (listedModels.length > 0 || data.points.some((p) => p.rps === 0)),
   );
 
   const series = (key: keyof ActivityPoint, scale = 1) =>
@@ -147,14 +149,14 @@
     {#if data}
       <p class="tv-type-muted" data-next>
         {paused ? "Paused: nothing here changes until you continue." : "The last hour, brought up to date by itself."}
-        {quiet ? "No requests in this hour. Send one from the Playground, or with a call from the API screen." : ""}
+        {quiet ? `No requests ${model ? `to ${nameOf(model)} ` : ""}${span}. Send one from the Playground, or with a call from the API screen.` : ""}
       </p>
       <div class="charts">
         {#each CHARTS as [title, unit, key, scale] (key)}
           <LineChart {title} {unit} points={series(key, scale)} height={96} zero clock={shortClock} />
         {/each}
       </div>
-      <DataTable caption="Each model, in this hour" rowKey="id" rows={modelRows} empty={quiet ? "No model was asked in this hour." : "Not known for this hour."}
+      <DataTable caption="Each model, in this hour" rowKey="id" rows={modelRows} empty={!quiet ? "Not known for this hour." : model ? `${nameOf(model)} was not asked ${span}.` : `No model was asked ${span}.`}
         columns={[
           { key: "name", label: "Model" },
           { key: "requests", label: "Requests", numeric: true },

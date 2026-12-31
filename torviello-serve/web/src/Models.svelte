@@ -125,7 +125,7 @@
 {#snippet details()}
   <div bind:this={side}>
     {#if adding}
-      <AddModel {api} up={controls.up} usual={labels} onadded={add} onclose={() => (adding = false)} />
+      <AddModel {api} {controls} usual={labels} onadded={add} onclose={() => (adding = false)} />
     {:else if selected}
       {#key selected.id}<ModelDetails model={selected} {controls} computer={computerMemory} left={availableMemory} others={!!models?.some((m) => m.state === "loaded" && m.id !== selected.id)} fresh={selected.id === added} />{/key}
     {:else}
@@ -136,7 +136,7 @@
 
 <AppScreen label="Models" workLabel="Models list" {bar} details={models?.length || adding ? details : undefined}>
   <div class="list">
-    {#if models}<MemoryBar total={computerMemory} {parts} format={memory} />{/if}
+    {#if models}<MemoryBar total={computerMemory} {parts} used={engineMemory} format={memory} />{/if}
     <DataTable caption="Catalog and your own models" {columns} {rows} rowKey="id" {cell} compact selected={selected?.id}
       onrow={(row) => pick(row.id as string)} empty={models ? "There are no models yet. Add your own." : waited ? "Looking for models…" : ""} />
     {#if diskFree !== null}<p class="tv-type-muted">{bytes(diskFree)} free on this computer's disk.</p>{/if}

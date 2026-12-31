@@ -55,7 +55,8 @@
   const tell = (words: string, done = false, lost = false, saved = false) => (told = { about: JSON.stringify(draft), words, done, lost, saved });
 
   /** Saved, and not yet in use. */
-  const later = $derived(got ? differs(got.settings, got.active) : []);
+  // a port given at the start differs from the saved one for no reason to act on
+  const later = $derived(got ? differs(got.settings, got.active).filter((name) => !(name === "port" && got!.port_given)) : []);
   // the engine's restart applies everything but the port, which Serve holds
   const engineLater = $derived(later.filter((name) => name !== "port"));
   const portLater = $derived(later.includes("port"));
@@ -81,12 +82,16 @@
     const limit = got?.limits[name];
     return limit ? ` From ${limit.min.toLocaleString("en-US")} to ${limit.max.toLocaleString("en-US")}.` : "";
   };
+  const aboutOf = (field: (typeof FIELDS)[number]) =>
+    field.name === "port" && got?.port_given
+      ? `The number at the end of this page's address. This start was given a port with --port, and uses ${got.active.port}; the saved port is used at the next start without --port.`
+      : field.about;
   // a port outside the range leads nowhere, so no address is named for it
   const moved = $derived.by(() => {
     const port = draft?.port;
     const limit = got?.limits.port;
     const usable = typeof port === "number" && (!limit || (port >= limit.min && port <= limit.max));
-    return usable && got && port !== got.active.port ? addressOf(port) : "";
+    return usable && got && !got.port_given && port !== got.active.port ? addressOf(port) : "";
   });
 
   /** Takes a new answer. A field still holding `before` follows it; one that was typed in stays. */
@@ -213,7 +218,7 @@
               bind:value={() => draft!.model_dir as string, (v) => (draft!.model_dir = String(v ?? ""))} />
           {:else}
             <TextField label={field.label} type="number" min={got.limits[field.name]?.min} max={got.limits[field.name]?.max}
-              hint="{field.about}{range(field.name)}{field.name === 'port' && moved ? ` The new address is ${moved}.` : ''}" error={errors[field.name]}
+              hint="{aboutOf(field)}{range(field.name)}{field.name === 'port' && moved ? ` The new address is ${moved}.` : ''}" error={errors[field.name]}
               bind:value={() => draft![field.name] as number | null, (v) => (draft![field.name] = v)} />
           {/if}
         {/each}

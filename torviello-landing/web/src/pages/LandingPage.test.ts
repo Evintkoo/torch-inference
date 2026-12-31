@@ -1,17 +1,24 @@
 // Copyright (c) 2026 Torviello.
 // The website design (ticket 0084, specifications/landing-torviello-design.md).
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { render } from "svelte/server";
 
 import fixture from "../../tests/fixtures/benchmark-results.fixture.json";
 import real from "../content/benchmark-results.json";
 import { parseReport } from "../content/benchmark-report";
+import recorded from "../../tests/fixtures/github-releases.json";
+import { withServeRelease } from "../../tests/fixtures/serve-release";
+import { parseReleases } from "../content/releases";
+import { serveCopy } from "../content/serve";
 import LandingPage from "./LandingPage.svelte";
 
 const rps = (value: number): string => Math.round(value).toLocaleString("en-US");
 const demo = real.verdicts.find((v) => v.workload.endsWith("classify-demo") && v.concurrency === 2)!;
 
-const html = render(LandingPage, { props: {} }).html;
+const releases = parseReleases(recorded);
+const html = render(LandingPage, { props: { releases } }).html;
 const between = (from: string, to: string, source = html): string => source.slice(source.indexOf(from), source.indexOf(to));
 
 test("the page reads in the design's order and keeps #download (TD-01)", () => {
@@ -82,4 +89,48 @@ test("outbound links stay in the public repository and the skip link works", () 
   expect(hrefs.length).toBeGreaterThan(0);
   for (const href of hrefs) expect(href).toMatch(/^https:\/\/github\.com\/Evintkoo\/torch-inference(\/|$)/);
   expect(html).toContain('class="tv-skip-link" href="#main"');
+});
+
+const hero = (page: string): string => between('class="tv-hero', 'class="tv-facts', page);
+const primary = (page: string): string => /<a[^>]*class="tv-button[^>]*>[\s\S]*?<\/a>/.exec(hero(page))![0];
+
+test("while no release holds Serve, the page does not mention it (TD-10)", () => {
+  expect(primary(html)).toContain('href="#install"');
+  expect(primary(html)).toContain("Get started");
+  expect(html).not.toContain('id="try"');
+  expect(html).not.toContain("torviello-serve-");
+});
+
+test("with a release that holds Serve, trying it is the main action (TD-10)", () => {
+  const page = render(LandingPage, { props: { releases: parseReleases(withServeRelease()) } }).html;
+  expect(primary(page)).toContain('href="#try"');
+  expect(primary(page)).toContain("Try it on your computer");
+  const section = between('id="try"', 'id="product"', page);
+  expect(section.match(/<li/g)).toHaveLength(3);
+  expect(section.match(/<img /g)).toHaveLength(1);
+  expect(section).toContain('width="1280"');
+  expect(section).toContain("torviello-serve-macos-arm64.tar.gz");
+  expect(section).toContain('href="./docs/INSTALL.html#torviello-serve"');
+  expect(section).toContain("no chat and no speech");
+});
+
+test("the commands on the page are the commands of the install guide (TD-10)", () => {
+  const guide = readFileSync(join(import.meta.dir, "../../../../torviello-docs/docs/INSTALL.md"), "utf8");
+  for (const system of serveCopy.systems) expect(guide).toContain(system.command);
+});
+
+// No PowerShell here: the block is judged as text and has not been run.
+test("the Windows command starts Serve only after a real checksum and a complete unpacking (TD-10)", () => {
+  const windows = serveCopy.systems.find((system) => system.id === "windows")!.command;
+  const order = [
+    "$sum = $null",
+    "(Get-FileHash $zip -Algorithm SHA256).Hash",
+    'if ($sum -and (Select-String -Quiet -SimpleMatch "$($sum.ToLower())  $zip" checksums.txt))',
+    "tar.exe -xf $zip -C $HOME",
+    'if ($LASTEXITCODE -eq 0) { & "$HOME\\torviello-serve\\torviello-serve.exe" }',
+  ].map((part) => windows.indexOf(part));
+  expect(order.every((at, i) => at > (order[i - 1] ?? -1))).toBe(true);
+  expect(windows.match(/torviello-serve\.exe/g)).toHaveLength(1);
+  const readme = readFileSync(join(import.meta.dir, "../../../../torviello-serve/README.md"), "utf8");
+  expect(readme).toContain(windows);
 });
