@@ -29,8 +29,147 @@ paths:
                 $ref: "#/components/schemas/Status"
         "403":
           $ref: "#/components/responses/Refused"
+  /api/engine/restart:
+    post:
+      operationId: restartEngine
+      summary: Start the engine anew, whether it runs or not.
+      responses:
+        "202":
+          description: The restart was asked for.
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/activity:
+    get:
+      operationId: getActivity
+      summary: Sixty points over the last minutes, and each model's part of them.
+      parameters:
+        - { name: minutes, in: query, schema: { type: integer, minimum: 1, maximum: 60, default: 60 } }
+        - { name: model, in: query, description: Narrows the points., schema: { type: string } }
+      responses:
+        "200":
+          description: Times in ms since 1970, durations in ms.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/logs:
+    get:
+      operationId: getLogs
+      summary: What the engine wrote, at most 1,000 lines of the 5,000 kept.
+      parameters:
+        - { name: after, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: level, in: query, description: This level and worse., schema: { type: string, enum: [error, warn, info, debug] } }
+        - { name: model, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Lines, oldest first, and the number to ask with next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Logs"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/requests:
+    get:
+      operationId: getRequests
+      summary: The answered classify and detect calls, of the newest 1,000. Never their content.
+      parameters:
+        - { name: after, in: query, description: "Left out, the newest ones are given.", schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 0, maximum: 1000, default: 200 } }
+      responses:
+        "200":
+          description: Requests, oldest first, and the number to ask with next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Requests"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/classify:
+    post:
+      operationId: forwardClassify
+      summary: The engine's `POST /classify`.
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/detect:
+    post:
+      operationId: forwardDetect
+      summary: The engine's `POST /detect`.
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/models/{id}/download:
+    post:
+      operationId: forwardDownload
+      summary: The engine's download of a model.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+    delete:
+      operationId: forwardCancelDownload
+      summary: The engine's cancel of a download.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/models/{id}/load:
+    post:
+      operationId: forwardLoad
+      summary: The engine's load of a model.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/models/{id}/unload:
+    post:
+      operationId: forwardUnload
+      summary: The engine's unload of a model.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/api/v1/models/{id}:
+    delete:
+      operationId: forwardDelete
+      summary: The engine's deletion of a model.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
 components:
   responses:
+    Engine:
+      description: >
+        The engine's own status, headers and body, unchanged but for connection
+        and CORS headers; bodies are in torviello-engine/contracts/openapi.yaml.
+        The caller's `Authorization`, `Cookie` and forwarding headers do not
+        reach the engine. A problem document with 503 `engine_unavailable` when
+        no engine runs, 502 `engine_failed` when it does not answer, 404
+        `not_found` for a call that is not listed, and 413 `payload_too_large`
+        for a body over the size Serve gives the engine.
     Refused:
       description: Another `Host` or `Origin`.
       content:
@@ -67,3 +206,68 @@ components:
         status: { type: integer }
         code: { type: string }
         detail: { type: string }
+    ModelId: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" }
+    Activity:
+      type: object
+      required: [now, points, models]
+      properties:
+        now: { type: integer }
+        points:
+          type: array
+          items:
+            type: object
+            required: [at, rps, p50_ms, p99_ms, errors, memory_bytes, queue]
+            properties:
+              at: { type: integer, description: The end of the span the point covers. }
+              rps: { type: number }
+              p50_ms: { type: [number, "null"] }
+              p99_ms: { type: [number, "null"] }
+              errors: { type: integer }
+              memory_bytes: { type: [integer, "null"] }
+              queue: { type: [integer, "null"] }
+        models:
+          type: array
+          items:
+            type: object
+            required: [id, requests, errors, p50_ms, p99_ms]
+            properties:
+              id: { type: string }
+              requests: { type: integer }
+              errors: { type: integer }
+              p50_ms: { type: [number, "null"] }
+              p99_ms: { type: [number, "null"] }
+    Logs:
+      type: object
+      required: [lines, next]
+      properties:
+        next: { type: integer }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [seq, at, level, event, model, text]
+            properties:
+              seq: { type: integer }
+              at: { type: integer }
+              level: { type: string, enum: [error, warn, info, debug] }
+              event: { type: [string, "null"] }
+              model: { type: [string, "null"] }
+              text: { type: string, description: "Plain text, at most 4 KB." }
+    Requests:
+      type: object
+      required: [requests, next]
+      properties:
+        next: { type: integer }
+        requests:
+          type: array
+          items:
+            type: object
+            required: [seq, at, request_id, model, task, ms, error]
+            properties:
+              seq: { type: integer }
+              at: { type: integer }
+              request_id: { type: [string, "null"] }
+              model: { type: [string, "null"] }
+              task: { type: string, enum: [classification, detection] }
+              ms: { type: number }
+              error: { type: [string, "null"], description: The problem's title. }

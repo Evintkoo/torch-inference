@@ -10,13 +10,26 @@ publish = false
 
 [dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+getrandom = "0.4"
+http-body-util = "0.1"
+hyper-util = { version = "0.1", default-features = false, features = ["client-legacy", "http1", "tokio"] }
+jsonwebtoken = { version = "9", default-features = false }
 reqwest = { version = "0.12", default-features = false }
 serde_json = "1"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
+tokio = { version = "1", features = [
+    "fs",
+    "io-util",
+    "macros",
+    "net",
+    "process",
+    "rt-multi-thread",
+    "signal",
+    "sync",
+    "time",
+] }
 
 [dev-dependencies]
 tempfile = "3"
-tokio = { version = "1", features = ["io-util"] }
 
 [[test]]
 name = "unit"

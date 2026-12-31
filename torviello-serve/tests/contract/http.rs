@@ -5,8 +5,11 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
+use torviello_serve::application::engine_process::{EngineProcess, Settings};
+use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::http::{App, listen, router};
 use torviello_serve::infrastructure::log::Log;
+use torviello_serve::infrastructure::proxy;
 use torviello_serve::infrastructure::web::Asset;
 
 static PAGE: &[Asset] = &[
@@ -41,13 +44,25 @@ impl Server {
         let port = listener.local_addr().unwrap().port();
         let folder = tempfile::tempdir().unwrap();
         let log = Arc::new(Log::open(folder.path(), 1_000_000, false).unwrap());
+        let history = Arc::new(History::default());
         let app = App {
             port,
             page: PAGE,
             started_at: 1_234,
-            log,
+            log: Arc::clone(&log),
+            engine: EngineProcess::start(Settings {
+                program: folder.path().join("no-engine"),
+                data: folder.path().to_path_buf(),
+                max_upload_mb: 1,
+                debug: false,
+                log,
+                history: Arc::clone(&history),
+            })
+            .unwrap(),
+            history,
+            client: proxy::client(),
         };
-        tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
+        tokio::spawn(async move { axum::serve(listener, router(Arc::new(app))).await.unwrap() });
         Self { port, log: folder }
     }
 

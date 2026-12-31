@@ -6,17 +6,20 @@ use std::net::Ipv4Addr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::Router;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
-use axum::{Json, Router};
-use serde_json::{Value, json};
+use axum::routing::{get, post};
+use serde_json::json;
 use tokio::net::{TcpListener, TcpStream};
 
 use super::log::Log;
 use super::web::{self, Asset};
+use super::{api, proxy};
+use crate::application::engine_process::EngineProcess;
+use crate::domain::history::History;
 use crate::domain::origin::{Refused, allowed};
 
 /// How many ports after the first one are tried (FR-1: 8421 up to 8431).
@@ -29,14 +32,43 @@ pub struct App {
     pub page: &'static [Asset],
     pub started_at: u64,
     pub log: Arc<Log>,
+    pub engine: EngineProcess,
+    pub history: Arc<History>,
+    pub client: proxy::Client,
+}
+
+/// Serve can be ended with this; the engine is ended first.
+pub async fn stop_asked() {
+    let interrupted = async {
+        if tokio::signal::ctrl_c().await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    };
+    #[cfg(unix)]
+    let terminated = async {
+        use tokio::signal::unix::{SignalKind, signal};
+        match signal(SignalKind::terminate()) {
+            Ok(mut signal) => drop(signal.recv().await),
+            Err(_) => std::future::pending().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let terminated = std::future::pending::<()>();
+    tokio::select! {
+        () = interrupted => {},
+        () = terminated => {},
+    }
 }
 
 /// Every answer, a refusal included, passes through both layers.
-pub fn router(app: App) -> Router {
-    let app = Arc::new(app);
+pub fn router(app: Arc<App>) -> Router {
     Router::new()
-        .route("/api/status", get(status))
-        .fallback(page)
+        .route("/api/status", get(api::status))
+        .route("/api/engine/restart", post(api::restart))
+        .route("/api/activity", get(api::activity))
+        .route("/api/logs", get(api::logs))
+        .route("/api/requests", get(api::requests))
+        .fallback(other)
         .method_not_allowed_fallback(wrong_method)
         .layer(middleware::from_fn_with_state(Arc::clone(&app), guard))
         .layer(middleware::from_fn(secure))
@@ -122,23 +154,16 @@ async fn secure(request: Request, next: Next) -> Response {
     response
 }
 
-async fn status(State(app): State<Arc<App>>) -> Json<Value> {
-    Json(json!({
-        "serve_version": env!("CARGO_PKG_VERSION"),
-        "port": app.port,
-        "serve_started_at": app.started_at,
-        "engine": {
-            "state": "stopped",
-            "version": null,
-            "device": null,
-            "memory_bytes": null,
-            "started_at": null,
-            "reason": "This version of Serve does not start the engine yet.",
-        },
-    }))
+/// The calls for the engine, which the proxy checks itself, and the page.
+async fn other(state: State<Arc<App>>, request: Request) -> Response {
+    if request.uri().path().starts_with("/engine/") {
+        proxy::forward(state, request).await
+    } else {
+        page(&state.0, &request)
+    }
 }
 
-async fn page(State(app): State<Arc<App>>, request: Request) -> Response {
+fn page(app: &App, request: &Request) -> Response {
     let Some(found) = web::file(app.page, request.uri().path()) else {
         return problem(
             StatusCode::NOT_FOUND,
@@ -163,7 +188,7 @@ fn refusal(reason: Refused) -> Response {
 }
 
 /// An error in the shape the engine sends.
-fn problem(status: StatusCode, code: &str, detail: &str) -> Response {
+pub(super) fn problem(status: StatusCode, code: &str, detail: &str) -> Response {
     let title = status.canonical_reason().unwrap_or("Error");
     let body = json!({"title": title, "status": status.as_u16(), "code": code, "detail": detail});
     let kind = [(header::CONTENT_TYPE, "application/problem+json")];

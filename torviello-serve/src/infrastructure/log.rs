@@ -120,6 +120,13 @@ impl Log {
 
     /// At most one line a second, however many requests are refused.
     pub fn request_refused(&self, reason: Refused) {
+        self.refused(match reason {
+            Refused::Host => "host",
+            Refused::Origin => "origin",
+        });
+    }
+
+    fn refused(&self, reason: &'static str) {
         {
             let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
             if state
@@ -130,11 +137,38 @@ impl Log {
             }
             state.last_refusal = Some(Instant::now());
         }
-        let reason = match reason {
-            Refused::Host => "host",
-            Refused::Origin => "origin",
-        };
         self.write("warn", "request_refused", &json!({ "reason": reason }));
+    }
+
+    /// A call for the engine that is not on the list; limited with the others.
+    pub fn route_refused(&self) {
+        self.refused("route");
+    }
+
+    pub fn engine_started(&self, pid: u32, start_ms: u64) {
+        let fields = json!({ "pid": pid, "start_ms": start_ms });
+        self.write("info", "engine_started", &fields);
+    }
+
+    pub fn engine_ready(&self, pid: u32, start_ms: u64) {
+        let fields = json!({ "pid": pid, "start_ms": start_ms });
+        self.write("info", "engine_ready", &fields);
+    }
+
+    /// `code` is `None` when a signal ended it.
+    pub fn engine_exited(&self, code: Option<i32>, uptime_ms: u64, restarting: bool) {
+        let fields = json!({ "code": code, "uptime_ms": uptime_ms, "restarting": restarting });
+        self.write("warn", "engine_exited", &fields);
+    }
+
+    pub fn engine_gave_up(&self, exits_in_minute: u32) {
+        let fields = json!({ "exits_in_minute": exits_in_minute });
+        self.write("error", "engine_gave_up", &fields);
+    }
+
+    /// The program is missing or cannot be run; `reason` is a fixed word.
+    pub fn engine_start_failed(&self, reason: &'static str) {
+        self.write("error", "engine_start_failed", &json!({ "reason": reason }));
     }
 
     /// A step, named as in the code, for debugging.

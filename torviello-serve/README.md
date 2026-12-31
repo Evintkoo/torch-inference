@@ -12,7 +12,7 @@ root-hygiene section and root `AGENTS.md`.
 - `domain/` — domain model, invariants, and ownership.
 - `specifications/` — use cases, requirement IDs, and acceptance criteria.
 - `contracts/` — machine-readable interfaces and event schemas.
-- `src/` — the local app's server: `domain/` (rules), `infrastructure/` (files, network, browser).
+- `src/` — the local app's server: `domain/` (rules), `application/` (the engine), `infrastructure/` (files, network, browser).
 - `tests/` — unit, contract, and integration tests (Rust), and the manifest tests (Python).
 - `evaluations/` — plans, datasets, reports, and release decisions.
 
@@ -27,12 +27,17 @@ Run this unit's test categories from `tests/`, then record evaluation evidence i
 ## Local app
 
 A Rust program that shows Serve's page on `127.0.0.1` and answers only that
-page. It does not start the engine yet. The build puts the page from
+page. It runs `torviello-engine` as a child, passes the listed calls to it under
+`/engine/` and keeps the last hour of requests in memory. The build puts the page from
 `web/dist` into the program; `TORVIELLO_SERVE_WEB_DIST` names another folder
 with an `index.html`, such as the one of the tests. Set it for one command at a
 time: exported in a shell it would also reach a release build, which then warns.
 
+The tests run the real engine. Build it first, or name one in
+`TORVIELLO_ENGINE_BIN`.
+
 ```sh
+(cd torviello-engine && cargo build --locked -p torviello-engine --features onnx)
 cd torviello-serve
 cargo fmt --all --check
 TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page cargo clippy --all-targets --locked -- -D warnings
@@ -56,6 +61,6 @@ locally on arm64 (ticket 0083). Nothing has been deployed to a cloud VM or a
 Kubernetes cluster, the amd64 image was not built, no image is published, and
 no release evidence is recorded. CI runs the manifest tests in `rules-check` and
 the local app's checks in `serve`. `contracts/openapi.yaml`
-covers what the app answers itself.
+covers what the app answers.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

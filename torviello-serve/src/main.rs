@@ -3,25 +3,30 @@
 
 use std::env;
 use std::ffi::OsString;
+use std::future::IntoFuture;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
-use torviello_serve::infrastructure::http::{App, listen, router};
+use torviello_serve::application::engine_process::{EngineProcess, Settings};
+use torviello_serve::domain::history::History;
+use torviello_serve::infrastructure::http::{App, listen, router, stop_asked};
 use torviello_serve::infrastructure::instance::{self, Instance};
 use torviello_serve::infrastructure::log::{FILE_LIMIT, Log, now_ms};
-use torviello_serve::infrastructure::{browser, paths, web};
+use torviello_serve::infrastructure::{browser, paths, proxy, web};
 
 const PORT: u16 = 8421;
-const USAGE: &str =
-    "usage: torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>]";
+/// The largest photo or other body the engine is told to take.
+const UPLOAD_MB: u64 = 32;
+const USAGE: &str = "usage: torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>] [--engine <program>]";
 
 struct Options {
     open: bool,
     data: Option<PathBuf>,
     port: u16,
+    engine: Option<PathBuf>,
 }
 
 fn options(mut arguments: impl Iterator<Item = OsString>) -> Option<Options> {
@@ -29,11 +34,13 @@ fn options(mut arguments: impl Iterator<Item = OsString>) -> Option<Options> {
         open: true,
         data: None,
         port: PORT,
+        engine: None,
     };
     while let Some(argument) = arguments.next() {
         match argument.to_str()? {
             "--no-open" => options.open = false,
             "--data-dir" => options.data = Some(arguments.next()?.into()),
+            "--engine" => options.engine = Some(arguments.next()?.into()),
             "--port" => {
                 options.port = arguments
                     .next()?
@@ -108,18 +115,47 @@ async fn run(options: Options) -> Result<(), String> {
     log.step("port_bound");
     log.serve_started(port, data_dir_ok);
 
+    let history = Arc::new(History::default());
+    let engine = EngineProcess::start(Settings {
+        program: options
+            .engine
+            .map_or_else(beside_serve, Ok)
+            .map_err(failed)?,
+        data: data.clone(),
+        max_upload_mb: UPLOAD_MB,
+        debug,
+        log: Arc::clone(&log),
+        history: Arc::clone(&history),
+    })
+    .map_err(|error| format!("the engine's files cannot be written ({error})"))?;
     let app = App {
         port,
         page: web::EMBEDDED,
         started_at: now_ms(),
         log,
+        engine,
+        history,
+        client: proxy::client(),
     };
     let open = options.open;
     // Opening waits for the system's command, so it must not hold up answers.
     std::thread::spawn(move || show(port, open));
-    axum::serve(listener, router(app))
-        .await
-        .map_err(|error| error.to_string())
+    let app = Arc::new(app);
+    tokio::select! {
+        served = axum::serve(listener, router(Arc::clone(&app))).into_future() => {
+            served.map_err(|error| error.to_string())
+        }
+        () = stop_asked() => {
+            app.engine.stop().await;
+            Ok(())
+        }
+    }
+}
+
+/// The engine that is packaged with Serve.
+fn beside_serve() -> io::Result<PathBuf> {
+    let name = format!("torviello-engine{}", env::consts::EXE_SUFFIX);
+    Ok(env::current_exe()?.with_file_name(name))
 }
 
 /// Claims the data folder, or gives the port of the Serve that holds it. One

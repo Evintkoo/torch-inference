@@ -2,80 +2,11 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdout, Command, Stdio};
-use std::sync::mpsc;
+use std::path::Path;
+use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
-const PATIENCE: Duration = Duration::from_secs(30);
-
-/// A data folder of its own, with the spaces and letters of T-PROC-5.
-fn folder() -> (tempfile::TempDir, PathBuf) {
-    let root = tempfile::tempdir().unwrap();
-    let data = root.path().join("my data é").join("Torviello Serve");
-    (root, data)
-}
-
-fn command(data: &Path, port: u16) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_torviello-serve"));
-    command.arg("--no-open").arg("--data-dir").arg(data);
-    command.arg("--port").arg(port.to_string());
-    command.env_remove("RUST_LOG").stdin(Stdio::null());
-    command.stdout(Stdio::piped()).stderr(Stdio::piped());
-    command
-}
-
-/// A running Serve, killed without warning when dropped.
-struct Serve {
-    child: Child,
-    port: u16,
-    stdout: Option<BufReader<ChildStdout>>,
-}
-
-impl Serve {
-    fn start(data: &Path, port: u16) -> Self {
-        Self::spawn(command(data, port))
-    }
-
-    fn spawn(mut command: Command) -> Self {
-        let mut child = command.spawn().unwrap();
-        let mut stdout = BufReader::new(child.stdout.take().unwrap());
-        // Made first, so that a start that says nothing is not left running.
-        let mut serve = Self {
-            child,
-            port: 0,
-            stdout: None,
-        };
-        let (line, stdout) = first_line(move || {
-            let mut line = String::new();
-            stdout.read_line(&mut line).unwrap();
-            (line, stdout)
-        });
-        if line.is_empty() {
-            let mut reason = String::new();
-            serve
-                .child
-                .stderr
-                .take()
-                .unwrap()
-                .read_to_string(&mut reason)
-                .unwrap();
-            panic!("Serve ended instead of starting: {reason}");
-        }
-        serve.port = port_in(&line);
-        serve.stdout = Some(stdout);
-        serve
-    }
-}
-
-/// What `read` gives, or a panic when it takes too long.
-fn first_line<T: Send + 'static>(read: impl FnOnce() -> T + Send + 'static) -> T {
-    let (send, receive) = mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = send.send(read());
-    });
-    receive.recv_timeout(PATIENCE).expect("Serve said nothing")
-}
+use crate::support::{PATIENCE, Serve, command, first_line, folder, free_port, port_in};
 
 /// A child that is killed when the test ends, also by a panic.
 struct Running(Child);
@@ -87,19 +18,8 @@ impl Drop for Running {
     }
 }
 
-impl Drop for Serve {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn port_in(line: &str) -> u16 {
-    let rest = line
-        .split_once("http://127.0.0.1:")
-        .unwrap_or_else(|| panic!("{line:?}"))
-        .1;
-    rest.split_once('/').unwrap().0.parse().unwrap()
+fn start(data: &Path, port: u16) -> Serve {
+    Serve::spawn(command(data, port))
 }
 
 /// Runs a start that is expected to end by itself.
@@ -122,14 +42,6 @@ fn run(mut command: Command) -> (bool, String, String) {
     )
 }
 
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
 fn status(port: u16) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stream.set_read_timeout(Some(PATIENCE)).unwrap();
@@ -148,7 +60,7 @@ fn record(data: &Path) -> String {
 #[test]
 fn a_data_folder_with_spaces_and_accents_is_used() {
     let (_root, data) = folder();
-    let serve = Serve::start(&data, free_port());
+    let serve = start(&data, free_port());
     assert!(status(serve.port).starts_with("HTTP/1.1 200"));
     assert!(record(&data).contains(&serve.port.to_string()));
     let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
@@ -160,7 +72,7 @@ fn a_data_folder_with_spaces_and_accents_is_used() {
 #[test]
 fn a_second_start_names_the_running_one_and_ends() {
     let (_root, data) = folder();
-    let first = Serve::start(&data, free_port());
+    let first = start(&data, free_port());
     let before = std::fs::read_to_string(data.join("serve.log")).unwrap();
     let (ok, out, err) = run(command(&data, free_port()));
     assert!(ok, "{err}");
@@ -175,14 +87,14 @@ fn a_second_start_names_the_running_one_and_ends() {
 #[test]
 fn a_record_left_by_a_crash_does_not_stop_a_start() {
     let (_root, data) = folder();
-    let first = Serve::start(&data, free_port());
+    let first = start(&data, free_port());
     let old = first.port;
     drop(first);
     assert!(
         record(&data).contains(&old.to_string()),
         "a kill leaves the record behind"
     );
-    let again = Serve::start(&data, old);
+    let again = start(&data, old);
     assert!(status(again.port).starts_with("HTTP/1.1 200"));
 }
 
@@ -224,14 +136,14 @@ fn starts_at_the_same_moment_give_one_serve() {
 fn a_record_that_points_at_another_serve_is_not_followed() {
     let (_one, other) = folder();
     let (_two, data) = folder();
-    let stranger = Serve::start(&other, free_port());
+    let stranger = start(&other, free_port());
     std::fs::create_dir_all(&data).unwrap();
     std::fs::write(
         data.join("serve.json"),
         format!("{{\"port\":{}}}", stranger.port),
     )
     .unwrap();
-    let serve = Serve::start(&data, free_port());
+    let serve = start(&data, free_port());
     assert_ne!(serve.port, stranger.port);
     assert!(record(&data).contains(&serve.port.to_string()));
 }
@@ -244,7 +156,7 @@ fn a_taken_port_moves_serve_to_a_later_one() {
         .map(|taken| (taken.local_addr().unwrap().port(), taken))
         .find(|(port, _)| *port < u16::MAX - 100)
         .unwrap();
-    let serve = Serve::start(&data, port);
+    let serve = start(&data, port);
     assert!(
         serve.port > port && serve.port <= port + 10,
         "{port} -> {}",
@@ -298,7 +210,7 @@ fn a_serve_that_holds_the_folder_and_does_not_answer_is_named_in_the_log() {
 fn a_record_that_cannot_be_written_is_reported_and_serve_runs() {
     let (_root, data) = folder();
     std::fs::create_dir_all(data.join("serve.json.new")).unwrap();
-    let serve = Serve::start(&data, free_port());
+    let serve = start(&data, free_port());
     assert!(status(serve.port).starts_with("HTTP/1.1 200"));
     let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
     assert!(log.contains(r#""data_dir_ok":false"#), "{log}");
@@ -309,7 +221,7 @@ fn a_record_that_cannot_be_written_is_reported_and_serve_runs() {
 fn a_log_that_cannot_be_opened_is_reported_and_serve_runs() {
     let (_root, data) = folder();
     std::fs::create_dir_all(data.join("serve.log")).unwrap();
-    let mut serve = Serve::start(&data, free_port());
+    let mut serve = start(&data, free_port());
     assert!(status(serve.port).starts_with("HTTP/1.1 200"));
     let mut error = BufReader::new(serve.child.stderr.take().unwrap());
     let line = first_line(move || {

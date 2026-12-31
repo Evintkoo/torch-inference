@@ -22,7 +22,13 @@ fn one_holder_at_a_time_and_what_the_last_one_recorded_is_dropped() {
         "who does not get the folder changes nothing in it"
     );
     drop(first);
-    assert!(claim(folder.path()).unwrap().is_some());
+    // Another test of this program may be starting a process, which holds a
+    // copy of the lock until the new program takes over.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while claim(folder.path()).unwrap().is_none() {
+        assert!(std::time::Instant::now() < until, "the lock was not freed");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
 }
 
 /// Answers one request after the other with `body`, as some other program would.

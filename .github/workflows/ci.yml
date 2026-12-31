@@ -120,7 +120,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       TORVIELLO_SERVE_WEB_DIST: tests/fixtures/page
     steps:
@@ -132,11 +132,17 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: serve-${{ matrix.os }}
-          workspaces: torviello-serve
+          workspaces: |
+            torviello-serve
+            torviello-engine
       - run: cargo fmt --all --check
         working-directory: torviello-serve
       - run: cargo clippy --all-targets --locked -- -D warnings
         working-directory: torviello-serve
+      # The tests run the real engine. Each system needs its own build, which
+      # this job makes once and keeps in the cache.
+      - run: cargo build --locked -p torviello-engine --features onnx
+        working-directory: torviello-engine
       - run: cargo test --locked
         working-directory: torviello-serve
 

@@ -1,0 +1,250 @@
+// Copyright (c) 2026 Torviello.
+//! T-PRX-1 to 3 and the engine's half of T-SEC-3, with the real engine.
+
+use std::io::{Read, Write};
+use std::net::TcpStream;
+
+use serde_json::Value;
+
+use crate::support::{
+    Answer, FORM, PATIENCE, Serve, add_tiny_model, call, classify_body, folder, png,
+};
+
+/// The value of the answer's header `name`.
+fn header<'a>(answer: &'a Answer, name: &str) -> Option<&'a str> {
+    let prefix = format!("{name}: ");
+    let of = |line: &'a String| line.strip_prefix(&prefix);
+    answer.headers.iter().find_map(of)
+}
+
+#[test]
+fn only_listed_routes_pass() {
+    let (_root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    // Each of these answers 200 or 401 when it reaches the engine.
+    for (method, path) in [
+        ("GET", "/engine/health/live"),
+        ("GET", "/engine/health"),
+        ("GET", "/engine/models"),
+        ("GET", "/engine/system"),
+        ("GET", "/engine/metrics"),
+        ("POST", "/engine/api/v1/models"),
+        ("POST", "/engine/api/v1/classify"),
+        ("GET", "/engine/classify"),
+        ("PUT", "/engine/models/x/load"),
+        ("POST", "/engine/models/%2e%2e/load"),
+        ("POST", "/engine/models/x%2Fload"),
+        ("POST", "/engine/api/v1/models/%252e%252e/load"),
+    ] {
+        let answer = call(serve.port, method, path, &[], b"");
+        assert_eq!(answer.status, 404, "{method} {path}: {}", answer.body);
+        assert_eq!(answer.json()["code"], "not_found", "{method} {path}");
+        assert_eq!(
+            header(&answer, "x-request-id"),
+            None,
+            "{method} {path} reached the engine"
+        );
+    }
+    let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
+    assert!(log.contains(r#""reason":"route""#), "{log}");
+    for (method, path) in [
+        ("POST", "/engine/classify"),
+        ("POST", "/engine/detect"),
+        ("POST", "/engine/models/nope/download"),
+        ("DELETE", "/engine/models/nope/download"),
+        ("POST", "/engine/models/nope/load"),
+        ("POST", "/engine/models/nope/unload"),
+        ("DELETE", "/engine/api/v1/models/nope"),
+    ] {
+        let answer = call(
+            serve.port,
+            method,
+            path,
+            &["content-type: application/json"],
+            b"{}",
+        );
+        assert!(
+            header(&answer, "x-request-id").is_some(),
+            "{method} {path} did not reach the engine: {}",
+            answer.body
+        );
+        assert!(
+            ![401, 403].contains(&answer.status),
+            "{method} {path}: {}",
+            answer.body
+        );
+    }
+}
+
+#[test]
+fn the_clients_credentials_are_replaced_by_serves_own() {
+    let (_root, data) = folder();
+    add_tiny_model(&data);
+    let serve = Serve::with_engine(&data);
+    serve.load_tiny();
+    // The engine refuses this token, so an answer means that it never saw it.
+    let body = classify_body("tiny", &png(16, 0));
+    let kind = format!("content-type: {FORM}");
+    let headers = [
+        kind.as_str(),
+        "authorization: Bearer client-secret",
+        "cookie: session=client-secret",
+    ];
+    let answer = call(serve.port, "POST", "/engine/classify", &headers, &body);
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    assert_eq!(header(&answer, "x-model-id"), Some("tiny"));
+    assert!(
+        answer
+            .headers
+            .iter()
+            .all(|h| !h.starts_with("access-control-") && !h.contains("client-secret"))
+    );
+    let logs = serve.fetch("/api/logs?level=debug").to_string();
+    assert!(!logs.contains("client-secret"), "{logs}");
+}
+
+#[test]
+fn a_twenty_megabyte_photo_passes() {
+    let (_root, data) = folder();
+    add_tiny_model(&data);
+    let serve = Serve::with_engine(&data);
+    serve.load_tiny();
+    let body = classify_body("tiny", &png(16, 20_000_000));
+    assert!(body.len() > 20_000_000);
+    let answer = serve.submit("/engine/classify", FORM, &body);
+    assert_eq!(answer.status, 200, "{}", answer.body);
+    assert_eq!(
+        answer.json()["data"][0]["predictions"]
+            .as_array()
+            .map(Vec::len),
+        Some(3),
+        "{}",
+        answer.body
+    );
+}
+
+#[test]
+fn the_engines_status_and_problem_body_arrive_unchanged() {
+    let (_root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    let answer = call(serve.port, "POST", "/engine/models/nope/load", &[], b"");
+    assert_eq!(answer.status, 404);
+    assert_eq!(
+        header(&answer, "content-type"),
+        Some("application/problem+json")
+    );
+    assert_eq!(
+        header(&answer, "cache-control"),
+        Some("no-store"),
+        "the engine's own header"
+    );
+    assert_eq!(
+        header(&answer, "content-length"),
+        Some(answer.body.len().to_string().as_str())
+    );
+    let problem: Value = answer.json();
+    assert_eq!(problem["code"], "model.not_found", "{problem}");
+    assert_eq!(problem["status"], 404);
+    let answer = serve.submit("/engine/classify", "application/json", b"{}");
+    assert_eq!(answer.status, 415, "{}", answer.body);
+    assert_eq!(answer.json()["code"], "unsupported_media_type");
+    assert!(header(&answer, "x-request-id").is_some());
+}
+
+/// The engine hangs up on a body that is too large while it is still being sent,
+/// and its refusal is lost on the way. Serve holds the same limit itself.
+#[test]
+fn a_body_larger_than_the_engine_takes_is_refused_as_too_large() {
+    let (_root, data) = folder();
+    let serve = Serve::with_engine(&data);
+    let large = vec![b' '; 40 << 20];
+    for _ in 0..3 {
+        let answer = serve.submit("/engine/classify", FORM, &large);
+        assert_eq!(answer.status, 413, "{}", answer.body);
+        assert_eq!(answer.json()["code"], "payload_too_large");
+    }
+    // Without a declared length the size is known only as it arrives.
+    let mut chunked = Vec::new();
+    for part in large.chunks(1 << 20) {
+        chunked.extend(format!("{:x}\r\n", part.len()).as_bytes());
+        chunked.extend(part);
+        chunked.extend(b"\r\n");
+    }
+    chunked.extend(b"0\r\n\r\n");
+    let mut stream = TcpStream::connect(("127.0.0.1", serve.port)).unwrap();
+    stream.set_read_timeout(Some(PATIENCE)).unwrap();
+    let head = format!(
+        "POST /engine/classify HTTP/1.1\r\nhost: localhost:{}\r\nconnection: close\r\n\
+         content-type: {FORM}\r\ntransfer-encoding: chunked\r\n\r\n",
+        serve.port
+    );
+    stream.write_all(head.as_bytes()).unwrap();
+    let _ = stream.write_all(&chunked);
+    let mut answer = [0; 12];
+    stream.read_exact(&mut answer).unwrap();
+    assert_eq!(&answer, b"HTTP/1.1 413");
+}
+
+#[test]
+fn what_passes_through_is_shown_in_requests_activity_and_logs() {
+    let (_root, data) = folder();
+    add_tiny_model(&data);
+    let serve = Serve::with_engine(&data);
+    serve.load_tiny();
+    let good = serve.classify_tiny();
+    assert_eq!(good.status, 200, "{}", good.body);
+    let bad = serve.submit(
+        "/engine/detect",
+        "application/json",
+        &classify_body("tiny", b"private-content"),
+    );
+    assert!(bad.status >= 400, "{}", bad.body);
+    let answer = serve.fetch("/api/requests");
+    let requests = answer["requests"].as_array().unwrap();
+    assert_eq!(requests.len(), 2, "{answer}");
+    assert_eq!(answer["next"], 2);
+    let (first, second) = (&requests[0], &requests[1]);
+    assert_eq!(
+        (&first["seq"], &first["model"], &first["task"]),
+        (&1.into(), &"tiny".into(), &"classification".into())
+    );
+    assert_eq!(first["error"], Value::Null);
+    assert_eq!(first["request_id"].as_str(), header(&good, "x-request-id"));
+    assert!(
+        first["ms"].as_f64().unwrap() > 0.0 && first["at"].as_u64().unwrap() > 1_700_000_000_000
+    );
+    assert_eq!(second["task"], "detection");
+    assert_eq!(second["error"], bad.json()["title"]);
+    assert!(!answer.to_string().contains("private-content"), "{answer}");
+    assert_eq!(
+        serve.fetch("/api/requests?after=1&limit=200")["requests"]
+            .as_array()
+            .map(Vec::len),
+        Some(1)
+    );
+    let activity = serve.fetch("/api/activity?minutes=60");
+    let points = activity["points"].as_array().unwrap();
+    assert_eq!(points.len(), 60);
+    let last = &points[59];
+    assert_eq!(last["errors"], 1, "{last}");
+    assert!(last["rps"].as_f64().unwrap() > 0.0 && last["p50_ms"].as_f64().is_some());
+    assert_eq!(points[0]["p50_ms"], Value::Null);
+    assert_eq!(activity["models"][0]["id"], "tiny");
+    assert!(activity["now"].as_u64().is_some());
+    let filtered = serve.fetch("/api/activity?minutes=60&model=other");
+    assert_eq!(filtered["points"][59]["errors"], 0);
+    let logs = serve.fetch("/api/logs?model=tiny&level=info");
+    let lines = logs["lines"].as_array().unwrap();
+    assert!(!lines.is_empty(), "{logs}");
+    for line in lines {
+        assert_eq!(line["model"], "tiny");
+        assert!(line["seq"].is_u64() && line["text"].is_string() && line["level"] != "debug");
+    }
+    let next = serve.fetch("/api/logs")["next"].as_u64().unwrap();
+    assert_eq!(
+        serve.fetch(&format!("/api/logs?after={next}"))["lines"]
+            .as_array()
+            .map(Vec::len),
+        Some(0)
+    );
+}

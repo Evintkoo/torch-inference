@@ -151,8 +151,9 @@ curl http://127.0.0.1:8000/health/ready   # 200
 
 ## Local app
 
-`torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>]`, with a
-first port of 1024 or more.
+`torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>]
+[--engine <program>]`, with a first port of 1024 or more. The engine is the
+`torviello-engine` beside the program, and must be built with `--features onnx`.
 
 It listens on `127.0.0.1`, on port 8421 or the next free one up to ten later,
 prints its address and opens it. One Serve runs for each data folder: a second
@@ -165,13 +166,19 @@ start opens the first and ends.
 | Linux | `$XDG_DATA_HOME/Torviello Serve`, else `~/.local/share/Torviello Serve` |
 
 The folder holds `serve.log` (one JSON line per event, at most three files of
-10 MB), `serve.json` (the port of the running Serve) and `serve.lock`. Nothing
+10 MB), `serve.json` (the port of the running Serve), `serve.lock`, `models/`
+and `engine/` (the files the engine is started with, written anew each time, and
+no secret). Nothing
 needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 
 | Line or message | Meaning | Do |
 | --- | --- | --- |
 | `request_refused`, `host` | a request used another name than `127.0.0.1` or `localhost` | open the printed address |
 | `request_refused`, `origin` | another web page called Serve | close that page |
+| `request_refused`, `route` | a call under `/engine/` that Serve does not pass on | use a listed call |
+| `engine_exited` with `restarting: true` | the engine ended and is started again | read the Logs screen for its last lines |
+| `engine_gave_up` | it ended twice within a minute | read its lines, then "Restart engine" |
+| `engine_start_failed` | the engine program is missing (`not_found`) or cannot be run | put `torviello-engine` beside Serve, or pass `--engine` |
 | `serve_started` with `data_dir_ok: false` | the record, or the log, could not be written; without a log the line is on standard error only | check the folder's rights and free space |
 | `serve_start_failed`, `no_free_port` | all eleven ports are taken | pass `--port` |
 | `serve_start_failed`, `other_serve_silent` | a Serve holds the folder and does not answer | end that process |
