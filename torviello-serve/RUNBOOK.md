@@ -210,7 +210,7 @@ Every line has `at` (milliseconds since 1970), `level` and `event`, and these fi
 
 | Event | Level | Fields | Rate |
 |---|---|---|---|
-| `serve_started` | info | version, port, engine_version, data_dir_ok | once |
+| `serve_started` | info | version, port, data_dir_ok | once |
 | `serve_start_failed` | error | reason | once |
 | `engine_started` | info | pid, start_ms | per start |
 | `engine_ready` | info | pid, start_ms | per start |

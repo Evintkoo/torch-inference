@@ -1,7 +1,7 @@
 # Torviello Serve: design of the local web app
 
-Status: approved by the owner on 2026-12-30; the layout of the screens was revised the same day. Stage 1 is built and not
-released ([proof log](../evaluations/2026-12-30-stage-1-plan.md#proof-log)); stages 2 and 3 are planned, not built. Plan for stage 1: [stage 1 plan](../evaluations/2026-12-30-stage-1-plan.md).
+Status: approved by the owner on 2026-12-30; the layout of the screens was revised the same day. Stage 1 is built and ships
+from version 1.4.0 ([proof log](../evaluations/2026-12-30-stage-1-plan.md#proof-log)); stages 2 and 3 are planned, not built. Plan for stage 1: [stage 1 plan](../evaluations/2026-12-30-stage-1-plan.md).
 
 "Owner" marks what the owner decided on 2026-12-30. "Proposed" marks our calls, open to correction.
 

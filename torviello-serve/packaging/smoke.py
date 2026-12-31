@@ -78,6 +78,7 @@ def load(program: Path, data: Path) -> None:
         free.bind(("127.0.0.1", 0))
         port = free.getsockname()[1]
     command = [str(program), "--no-open", "--data-dir", str(data), "--port", str(port)]
+    # the program unpacked from the archive this check was given, on a port found above
     serve = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)  # noqa: S603
     try:
         found = re.search(r"http://127\.0\.0\.1:(\d+)/", serve.stdout.readline())

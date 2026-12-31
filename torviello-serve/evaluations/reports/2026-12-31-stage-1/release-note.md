@@ -40,4 +40,5 @@ What changes if you use the engine alone:
 A model server that cannot be reached is now `model.source_unreachable`; `model.source_unavailable` is what you get when
 the server answers with an error. A full disk is `model.storage_full` (status 507). The `device` of `GET /system` is what
 the engine would choose, no longer that of a loaded model; `GET /models` gives the `backend` of each loaded one. At start
-the engine deletes the unfinished downloads that an earlier run left in `<model_root>/.staging/`.
+the engine deletes the unfinished downloads that an earlier run left in `<model_root>/.staging/`. Unload now waits
+`timeout_ms` (30 seconds by default) for the requests on the model to end; before, it waited `download_timeout_ms`.

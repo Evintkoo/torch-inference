@@ -22,7 +22,7 @@ root-hygiene section and root `AGENTS.md`.
 
 ## Packaging
 
-Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packaging.md), this unit is packageable as an independent, versioned artifact (serving distribution and deployment bundle); its packaging manifest, version, and build command live inside this unit, never at the repository root. Status: [packaging](packaging/README.md) builds one download per system with Serve and its engine; only the macOS one has been built, and none is released.
+Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packaging.md), this unit is packageable as an independent, versioned artifact (serving distribution and deployment bundle); its packaging manifest, version, and build command live inside this unit, never at the repository root. Status: [packaging](packaging/README.md) builds one download per system with Serve and its engine; releases hold them from version 1.4.0 on.
 
 ## Install
 

@@ -73,7 +73,7 @@ def cargo(unit: Path, *arguments: str) -> str:
     # cargo metadata on this repository's own manifests
     return subprocess.run(  # noqa: S603
         command, cwd=unit, check=True, capture_output=True, encoding="utf-8"
-    ).stdout  # noqa: S603
+    ).stdout
 
 
 def crates(unit: Path, package: str, features: list[str], target: str) -> list[dict]:

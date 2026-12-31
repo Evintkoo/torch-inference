@@ -82,7 +82,7 @@ def run(step: str, command: list, given: dict[str, str]) -> str:
     result = subprocess.run(  # noqa: S603
         [str(part) for part in command],
         capture_output=True,
-        text=True,  # noqa: S603
+        text=True,
         errors="replace",
         check=False,
     )
