@@ -21,7 +21,7 @@ use super::{engine_probe, engine_setup};
 use crate::domain::engine_log::{Level, Line};
 use crate::domain::health::{HealthRule, PROBE_LIMIT};
 use crate::domain::history::History;
-use crate::domain::restart::Restarts;
+use crate::domain::restart::{Restarts, give_up};
 use crate::infrastructure::log::{Log, now_ms};
 use crate::infrastructure::memory;
 
@@ -185,6 +185,8 @@ impl Supervisor {
 
     async fn run(mut self, mut go: bool) {
         let mut restarts = Restarts::default();
+        // Whether the end before this one was for silence.
+        let mut before_hung = false;
         let mut phase = Phase::Starting;
         loop {
             if !go {
@@ -210,21 +212,13 @@ impl Supervisor {
                     let exits = if restarts.recent(now) { 2 } else { 1 };
                     let again = restarts.allow(now, ready);
                     self.settings.log.engine_exited(code, uptime_ms, again);
+                    let first_hung = std::mem::replace(&mut before_hung, hung);
                     if again {
                         phase = Phase::Restarting;
                         self.shared.set(phase, None);
                     } else {
                         go = false;
-                        let (word, reason) = if hung {
-                            ("hung", "The engine stopped answering twice in a row.")
-                        } else if ready {
-                            ("crashed_twice", "The engine stopped twice within a minute.")
-                        } else {
-                            (
-                                "not_ready",
-                                "The engine was started again and did not become ready.",
-                            )
-                        };
+                        let (word, reason) = give_up(first_hung, hung, ready);
                         self.settings.log.engine_gave_up(exits, word);
                         self.shared.set(Phase::Stopped, Some(reason));
                     }
@@ -295,8 +289,20 @@ impl Supervisor {
         let (there, gone) = watch::channel(());
         let (port, token) = upstream;
         let upstream = Upstream { port, token, gone };
-        let described = engine_probe::describe(&self.client, &upstream, PROBE_LIMIT).await;
-        let memory = memory::resident_bytes(pid).await;
+        // The end of the child is watched while it is asked what it is, and
+        // nobody is told the address of one that is gone.
+        let asked = async {
+            let described = engine_probe::describe(&self.client, &upstream, PROBE_LIMIT).await;
+            (described, memory::resident_bytes(pid).await)
+        };
+        let (described, memory) = tokio::select! {
+            biased;
+            status = child.wait() => return exited(status, false),
+            found = asked => found,
+        };
+        if let Ok(Some(status)) = child.try_wait() {
+            return exited(Ok(status), false);
+        }
         {
             let mut state = self.shared.state();
             state.status = EngineStatus {

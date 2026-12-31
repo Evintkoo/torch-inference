@@ -6,6 +6,32 @@ use std::time::{Duration, Instant};
 
 const APART: Duration = Duration::from_mins(1);
 
+/// The log's word and the person's sentence for an engine that is given up:
+/// `hung` says whether Serve ended it for silence, `before_hung` the same of
+/// the end before.
+#[must_use]
+pub fn give_up(before_hung: bool, hung: bool, ready: bool) -> (&'static str, &'static str) {
+    match (ready, before_hung, hung) {
+        (false, ..) => (
+            "not_ready",
+            "The engine was started again and did not become ready.",
+        ),
+        (true, false, false) => ("crashed_twice", "The engine stopped twice within a minute."),
+        (true, true, true) => (
+            "hung",
+            "The engine stopped answering twice within a minute.",
+        ),
+        (true, false, true) => (
+            "crashed_and_hung",
+            "The engine failed twice within a minute: it ended by itself, then once stopped answering.",
+        ),
+        (true, true, false) => (
+            "crashed_and_hung",
+            "The engine failed twice within a minute: it stopped answering, then once ended by itself.",
+        ),
+    }
+}
+
 #[derive(Default)]
 pub struct Restarts {
     last: Option<Instant>,

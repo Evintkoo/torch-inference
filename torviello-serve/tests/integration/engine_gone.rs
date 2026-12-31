@@ -122,6 +122,61 @@ async fn an_engine_that_stops_answering_is_replaced_once_and_then_left_stopped()
     assert!(log.contains(r#""reason":"hung""#), "{log}");
 }
 
+/// It dies while it is first asked what it is: before anybody is told its
+/// address.
+#[tokio::test]
+async fn an_engine_that_dies_while_described_was_never_ready() {
+    let (root, data) = folder();
+    let died = root.path().join("died");
+    let program = broken_engine(root.path(), "describe", &died);
+    let engine = start(&data, program, HealthRule::default());
+    let patience = Duration::from_secs(30);
+    let given_up = || {
+        assert!(engine.upstream().is_none(), "a dead engine's address");
+        engine.status().state == Phase::Stopped
+    };
+    until("given up", given_up, patience).await;
+    engine.stop().await;
+    let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
+    assert!(!log.contains("engine_ready"), "{log}");
+    assert!(log.contains(r#""reason":"not_ready""#), "{log}");
+}
+
+/// Ended once from outside, then silent: the reason says both.
+#[tokio::test]
+async fn a_crash_then_a_hang_is_said_as_that() {
+    let (_root, data) = folder();
+    let health = HealthRule {
+        every: Duration::from_millis(200),
+        limit: Duration::from_secs(2),
+        misses: 3,
+    };
+    let engine = start(&data, engine_program(), health);
+    let running = || engine.status().state == Phase::Running;
+    let patience = Duration::from_secs(30);
+    until("running", running, patience).await;
+    let first = engine_pid(&data);
+    signal("-KILL", &first);
+    until(
+        "replaced",
+        || running() && engine_pid(&data) != first,
+        patience,
+    )
+    .await;
+    signal("-STOP", &engine_pid(&data));
+    until(
+        "stopped",
+        || engine.status().state == Phase::Stopped,
+        patience,
+    )
+    .await;
+    let reason = engine.status().reason.unwrap();
+    assert!(reason.contains("by itself"), "{reason}");
+    engine.stop().await;
+    let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
+    assert!(log.contains(r#""reason":"crashed_and_hung""#), "{log}");
+}
+
 #[tokio::test]
 async fn checks_missed_now_and_then_are_not_a_hang() {
     let (root, data) = folder();
