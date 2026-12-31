@@ -5,11 +5,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::Request;
-use super::check::LIMIT;
 use crate::config::OnnxSessions;
 use crate::error::{AppError, AppResult};
 use crate::runtime::onnx::load_on;
-use crate::runtime::test_support::{capture, manager, record};
+use crate::runtime::test_support::{capture, record};
 use crate::runtime::{ModelRecord, ONNX_FORMAT, Runtime};
 
 const THREADS: (usize, OnnxSessions) = (1, OnnxSessions { cpu: 1, coreml: 2 });
@@ -132,8 +131,10 @@ fn the_loader_asks_for_coreml_only_when_it_was_selected() {
 
 #[cfg(target_os = "macos")]
 pub(super) mod on_a_mac {
+    use super::super::check::LIMIT;
     use super::*;
     use crate::runtime::TensorInput;
+    use crate::runtime::test_support::manager;
 
     fn images(count: usize) -> Vec<f32> {
         (0..count * 3 * 16 * 16)
