@@ -1,0 +1,4 @@
+# Pillow's answers, compared byte for byte, and the script that writes them.
+services/engine/tests/fixtures/pillow/*.png binary
+services/engine/tests/fixtures/pillow/*.jpg binary
+services/engine/tests/fixtures/pillow/make.py text eol=lf

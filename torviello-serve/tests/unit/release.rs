@@ -82,6 +82,15 @@ fn gaps(catalog: &str, results: &Value, photos: &str) -> Vec<String> {
         if entry.speed_ms.is_none() {
             missing.push("speed");
         }
+        let result = results["results"]
+            .as_array()
+            .and_then(|all| all.iter().find(|result| result["id"] == id));
+        if result.is_some_and(|result| {
+            result["memory_bytes"] != json!(entry.memory_bytes)
+                || result["speed_ms"] != json!(entry.speed_ms)
+        }) {
+            missing.push("measures as the run wrote them");
+        }
         let checked = results["results"].as_array().is_some_and(|all| {
             all.iter().any(|result| {
                 result["id"] == id
@@ -155,7 +164,7 @@ fn a_change_after_the_check_is_found() {
     let photos = "a\tb\tc\td\n";
     let result = json!({
         "id": id, "passed": true, "entry_sha256": entry_digest(&block, IMAGENET),
-        "photos": vec![0; PHOTOS_NEEDED],
+        "photos": vec![0; PHOTOS_NEEDED], "memory_bytes": 1, "speed_ms": 2.0,
     });
     let results = json!({"photos_sha256": photos_digest(photos), "results": [result]});
     assert_eq!(gaps(&catalog, &results, photos), Vec::<String>::new());
@@ -166,4 +175,13 @@ fn a_change_after_the_check_is_found() {
     assert_eq!(gaps(&catalog, &Value::Null, photos).len(), 1);
     let slow = catalog.replace("speed_ms = 2.0\n", "");
     assert_eq!(gaps(&slow, &results, photos).len(), 1);
+    // A measured value that no run wrote.
+    for (was, typed) in [
+        ("speed_ms = 2.0\n", "speed_ms = 1.0\n"),
+        ("memory_bytes = 1\n", "memory_bytes = 2\n"),
+    ] {
+        let edited = catalog.replace(was, typed);
+        assert_ne!(edited, catalog);
+        assert_eq!(gaps(&edited, &results, photos).len(), 1, "{typed}");
+    }
 }

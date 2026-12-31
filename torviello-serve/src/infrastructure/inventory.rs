@@ -24,7 +24,8 @@ struct Heard {
 pub struct Inventory {
     /// Serve's data folder.
     data: PathBuf,
-    last: Mutex<Option<Heard>>,
+    /// What was last heard, and when the engine that said it was started.
+    last: Mutex<Option<(Option<u64>, Heard)>>,
 }
 
 /// The entries of the engine's file of the person's own models.
@@ -110,19 +111,22 @@ impl Inventory {
 
     /// Every model as `/api/models` lists it.
     pub async fn models(&self, catalog: &Catalog, engine: &EngineProcess) -> Vec<Value> {
-        let heard = match ask(engine).await {
-            Some(heard) => {
-                *self.last.lock().unwrap_or_else(PoisonError::into_inner) = Some(heard.clone());
-                Some(heard)
-            }
+        let asked = engine.status().started_at;
+        let heard = if let Some(heard) = ask(engine).await {
+            *self.last.lock().unwrap_or_else(PoisonError::into_inner) =
+                Some((asked, heard.clone()));
+            Some(heard)
+        } else {
             // A running engine that is slow to answer keeps what it said; one
-            // that is not running has nothing loaded and downloads nothing.
-            None if engine.status().state == Phase::Running => self
-                .last
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone(),
-            None => None,
+            // that is not running has nothing loaded and downloads nothing, and
+            // one started anew has said none of it.
+            let status = engine.status();
+            let last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+            last.as_ref()
+                .filter(|(said_by, _)| {
+                    status.state == Phase::Running && *said_by == status.started_at
+                })
+                .map(|(_, heard)| heard.clone())
         };
         let heard = heard.unwrap_or_else(|| Heard {
             summaries: self.own_on_disk(),
