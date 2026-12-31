@@ -93,3 +93,21 @@ test("no line yet says so, and an answer that cannot be read is said", async () 
   delete server.state.garbled["GET /api/logs"];
   await page.shows("No line matches.");
 });
+
+test("a scroll that arrives after its list was replaced breaks nothing", async () => {
+  start({ logs: [line(1), line(2)] });
+  const thrown: string[] = [];
+  const heard = (event: Event) => void thrown.push((event as ErrorEvent).message);
+  window.addEventListener("error", heard);
+  try {
+    const old = await until(() => page.target.querySelector(".tv-log__lines"), "the list");
+    server.state.logs = [];
+    server.state.startedAt++;
+    await until(() => !old.isConnected, "the list to go");
+    old.dispatchEvent(new Event("scroll"));
+    await Bun.sleep(20);
+    expect(thrown).toEqual([]);
+  } finally {
+    window.removeEventListener("error", heard);
+  }
+});

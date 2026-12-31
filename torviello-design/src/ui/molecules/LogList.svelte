@@ -68,9 +68,11 @@
   }
 
   function onscroll(): void {
-    const up = box!.scrollTop < top;
-    top = box!.scrollTop;
-    if (up && box!.scrollHeight - box!.scrollTop - box!.clientHeight > 8) stop();
+    // a scroll can arrive after the list it happened in has been replaced
+    if (!box) return;
+    const up = box.scrollTop < top;
+    top = box.scrollTop;
+    if (up && box.scrollHeight - box.scrollTop - box.clientHeight > 8) stop();
   }
 
   async function take(text: string, words: string): Promise<void> {
