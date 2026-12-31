@@ -172,3 +172,35 @@ test("first start to an answer by keyboard alone", async () => {
   await page.close();
   server.stop();
 }, SLOW);
+
+/** A picture of `width` by `height`, one grey. */
+const wide = (page: Page, width: number, height: number, type: string) =>
+  page.evaluate(async ([width, height, type]) => {
+    const canvas = new OffscreenCanvas(width as number, height as number);
+    const draw = canvas.getContext("2d")!;
+    draw.fillStyle = "grey";
+    draw.fillRect(0, 0, canvas.width, canvas.height);
+    return [...new Uint8Array(await (await canvas.convertToBlob({ type: type as string })).arrayBuffer())];
+  }, [width, height, type] as const).then((bytes) => new Uint8Array(bytes));
+
+const sizeOf = (page: Page, bytes: Uint8Array) =>
+  page.evaluate(async (given) => {
+    const { width, height } = await createImageBitmap(new Blob([new Uint8Array(given)]));
+    return [width, height];
+  }, [...bytes]);
+
+for (const type of ["image/jpeg", "image/png"]) {
+  test(`a ${type} side over 8192 pixels is made smaller before sending, and the page says so`, async () => {
+    const { page, sent, wrong, done } = await send({ name: "panorama", mimeType: type, make: (page) => wide(page, 9000, 300, type) });
+    expect(await sizeOf(page, sent.bytes)).toEqual([8192, 273]);
+    await page.getByText("made smaller before sending").waitFor();
+    expect(wrong).toEqual([]);
+    await done();
+  }, SLOW);
+}
+
+test("a side of 8192 pixels is sent as it is", async () => {
+  const { bytes, sent, done } = await send({ name: "edge.png", mimeType: "image/png", make: (page) => wide(page, 8192, 10, "image/png") });
+  expect(Buffer.from(sent.bytes).equals(Buffer.from(bytes))).toBe(true);
+  await done();
+}, SLOW);

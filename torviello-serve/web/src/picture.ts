@@ -20,25 +20,28 @@ export function kindOf(data: Uint8Array): "jpeg" | "png" | "other" {
   return "other";
 }
 
+/** The longest side the engine takes. */
+const LONGEST = 8192;
+
 /** Above this a picture that will not open is taken to be too large for the browser. */
 const LARGE = 50_000_000;
 
-/** The pixels a JPEG or PNG says it has; 0 when it does not say. */
-export function pixels(data: Uint8Array): number {
+/** The width and height a JPEG or PNG says it has; zeros when it does not say. */
+export function sides(data: Uint8Array): [number, number] {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   try {
     if (kindOf(data) === "png") {
-      return String.fromCharCode(...data.subarray(12, 16)) === "IHDR" ? view.getUint32(16) * view.getUint32(20) : 0;
+      return String.fromCharCode(...data.subarray(12, 16)) === "IHDR" ? [view.getUint32(16), view.getUint32(20)] : [0, 0];
     }
     for (let at = 2; view.getUint8(at) === 0xff && view.getUint8(at + 1) !== 0xda; at += 2 + view.getUint16(at + 2)) {
       const marker = view.getUint8(at + 1);
       // the start of a frame: C0 to CF, but for the three that are tables
-      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return view.getUint16(at + 5) * view.getUint16(at + 7);
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return [view.getUint16(at + 7), view.getUint16(at + 5)];
     }
   } catch {
     // cut short: it does not say
   }
-  return 0;
+  return [0, 0];
 }
 
 /** The Exif orientation, 1 to 8; 1 (upright) when there is none to read. */
@@ -73,7 +76,9 @@ function fromTiff(view: DataView, start: number): number {
   return 1;
 }
 
-async function redraw(source: File, type: "image/jpeg" | "image/png", how: string, unread: string): Promise<File> {
+async function redraw(
+  source: File, type: "image/jpeg" | "image/png", unread: string,
+): Promise<{ blob: Blob; smaller: boolean }> {
   // colours are left as stored, as the engine leaves them
   const bitmap = await createImageBitmap(source, {
     imageOrientation: "from-image", colorSpaceConversion: "none", premultiplyAlpha: "none",
@@ -82,24 +87,31 @@ async function redraw(source: File, type: "image/jpeg" | "image/png", how: strin
   });
   // from here on the picture was read, so what fails is its size
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [bitmap.width, bitmap.height];
+  const scale = Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height));
+  [canvas.width, canvas.height] = [Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale))];
   const draw = canvas.getContext("2d");
-  draw?.drawImage(bitmap, 0, 0);
+  draw?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   const blob = draw && (await new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.95)));
   if (!blob) throw new Error(TOO_LARGE);
-  const stem = source.name.replace(/\.[^.]*$/, "");
-  return new File([blob], `${stem}-${how}.${type === "image/png" ? "png" : "jpg"}`, { type });
+  return { blob, smaller: scale < 1 };
 }
 
 export async function prepare(source: File): Promise<Prepared> {
   const data = new Uint8Array(await source.arrayBuffer());
   const kind = kindOf(data);
-  if (kind !== "other" && orientation(data) === 1) return { file: source, note: "" };
+  const [width, height] = kind === "other" ? [0, 0] : sides(data);
+  const turned = kind !== "other" && orientation(data) !== 1;
+  if (kind !== "other" && !turned && Math.max(width, height) <= LONGEST) return { file: source, note: "" };
+  const type = kind === "jpeg" ? "image/jpeg" : "image/png";
   // a JPEG or PNG that cannot be opened is broken, unless it says it is very large
-  const file = await redraw(source, kind === "jpeg" ? "image/jpeg" : "image/png", kind === "other" ? "converted" : "upright",
-    pixels(data) > LARGE ? TOO_LARGE : REFUSED);
-  const why = kind === "other" ? "This picture is not a JPEG or PNG, so it was converted before sending."
-    : "This picture was stored turned, so it was turned upright before sending.";
-  return { file, note: why };
+  const { blob, smaller } = await redraw(source, type, width * height > LARGE ? TOO_LARGE : REFUSED);
+  const how = kind === "other" ? "converted" : turned ? "upright" : "smaller";
+  const file = new File([blob], `${source.name.replace(/\.[^.]*$/, "")}-${how}.${type === "image/png" ? "png" : "jpg"}`, { type });
+  const why = [
+    kind === "other" ? "This picture is not a JPEG or PNG, so it was converted before sending." : "",
+    turned ? "This picture was stored turned, so it was turned upright before sending." : "",
+    smaller ? `This picture has a side over ${LONGEST} pixels, so it was made smaller before sending.` : "",
+  ];
+  return { file, note: why.filter(Boolean).join(" ") };
 }
