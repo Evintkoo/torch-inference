@@ -145,11 +145,12 @@ fn compare(
 ) -> Result<(), &'static str> {
     let started = Instant::now();
     let difference = check::difference(environment, asset, session, image).ok_or("check_failed")?;
-    let agrees = difference <= check::LIMIT;
+    let agrees = difference.agrees();
     tracing::info!(
         event = "coreml_answers_checked",
         model_id,
-        difference,
+        difference = difference.score,
+        logit_difference = difference.logit,
         agrees,
         check_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         "compared CoreML with the processor"

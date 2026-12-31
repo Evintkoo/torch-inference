@@ -182,25 +182,32 @@ alike can change places. Check your own model before you rely on it.
 
 **Version 1.3.0 gave wrong answers here.** With `coreml = true` on macOS, an
 ONNX classifier whose input has an open height and width (as most public exports
-do) was answered from one pixel instead of the whole picture: wrong classes,
-with no error and no log line. A model with a fixed height and width, such as
-the ResNet-18 of our benchmarks, was answered correctly, and so was every model
-with `coreml` off. Until you have updated, leave `accelerators.coreml` off, or
-use a model with a fixed height and width.
+do) could answer from one pixel of its last layer instead of all of them: wrong
+classes, with no error and no log line. It did so for models that end in a global
+average pool, as most image classifiers do. A model with a fixed height and
+width, such as the ResNet-18 of our benchmarks, was answered correctly, and so
+was every model with `coreml` off. Until you have updated, leave
+`accelerators.coreml` off, or use a model with a fixed height and width.
 
 - The image sizes are fixed from the registry entry before CoreML compiles the
   model. An input axis that stays open (no name, or one name for two sizes)
   keeps the model off CoreML (`input_shape_open`).
 - What CoreML compiled is compared with the CPU before it is first used: a few
-  fixed pictures go through both. If they differ by more than fp16 explains, the
-  model does not use CoreML (`answers_differ`). The result is kept beside the
-  compiled model with what it was reached with: the engine version, ONNX
-  Runtime, the macOS build, the chip and the names of the compiled graphs. Later
-  loads do not repeat it unless one of these changes or another graph appears (a
-  model folder that moved gets one); after a change of the first four the model
-  is compiled anew. The event is `coreml_answers_checked` (`difference`,
-  `agrees`, `check_ms`). It shows that the two agree on those pictures, not that
-  they agree on every picture.
+  fixed pictures go through both, and the scores are compared as you get them
+  (after softmax; a model that answers in probabilities, by those). A score more
+  than 0.1 apart keeps the model off CoreML (`answers_differ`). This finds a
+  graph that was compiled wrongly. It does not find small losses of precision,
+  and does not show that the two agree on your pictures.
+- A comparison that cannot be made (the CPU gives a value that is not a number,
+  or either side cannot run the pictures) is `check_failed`: the model does not
+  use CoreML this time, nothing is kept, and the next load tries again.
+- The result is kept beside the compiled model with what it was reached with: the
+  engine version, ONNX Runtime, the macOS build, the chip and the names of the
+  compiled graphs. Later loads do not repeat the comparison unless one of these
+  changes or another graph appears (a model folder that moved gets one); after a
+  change of the first four the model is compiled anew. The event is
+  `coreml_answers_checked` (`difference`, the largest difference of a score;
+  `logit_difference`, of a raw output, for information; `agrees`; `check_ms`).
 - The first load compiles the model and keeps the result next to the asset, in a
   folder named `.coreml-` plus the asset's digest, under the input size. Later
   loads reuse it. You can delete the folder; the next load builds it again. What

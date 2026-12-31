@@ -34,7 +34,15 @@ where the graph asks for the mean. The benchmark model has fixed sizes, so the p
 
 - Every open axis of the input is pinned to the size for one image before compiling; a model with an axis that stays open does
   not use CoreML. Compiled models are kept per asset digest and input size, so that nothing 1.3.0 compiled is used again.
-- The provider is not trusted on its own: on the first compile for an engine version, fixed pictures go through CoreML and the
-  CPU, and a difference above 0.1 of the spread of the scores keeps the model off CoreML. Measured on the catalog's classifiers,
-  fp16 gave at most 0.02 and the fault at least 0.8. This also covers faults that pinning does not.
-- The comparison is of a few pictures. It is a guard against a graph compiled wrongly, not a measure of accuracy.
+- The provider is not trusted on its own: fixed pictures go through CoreML and the CPU, and a score more than 0.1 apart keeps
+  the model off CoreML. The scores are compared as a person gets them. The raw outputs' difference is logged and decides
+  nothing: a head with two classes has too little spread to judge by.
+- The verdict holds for the graphs that were compared, with the engine version, ONNX Runtime, macOS build and chip it was
+  reached with. Anything else is compared again.
+
+Measured on one Apple M4 with the catalog's classifiers: fp16 kept scores within 0.04, also for 1,000 random two-class and
+100 random ten-class cuts of each, and with the outputs scaled, offset or turned into probabilities. Pooling one pixel moved a
+score by at least 0.4, swapped channels by at least 0.4.
+
+Only gross faults are caught. A last layer rounded to 5, 6 or 8 bits stays under the limit (4 bits do not). The comparison is
+of three made-up pictures: it guards against a graph compiled wrongly and does not measure accuracy.

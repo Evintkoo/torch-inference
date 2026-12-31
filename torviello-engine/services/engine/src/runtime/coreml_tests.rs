@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::Request;
+use super::check::LIMIT;
 use crate::config::OnnxSessions;
 use crate::error::{AppError, AppResult};
 use crate::runtime::onnx::load_on;
@@ -243,7 +244,7 @@ pub(super) mod on_a_mac {
         assert_eq!(refused[0]["reason"], "answers_differ");
         assert_eq!(refused[0]["fallback"], "cpu");
         let checked = fields(&events, "coreml_answers_checked");
-        assert!(checked[0]["difference"].as_f64().expect("number") > 0.1);
+        assert!(checked[0]["difference"].as_f64().expect("number") > f64::from(LIMIT));
 
         // The result is kept: nothing is compiled or compared again.
         let (loaded, events) = capture(|| asked().expect("cpu fallback"));
@@ -309,7 +310,8 @@ pub(super) mod on_a_mac {
         let (loaded, events) = capture(asked);
         let checked = fields(&events, "coreml_answers_checked");
         assert_eq!(checked.len(), 1, "{events:?}");
-        assert!(checked[0]["difference"].as_f64().expect("number") <= 0.1);
+        assert!(checked[0]["difference"].as_f64().expect("number") <= f64::from(LIMIT));
+        assert!(checked[0]["logit_difference"].is_number());
         assert_eq!(fields(&events, "coreml_session_ready").len(), 2);
         let (_, events) = capture(asked);
         assert!(fields(&events, "coreml_answers_checked").is_empty());
