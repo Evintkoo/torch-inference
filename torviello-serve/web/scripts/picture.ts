@@ -6,7 +6,9 @@
 //   bun run scripts/picture.ts --serve <program> --engine <program> \
 //     --model <asset.onnx> --photo <photo.jpg> --out <folder>
 // The model is the file of `--id` (default dfine-small) as downloaded. Writes
-// serve-playground.jpg (wide window) and serve-playground-phone.jpg.
+// serve-playground.jpg (wide window) and serve-playground-phone.jpg. Use release
+// builds: the pictures show the time of an answer. `--port` (default 18700) is
+// the first port tried.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -23,10 +25,11 @@ const { values } = parseArgs({
     id: { type: "string", default: "dfine-small" },
     photo: { type: "string" },
     out: { type: "string" },
+    port: { type: "string", default: "18700" },
   },
 });
-const { serve, engine, model, photo, out, id } = values;
-if (!serve || !engine || !model || !photo || !out || !id) throw new Error("name --serve, --engine, --model, --photo and --out");
+const { serve, engine, model, photo, out, id, port } = values;
+if (!serve || !engine || !model || !photo || !out || !id || !port) throw new Error("name --serve, --engine, --model, --photo and --out");
 
 // The two sizes the site shows the page at. The phone one is taken at twice its
 // size, so that its text stays sharp there.
@@ -42,8 +45,8 @@ copyFileSync(model, join(folder, "asset.bin"));
 const digest = `sha256:${createHash("sha256").update(readFileSync(model)).digest("hex")}`;
 writeFileSync(join(folder, "manifest.json"), JSON.stringify({ model_id: id, digest, size_bytes: statSync(model).size, activated_at: 0 }));
 
-// Serve takes the first free port from 8421, as it does for a person, and says it.
-const child = spawn(resolve(serve), ["--no-open", "--data-dir", data, "--engine", resolve(engine)], {
+// Away from 8421, where a person's own Serve may run. Serve says the port it took.
+const child = spawn(resolve(serve), ["--no-open", "--data-dir", data, "--engine", resolve(engine), "--port", port], {
   stdio: ["ignore", "pipe", "inherit"],
 });
 const address = await new Promise<string>((done, failed) => {
@@ -64,6 +67,7 @@ async function until(what: string, holds: () => Promise<boolean>): Promise<void>
   }
 }
 const ask = async (path: string): Promise<any> => (await fetch(address + path)).json();
+const answered = async (): Promise<number> => (await ask("api/requests")).requests.length;
 const stateOf = async (): Promise<string> => (await ask("api/models")).models.find((m: { id: string }) => m.id === id)?.state;
 
 try {
@@ -85,7 +89,13 @@ try {
       }
       await page.goto(`${address}#/playground`);
       await page.locator("input[data-add]:not([disabled])").waitFor({ state: "attached" });
-      await page.setInputFiles("input[data-add]", { name: "photo.jpg", mimeType: "image/jpeg", buffer: readFileSync(photo) });
+      // The first answers of an engine are slower than the ones that follow, so
+      // the picture shows a later one.
+      for (let time = 0; time < 6; time++) {
+        const before = await answered();
+        await page.setInputFiles("input[data-add]", { name: "photo.jpg", mimeType: "image/jpeg", buffer: readFileSync(photo) });
+        await until("the photo is answered", async () => (await answered()) > before);
+      }
       await page.locator(".tv-share__row").first().waitFor();
       // the loaded-model message and the focus ring are not part of the picture
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

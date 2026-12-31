@@ -158,7 +158,7 @@
       "license": "LicenseRef-project-original",
       "licenseName": "Project original (MIT, same as the repository)",
       "author": "Torviello project",
-      "retrieved": "2026-12-31",
+      "retrieved": "2027-01-01",
       "processing": "Screenshots taken by torviello-serve/web/scripts/picture.ts from a running Serve and engine with the D-FINE small model. The photo in them is CC0 1.0: https://commons.wikimedia.org/wiki/File:Man_riding_a_bicycle_in_a_snowstorm_in_Quebec_city,_Quebec,_Canada.jpg (sha256 in torviello-serve/catalog/photos.txt)."
     }
   ]

@@ -134,6 +134,8 @@ bun run scripts/picture.ts --serve <torviello-serve> --engine <torviello-engine>
   --model <dfine-small/model.onnx> --photo <snow-cyclist.jpg> --out ../../torviello-media/assets/landing
 ```
 
-The engine must be built with `--features onnx,turbojpeg`. The script uses a data folder of its own and removes it.
+Use release builds, the engine with `--features onnx,turbojpeg`. The script asks for the photo a few times first, so the
+time shown is not the first answer of a fresh engine. It takes a port from 18700 and a data folder of its own, which it
+removes.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.
