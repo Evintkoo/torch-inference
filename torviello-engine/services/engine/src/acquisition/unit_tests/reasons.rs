@@ -79,6 +79,7 @@ fn a_failed_job_names_a_plain_reason_for_every_code() {
     for (error, word, message) in [
         (AppError::StorageFull, "disk", "not enough disk space"),
         (AppError::ModelTooLarge, "size", "model acquisition failed"),
+        (AppError::Timeout, "timeout", "model acquisition failed"),
         (AppError::Internal, "other", "model acquisition failed"),
     ] {
         let job = super::download::job();

@@ -43,7 +43,7 @@ pub(super) fn decode(bytes: &[u8], spec: ImageSpec) -> Option<AppResult<DynamicI
         return Some(Err(AppError::InvalidInput));
     };
     if !within_limits(header.width, header.height) {
-        return Some(Err(AppError::InvalidInput));
+        return Some(Err(over_the_limits(&header, AppError::InvalidInput)));
     }
     if left_to_the_regular_decoder(&header) {
         return None;
@@ -72,9 +72,7 @@ pub(super) fn decode_full(bytes: &[u8]) -> Option<AppResult<DynamicImage>> {
         return Some(Err(refused("damaged")));
     }
     if !within_limits(header.width, header.height) {
-        let side = header.width.max(header.height) > MAX_DECODE_DIMENSION as usize;
-        let error = refused("too_large");
-        return Some(Err(if side { past_the_side_limit() } else { error }));
+        return Some(Err(over_the_limits(&header, refused("too_large"))));
     }
     if left_to_the_regular_decoder(&header) {
         return None;
@@ -148,6 +146,15 @@ fn limited_decoder() -> turbojpeg::Result<Decompressor> {
     decoder.set_max_memory(Some(MAX_WORKING_BYTES))?;
     decoder.set_scan_limit(MAX_SCANS)?;
     Ok(decoder)
+}
+
+/// What a picture over the limits is told: the side limit when a side is past it.
+fn over_the_limits(header: &DecompressHeader, otherwise: AppError) -> AppError {
+    if header.width.max(header.height) > MAX_DECODE_DIMENSION as usize {
+        past_the_side_limit()
+    } else {
+        otherwise
+    }
 }
 
 /// The limits `decode_image` applies, on the full declared size.

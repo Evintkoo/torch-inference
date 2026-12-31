@@ -359,7 +359,7 @@ fn installed_job(model_id: &str, size: u64) -> DownloadJob {
 fn reason(code: &str) -> &'static str {
     match code {
         "model.source_unreachable" => "network",
-        "model.source_timeout" => "timeout",
+        "model.source_timeout" | "timeout" => "timeout",
         "model.source_unavailable" => "status",
         "model.digest_mismatch" => "digest",
         "model.storage_full" => "disk",

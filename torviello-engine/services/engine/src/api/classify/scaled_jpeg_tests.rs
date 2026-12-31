@@ -119,10 +119,12 @@ fn an_oversized_header_is_refused_before_decoding() {
     let real = jpeg(512, 512);
     // 65,000 breaks the side limit.
     let forged = declare(real.clone(), 65_000);
-    assert!(matches!(
-        decode(&forged, SPEC),
-        Some(Err(AppError::InvalidInput))
-    ));
+    let answer = decode(&forged, SPEC);
+    assert!(
+        matches!(&answer, Some(Err(AppError::Refused(why))) if why.contains("8192 pixels")),
+        "{:?}",
+        answer.map(|answer| answer.map(|_| ()))
+    );
     assert!(decode_image(&forged).is_err(), "as the regular decoder");
     assert!(super::within_limits(8_192, 8_192));
     assert!(!super::within_limits(8_193, 1));

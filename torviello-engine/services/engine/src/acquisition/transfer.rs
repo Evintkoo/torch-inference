@@ -83,7 +83,8 @@ pub(super) async fn download_to_staging(
 
 /// A transfer that ended early: past the limit of the whole download, or cut off.
 fn unfinished(error: &reqwest::Error) -> AppError {
-    if error.is_timeout() {
+    // A connection that was never made is no download out of time.
+    if error.is_timeout() && !error.is_connect() {
         AppError::Timeout
     } else {
         AppError::SourceUnreachable

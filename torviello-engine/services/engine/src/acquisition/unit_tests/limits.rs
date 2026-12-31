@@ -69,3 +69,28 @@ async fn a_download_past_the_whole_limit_says_it_ran_out_of_time() {
         assert!(matches!(ended, Err(AppError::Timeout)), "{ended:?}");
     }
 }
+
+/// A server that does not even take the connection is not a download that ran
+/// out of time.
+#[tokio::test]
+async fn a_server_that_cannot_be_connected_to_is_unreachable() {
+    let root = std::env::temp_dir().join(format!("torviello-unreachable-{}", uuid::Uuid::new_v4()));
+    let store = AssetStore::new(&root, 1024).expect("store");
+    // No route leads there: the connection is never answered.
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_millis(200))
+        .build()
+        .expect("client");
+    let limits = Limits {
+        total: Duration::from_secs(10),
+        idle: None,
+    };
+    let url = "http://10.255.255.1/model.bin";
+    let ended =
+        download_to_staging(&client, &store, url, "t", &super::download::job(), limits).await;
+    assert!(
+        matches!(ended, Err(AppError::SourceUnreachable)),
+        "{ended:?}"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
