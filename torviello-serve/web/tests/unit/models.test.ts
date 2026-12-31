@@ -6,7 +6,7 @@ import { detector, model } from "../server";
 
 test("T-WEB-4: each state allows only what is possible in it", () => {
   expect(Object.fromEntries((["absent", "downloading", "ready", "loading", "loaded", "failed"] as const)
-    .map((state) => [state, actionsFor(state)]))).toEqual({
+    .map((state) => [state, actionsFor(model({ state }))]))).toEqual({
     absent: ["download"],
     downloading: ["cancel"],
     ready: ["load", "delete"],

@@ -22,6 +22,8 @@ export interface Model {
   state: ModelState;
   downloaded_bytes: number | null;
   error: string | null;
+  /** What kind of failure, when `state` is failed; an older Serve does not say. */
+  failure?: "download" | "load" | "file" | null;
   /** What a loaded model runs on; an older Serve does not say. */
   runs_on?: string | null;
 }

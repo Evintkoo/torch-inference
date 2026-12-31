@@ -310,6 +310,8 @@
     waits.set(id, wait);
     const timer = setTimeout(() => (slow[id] = true), patience);
     try {
+      // the engine takes a damaged file for an installed one, and would fetch nothing
+      if (call === "download" && models?.find((m) => m.id === id)?.failure === "file") await api.remove(id, wait.signal);
       await api[call](id, wait.signal);
     } catch (error) {
       errors[id] = (error as Error).message;

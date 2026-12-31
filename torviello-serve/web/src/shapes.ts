@@ -40,6 +40,7 @@ export const model = shape({
   state: oneOf("absent", "downloading", "ready", "loading", "loaded", "failed"),
   downloaded_bytes: orNull(num),
   error: orNull(str),
+  failure: (v) => v === undefined || orNull(oneOf("download", "load", "file"))(v),
   runs_on: (v) => v === undefined || orNull(str)(v),
 });
 
@@ -80,6 +81,9 @@ export const detected = shape({
   data: shape({ detections: list(shape({ label: str, confidence: num, box: shape({ x: num, y: num, width: num, height: num }) })) }),
 });
 
+/** As Serve says it of the model that was refused (src/domain/listing.rs). */
+const FULL = "The model was not loaded: as many models as the limit allows are loaded already. Unload one, then load it.";
+
 /** What a refusal says, taking only the parts that are of the contract's shape. */
 export function refusal(body: unknown): { why: string; requestId: string | null; fields: Record<string, string> } {
   const problem = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
@@ -87,7 +91,7 @@ export function refusal(body: unknown): { why: string; requestId: string | null;
   const errors = problem.errors;
   const named = typeof errors === "object" && errors !== null && !Array.isArray(errors) ? Object.entries(errors) : [];
   return {
-    why: text(problem.detail) || text(problem.title),
+    why: problem.code === "model.capacity_exceeded" ? FULL : text(problem.detail) || text(problem.title),
     requestId: text(problem.request_id) || null,
     fields: Object.fromEntries(named.filter(([, why]) => str(why))) as Record<string, string>,
   };

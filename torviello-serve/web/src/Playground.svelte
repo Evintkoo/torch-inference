@@ -36,7 +36,7 @@
   import type { Controls } from "./controls";
   import Details from "./Details.svelte";
   import { bytes, percent } from "./format";
-  import { firstOffer, onDisk, recommended } from "./models";
+  import { actionsFor, firstOffer, onDisk, recommended } from "./models";
   import Offer from "./Offer.svelte";
   import { prepare } from "./picture";
   import { adviceFor } from "./advice";
@@ -279,7 +279,7 @@
       <span class="does tv-type-muted" data-next>{model.description}</span>
     {:else}
       <span class="state tv-type-muted" data-next>{model.state === "loading" ? "Loading" : "Not loaded"}</span>
-      {#if model.state === "ready"}
+      {#if actionsFor(model).includes("load")}
         <Button label="Load" variant="quiet" size="compact" disabled={!controls.up || !!controls.pending[model.id]} onclick={() => controls.run(model.id, "load")} />
       {/if}
     {/if}

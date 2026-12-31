@@ -13,10 +13,18 @@ const ACTIONS: Record<ModelState, readonly Action[]> = {
   failed: ["retry"],
 };
 
-export const actionsFor = (state: ModelState): readonly Action[] => ACTIONS[state];
+/** A load that failed leaves the file where it is. */
+const unloadable = (m: Model): boolean => m.state === "failed" && m.failure === "load";
+
+export function actionsFor(model: Model): readonly Action[] {
+  if (unloadable(model)) return ["load", "delete"];
+  // a person's own model has nowhere to be downloaded from
+  if (model.state === "failed" && model.failure === "file") return model.source === "user" ? ["delete"] : ["retry", "delete"];
+  return ACTIONS[model.state];
+}
 
 export const onDisk = (models: readonly Model[]): Model[] =>
-  models.filter((m) => m.state === "ready" || m.state === "loading" || m.state === "loaded");
+  models.filter((m) => m.state === "ready" || m.state === "loading" || m.state === "loaded" || unloadable(m));
 
 export const recommended = (models: readonly Model[], task: Model["task"]): Model | null =>
   models.find((m) => m.recommended && m.task === task) ?? null;

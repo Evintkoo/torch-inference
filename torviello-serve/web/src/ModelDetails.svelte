@@ -112,7 +112,7 @@
       {#if fresh && model.state === "ready"}
         <Button label="Try it" size="compact" disabled={off} onclick={() => ((location.hash = address("playground", model.id)), controls.run(model.id, "load"))} />
       {/if}
-      {#each actionsFor(model.state) as action, i (action)}
+      {#each actionsFor(model) as action, i (action)}
         <span data-delete={action === "delete" || undefined}>
           <Button label={label(action)} variant={i === 0 && action !== "cancel" && !(fresh && model.state === "ready") ? "primary" : "quiet"} size="compact" disabled={off} onclick={() => press(action)} />
         </span>
@@ -121,7 +121,7 @@
   </div>
   <p class="tv-alert" role="alert">{controls.errors[model.id] ?? ""}</p>
   {#if controls.slow[model.id]}<TakingLong onstop={() => controls.stop(model.id)} />{/if}
-  {#if model.state === "failed" && model.error}<p class="tv-alert">{model.error}</p>{/if}
+  {#if model.state === "failed" && model.error && model.error !== controls.errors[model.id]}<p class="tv-alert">{model.error}</p>{/if}
   {#if model.state === "downloading"}<Downloading {model} />{/if}
   {#if model.state === "loading"}<p data-next tabindex="-1">Loading it into memory…</p>{/if}
   {#if short}<p class="tv-alert">{short}</p>{/if}
