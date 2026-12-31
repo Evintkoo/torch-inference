@@ -57,7 +57,7 @@
     <h2 class="tv-semibold">Memory on this computer</h2>
     <span class="tv-type-muted">{summary}</span>
   </div>
-  <div class="tv-memory__bar" role="img" aria-label="{summary}. {parts.map(words).join(', ')}">
+  <div class="tv-memory__bar" role="img" aria-label="{summary.replace(/\.$/, '')}. {parts.map(words).join(', ')}">
     {#if total !== null}
       {#each known as p (p.id)}
         <div data-part={p.name} data-kind={p.kind} style:flex-basis="{(room(p) / (total / divisor)) * 100}%" title={words(p)}></div>

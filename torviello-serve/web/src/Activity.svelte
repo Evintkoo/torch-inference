@@ -147,14 +147,14 @@
     {#if data}
       <p class="tv-type-muted" data-next>
         {paused ? "Paused: nothing here changes until you continue." : "The last hour, brought up to date by itself."}
-        {quiet ? "No requests in this hour. Send one from the Playground, or with a call from the API screen." : ""}
+        {quiet ? `No requests ${model ? `to ${nameOf(model)} ` : ""}in this hour. Send one from the Playground, or with a call from the API screen.` : ""}
       </p>
       <div class="charts">
         {#each CHARTS as [title, unit, key, scale] (key)}
           <LineChart {title} {unit} points={series(key, scale)} height={96} zero clock={shortClock} />
         {/each}
       </div>
-      <DataTable caption="Each model, in this hour" rowKey="id" rows={modelRows} empty={quiet ? "No model was asked in this hour." : "Not known for this hour."}
+      <DataTable caption="Each model, in this hour" rowKey="id" rows={modelRows} empty={!quiet ? "Not known for this hour." : model ? `${nameOf(model)} was not asked in this hour.` : "No model was asked in this hour."}
         columns={[
           { key: "name", label: "Model" },
           { key: "requests", label: "Requests", numeric: true },

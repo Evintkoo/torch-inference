@@ -85,6 +85,7 @@ test("a total that is not known is said once", async () => {
   await page.shows("Alpha 57 MB when loaded");
   expect(barWords().split("not known").length - 1).toBe(1);
   expect(barWords()).toContain("What Torviello uses is not known. This computer has 24 GB.");
+  expect(bar().querySelector("[role=img]")!.getAttribute("aria-label")).not.toContain("..");
 });
 
 test("a model whose size was never measured shares the rest with the engine", async () => {

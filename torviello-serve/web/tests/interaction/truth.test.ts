@@ -6,7 +6,7 @@ import { open, until } from "./page";
 import { afterEach, expect, test } from "bun:test";
 
 import { CLASSIFIER, onnx } from "../onnx-bytes";
-import { model, points, serve, settings, type State, type TestServer } from "../server";
+import { engine, model, points, serve, settings, type State, type TestServer } from "../server";
 
 let server: TestServer;
 let page: ReturnType<typeof open>;
@@ -90,7 +90,35 @@ test("a call that found Serve gone stops saying so once Serve answers", async ()
   start(state, "#/models");
   await until(() => page.button("Load"), "the button");
   await away(() => page.press("Load"), GONE, state);
+  await until(() => beside(UNSURE), "what became of the press");
 });
+
+const UNSURE = "The connection was lost, so it is not known whether this was done.";
+const LOAD = "POST /engine/models/mobilenet/load";
+
+/** Presses Load on a connection that is cut, with Serve otherwise answering. */
+async function cut(): Promise<void> {
+  start({ models: [model({ state: "ready" })], drop: LOAD }, "#/models");
+  await page.press("Load");
+  for (let i = 0; i < 100 && !beside(UNSURE); i++) await Bun.sleep(100);
+  expect(beside(UNSURE)).toBe(true);
+  delete server.state.drop;
+}
+
+test("one dropped call with Serve alive says that the press may have failed, until the next press", async () => {
+  await cut();
+  await Bun.sleep(300);
+  expect(beside(UNSURE)).toBe(true);
+  server.state.slow[LOAD] = 300;
+  await page.press("Load");
+  expect(beside(UNSURE)).toBe(false);
+}, 20_000);
+
+test("what was said of a dropped call goes when the model's state changes", async () => {
+  await cut();
+  server.set("mobilenet", { state: "loaded" });
+  await until(() => !beside(UNSURE), "the words to go");
+}, 20_000);
 
 test("a save that found Serve gone stops saying so, and the change stays unsaved", async () => {
   start({});
@@ -108,7 +136,17 @@ test("an import that found Serve gone stops saying so", async () => {
   Object.defineProperty(input, "files", { value: [new File([onnx({ ...CLASSIFIER, weights: 10 })], "pets.onnx")], configurable: true });
   input.dispatchEvent(new Event("change", { bubbles: true }));
   await until(() => page.button("Add model") && !page.button("Add model")!.disabled, "ready to add");
-  await away(() => page.press("Add model"), GONE, state);
+  await away(() => page.press("Add model"), GONE, { ...state, engine: engine({ state: "stopped", reason: "Gone." }) });
+  await until(() => beside(UNSURE), "what became of the press");
+});
+
+test("a chosen model that was not asked is spoken of by name, whatever the others did", async () => {
+  const models = [model({ state: "loaded" }), model({ id: "dfine", name: "D-FINE small", task: "detection", state: "loaded" })];
+  start({ models, points: points([0, 0]), perModel: [{ id: "dfine", requests: 7, errors: 0, p50_ms: 5, p99_ms: 9 }] }, "#/activity/mobilenet");
+  await page.shows("MobileNetV4 small was not asked in this hour.");
+  expect(page.text()).toContain("No requests to MobileNetV4 small in this hour.");
+  expect(page.text()).not.toContain("No model was asked");
+  expect(page.text()).not.toContain("No requests in this hour");
 });
 
 test("the queue chart says what it counts, and one model's table lists that model alone", async () => {

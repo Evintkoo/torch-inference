@@ -125,7 +125,7 @@
 {#snippet details()}
   <div bind:this={side}>
     {#if adding}
-      <AddModel {api} up={controls.up} usual={labels} onadded={add} onclose={() => (adding = false)} />
+      <AddModel {api} {controls} usual={labels} onadded={add} onclose={() => (adding = false)} />
     {:else if selected}
       {#key selected.id}<ModelDetails model={selected} {controls} computer={computerMemory} left={availableMemory} others={!!models?.some((m) => m.state === "loaded" && m.id !== selected.id)} fresh={selected.id === added} />{/key}
     {:else}
