@@ -29,3 +29,12 @@ test("300 boxes are placed with no label over another, well within one frame's t
   expect(placed.length).toBeGreaterThan(10);
   expect(placed.some((a, i) => placed.slice(i + 1).some((b) => overlaps(a, b)))).toBe(false);
 });
+
+test("a box that ends at the picture's edge keeps its label, whatever the rounding", () => {
+  // as scaled from a picture 200 wide: the right side comes out a hair past 856
+  const edge = box(180 * (856 / 200), 40 * 4.28, 20 * (856 / 200), 30 * 4.28);
+  expect(edge.x + edge.width - 107 + 107).toBeGreaterThanOrEqual(856);
+  expect(placeLabels([edge], [107], 20, { width: 856, height: 428 })[0]).not.toBeNull();
+  const past = { width: 856, height: 428 };
+  expect(placeLabels([{ x: 0.1 * 3 - 0.3, y: 0.3 - 0.1 * 3, width: 50, height: 40 }], [60], 20, past)[0]).not.toBeNull();
+});

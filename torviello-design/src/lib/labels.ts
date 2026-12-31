@@ -23,6 +23,11 @@ function places(box: Rect, width: number, height: number, picture: number): Rect
   return rows.flatMap((y) => sides.map((x) => ({ x, y, width, height })));
 }
 
+/** Scaling can leave a box that ends at the picture's edge a hair outside it. */
+const HAIR = 0.5;
+const inside = (p: Rect, picture: { width: number; height: number }): boolean =>
+  p.x >= -HAIR && p.y >= -HAIR && p.x + p.width <= picture.width + HAIR && p.y + p.height <= picture.height + HAIR;
+
 /** One place per box, taken in the order given; null where none is free. */
 export function placeLabels(
   boxes: readonly Rect[],
@@ -33,7 +38,7 @@ export function placeLabels(
   const taken: Rect[] = [];
   return boxes.map((box, i) => {
     const free = places(box, widths[i]!, height, picture.width).find(
-      (p) => p.x >= 0 && p.y >= 0 && p.x + p.width <= picture.width && p.y + p.height <= picture.height && !taken.some((t) => overlaps(p, t)),
+      (p) => inside(p, picture) && !taken.some((t) => overlaps(p, t)),
     );
     if (free) taken.push(free);
     return free ?? null;
@@ -44,6 +49,6 @@ export function placeLabels(
     place, moved inside the picture. */
 export function anyPlace(box: Rect, width: number, height: number, picture: { width: number; height: number }): Rect {
   const first = places(box, width, height, picture.width)[0]!;
-  const inside = (at: number, size: number, whole: number) => Math.max(0, Math.min(at, whole - size));
-  return { ...first, x: inside(first.x, width, picture.width), y: inside(first.y, height, picture.height) };
+  const held = (at: number, size: number, whole: number) => Math.max(0, Math.min(at, whole - size));
+  return { ...first, x: held(first.x, width, picture.width), y: held(first.y, height, picture.height) };
 }
