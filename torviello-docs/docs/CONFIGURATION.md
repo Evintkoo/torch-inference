@@ -182,13 +182,13 @@ at most (a head with very large outputs can differ more), and two classes that t
 CPU scores almost alike can change places. Check your own model before you rely on it.
 
 **Version 1.3.0 gave wrong answers here.** With `coreml = true` on macOS, an
-ONNX classifier whose input has an open height and width (as most public exports
-do) could answer from one pixel of its last layer instead of all of them: wrong
-classes, with no error and no log line. It did so for models that end in a global
-average pool, as most image classifiers do. A model with a fixed height and
-width, such as the ResNet-18 of our benchmarks, was answered correctly, and so
-was every model with `coreml` off. Until you have updated, leave
-`accelerators.coreml` off, or use a model with a fixed height and width.
+ONNX classifier whose input has an open height and width (as both models of the
+catalog do) could answer from one pixel of its last layer instead of all of
+them: wrong classes, with no error and no log line. It did so for models that end
+in a global average pool, as most image classifiers do. The ResNet-18 of our
+benchmarks, whose sizes are fixed, was measured and answered correctly; no other
+model with fixed sizes was measured. With `coreml` off every model was answered
+correctly. Until you have updated, leave `accelerators.coreml` off.
 
 - The image sizes are fixed from the registry entry before CoreML compiles the
   model. An input axis that stays open (no name, or one name for two sizes)
