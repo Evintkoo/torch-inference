@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::error::AppError;
 use crate::model::{ModelRegistry, Origin};
-use crate::registration::{SharedRegistry, USER_FILE};
+use crate::registration::{Registered, SharedRegistry, USER_FILE};
 use crate::runtime::test_support::{capture, record, scratch};
 
 fn entry(id: &str, source: &str) -> String {
@@ -114,5 +114,28 @@ fn the_user_file_is_never_written_through_a_link() {
     assert_eq!(std::fs::read_to_string(&theirs).expect("theirs"), "keep me");
     let saved = ModelRegistry::read(&dir.join(USER_FILE), Origin::User).expect("saved");
     assert_eq!(saved.all().len(), 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_same_entry_twice_changes_nothing_and_an_unwritable_file_is_said() {
+    let dir = scratch("twice");
+    std::fs::write(dir.join("registry.toml"), "models = []").expect("shipped");
+    let registry = open(&dir).expect("open");
+    let mut added = record("added", "onnx", "tensor", &[]);
+    added.source_url.clear();
+    assert_eq!(
+        registry.register(added.clone()).expect("new"),
+        Registered::Added
+    );
+    let again = registry.register(added.clone()).expect("same");
+    assert_eq!(again, Registered::Unchanged);
+    // A folder stands where the file is written first.
+    std::fs::create_dir(dir.join(format!("{USER_FILE}.tmp"))).expect("in the way");
+    added.id = "other".to_owned();
+    let (refused, events) = capture(|| registry.register(added).map(|_| ()));
+    assert!(matches!(refused, Err(AppError::Internal)), "{refused:?}");
+    assert_eq!(events[0]["fields"]["event"], "user_registry_unwritable");
+    assert_eq!(registry.snapshot().all().len(), 1, "nothing changed");
     let _ = std::fs::remove_dir_all(dir);
 }

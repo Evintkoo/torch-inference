@@ -251,6 +251,14 @@ mod tests {
         judge(&owned(expected), &owned(got)).map(|difference| difference.agrees())
     }
 
+    /// A graph with fewer outputs than the reference has nothing to agree with.
+    #[test]
+    fn answers_of_another_length_do_not_agree() {
+        let reference: [&[f32]; 3] = [&[1.0, 2.0, 3.0], &[3.0, 1.0, 2.0], &[2.0, 3.0, 1.0]];
+        let shorter: [&[f32]; 3] = [&[1.0, 2.0], &[3.0, 1.0], &[2.0, 3.0]];
+        assert_eq!(agreed(&reference, &shorter), Some(false));
+    }
+
     /// Scores that stay near a third whatever the picture cannot show a broken
     /// graph; the outputs behind them can.
     #[test]

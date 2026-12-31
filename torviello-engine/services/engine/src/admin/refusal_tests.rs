@@ -394,6 +394,21 @@ async fn a_preflight_is_answered_without_running_the_route() {
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let allowed = &response.headers()["access-control-allow-origin"];
     assert_eq!(allowed, "https://console.example");
+    // Another origin gets the same empty answer and no leave.
+    let request = Request::builder()
+        .method("OPTIONS")
+        .uri("/api/v1/models")
+        .header("origin", "https://elsewhere.example")
+        .header("access-control-request-method", "POST")
+        .body(Body::empty())
+        .expect("request");
+    let response = engine.app.clone().oneshot(request).await.expect("response");
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert!(
+        !response
+            .headers()
+            .contains_key("access-control-allow-origin")
+    );
     engine.clean();
 }
 
