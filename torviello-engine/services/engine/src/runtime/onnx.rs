@@ -104,7 +104,7 @@ pub(super) fn load_on(
     let environment = environment()?;
     let accelerated = match request.filter(|_| head == Head::Classifier) {
         Some(request) => match (0..sessions.coreml)
-            .map(|_| coreml::session(&environment, &record.id, path, request))
+            .map(|_| coreml::session(&environment, &record.id, path, request, image_spec))
             .collect::<Result<Vec<_>, _>>()
         {
             Ok(built) => Some(built),
@@ -167,15 +167,28 @@ pub(super) fn load_on(
 }
 
 fn cpu_session(environment: &Environment, path: &Path, intra_threads: usize) -> AppResult<Session> {
-    let mut builder = Session::builder(environment).map_err(|_| AppError::BackendUnavailable)?;
+    let mut builder =
+        Session::builder(environment).map_err(|error| session_failed("builder", error.code()))?;
     if intra_threads > 0 {
         builder = builder
             .with_intra_threads(intra_threads)
-            .map_err(|_| AppError::BackendUnavailable)?;
+            .map_err(|error| session_failed("threads", error.code()))?;
     }
     builder
         .commit_from_file(path)
-        .map_err(|_| AppError::BackendUnavailable)
+        .map_err(|error| session_failed("commit", error.code()))
+}
+
+/// ONNX Runtime's code says what kind of failure it was; its message can hold a
+/// path and is not logged.
+fn session_failed(stage: &'static str, code: ort::ErrorCode) -> AppError {
+    tracing::warn!(
+        event = "onnx_session_failed",
+        stage,
+        ort_code = ?code,
+        "ONNX Runtime could not build a session"
+    );
+    AppError::BackendUnavailable
 }
 
 impl OnnxModel {

@@ -223,3 +223,39 @@ fn an_engine_that_says_no_version_is_not_used() {
     let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
     assert!(log.contains(r#""reason":"no_version""#), "{log}");
 }
+
+/// Late is not old: an engine that takes longer over its version than over a
+/// liveness check is waited for.
+#[test]
+fn an_engine_that_says_its_version_late_is_used() {
+    let (root, data) = folder();
+    let engine = crate::support::broken_engine(root.path(), "late", &root.path().join("no"));
+    let serve = serve_with(&data, &engine);
+    serve.wait_for("running");
+}
+
+#[tokio::test]
+async fn an_engine_that_never_says_its_version_is_not_called_an_old_one() {
+    let root = tempfile::tempdir().unwrap();
+    let log = Arc::new(Log::open(root.path(), 1_000_000, false).unwrap());
+    let engine = EngineProcess::start(Settings {
+        program: crate::support::broken_engine(root.path(), "busy", &root.path().join("no")),
+        data: root.path().to_path_buf(),
+        kept: kept(root.path()),
+        debug: false,
+        start_limit: Duration::from_secs(2),
+        health: HealthRule::default(),
+        registry: "models = []".into(),
+        log,
+        history: Arc::new(History::default()),
+    })
+    .unwrap();
+    stopped(&engine).await;
+    let reason = engine.status().reason.unwrap();
+    assert!(!reason.contains("Download"), "{reason}");
+    engine.stop().await;
+    let log = std::fs::read_to_string(root.path().join("serve.log")).unwrap();
+    assert!(!log.contains("no_version"), "{log}");
+    let starts = log.matches(r#""event":"engine_started""#).count();
+    assert_eq!(starts, 2, "started again, as one that is not ready: {log}");
+}

@@ -27,7 +27,9 @@ Per [GOV-12](../torviello-enforcer/governance/rules/12-independent-unit-packagin
 ## Install
 
 From version 1.4.0, once a release holds the download; the [install guide](../torviello-docs/docs/INSTALL.md#torviello-serve) says
-what to expect and what this version does not do. `curl` sets no quarantine flag, so macOS starts the programs; nothing is run with
+what to expect and what this version does not do. A signed macOS download that a browser fetched needs the internet the
+first time it starts: a bare program carries no notarisation ticket, so macOS asks Apple.
+`curl` sets no quarantine flag, so macOS starts the programs; nothing is run with
 `sudo` and no protection is switched off. A file that a browser downloaded stays as the system marked it.
 
 ```sh

@@ -177,6 +177,44 @@ fn a_bad_file_or_field_leaves_nothing() {
         numbers["detail"],
         "The model gives 3 kinds of answer, but 2 names were given."
     );
+    let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
+    // What the engine answered, which the person is not told, is on record.
+    let failed = log
+        .lines()
+        .filter(|line| line.contains("model_import_failed"));
+    let failed: Vec<Value> = failed
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert!(
+        failed.iter().any(|line| line["step"] == "load"
+            && line["status"] == 503
+            && line["code"] == "model.backend_unavailable"),
+        "{failed:?}"
+    );
+    // And why the engine could not, which its own log keeps only in memory.
+    let why = log
+        .lines()
+        .filter(|line| line.contains("engine_load_failed"));
+    let why: Vec<Value> = why
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert!(
+        why.iter()
+            .any(|line| line["source"] == "onnx_session_failed"
+                && line["stage"] == "commit"
+                && line["ort_code"] == "InvalidProtobuf"),
+        "{why:?}"
+    );
+    assert!(
+        why.iter().any(|line| line["source"] == "model_load_failed"
+            && line["stage"] == "open"
+            && line["error_code"] == "model.backend_unavailable"),
+        "{why:?}"
+    );
+    assert!(
+        why.iter().all(|line| line.get("model_id").is_none()),
+        "{why:?}"
+    );
     drop(serve);
     nothing_stayed(&Serve::with_engine(&data), &data);
 }

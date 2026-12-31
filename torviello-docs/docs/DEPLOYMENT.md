@@ -110,6 +110,9 @@ endpoint to the internet. For the exported series, alert rules, and local run
 command, see
 [monitoring/README.md](../../torviello-serve/monitoring/README.md).
 
+A release is cut from `main` only: a version tag on a commit that is not on
+`main` releases nothing, the engine-only downloads and the image included.
+
 ## Rollback
 
 1. Stop the service with SIGTERM and wait for the graceful shutdown timeout.

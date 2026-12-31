@@ -34,6 +34,9 @@ pub struct ModelSummary {
     pub download_state: String,
     pub load_state: String,
     pub size_bytes: u64,
+    /// What a loaded model runs on; models need not share a device.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backend: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -90,6 +93,7 @@ impl ModelSummary {
             download_state: download_state.to_owned(),
             load_state: load_state.to_owned(),
             size_bytes: record.size_bytes,
+            backend: None,
         }
     }
 }

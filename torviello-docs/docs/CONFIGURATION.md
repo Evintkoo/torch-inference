@@ -177,15 +177,47 @@ feature or provider exists, so enabling one fails startup with
 Set `coreml = true` under `[accelerators]` to run ONNX image classifiers on the
 Neural Engine. It needs a macOS build with the `onnx` feature, which the
 downloadable engine has. It is off by default because it computes in fp16:
-scores differ slightly from the CPU (at most 0.004 on a log scale in our
-ResNet-18 test, with the same top class). Check your own model before you rely on it.
+scores differ slightly from the CPU, and two classes that the CPU scores almost
+alike can change places. Check your own model before you rely on it.
 
+**Version 1.3.0 gave wrong answers here.** With `coreml = true` on macOS, an
+ONNX classifier whose input has an open height and width (as most public exports
+do) could answer from one pixel of its last layer instead of all of them: wrong
+classes, with no error and no log line. It did so for models that end in a global
+average pool, as most image classifiers do. A model with a fixed height and
+width, such as the ResNet-18 of our benchmarks, was answered correctly, and so
+was every model with `coreml` off. Until you have updated, leave
+`accelerators.coreml` off, or use a model with a fixed height and width.
+
+- The image sizes are fixed from the registry entry before CoreML compiles the
+  model. An input axis that stays open (no name, or one name for two sizes)
+  keeps the model off CoreML (`input_shape_open`).
+- What CoreML compiled is compared with the CPU before it is first used: a few
+  fixed pictures go through both, and the scores are compared as you get them
+  (after softmax; a model that answers in probabilities, by those). A score more
+  than 0.1 apart keeps the model off CoreML (`answers_differ`). This finds a
+  graph that was compiled wrongly. It does not find small losses of precision,
+  and does not show that the two agree on your pictures.
+- A comparison that cannot be made (the CPU gives a value that is not a number,
+  or either side cannot run the pictures) is `check_failed`: the model does not
+  use CoreML this time, nothing is kept, and the next load tries again.
+- The result is kept beside the compiled model with what it was reached with: the
+  engine version, ONNX Runtime, the macOS build, the chip and the names of the
+  compiled graphs. Later loads do not repeat the comparison unless one of these
+  changes or another graph appears (a model folder that moved gets one); after a
+  change of the first four the model is compiled anew. The event is
+  `coreml_answers_checked` (`difference`, the largest difference of a score;
+  `logit_difference`, of a raw output, for information; `agrees`; `check_ms`).
 - The first load compiles the model and keeps the result next to the asset, in a
-  folder named `.coreml-` plus the asset's digest. Later loads reuse it. You can
-  delete the folder; the next load builds it again.
+  folder named `.coreml-` plus the asset's digest, under the input size. Later
+  loads reuse it. You can delete the folder; the next load builds it again. What
+  version 1.3.0 compiled there is removed when the model is loaded.
 - If CoreML cannot run the whole model, the engine logs `coreml_session_failed`
   with a reason. With `accelerator_fallback = "cpu"` the model then runs on the
-  CPU and its slot reports `cpu`; with `fail` the load is refused.
+  CPU, and its slot and its answers report `cpu`; with `fail` the load is
+  refused. Models need not share a device: `GET /models` gives the `backend` of
+  each loaded one, and the `device` of `GET /system` is what the engine would
+  choose.
 - Detection, speech and tensor models stay on the CPU.
 
 ## Telemetry export
@@ -381,10 +413,16 @@ differ too. EXIF orientation is not applied, as without the key.
 Some cameras write small flaws into files whose picture is whole. Such a file is
 read as Pillow reads it when libjpeg-turbo's first warning is one of these:
 stray bytes before a marker, "Invalid SOS parameters for sequential JPEG" (a
-scan header that names no last coefficient), or an unknown JFIF version. Any
-other warning refuses the file as invalid input, though the engine's own decoder
-takes some of those files. A file that never reaches its end marker is refused
-with "This JPEG file is cut off.". The library tells only its first warning, so
+scan header that names no last coefficient), an unknown JFIF version, or a
+broken ICC colour profile (no profile is applied either way). Any other warning
+refuses the file, though the engine's own decoder takes some of those files.
+
+A file that ends early is refused with "This JPEG file is cut off.": one that
+never reaches its end marker before the file ends or another picture begins, and
+one whose picture data the library says runs
+out before the picture is complete, as when a trailer with a marker of its own
+follows the cut. Other refusals answer invalid input, also for a cut file whose
+following bytes the library takes for damaged data or a damaged header. The library tells only its first warning, so
 damage behind a harmless flaw is read as Pillow reads it, not refused. Each
 refusal logs `jpeg_refused` (warn: `reason`, one of `cut_off`, `damaged`,
 `header`, `too_large`).

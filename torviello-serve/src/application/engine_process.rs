@@ -18,7 +18,7 @@ use super::engine_child::{self, Spawned};
 use super::engine_state::Shared;
 pub use super::engine_state::{EngineStatus, Phase, Upstream};
 use super::{engine_probe, engine_setup};
-use crate::domain::engine_log::{Level, Line};
+use crate::domain::engine_log::{Level, Line, load_failure};
 use crate::domain::health::{HealthRule, PROBE_LIMIT};
 use crate::domain::history::History;
 use crate::domain::restart::{Restarts, give_up};
@@ -252,9 +252,12 @@ impl Supervisor {
         self.shared.set(phase, None);
         let begun = Instant::now();
         let millis = |from: Instant| u64::try_from(from.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let shared = Arc::clone(&self.shared);
+        let (shared, log) = (Arc::clone(&self.shared), Arc::clone(&self.settings.log));
         let spawned = engine_child::spawn(&self.settings, &self.folder, move |line| {
             shared.lines().push(now_ms(), line);
+            if let Some(failure) = load_failure(line) {
+                log.engine_load_failed(&failure);
+            }
         });
         let Ok(Spawned {
             mut child,
@@ -312,25 +315,19 @@ impl Supervisor {
         if let Ok(Some(status)) = child.try_wait() {
             return exited(Ok(status), false);
         }
+        // One that could not be asked did not get ready.
+        let Some(described) = described else {
+            let _ = child.kill().await;
+            return exited(child.wait().await, false);
+        };
         if let Some((word, reason)) = engine_probe::refusal(described.0.as_deref()) {
             ended(child, input, Order::Stop).await;
             return End::Refused(word, reason);
         }
         // Before anyone can call it: its settings are the ones in use.
         self.settings.kept.in_use();
-        {
-            let mut state = self.shared.state();
-            state.status = EngineStatus {
-                state: Phase::Running,
-                version: described.0,
-                device: described.1,
-                memory_bytes: memory,
-                started_at: Some(now_ms()),
-                reason: None,
-            };
-            state.upstream = Some(upstream.clone());
-            state.there = Some(there);
-        }
+        self.shared
+            .running(described, memory, upstream.clone(), there);
         self.settings.log.engine_ready(pid, millis(begun));
         match self.watch(&mut child, pid, &upstream).await {
             Watched::Exited(status) => {

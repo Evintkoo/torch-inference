@@ -167,6 +167,47 @@ async fn system_reflects_a_loaded_model() {
     assert_eq!(loaded["load_state"], "ready");
 }
 
+/// Models need not run on one device, so each listing says what its model runs
+/// on, and only while it is loaded.
+#[tokio::test]
+async fn each_loaded_model_says_what_it_runs_on() {
+    let (_, app) = app(config());
+    let (status, _, _) = send(&app, Method::POST, "/models/engine-demo-tensor/load").await;
+    assert_eq!(status, 202);
+    for uri in ["/models", "/system"] {
+        let (_, _, body) = send(&app, Method::GET, uri).await;
+        let listed = if uri == "/models" {
+            &body["data"]
+        } else {
+            &body["models"]
+        };
+        for model in listed.as_array().expect("models") {
+            let loaded = model["model_id"] == "engine-demo-tensor";
+            assert_eq!(
+                model.get("backend").and_then(|backend| backend.as_str()),
+                loaded.then_some("cpu"),
+                "{uri}: {model}"
+            );
+        }
+    }
+}
+
+/// `device` is what the engine would choose, not where the first model landed.
+#[cfg(all(target_os = "macos", feature = "onnx"))]
+#[tokio::test]
+async fn the_device_is_what_the_engine_would_choose() {
+    let mut with_coreml = config();
+    with_coreml.accelerators.coreml = true;
+    let (_, app) = app(with_coreml);
+    let (status, _, _) = send(&app, Method::POST, "/models/engine-demo-tensor/load").await;
+    assert_eq!(status, 202);
+    let (_, _, body) = send(&app, Method::GET, "/system").await;
+    assert_eq!(
+        (&body["device"], &body["backend"]),
+        (&"coreml".into(), &"cpu".into())
+    );
+}
+
 #[tokio::test]
 async fn system_never_discloses_host_paths_or_secrets() {
     let mut cfg = config();

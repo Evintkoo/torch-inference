@@ -190,6 +190,7 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | `engine_gave_up`, `crashed_twice` | it ended twice within a minute | read its lines, then "Start the engine again" |
 | `engine_gave_up`, `not_ready` | it was started again and never answered; a start gets 60 s | read its lines, then "Start the engine again" |
 | `engine_call_failed` | the engine did not answer a call, which got a 502 | read the engine's lines around that time |
+| `engine_load_failed` | the engine could not load a model: `stage` and `error_code`, and the runtime's `ort_code` when it refused the file; no id | the engine's lines on the Logs screen name the model |
 | `engine_start_failed` | the engine program is missing (`not_found`), cannot be run, is older than Serve (`too_old`) or does not say its version (`no_version`) | put the `torviello-engine` of the same download beside Serve, or pass `--engine` |
 | `serve_started` with `data_dir_ok: false` | the record, or the log, could not be written; without a log the line is on standard error only | check the folder's rights and free space |
 | `serve_start_failed`, `no_free_port` | all eleven ports are taken | pass `--port` |

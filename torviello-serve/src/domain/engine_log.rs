@@ -61,6 +61,40 @@ pub fn listening_port(line: &str) -> Option<u16> {
     (fields["event"] == "listening" && port != 0).then_some(port)
 }
 
+/// Why the engine could not load a model, in its fixed words. No id, no path.
+#[derive(Debug, PartialEq, Eq)]
+pub struct LoadFailure {
+    /// The engine's event this comes from.
+    pub source: &'static str,
+    pub stage: Option<String>,
+    pub ort_code: Option<String>,
+    pub error_code: Option<String>,
+}
+
+/// What one of the engine's lines says about a load that failed.
+#[must_use]
+pub fn load_failure(line: &str) -> Option<LoadFailure> {
+    const SOURCES: [&str; 2] = ["onnx_session_failed", "model_load_failed"];
+    // Most lines are not of this kind, and are not read twice.
+    if !SOURCES.iter().any(|source| line.contains(source)) {
+        return None;
+    }
+    let line: Value = serde_json::from_str(line).ok()?;
+    let fields = &line["fields"];
+    let source = SOURCES.into_iter().find(|name| fields["event"] == *name)?;
+    let word = |name: &str| {
+        let plain = |c: char| c.is_ascii_alphanumeric() || c == '.' || c == '_';
+        let value = fields[name].as_str()?;
+        (value.len() <= 64 && value.chars().all(plain)).then(|| value.to_owned())
+    };
+    Some(LoadFailure {
+        source,
+        stage: word("stage"),
+        ort_code: word("ort_code"),
+        error_code: word("error_code"),
+    })
+}
+
 #[derive(Default)]
 pub struct EngineLog {
     lines: VecDeque<Line>,

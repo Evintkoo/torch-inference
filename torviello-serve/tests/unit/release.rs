@@ -18,6 +18,8 @@ const COCO: &str = include_str!("../../catalog/labels/coco-80.txt");
 const PHOTOS_NEEDED: usize = 20;
 /// As `catalog/rules.py`: a run that allowed more proves nothing.
 const T_SCORE: f64 = 0.02;
+/// A classifier with the Neural Engine on, which computes in fp16.
+const T_SCORE_NE: f64 = 0.03;
 
 fn hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
@@ -48,6 +50,17 @@ fn photos_digest(photos: &str) -> String {
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .collect();
     hex(listed.join("\n").as_bytes())
+}
+
+/// Whether the run with the Neural Engine on counts: it answered, and passed.
+fn neural(results: &Value, result: &Value) -> bool {
+    let run = &result["neural_engine"];
+    run["passed"] == true
+        && run["backend"] == "coreml"
+        && run["photos"]
+            .as_array()
+            .is_some_and(|photos| photos.len() >= PHOTOS_NEEDED)
+        && results["t_score_ne"] == json!(T_SCORE_NE)
 }
 
 /// What keeps each entry the program offers from being offered.
@@ -108,6 +121,9 @@ fn gaps(catalog: &str, results: &Value, photos: &str) -> Vec<String> {
             || results["t_score"] != json!(T_SCORE)
         {
             missing.push("passed check of this entry and these photos");
+        }
+        if entry.task == "classification" && !result.is_some_and(|result| neural(results, result)) {
+            missing.push("passed check with the Neural Engine on");
         }
         if !missing.is_empty() {
             found.push(format!("{id}: {}", missing.join(", ")));
@@ -170,9 +186,12 @@ fn a_change_after_the_check_is_found() {
     let result = json!({
         "id": id, "passed": true, "entry_sha256": entry_digest(&block, IMAGENET),
         "photos": vec![0; PHOTOS_NEEDED], "memory_bytes": 1, "speed_ms": 2.0,
+        "neural_engine": {"passed": true, "backend": "coreml", "photos": vec![0; PHOTOS_NEEDED]},
     });
-    let results =
-        json!({"t_score": T_SCORE, "photos_sha256": photos_digest(photos), "results": [result]});
+    let results = json!({
+        "t_score": T_SCORE, "t_score_ne": T_SCORE_NE,
+        "photos_sha256": photos_digest(photos), "results": [result],
+    });
     assert_eq!(gaps(&catalog, &results, photos), Vec::<String>::new());
     let other = catalog.replace("size = 224", "size = 225");
     assert_ne!(other, catalog);
@@ -181,6 +200,22 @@ fn a_change_after_the_check_is_found() {
     assert_eq!(gaps(&catalog, &Value::Null, photos).len(), 1);
     let mut looser = results.clone();
     looser["t_score"] = json!(0.5);
+    assert_eq!(gaps(&catalog, &looser, photos).len(), 1);
+    // A classifier needs the Neural Engine's answers too, from the Neural Engine.
+    for (name, value) in [
+        ("passed", json!(false)),
+        ("backend", json!("cpu")),
+        ("photos", json!([0])),
+    ] {
+        let mut other = results.clone();
+        other["results"][0]["neural_engine"][name] = value;
+        assert_eq!(gaps(&catalog, &other, photos).len(), 1, "{name}");
+    }
+    let mut none = results.clone();
+    none["results"][0]["neural_engine"] = Value::Null;
+    assert_eq!(gaps(&catalog, &none, photos).len(), 1);
+    let mut looser = results.clone();
+    looser["t_score_ne"] = json!(0.5);
     assert_eq!(gaps(&catalog, &looser, photos).len(), 1);
     let slow = catalog.replace("speed_ms = 2.0\n", "");
     assert_eq!(gaps(&slow, &results, photos).len(), 1);

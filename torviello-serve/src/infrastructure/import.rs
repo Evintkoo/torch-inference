@@ -22,6 +22,7 @@ use tokio::time::timeout;
 use super::http::{App, problem};
 use super::leftovers::{self, Scratch};
 use super::sink::Sink;
+use crate::application::engine_process::Phase;
 use crate::application::import::{self as engine, Engine, Failed};
 use crate::domain::import::{FIELD_BYTES, Request as Asked, free_id};
 use crate::domain::{listing, onnx};
@@ -203,7 +204,7 @@ async fn discard(mut body: Body, idle: Duration) {
 
 /// What can be said before anything is read.
 async fn admit(
-    app: &App,
+    app: &Arc<App>,
     declared: Option<u64>,
     models: &Path,
 ) -> Result<OwnedMutexGuard<()>, Refusal> {
@@ -216,8 +217,15 @@ async fn admit(
         code: "import_busy",
         detail: "Another model is being added. Try again when it is done.".to_owned(),
     })?;
-    // What an earlier import could not remove goes first.
-    if !leftovers::forget(&app.imports.data, &app.engine, &app.kept).await {
+    // What an earlier import could not remove goes first, in a task that keeps
+    // the one place: a page that goes away does not end a removal half way.
+    let asked = Arc::clone(app);
+    let removal = tokio::spawn(async move {
+        let gone = leftovers::forget(&asked.imports.data, &asked.engine, &asked.kept).await;
+        (gone, held)
+    });
+    let (gone, held) = removal.await.map_err(|_| Refusal::internal())?;
+    if !gone {
         return Err(Refusal::away());
     }
     let most = app.imports.most;
@@ -253,14 +261,14 @@ pub(super) async fn import(State(app): State<Arc<App>>, request: Request) -> Res
         app.log.import_refused("import_refused");
         return Refusal::file("The request is not a form with a file.").answer();
     };
-    let Ok(scratch) = Scratch::in_models(&models) else {
+    let Ok(scratch) = Scratch::in_models(&app.imports.data, &models, held) else {
         app.log.import_refused("internal");
         return Refusal::internal().answer();
     };
     let arrived = receive(&mut form, &scratch.upload, most, idle).await;
     let outcome = match arrived {
         Err(refusal) => {
-            drop((scratch, held));
+            drop(scratch);
             // Who stopped sending gets the answer without being waited for.
             if refusal.code != STALLED {
                 drain(&mut form, idle).await;
@@ -268,7 +276,7 @@ pub(super) async fn import(State(app): State<Arc<App>>, request: Request) -> Res
             Err(refusal)
         }
         // Its own task, so a page that goes away cannot stop it half way.
-        Ok(arrived) => tokio::spawn(add(Arc::clone(&app), models, scratch, arrived, held))
+        Ok(arrived) => tokio::spawn(add(Arc::clone(&app), models, scratch, arrived))
             .await
             .unwrap_or_else(|_| Err(Refusal::internal())),
     };
@@ -286,15 +294,23 @@ pub(super) async fn import(State(app): State<Arc<App>>, request: Request) -> Res
 }
 
 /// The ids in use: what the engine lists and what has a folder.
-async fn taken(engine: &Engine<'_>, models: &Path) -> Result<BTreeSet<String>, Refusal> {
-    let mut taken = engine.ids().await.ok_or_else(Refusal::away)?;
+fn taken(mut listed: BTreeSet<String>, models: &Path) -> Result<BTreeSet<String>, Refusal> {
     let folders = fs::read_dir(models).map_err(|_| Refusal::internal())?;
-    taken.extend(
+    listed.extend(
         folders
             .flatten()
             .filter_map(|entry| entry.file_name().into_string().ok()),
     );
-    Ok(taken)
+    Ok(listed)
+}
+
+/// The engine gave no answer while the model was being added. Unless Serve has
+/// given it up, it is on its way back.
+fn interrupted(app: &App) -> Refusal {
+    if app.engine.status().state == Phase::Stopped {
+        return Refusal::away();
+    }
+    Refusal::file("The engine restarted or did not answer. Add the model again.")
 }
 
 /// Checks the file against its fields, lets the engine import and try it, and
@@ -304,7 +320,6 @@ async fn add(
     models: PathBuf,
     mut scratch: Scratch,
     arrived: Arrived,
-    _held: OwnedMutexGuard<()>,
 ) -> Result<(serde_json::Value, u64), Refusal> {
     let mut asked = Asked::read(&arrived.fields).map_err(Refusal::file)?;
     let upload = scratch.upload.clone();
@@ -316,19 +331,20 @@ async fn add(
     let detr = asked.preparation.detector_output.as_deref() == Some("detr");
     let answers = onnx::answers(&outputs, asked.detection, detr);
     asked.name_answers(answers).map_err(Refusal::file)?;
-    let engine = Engine::new(&app.engine).ok_or_else(Refusal::away)?;
-    let id = free_id(&asked.name, &taken(&engine, &models).await?);
+    let engine = Engine::new(&app.engine).ok_or_else(|| interrupted(&app))?;
+    let listed = engine.ids().await.ok_or_else(|| interrupted(&app))?;
+    let id = free_id(&asked.name, &taken(listed, &models)?);
     if app.kept.models() != models {
         return Err(Refusal::restarted());
     }
-    // Noted before the engine knows of it: should Serve end now, the next start
-    // removes what is not proven.
-    leftovers::note(&app.imports.data, &models, &id).map_err(|_| Refusal::internal())?;
+    scratch.note_model(&id).map_err(|_| Refusal::internal())?;
     let file = scratch.offer().map_err(|_| Refusal::internal())?;
     let registration = asked.registration(&id, &arrived.sha256, &file);
-    let tried = engine.import(&id, asked.detection, &registration).await;
+    let tried = engine
+        .import(&id, asked.detection, &registration, &app.log)
+        .await;
     if let Err(failed) = tried {
-        drop(scratch);
+        // `scratch` lives on: the next import waits for the removal to end.
         if !leftovers::forget(&app.imports.data, &app.engine, &app.kept).await {
             app.log.import_left_over();
         }
@@ -338,7 +354,7 @@ async fn add(
         }
         return Err(match failed {
             Failed::Refused(detail) => Refusal::file(detail),
-            Failed::NoEngine => Refusal::away(),
+            Failed::NoEngine => interrupted(&app),
         });
     }
     leftovers::proven(&app.imports.data);

@@ -73,20 +73,24 @@ pub(super) async fn describe(
     Some((word("version"), word("device")))
 }
 
-/// [`describe`] for an engine that has just started: one too busy to answer is
-/// asked again, for as long as a start may take.
+/// [`describe`] for an engine that has just started. A late answer is waited
+/// for and a refused one asked again, for as long as a start may take; `None`
+/// when none could be read in that time, which says nothing about its age.
 pub(super) async fn describe_at_start(
     client: &Client,
     upstream: &Upstream,
     begun: Instant,
     start_limit: Duration,
-) -> (Option<String>, Option<String>) {
+) -> Option<(Option<String>, Option<String>)> {
     loop {
-        match describe(client, upstream, PROBE_LIMIT).await {
-            Some(found) => return found,
-            None if begun.elapsed() > start_limit => return (None, None),
-            None => sleep(Duration::from_millis(200)).await,
+        let left = start_limit.saturating_sub(begun.elapsed()).max(PROBE_LIMIT);
+        if let Some(found) = describe(client, upstream, left).await {
+            return Some(found);
         }
+        if begun.elapsed() > start_limit {
+            return None;
+        }
+        sleep(Duration::from_millis(200)).await;
     }
 }
 

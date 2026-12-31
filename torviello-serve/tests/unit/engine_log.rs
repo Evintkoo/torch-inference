@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Torviello.
 
-use torviello_serve::domain::engine_log::{EngineLog, Level, listening_port};
+use torviello_serve::domain::engine_log::{EngineLog, Level, listening_port, load_failure};
 
 #[test]
 fn a_json_line_gives_level_event_model_and_text() {
@@ -93,4 +93,18 @@ fn only_the_engines_listening_line_names_a_port() {
     ] {
         assert_eq!(listening_port(&other), None, "{other}");
     }
+}
+
+/// What goes into Serve's own file is the engine's fixed words, nothing else.
+#[test]
+fn a_load_failure_is_read_without_the_model_or_anything_free_form() {
+    let line = r#"{"level":"WARN","fields":{"event":"onnx_session_failed","model_id":"mine","stage":"commit","ort_code":"InvalidProtobuf","error_code":"/a/folder is gone","reason":"a b"}}"#;
+    let failure = load_failure(line).unwrap();
+    assert_eq!(failure.source, "onnx_session_failed");
+    assert_eq!(failure.stage.as_deref(), Some("commit"));
+    assert_eq!(failure.ort_code.as_deref(), Some("InvalidProtobuf"));
+    assert_eq!(failure.error_code, None);
+    let other = r#"{"fields":{"event":"listening","message":"model_load_failed"}}"#;
+    assert_eq!(load_failure(other), None);
+    assert_eq!(load_failure("model_load_failed"), None);
 }

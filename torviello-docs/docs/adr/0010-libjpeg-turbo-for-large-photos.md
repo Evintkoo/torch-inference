@@ -29,8 +29,9 @@ largely rules out. To limit the exposure:
 - the declared size is checked against the shared limits before any pixels are decoded;
 - the library's own memory use and the number of progressive scans are capped;
 - for a reduced decode a warning counts as an error, so damaged files are refused;
-- for a model that asks for Pillow's pixels three warnings pass, because cameras cause them in whole pictures and Pillow reads
-  those files: stray bytes before a marker, invalid SOS parameters for a sequential JPEG, and an unknown JFIF version. Any other
+- for a model that asks for Pillow's pixels four warnings pass, because cameras cause them in whole pictures and Pillow reads
+  those files: stray bytes before a marker, invalid SOS parameters for a sequential JPEG, an unknown JFIF version, and
+  a bad ICC marker (given while the header is read; the pixel decode reports its own first warning). Any other
   refuses the file. A missing end marker refuses it too, checked by the engine: the library reports only its first warning, which
   a harmless one would fill. Damage that warns after a harmless flaw is therefore read, as Pillow reads it;
 - the library may hold at most 512 MiB, enough for any picture the engine's own size limits let through.

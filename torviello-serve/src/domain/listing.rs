@@ -46,6 +46,8 @@ struct Now {
     state: &'static str,
     downloaded_bytes: Option<u64>,
     error: Option<&'static str>,
+    /// What a loaded model runs on, as the engine names it.
+    runs_on: Option<String>,
 }
 
 fn now(summary: &Value, job: Option<&Value>, on_disk: impl Fn() -> bool) -> Now {
@@ -62,6 +64,10 @@ fn now(summary: &Value, job: Option<&Value>, on_disk: impl Fn() -> bool) -> Now 
             .filter(|_| downloading)
             .and_then(|job| job["bytes_transferred"].as_u64()),
         error: (state == "failed").then(|| reason(summary, job)),
+        runs_on: summary["backend"]
+            .as_str()
+            .filter(|_| state == "loaded")
+            .map(str::to_owned),
     }
 }
 
@@ -73,6 +79,7 @@ fn catalog_model(entry: &Entry, now: &Now) -> Value {
         "memory_bytes": entry.memory_bytes, "speed_ms": entry.speed_ms,
         "measured_on": entry.measured_on, "recommended": entry.recommended,
         "state": now.state, "downloaded_bytes": now.downloaded_bytes, "error": now.error,
+        "runs_on": now.runs_on,
     })
 }
 
@@ -84,6 +91,7 @@ fn user_model(summary: &Value, id: &str, now: &Now) -> Value {
         "licence": null, "memory_bytes": null, "speed_ms": null,
         "measured_on": null, "recommended": false,
         "state": now.state, "downloaded_bytes": now.downloaded_bytes, "error": now.error,
+        "runs_on": now.runs_on,
     })
 }
 
@@ -100,6 +108,7 @@ pub fn added(id: &str, name: &str, detection: bool, size_bytes: u64) -> Value {
         state: "ready",
         downloaded_bytes: None,
         error: None,
+        runs_on: None,
     };
     user_model(&summary, id, &now)
 }

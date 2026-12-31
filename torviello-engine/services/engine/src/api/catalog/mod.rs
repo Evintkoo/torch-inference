@@ -47,12 +47,11 @@ pub(crate) async fn summary(state: &AppState, record: &crate::model::ModelRecord
             .await
             .map_or("absent", |value| value.as_str())
     };
-    let load_state = state
-        .models
-        .slot_state(&record.id)
-        .map_or("unloaded", |slot| slot.state.as_str());
+    let slot = state.models.slot_state(&record.id).ok();
+    let load_state = slot.as_ref().map_or("unloaded", |slot| slot.state.as_str());
     let mut summary =
         ModelSummary::from_record(record, locally_available, download_state, load_state);
+    summary.backend = slot.and_then(|slot| slot.backend);
     // An added model declares no size: it is that of the file it was given.
     if record.source_url.is_empty() {
         summary.size_bytes = state.assets.size_bytes(&record.id);

@@ -329,3 +329,25 @@ fn every_session_gives_the_same_answer() {
         }
     });
 }
+
+/// ONNX Runtime's message can hold a path, so only its code is kept.
+#[test]
+fn a_session_that_cannot_be_built_is_logged_with_the_runtimes_code() {
+    let folder = crate::runtime::test_support::scratch("onnx-broken");
+    let path = folder.join("broken.onnx");
+    std::fs::write(&path, b"not a model").expect("file");
+    let (loaded, events) =
+        crate::runtime::test_support::capture(|| load(&spec(&LABELS), &path, 1 << 20, 0));
+    assert!(matches!(
+        loaded.map(|_| ()),
+        Err(AppError::BackendUnavailable)
+    ));
+    let failed = events
+        .iter()
+        .find(|line| line["fields"]["event"] == "onnx_session_failed")
+        .unwrap_or_else(|| panic!("{events:?}"));
+    assert_eq!(failed["fields"]["stage"], "commit");
+    assert_eq!(failed["fields"]["ort_code"], "InvalidProtobuf");
+    assert!(!failed.to_string().contains("broken.onnx"), "{failed}");
+    let _ = std::fs::remove_dir_all(folder);
+}

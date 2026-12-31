@@ -47,7 +47,10 @@ async fn a_retired_slot_is_no_model_to_a_load_or_an_unload_that_waited() {
 #[tokio::test]
 async fn a_reset_slot_is_as_at_start() {
     let manager = engine();
-    manager.slot("m").expect("slot").fail("model.not_ready");
+    manager
+        .slot("m")
+        .expect("slot")
+        .fail("open", "model.not_ready");
     let claim = manager.claim("m").expect("claim");
     claim.reset();
     drop(claim);

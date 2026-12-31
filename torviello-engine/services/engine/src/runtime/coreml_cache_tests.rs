@@ -1,0 +1,112 @@
+// Copyright (c) 2026 Torviello.
+//! A verdict holds for the graph it was reached on and no other: what it
+//! records, and what makes the engine compare again.
+use std::path::Path;
+
+use super::Request;
+use super::tests::on_a_mac::fields;
+use super::tests::{Dir, load, load_with, spec};
+use crate::config::OnnxSessions;
+use crate::runtime::onnx::load_on;
+use crate::runtime::test_support::capture;
+
+/// The events of a load that has to run on `CoreML`.
+fn events(path: &Path) -> Vec<serde_json::Value> {
+    capture(|| load(path, "sha256:open", true).expect("coreml")).1
+}
+
+fn load_once(path: &Path) {
+    let request = Request::new(path, "sha256:open", true);
+    let sessions = OnnxSessions { cpu: 1, coreml: 1 };
+    load_on(&spec(), path, 1 << 20, (1, sessions), Some(&request)).expect("coreml");
+}
+
+fn compared(path: &Path) -> usize {
+    fields(&events(path), "coreml_answers_checked").len()
+}
+
+/// `text` with the line that starts with `name` saying something else.
+fn changed(text: &str, name: &str) -> String {
+    let start = format!("{name} ");
+    assert!(text.lines().any(|line| line.starts_with(&start)), "{text}");
+    text.lines()
+        .map(|line| {
+            if line.starts_with(&start) {
+                format!("{start}other\n")
+            } else {
+                format!("{line}\n")
+            }
+        })
+        .collect()
+}
+
+fn marker(dir: &Path) -> std::path::PathBuf {
+    dir.join(".coreml-open/static-3x16x16/answers")
+}
+
+/// ONNX Runtime names what it compiled after the model's path, so a folder that
+/// moved gets a second graph, and that one has not been compared.
+#[test]
+fn a_graph_compiled_for_another_path_is_compared_too() {
+    let (first, second) = (Dir::new(), Dir::new());
+    let path = first.model("tiny-conv-open");
+    assert_eq!(compared(&path), 1);
+    let moved = second.0.join("moved");
+    std::fs::rename(&first.0, &moved).expect("move");
+    let path = moved.join("model.onnx");
+    // One session: a second one would find the entry there and compare anyway.
+    let loaded = capture(|| load_once(&path)).1;
+    assert_eq!(
+        fields(&loaded, "coreml_session_ready")[0]["cache_hit"],
+        true
+    );
+    assert_eq!(
+        fields(&loaded, "coreml_answers_checked").len(),
+        1,
+        "{loaded:?}"
+    );
+    assert_eq!(compared(&path), 0);
+}
+
+#[test]
+fn whatever_the_verdict_was_reached_with_changing_compares_again() {
+    let dir = Dir::new();
+    let path = dir.model("tiny-conv-open");
+    assert_eq!(compared(&path), 1);
+    for name in ["engine", "onnxruntime", "macos", "chip", "entries"] {
+        let text = std::fs::read_to_string(marker(&dir.0)).expect("marker");
+        std::fs::write(marker(&dir.0), changed(&text, name)).expect("marker");
+        assert_eq!(compared(&path), 1, "{name}");
+        assert_eq!(compared(&path), 0, "{name}");
+    }
+}
+
+/// An entry removed and compiled anew under the same name is a new graph.
+#[test]
+fn a_graph_compiled_again_under_the_same_name_is_compared() {
+    let dir = Dir::new();
+    let path = dir.model("tiny-conv-open");
+    assert_eq!(compared(&path), 1);
+    let kept = marker(&dir.0);
+    for entry in std::fs::read_dir(kept.parent().expect("folder")).expect("list") {
+        let entry = entry.expect("entry").path();
+        if entry.is_dir() {
+            std::fs::remove_dir_all(entry).expect("remove");
+        }
+    }
+    assert_eq!(compared(&path), 1);
+}
+
+#[test]
+fn a_refusal_is_asked_again_when_the_system_changes() {
+    let dir = Dir::new();
+    let path = dir.model("tiny-conv-open");
+    let mut request = Request::new(&path, "sha256:open", false);
+    request.unpinned = true;
+    let refused = load_with(&path, &request).expect("cpu fallback");
+    assert_eq!(refused.backend(), "cpu");
+    let text = std::fs::read_to_string(marker(&dir.0)).expect("marker");
+    assert!(text.starts_with("differs"), "{text}");
+    std::fs::write(marker(&dir.0), changed(&text, "macos")).expect("marker");
+    assert_eq!(compared(&path), 1);
+}

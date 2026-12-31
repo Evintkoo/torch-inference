@@ -33,25 +33,21 @@ pub async fn info(
     for record in registry.all() {
         models.push(summary(&state, record).await);
     }
-    // Report what a loaded runtime actually uses; fall back to the device
-    // chosen at startup so an idle engine still answers truthfully.
+    // `backend` and `precision` are those of the first loaded model; each model
+    // says its own in `models`. `device` is what the engine would choose.
     let loaded = registry
         .all()
         .iter()
         .filter_map(|record| state.models.slot_state(&record.id).ok())
         .find(|slot| slot.backend.is_some());
-    let (backend, device, precision) = match loaded {
+    let (backend, precision) = match loaded {
         Some(slot) => (
             slot.backend.unwrap_or_default(),
-            slot.device.unwrap_or_default(),
             slot.precision.unwrap_or_default(),
         ),
-        None => (
-            "none".to_owned(),
-            state.models.device_decision().selected.to_owned(),
-            "none".to_owned(),
-        ),
+        None => ("none".to_owned(), "none".to_owned()),
     };
+    let device = state.models.device_decision().selected.to_owned();
     Ok(Json(SystemInfo {
         version: env!("CARGO_PKG_VERSION"),
         build_profile: build_profile(cfg!(debug_assertions)),

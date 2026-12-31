@@ -12,6 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
+use crate::domain::engine_log::LoadFailure;
 use crate::domain::origin::Refused;
 
 /// The largest one of the three files grows.
@@ -203,6 +204,27 @@ impl Log {
     /// `reason` is a fixed word.
     pub fn import_refused(&self, reason: &'static str) {
         self.write("warn", "model_import_refused", &json!({ "reason": reason }));
+    }
+
+    /// The engine's refusal of an import. `code` is the engine's fixed word;
+    /// anything that does not look like one is left out.
+    pub fn import_failed(&self, step: &'static str, status: u16, code: &str) {
+        let word = |c: char| c.is_ascii_lowercase() || c == '.' || c == '_';
+        let code = Some(code).filter(|code| code.len() <= 64 && code.chars().all(word));
+        let fields = json!({ "step": step, "status": status, "code": code });
+        self.write("warn", "model_import_failed", &fields);
+    }
+
+    /// The engine's own lines are kept in memory only; why it could not load a
+    /// model is kept here too.
+    pub fn engine_load_failed(&self, failure: &LoadFailure) {
+        let fields = json!({
+            "source": failure.source,
+            "stage": failure.stage,
+            "ort_code": failure.ort_code,
+            "error_code": failure.error_code,
+        });
+        self.write("warn", "engine_load_failed", &fields);
     }
 
     /// A refused model that could not be removed; the next start removes it.

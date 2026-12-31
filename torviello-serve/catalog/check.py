@@ -7,8 +7,10 @@
 """Checks every catalog model through the real Serve and engine (FR-8).
 
 `check.py measure` compares the engine's answers with ONNX Runtime given the
-preparation in the maker's own config, and measures memory and speed. It needs a
-debug build of Serve, which alone takes the catalog from a file.
+preparation in the maker's own config, and measures memory and speed. A
+classifier is asked a second time with the Neural Engine on, which has to be the
+one that answers. It needs a debug build of Serve, which alone takes the catalog
+from a file.
 `check.py release` fails unless every entry is checked and measured.
 """
 
@@ -35,7 +37,7 @@ import onnxruntime
 from PIL import Image
 
 import rules
-from rules import CONFIDENCE, PHOTOS_NEEDED, T_SCORE
+from rules import CONFIDENCE, PHOTOS_NEEDED, T_SCORE, T_SCORE_NE
 
 CATALOG = Path(__file__).resolve().parent
 UNIT = CATALOG.parent
@@ -132,7 +134,7 @@ def reference_boxes(logits, boxes, size, labels):
     return found
 
 
-def compare(task, wanted, session, labels, photo, answer):
+def compare(task, wanted, session, labels, photo, answer, judge=rules.judge_scores):
     """(worst score difference, what is wrong or None, unmatched objects) for one photo."""
     inputs = {session.get_inputs()[0].name: prepared(wanted, photo)}
     names = [output.name for output in session.get_outputs()]
@@ -142,7 +144,7 @@ def compare(task, wanted, session, labels, photo, answer):
         shares = np.exp(logits - logits.max())
         shares /= shares.sum()
         reference = {label: float(share) for label, share in zip(labels, shares)}
-        return (*rules.judge_scores(answer["data"][0]["predictions"], reference), [])
+        return (*judge(answer["data"][0]["predictions"], reference), [])
     with Image.open(photo) as picture:
         size = picture.size
     expected = reference_boxes(outputs["logits"][0], outputs["pred_boxes"][0], size, labels)
@@ -154,8 +156,10 @@ def compare(task, wanted, session, labels, photo, answer):
 class Serve:
     """A Serve of its own with one catalog model already downloaded."""
 
-    def __init__(self, args, entry, file):
+    def __init__(self, args, entry, file, neural_engine=False):
         self.data = Path(tempfile.mkdtemp(prefix="catalog-check-"))
+        if neural_engine:
+            (self.data / "settings.json").write_text(json.dumps({"neural_engine": True}))
         folder = self.data / "models" / entry["id"]
         folder.mkdir(parents=True)
         shutil.copyfile(file, folder / "asset.bin")
@@ -201,6 +205,12 @@ class Serve:
         ).encode() + photo.read_bytes() + b"\r\n--part--\r\n"
         return json.loads(self.call(f"/engine/{route}", body, "multipart/form-data; boundary=part"))
 
+    def load(self, entry):
+        """Loads the model, after unloading it if need be; the time it took in ms."""
+        begun = time.perf_counter()
+        self.call(f"/engine/models/{entry['id']}/load", b"")
+        return round((time.perf_counter() - begun) * 1000)
+
     def engine_memory(self):
         lines = (self.data / "serve.log").read_text().splitlines()
         pid = [json.loads(line) for line in lines if '"engine_started"' in line][-1]["pid"]
@@ -245,6 +255,40 @@ def computer():
     return f"{platform.machine()}, {platform.system()} {platform.release()}"
 
 
+def ask_all(serve, entry, listed, reference, judge=rules.judge_scores, first=None):
+    """One row for every photo, and the backends that answered."""
+    rows, backends = [], set()
+    for number, (photo, licence) in enumerate(listed):
+        answer = first if number == 0 and first else serve.ask(entry, photo)
+        backends.add(answer["meta"]["backend"])
+        worst, wrong, unmatched = compare(entry["task"], *reference, photo, answer, judge)
+        name = str(photo.relative_to(ROOT)) if photo.is_relative_to(ROOT) else photo.name
+        rows.append({"photo": name, "licence": licence, "worst_score_difference": round(float(worst), 5),
+                     "wrong": wrong, "unmatched": unmatched})
+    return rows, "+".join(sorted(backends))
+
+
+def wrong_rows(rows):
+    return [f"{row['photo']}: {row['wrong']}" for row in rows if row["wrong"]]
+
+
+def neural_run(args, entry, file, listed, reference):
+    """The same photos with the Neural Engine on, and what the first load costs."""
+    serve = Serve(args, entry, file, neural_engine=True)
+    try:
+        first_load_ms = serve.load(entry)
+        rows, backend = ask_all(serve, entry, listed, reference, rules.judge_neural)
+        serve.call(f"/engine/models/{entry['id']}/unload", b"")
+        second_load_ms = serve.load(entry)
+    finally:
+        serve.close()
+    failures = wrong_rows(rows)
+    if backend != "coreml":
+        failures.append(f"answered by {backend}, not by CoreML")
+    return {"passed": not failures, "failures": failures, "backend": backend, "photos": rows,
+            "first_load_ms": first_load_ms, "second_load_ms": second_load_ms}
+
+
 def check(entry, args, listed):
     labels = labels_bytes(entry["labels"]).decode().splitlines()
     block = rules.blocks((CATALOG / "catalog.toml").read_text())[entry["id"]]
@@ -252,32 +296,31 @@ def check(entry, args, listed):
     file = model_file(entry, args.models)
     wanted = maker_config(entry, args.configs)
     session = onnxruntime.InferenceSession(str(file), providers=["CPUExecutionProvider"])
+    reference = (wanted, session, labels)
     serve = Serve(args, entry, file)
     try:
         version = json.loads(serve.call("/api/status"))["engine"]["version"]
         before = serve.engine_memory()
-        serve.call(f"/engine/models/{entry['id']}/load", b"")
+        load_ms = serve.load(entry)
         first = serve.ask(entry, listed[0][0])
         memory = serve.engine_memory() - before
-        rows = []
-        for number, (photo, licence) in enumerate(listed):
-            answer = first if number == 0 else serve.ask(entry, photo)
-            worst, wrong, unmatched = compare(entry["task"], wanted, session, labels, photo, answer)
-            name = str(photo.relative_to(ROOT)) if photo.is_relative_to(ROOT) else photo.name
-            rows.append({"photo": name, "licence": licence,
-                         "worst_score_difference": round(float(worst), 5), "wrong": wrong,
-                         "unmatched": unmatched})
+        rows, _ = ask_all(serve, entry, listed, reference, first=first)
         speed_ms, unrecorded = speed(serve, entry, listed[0][0], args)
     finally:
         serve.close()
-    failures = [f"{row['photo']}: {row['wrong']}" for row in rows if row["wrong"]]
+    failures = wrong_rows(rows)
     if differs := rules.differences(entry["input"], wanted):
         failures.append(f"preparation: {differs}")
     if len(listed) < PHOTOS_NEEDED:
         failures.append(f"only {len(listed)} photos, {PHOTOS_NEEDED} are needed")
-    return {"id": entry["id"], "entry_sha256": digest, "passed": not failures, "failures": failures,
-            "photos": rows, "memory_bytes": memory, "speed_ms": speed_ms,
-            "speed_not_recorded": unrecorded, "engine_version": version}
+    result = {"id": entry["id"], "entry_sha256": digest, "failures": failures, "photos": rows,
+              "memory_bytes": memory, "speed_ms": speed_ms, "speed_not_recorded": unrecorded,
+              "engine_version": version, "load_ms": load_ms}
+    if entry["task"] == "classification":
+        result["neural_engine"] = neural_run(args, entry, file, listed, reference)
+        failures += [f"Neural Engine: {failure}" for failure in result["neural_engine"]["failures"]]
+    result["passed"] = not failures
+    return result
 
 
 def record(result, measured_on):
@@ -302,6 +345,7 @@ def report(results, measured_on, args):
     folder = UNIT / "evaluations" / "reports" / f"{datetime.date.today()}-catalog"
     folder.mkdir(parents=True, exist_ok=True)
     facts = {"date": str(datetime.date.today()), "computer": measured_on, "t_score": T_SCORE,
+             "t_score_ne": T_SCORE_NE,
              "photos_sha256": rules.photos_digest((CATALOG / "photos.txt").read_text()),
              "onnxruntime": onnxruntime.__version__, "pillow": Image.__version__,
              "engine_version": next((r["engine_version"] for r in results if "engine_version" in r), None),
@@ -316,6 +360,8 @@ def report(results, measured_on, args):
         f"Command: `catalog/check.py measure`. Computer: {measured_on}. Engine build: {facts['engine_build']}.",
         f"Reference: ONNX Runtime {facts['onnxruntime']}, Pillow {facts['pillow']}. `T_SCORE` {T_SCORE}.",
         f"Engine: {facts['engine_version']}.",
+        f"With the Neural Engine on: `T_SCORE_NE` {T_SCORE_NE}; another top class passes only when the reference",
+        "has it less than that behind its first.",
         "Per-photo differences and licences: [results.json](results.json).",
         "",
         "| Model | Outcome | Photos | Worst score difference | Memory (bytes) | Speed (ms) |",
@@ -325,8 +371,22 @@ def report(results, measured_on, args):
         rows = result.get("photos", [])
         worst = max((row["worst_score_difference"] for row in rows), default="not measured")
         timed = result.get("speed_ms") or f"open: {result.get('speed_not_recorded', 'not measured')}"
+        if since := result.get("speed_from"):
+            timed = (f"{timed}, kept from {since['date']} (engine {since['engine_version']}): "
+                     f"{result['speed_not_recorded']}")
         lines.append(f"| {result['id']} | {'passed' if result['passed'] else 'NOT passed'} | {len(rows)} "
                      f"| {worst} | {result.get('memory_bytes', 'not measured')} | {timed} |")
+    neural = [result for result in results if "neural_engine" in result]
+    if neural:
+        lines += ["", "With the Neural Engine on:", "",
+                  "| Model | Outcome | Answered by | Worst score difference | First load (ms) | Next load (ms) |",
+                  "| --- | --- | --- | --- | --- | --- |"]
+    for result in neural:
+        run = result["neural_engine"]
+        worst = max(row["worst_score_difference"] for row in run["photos"])
+        lines.append(f"| {result['id']} | {'passed' if run['passed'] else 'NOT passed'} | {run['backend']} "
+                     f"| {worst} | {run['first_load_ms']} (processor {result['load_ms']}) "
+                     f"| {run['second_load_ms']} |")
     for result in results:
         lines += ["", f"## {result['id']}", ""]
         lines += [f"Failed: {failure}." for failure in result["failures"]] or ["Every check held."]
@@ -334,13 +394,24 @@ def report(results, measured_on, args):
     return folder
 
 
+def last_report():
+    reports = sorted((UNIT / "evaluations" / "reports").glob("*-catalog/results.json"))
+    return json.loads(reports[-1].read_text()) if reports else None
+
+
 def measure(args):
     listed = photos(args.photos_dir)
     measured_on = computer()
+    before = last_report()
     results = []
     for entry in entries():
         try:
             result = check(entry, args, listed)
+            if result["speed_ms"] is None:
+                # A busy computer: an earlier time of the same entry stays, said to be earlier.
+                speed_ms, since = rules.earlier_speed(before, measured_on, entry["id"], result["entry_sha256"])
+                if since:
+                    result.update(speed_ms=speed_ms, speed_from=since)
         except (ValueError, OSError, KeyError) as error:
             result = {"id": entry["id"], "passed": False, "failures": [str(error)]}
         results.append(result)
@@ -355,8 +426,7 @@ def measure(args):
 
 def release(_args):
     """Every entry has its facts and a passed check of itself on file (FR-8)."""
-    reports = sorted((UNIT / "evaluations" / "reports").glob("*-catalog/results.json"))
-    facts = json.loads(reports[-1].read_text()) if reports else None
+    facts = last_report()
     labels = {name: labels_bytes(name) for name in LABELS}
     gaps = rules.release_gaps((CATALOG / "catalog.toml").read_text(), facts,
                               (CATALOG / "photos.txt").read_text(), labels)
