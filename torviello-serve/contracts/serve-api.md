@@ -2,7 +2,7 @@
 All under `http://127.0.0.1:<port>`. JSON, `snake_case`, times in ms since 1970, sizes in bytes, durations in ms. `null` means "not known", never 0.
 Errors: `application/problem+json` as the engine sends them (`title`, `status`, `code`, `detail`); the page shows `detail` as text.
 
-`/engine/<route>` forwards to the engine's listed routes unchanged: `POST /engine/classify`, `POST /engine/detect`, `POST /engine/models/{id}/download`, `DELETE /engine/models/{id}/download`, `POST /engine/models/{id}/load`, `POST /engine/models/{id}/unload`, `DELETE /engine/api/v1/models/{id}`. Bodies and answers: `torviello-engine/contracts/openapi.yaml`.
+`/engine/<route>` forwards to the engine's listed routes unchanged: `POST /engine/classify`, `POST /engine/detect`, `POST /engine/models/{id}/download`, `DELETE /engine/models/{id}/download`, `POST /engine/models/{id}/load`, `POST /engine/models/{id}/unload`, `DELETE /engine/api/v1/models/{id}`. Bodies and answers: `torviello-engine/contracts/openapi.yaml`. One exception: `POST /engine/models/{id}/download` takes no body from the page; Serve writes the engine's `DownloadRequest` itself from the catalog entry (address, revision, sha256). A body that is sent is not used. An id that is not in the catalog answers 404.
 
 | Call | Answer |
 |---|---|

@@ -2,10 +2,12 @@
 //! Tests of the parts that need no server.
 
 mod browser;
+mod catalog;
 mod engine_log;
 mod headers;
 mod history;
 mod instance;
+mod listing;
 mod log;
 mod memory;
 mod origin;

@@ -24,6 +24,7 @@ fn start(data: &Path, program: std::path::PathBuf, health: HealthRule) -> Engine
         debug: false,
         start_limit: Duration::from_secs(30),
         health,
+        registry: "models = []".into(),
         log: Arc::new(Log::open(data, 1_000_000, false).unwrap()),
         history: Arc::new(History::default()),
     })
@@ -191,4 +192,27 @@ fn the_end_takes_under_five_seconds_with_everything_stuck() {
     drop(unread);
     filler.join().unwrap();
     assert!(took < Duration::from_secs(5), "{took:?}");
+}
+
+/// The stand-in is not left behind by a test that fails or is stopped.
+#[test]
+fn the_stand_in_ends_when_its_input_closes() {
+    let (root, _) = folder();
+    let program = broken_engine(root.path(), "none", &root.path().join("died"));
+    let mut child = Command::new(program)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(child.try_wait().unwrap().is_none());
+    drop(child.stdin.take());
+    let asked = Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if asked.elapsed() >= Duration::from_secs(10) {
+            let _ = child.kill();
+            panic!("still there after its input closed");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }

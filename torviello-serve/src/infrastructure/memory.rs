@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Torviello.
-//! How much memory a process holds, asked of the system.
+//! How much memory and disk there is, asked of the system.
+
+use std::path::Path;
 
 use tokio::process::Command;
 
@@ -22,6 +24,56 @@ pub async fn resident_bytes(pid: u32) -> Option<u64> {
     } else {
         kilobytes(&run("ps", &["-o", "rss=", "-p", &pid]).await?)
     }
+}
+
+/// The memory the computer has, and what of it can be used now.
+pub async fn computer_bytes() -> (Option<u64>, Option<u64>) {
+    if cfg!(target_os = "linux") {
+        let Ok(all) = tokio::fs::read_to_string("/proc/meminfo").await else {
+            return (None, None);
+        };
+        let of = |name| all.lines().find_map(|line| line.strip_prefix(name));
+        (
+            of("MemTotal:").and_then(kilobytes),
+            of("MemAvailable:").and_then(kilobytes),
+        )
+    } else if cfg!(target_os = "macos") {
+        let total = run("sysctl", &["-n", "hw.memsize"]).await;
+        let free = run("vm_stat", &[]).await;
+        (
+            total.and_then(|total| total.trim().parse().ok()),
+            free.as_deref().and_then(reclaimable),
+        )
+    } else {
+        (None, None)
+    }
+}
+
+/// The pages `vm_stat` counts as free or given up when asked, in bytes.
+#[must_use]
+pub fn reclaimable(vm_stat: &str) -> Option<u64> {
+    let size = vm_stat.split_once("page size of ")?.1;
+    let size: u64 = size.split_whitespace().next()?.parse().ok()?;
+    let mut pages = 0_u64;
+    for name in ["Pages free:", "Pages inactive:", "Pages speculative:"] {
+        let count = vm_stat.lines().find_map(|line| line.strip_prefix(name))?;
+        pages = pages.checked_add(count.trim().trim_end_matches('.').parse().ok()?)?;
+    }
+    pages.checked_mul(size)
+}
+
+/// The room left where `folder` is. Not known on Windows.
+pub async fn disk_free_bytes(folder: &Path) -> Option<u64> {
+    if cfg!(windows) {
+        return None;
+    }
+    let shown = run("df", &["-Pk", folder.to_str()?]).await?;
+    // Read from the end of the line: a volume's name may hold spaces.
+    let line = shown.lines().nth(1)?;
+    let percent = line
+        .split_whitespace()
+        .position(|word| word.ends_with('%'))?;
+    kilobytes(line.split_whitespace().nth(percent.checked_sub(1)?)?)
 }
 
 async fn run(program: &str, arguments: &[&str]) -> Option<String> {

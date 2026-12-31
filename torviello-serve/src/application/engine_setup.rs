@@ -28,13 +28,12 @@ private_routes = []
 "#;
 
 /// Writes the engine's files into `data/engine`, the folder it runs in.
-pub(super) fn write_files(data: &Path) -> io::Result<PathBuf> {
+pub(super) fn write_files(data: &Path, registry: &str) -> io::Result<PathBuf> {
     let folder = std::path::absolute(data)?.join("engine");
     paths::create_private(&folder)?;
     fs::write(folder.join("config.toml"), CONFIG)?;
     fs::write(folder.join("schema.json"), "{}")?;
-    // The catalog of models comes later; until then none is shipped.
-    fs::write(folder.join("registry.toml"), "models = []\n")?;
+    fs::write(folder.join("registry.toml"), registry)?;
     Ok(folder)
 }
 

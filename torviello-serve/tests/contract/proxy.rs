@@ -60,6 +60,8 @@ fn only_listed_routes_pass() {
         ("POST", "/engine/models/%2e%2e/load"),
         ("POST", "/engine/models/x%2Fload"),
         ("POST", "/engine/api/v1/models/%252e%252e/load"),
+        // Serve downloads the catalog's models only.
+        ("POST", "/engine/models/nope/download"),
     ] {
         let answer = call(serve.port, method, path, &[], b"");
         assert_eq!(answer.status, 404, "{method} {path}: {}", answer.body);
@@ -75,7 +77,6 @@ fn only_listed_routes_pass() {
     for (method, path) in [
         ("POST", "/engine/classify"),
         ("POST", "/engine/detect"),
-        ("POST", "/engine/models/nope/download"),
         ("DELETE", "/engine/models/nope/download"),
         ("POST", "/engine/models/nope/load"),
         ("POST", "/engine/models/nope/unload"),

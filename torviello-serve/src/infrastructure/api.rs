@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Torviello.
 //! What Serve answers about itself and its engine.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::Json;
@@ -10,8 +11,10 @@ use serde_json::{Value, json};
 
 use super::http::App;
 use super::log::now_ms;
+use super::memory;
 use crate::domain::engine_log::Level;
 use crate::domain::history::Task;
+use crate::domain::listing;
 
 pub(super) async fn status(State(app): State<Arc<App>>) -> Json<Value> {
     let engine = app.engine.status();
@@ -121,4 +124,40 @@ pub(super) async fn requests(
         })
         .collect();
     Json(json!({"requests": requests, "next": next}))
+}
+
+/// The models the engine is downloading, or failed to; only these have more to
+/// say than the list does.
+fn needs_job(summary: &Value) -> Option<&str> {
+    let state = listing::state(summary);
+    (state == "downloading" || state == "failed").then(|| summary["model_id"].as_str())?
+}
+
+pub(super) async fn models(State(app): State<Arc<App>>) -> Json<Value> {
+    let listed = app.engine.ask("/models").await;
+    let summaries = listed
+        .as_ref()
+        .and_then(|listed| listed["data"].as_array())
+        .map_or(&[][..], Vec::as_slice);
+    let mut jobs = BTreeMap::new();
+    for id in summaries.iter().filter_map(needs_job) {
+        if let Some(job) = app.engine.ask(&format!("/models/{id}/status")).await {
+            jobs.insert(id.to_owned(), job["data"].clone());
+        }
+    }
+    let installed = |id: &str| {
+        app.data
+            .join("models")
+            .join(id)
+            .join("manifest.json")
+            .is_file()
+    };
+    let models = listing::models(&app.catalog, summaries, &jobs, installed);
+    let (computer, available) = memory::computer_bytes().await;
+    Json(json!({
+        "models": models,
+        "disk_free_bytes": memory::disk_free_bytes(&app.data).await,
+        "computer_memory_bytes": computer,
+        "available_memory_bytes": available,
+    }))
 }

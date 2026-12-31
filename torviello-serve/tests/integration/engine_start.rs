@@ -56,6 +56,7 @@ async fn an_engine_that_never_listens_is_given_up_after_one_restart() {
         debug: false,
         start_limit: Duration::from_millis(500),
         health: HealthRule::default(),
+        registry: "models = []".into(),
         log,
         history: Arc::new(History::default()),
     })

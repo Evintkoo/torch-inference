@@ -1,0 +1,11 @@
+# Copyright (c) 2026 Torviello.
+# The photos the catalog check uses: path from the repository root, then licence.
+# H4 needs 20 different photos; check.py does not pass an entry with fewer.
+torviello-media/assets/landing/builders.jpg	LicenseRef-project-original
+torviello-media/assets/landing/city.jpg	LicenseRef-project-original
+torviello-media/assets/landing/teams.jpg	LicenseRef-project-original
+torviello-media/assets/landing/lic-closing.jpg	CC0-1.0
+torviello-media/assets/landing/lic-guarantees.jpg	CC0-1.0
+torviello-media/assets/landing/lic-hero.jpg	CC0-1.0
+torviello-media/assets/landing/lic-ledger.jpg	CC0-1.0
+torviello-media/assets/landing/lic-proof.jpg	CC0-1.0

@@ -9,6 +9,7 @@ use std::process::ExitStatus;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
 use tokio::process::{Child, ChildStdin};
 use tokio::sync::{Notify, watch};
 use tokio::time::{MissedTickBehavior, interval, sleep};
@@ -35,6 +36,8 @@ pub struct Settings {
     /// How long a start may take before it counts as failed.
     pub start_limit: Duration,
     pub health: HealthRule,
+    /// The registry file the engine reads.
+    pub registry: String,
     pub log: Arc<Log>,
     pub history: Arc<History>,
 }
@@ -46,6 +49,7 @@ enum Order {
 }
 
 pub struct EngineProcess {
+    client: reqwest::Client,
     shared: Arc<Shared>,
     max_body_bytes: usize,
     /// Holds one wake-up at most, so that waiting restarts are one.
@@ -57,13 +61,14 @@ impl EngineProcess {
     /// Writes the engine's files and starts it. Must be called inside the
     /// runtime; a program that cannot be run is told by [`Self::status`].
     pub fn start(settings: Settings) -> io::Result<Self> {
-        let folder = engine_setup::write_files(&settings.data)?;
+        let folder = engine_setup::write_files(&settings.data, &settings.registry)?;
         let client = reqwest::Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(io::Error::other)?;
         let shared = Arc::new(Shared::default());
+        let asking = client.clone();
         let present = settings.program.is_file();
         if present {
             shared.set(Phase::Starting, None);
@@ -84,6 +89,7 @@ impl EngineProcess {
         };
         tokio::spawn(supervisor.run(present));
         Ok(Self {
+            client: asking,
             shared,
             max_body_bytes,
             restart,
@@ -110,6 +116,13 @@ impl EngineProcess {
     #[must_use]
     pub fn lines(&self, after: u64, level: Level, model: Option<&str>) -> (Vec<Line>, u64) {
         self.shared.lines().query(after, level, model)
+    }
+
+    /// What the running engine answers to `GET path`; `None` when it cannot be
+    /// asked.
+    pub async fn ask(&self, path: &str) -> Option<Value> {
+        let upstream = self.upstream()?;
+        engine_probe::read(&self.client, &upstream, path).await
     }
 
     /// Starts the engine anew, whether it runs or not.

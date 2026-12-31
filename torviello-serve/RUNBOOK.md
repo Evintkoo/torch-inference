@@ -185,6 +185,7 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | `engine_start_failed` | the engine program is missing (`not_found`) or cannot be run | put `torviello-engine` beside Serve, or pass `--engine` |
 | `serve_started` with `data_dir_ok: false` | the record, or the log, could not be written; without a log the line is on standard error only | check the folder's rights and free space |
 | `serve_start_failed`, `no_free_port` | all eleven ports are taken | pass `--port` |
+| `serve_start_failed`, `catalog` | the built-in model catalog cannot be read: a fault in this build | install another build |
 | `serve_start_failed`, `engine_files` | `engine/` in the data folder cannot be written | check what is there and the folder's rights |
 | `serve_start_failed`, `other_serve_silent` | a Serve holds the folder and does not answer | end that process |
 | `stderr_lines_dropped` | standard error is not read; `serve.log` still has every line | read it, or close it |

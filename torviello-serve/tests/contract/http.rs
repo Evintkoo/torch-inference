@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use torviello_serve::application::engine_process::{EngineProcess, Settings};
+use torviello_serve::domain::catalog::Catalog;
 use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::http::{App, api_paths, listen, router};
@@ -59,12 +60,15 @@ impl Server {
                 debug: false,
                 start_limit: Duration::from_secs(1),
                 health: HealthRule::default(),
+                registry: "models = []".into(),
                 log,
                 history: Arc::clone(&history),
             })
             .unwrap(),
             history,
             client: proxy::client(),
+            catalog: Catalog::load().unwrap(),
+            data: folder.path().to_path_buf(),
         };
         tokio::spawn(async move { axum::serve(listener, router(Arc::new(app))).await.unwrap() });
         Self { port, log: folder }

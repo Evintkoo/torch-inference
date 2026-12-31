@@ -87,6 +87,19 @@ paths:
                 $ref: "#/components/schemas/Requests"
         "403":
           $ref: "#/components/responses/Refused"
+  /api/models:
+    get:
+      operationId: getModels
+      summary: The catalog's models, the person's own, and the room there is.
+      responses:
+        "200":
+          description: Sizes in bytes; null means not known.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Models"
+        "403":
+          $ref: "#/components/responses/Refused"
   /engine/classify:
     post:
       operationId: forwardClassify
@@ -108,10 +121,16 @@ paths:
   /engine/models/{id}/download:
     post:
       operationId: forwardDownload
-      summary: The engine's download of a model.
+      summary: The engine's download of a catalog model. Serve writes the request; a body sent is not used.
       parameters:
         - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
       responses:
+        "404":
+          description: The id is not in the catalog.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         default:
           $ref: "#/components/responses/Engine"
         "403":
@@ -207,6 +226,39 @@ components:
         code: { type: string }
         detail: { type: string }
     ModelId: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" }
+    Models:
+      type: object
+      required: [models, disk_free_bytes, computer_memory_bytes, available_memory_bytes]
+      properties:
+        disk_free_bytes: { type: [integer, "null"] }
+        computer_memory_bytes: { type: [integer, "null"] }
+        available_memory_bytes: { type: [integer, "null"] }
+        models:
+          type: array
+          items:
+            type: object
+            required: [id, name, task, description, source, size_bytes, licence, memory_bytes, speed_ms, measured_on, recommended, state, downloaded_bytes, error]
+            properties:
+              id: { $ref: "#/components/schemas/ModelId" }
+              name: { type: string }
+              task: { type: string }
+              description: { type: string }
+              source: { type: string, enum: [catalog, user] }
+              size_bytes: { type: [integer, "null"] }
+              licence:
+                type: [object, "null"]
+                required: [name, url, note]
+                properties:
+                  name: { type: string }
+                  url: { type: string }
+                  note: { type: [string, "null"] }
+              memory_bytes: { type: [integer, "null"] }
+              speed_ms: { type: [number, "null"] }
+              measured_on: { type: [string, "null"] }
+              recommended: { type: boolean }
+              state: { type: string, enum: [absent, downloading, ready, loading, loaded, failed] }
+              downloaded_bytes: { type: [integer, "null"] }
+              error: { type: [string, "null"] }
     Activity:
       type: object
       required: [now, points, models]

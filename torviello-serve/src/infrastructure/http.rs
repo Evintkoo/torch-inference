@@ -3,6 +3,7 @@
 
 use std::io;
 use std::net::Ipv4Addr;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,6 +20,7 @@ use super::log::Log;
 use super::web::{self, Asset};
 use super::{api, proxy};
 use crate::application::engine_process::EngineProcess;
+use crate::domain::catalog::Catalog;
 use crate::domain::history::History;
 use crate::domain::origin::{Refused, allowed};
 
@@ -35,6 +37,9 @@ pub struct App {
     pub engine: EngineProcess,
     pub history: Arc<History>,
     pub client: proxy::Client,
+    pub catalog: Catalog,
+    /// Serve's data folder.
+    pub data: PathBuf,
 }
 
 /// Serve can be ended with this; the engine is ended first.
@@ -83,11 +88,12 @@ fn route(path: &'static str, calls: MethodRouter<Arc<App>>) -> Route {
 /// Every address Serve answers itself, apart from the page. The test of the
 /// `Host` and `Origin` rule asks each of [`api_paths`], so a route added here
 /// cannot be left out of it.
-fn api_routes() -> [Route; 5] {
+fn api_routes() -> [Route; 6] {
     [
         route("/api/status", get(api::status)),
         route("/api/engine/restart", post(api::restart)),
         route("/api/activity", get(api::activity)),
+        route("/api/models", get(api::models)),
         route("/api/logs", get(api::logs)),
         route("/api/requests", get(api::requests)),
     ]

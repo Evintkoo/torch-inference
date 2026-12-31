@@ -15,7 +15,8 @@ root-hygiene section and root `AGENTS.md`.
 - `contracts/` — machine-readable interfaces and event schemas.
 - `src/` — the local app's server: `domain/` (rules), `application/` (the engine), `infrastructure/` (files, network, browser).
 - `tests/` — unit, contract, and integration tests (Rust), and the manifest tests (Python).
-- `catalog/labels/` — the usual class names (ImageNet 1,000 and COCO 80), one per line.
+- `catalog/` — `catalog.toml`, the models Serve offers; `labels/`, the usual class names (ImageNet 1,000 and COCO 80),
+  one per line; `check.py`, which checks and measures the entries with the photos in `photos.txt`.
 - `web/` — the page of the local app, Torviello Serve ([web/README.md](web/README.md)).
 - `evaluations/` — plans, datasets, reports, and release decisions.
 
@@ -46,6 +47,17 @@ cargo fmt --all --check
 TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page cargo clippy --all-targets --locked -- -D warnings
 TORVIELLO_SERVE_WEB_DIST=tests/fixtures/page cargo test --locked
 ```
+
+### Catalog check
+
+```sh
+torviello-serve/catalog/check.py measure --record   # release builds of Serve and the engine
+torviello-serve/catalog/check.py release            # fails unless every entry may be released
+```
+
+`measure` compares the engine's answers with ONNX Runtime given the maker's
+preparation of the same photo, measures memory, and measures speed only with a
+release engine on a calm computer. It writes a report under `evaluations/reports/`.
 
 ## Self-hosted deployment
 

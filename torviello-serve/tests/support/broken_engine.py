@@ -1,11 +1,16 @@
 # Copyright (c) 2026 Torviello.
 """Stands where the engine is and misbehaves in ways the real one cannot be
 asked to. Arguments: the path on which it dies, or "none", or "flaky" to leave
-every second health check unanswered; and the file it writes when it dies. Every answer carries headers Serve must not pass on."""
+every second health check unanswered, or "record" to keep what a download asks;
+and the file it writes then. Every answer carries headers Serve must not pass on.
+It ends when its standard input closes, as the engine does, and after two minutes
+at the latest, so that no test leaves it behind."""
 
 import os
+import signal
 import socket
 import sys
+import threading
 
 die_on, marker = sys.argv[1], sys.argv[2]
 listener = socket.create_server(("127.0.0.1", 0))
@@ -13,6 +18,16 @@ port = listener.getsockname()[1]
 sys.stdout.write('{"fields":{"event":"listening","port":%d}}\n' % port)
 sys.stdout.flush()
 described = checked = 0
+
+
+def end_with_input():
+    while os.read(0, 4096):
+        pass
+    os._exit(0)
+
+
+signal.alarm(120)
+threading.Thread(target=end_with_input, daemon=True).start()
 
 
 def die_holding(connection):
@@ -42,6 +57,13 @@ while True:
     # The first description is asked for when the engine became ready.
     if path == die_on and (path != "/system" or described == 2):
         die_holding(connection)
+    if die_on == "record" and "/download" in path:
+        head, _, body = request.partition("\r\n\r\n")
+        length = [l for l in head.split("\r\n") if l.lower().startswith("content-length:")]
+        while length and len(body) < int(length[0].split(":")[1]):
+            body += connection.recv(65536).decode("latin-1")
+        with open(marker, "w") as kept:
+            kept.write(head + "\r\n\r\n" + body)
     checked += path == "/health/live"
     if die_on == "flaky" and path == "/health/live" and checked % 2 == 0:
         with open(marker, "a") as missed:

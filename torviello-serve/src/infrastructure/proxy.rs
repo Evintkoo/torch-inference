@@ -10,7 +10,7 @@ use std::time::Instant;
 use axum::body::{Body, HttpBody};
 use axum::extract::{Request, State};
 use axum::http::response::Parts;
-use axum::http::{HeaderMap, HeaderName, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
 use http_body_util::{BodyExt, LengthLimitError, Limited};
 use hyper::body::Incoming;
@@ -22,6 +22,7 @@ use serde_json::Value;
 use super::http::{App, problem};
 use super::log::now_ms;
 use crate::application::engine_process::Upstream;
+use crate::domain::catalog::Catalog;
 use crate::domain::history::{Sample, Task};
 use crate::domain::route::{Call, listed};
 
@@ -127,6 +128,23 @@ fn call_word(call: Call) -> &'static str {
     }
 }
 
+/// The download call as Serve writes it from the catalog. What the caller sent,
+/// query and body, is left behind, so that nobody can make Serve fetch another
+/// address. `None` for a model that is not in the catalog.
+fn from_catalog(catalog: &Catalog, path: &str, request: Request) -> Option<Request> {
+    let id = path.strip_prefix("/models/")?.strip_suffix("/download")?;
+    let body = catalog.download(id)?;
+    let (mut parts, _) = request.into_parts();
+    parts.uri = parts.uri.path().parse().ok()?;
+    parts.headers = HeaderMap::new();
+    let json = HeaderValue::from_static("application/json");
+    parts.headers.insert(header::CONTENT_TYPE, json);
+    parts
+        .headers
+        .insert(header::CONTENT_LENGTH, body.len().into());
+    Some(Request::from_parts(parts, Body::from(body)))
+}
+
 /// Sends the call on to the engine, under Serve's token.
 async fn send(
     app: &App,
@@ -213,6 +231,16 @@ pub(super) async fn forward(State(app): State<Arc<App>>, request: Request) -> Re
         app.log.route_refused();
         let detail = "Serve does not pass this call to the engine.";
         return problem(StatusCode::NOT_FOUND, "not_found", detail);
+    };
+    let request = if method == Method::POST && path.ends_with("/download") {
+        let Some(request) = from_catalog(&app.catalog, path, request) else {
+            app.log.route_refused();
+            let detail = "Serve downloads the models of its catalog only.";
+            return problem(StatusCode::NOT_FOUND, "not_found", detail);
+        };
+        request
+    } else {
+        request
     };
     let Some(engine) = app.engine.upstream() else {
         let detail = "The engine is not running.";

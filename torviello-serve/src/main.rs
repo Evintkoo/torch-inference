@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use torviello_serve::application::engine_process::{EngineProcess, Settings};
+use torviello_serve::domain::catalog::Catalog;
 use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::http::{App, listen, router, stop_asked};
@@ -122,6 +123,10 @@ async fn run(options: Options) -> Result<(), String> {
         None => beside_serve()
             .map_err(|error| format!("the engine's place cannot be found ({error})"))?,
     };
+    let catalog = Catalog::load().map_err(|error| {
+        log.serve_start_failed("catalog");
+        format!("the catalog of models cannot be read ({error})")
+    })?;
     let engine = EngineProcess::start(Settings {
         program,
         data: data.clone(),
@@ -129,6 +134,7 @@ async fn run(options: Options) -> Result<(), String> {
         debug,
         start_limit: Duration::from_mins(1),
         health: HealthRule::default(),
+        registry: catalog.engine_registry(),
         log: Arc::clone(&log),
         history: Arc::clone(&history),
     })
@@ -144,6 +150,8 @@ async fn run(options: Options) -> Result<(), String> {
         engine,
         history,
         client: proxy::client(),
+        catalog,
+        data,
     };
     let open = options.open;
     // Opening waits for the system's command, so it must not hold up answers.

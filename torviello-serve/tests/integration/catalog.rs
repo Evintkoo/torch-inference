@@ -1,0 +1,172 @@
+// Copyright (c) 2026 Torviello.
+//! The catalog through the running program: what `/api/models` says and what a
+//! download asks the engine for.
+
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use torviello_serve::domain::catalog::Catalog;
+
+use crate::support::{
+    PATIENCE, Serve, add_tiny_model, call, command, engine_program, folder, free_port,
+};
+
+fn model<'a>(list: &'a Value, id: &str) -> &'a Value {
+    let models = list["models"].as_array().unwrap();
+    models
+        .iter()
+        .find(|model| model["id"] == id)
+        .unwrap_or_else(|| panic!("no {id} in {list}"))
+}
+
+#[test]
+fn the_catalog_and_the_persons_models_are_listed() {
+    let (_root, data) = folder();
+    add_tiny_model(&data);
+    // The engine starts, so it takes the registry written from the catalog.
+    let serve = Serve::with_engine(&data);
+    let list = serve.fetch("/api/models");
+    for entry in &Catalog::load().unwrap().models {
+        let shown = model(&list, &entry.id);
+        assert_eq!(
+            (&shown["source"], &shown["state"]),
+            (&json!("catalog"), &json!("absent")),
+            "{shown}"
+        );
+        assert_eq!(shown["size_bytes"], entry.files[0].size_bytes);
+        assert_eq!(shown["licence"]["url"], entry.licence.url);
+        assert_eq!(shown["memory_bytes"], json!(entry.memory_bytes));
+        assert_eq!(shown["speed_ms"], json!(entry.speed_ms));
+    }
+    let own = model(&list, "tiny");
+    assert_eq!(
+        (&own["source"], &own["state"], &own["licence"]),
+        (&json!("user"), &json!("ready"), &Value::Null),
+        "{own}"
+    );
+    assert!(own["size_bytes"].as_u64().unwrap() > 0);
+    serve.load_tiny();
+    assert_eq!(
+        model(&serve.fetch("/api/models"), "tiny")["state"],
+        "loaded"
+    );
+    assert!(
+        list["computer_memory_bytes"].as_u64().unwrap() > 1 << 30,
+        "{list}"
+    );
+    assert!(
+        list["available_memory_bytes"].as_u64().unwrap() > 0,
+        "{list}"
+    );
+    assert!(
+        list["disk_free_bytes"].as_u64().unwrap() > 1 << 20,
+        "{list}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_download_is_written_by_serve_from_the_catalog() {
+    let (root, data) = folder();
+    let asked = root.path().join("asked");
+    let program = crate::support::broken_engine(root.path(), "record", &asked);
+    let mut start = command(&data, free_port());
+    start.arg("--engine").arg(program);
+    let serve = Serve::spawn(start);
+    serve.wait_for("running");
+    let catalog = Catalog::load().unwrap();
+    let id = &catalog.models[0].id;
+    let foreign = br#"{"source":{"scheme":"https","url":"https://evil.example/x"}}"#;
+    for body in [&b""[..], foreign] {
+        let _ = std::fs::remove_file(&asked);
+        let answer = serve.submit(
+            &format!("/engine/models/{id}/download?x=1"),
+            "text/plain",
+            body,
+        );
+        assert_eq!(answer.status, 200, "{}", answer.body);
+        let sent = std::fs::read_to_string(&asked).unwrap();
+        let (head, sent) = sent.split_once("\r\n\r\n").unwrap();
+        assert!(
+            head.starts_with(&format!("POST /models/{id}/download HTTP/1.1")),
+            "{head}"
+        );
+        assert!(head.contains("content-type: application/json"), "{head}");
+        assert!(!head.contains("text/plain"), "{head}");
+        assert_eq!(sent, catalog.download(id).unwrap());
+    }
+    let _ = std::fs::remove_file(&asked);
+    for id in ["tiny", "nothing"] {
+        let answer = serve.submit(&format!("/engine/models/{id}/download"), "text/plain", b"");
+        assert_eq!(
+            (answer.status, &answer.json()["code"]),
+            (404, &json!("not_found")),
+            "{}",
+            answer.body
+        );
+    }
+    assert!(!asked.exists(), "the engine was asked for a foreign id");
+}
+
+/// Stands as the engine's way out: it notes what is asked for and lets nothing
+/// through.
+fn dead_end() -> (u16, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&heard);
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut request = [0; 4096];
+            let read = stream.read(&mut request).unwrap_or(0);
+            let text = String::from_utf8_lossy(&request[..read]);
+            kept.lock()
+                .unwrap()
+                .push(text.lines().next().unwrap_or("").to_owned());
+            let _ = stream.write_all(b"HTTP/1.1 502 Bad Gateway\r\ncontent-length: 0\r\n\r\n");
+        }
+    });
+    (port, heard)
+}
+
+/// The real engine takes the request and goes where the catalog says; the way
+/// there is shut, so nothing leaves this computer and nothing is installed.
+#[test]
+fn a_download_that_cannot_be_made_is_shown_as_failed_and_leaves_nothing() {
+    let (_root, data) = folder();
+    let (way_out, heard) = dead_end();
+    let mut start = command(&data, free_port());
+    start.arg("--engine").arg(engine_program());
+    let proxy = format!("http://127.0.0.1:{way_out}");
+    start
+        .env("HTTPS_PROXY", proxy)
+        .env_remove("NO_PROXY")
+        .env_remove("no_proxy");
+    let serve = Serve::spawn(start);
+    serve.wait_for("running");
+    let catalog = Catalog::load().unwrap();
+    let id = &catalog.models[0].id;
+    let path = format!("/engine/models/{id}/download");
+    let answer = call(serve.port, "POST", &path, &[], b"");
+    assert_eq!(answer.status, 202, "{}", answer.body);
+    let since = Instant::now();
+    let shown = loop {
+        let list = serve.fetch("/api/models");
+        let shown = model(&list, id).clone();
+        if shown["state"] == "failed" {
+            break shown;
+        }
+        assert!(since.elapsed() < PATIENCE, "{shown}");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(shown["error"], "The download failed.");
+    let heard = heard.lock().unwrap();
+    assert!(!heard.is_empty());
+    for line in heard.iter() {
+        assert!(line.starts_with("CONNECT huggingface.co:443 "), "{line}");
+    }
+    assert!(!data.join("models").join(id).join("asset.bin").exists());
+}
