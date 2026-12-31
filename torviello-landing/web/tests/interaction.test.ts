@@ -18,6 +18,10 @@ import { proxy } from "../node_modules/svelte/src/internal/client/index.js";
 
 import TaskVisual from "@torviello/design/src/ui/molecules/TaskVisual.svelte";
 import App from "../src/App.svelte";
+import { parseReleases } from "../src/content/releases";
+import { serveCopy } from "../src/content/serve";
+import LandingPage from "../src/pages/LandingPage.svelte";
+import { withServeRelease } from "./fixtures/serve-release";
 
 test("the composed app mounts with landmarks and anchors in place", () => {
   const target = document.createElement("div");
@@ -167,4 +171,21 @@ test("a picture waits for the reader, morphs once, and morphs again for another 
   unmount(app);
   globalThis.IntersectionObserver = real.observer;
   globalThis.matchMedia = real.media;
+});
+
+test("the install command shown and copied is the one of the chosen system (TD-10)", async () => {
+  const copied: string[] = [];
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => void copied.push(text) } });
+  const target = document.createElement("div");
+  document.body.appendChild(target);
+  const page = mount(LandingPage, { target, props: { releases: parseReleases(withServeRelease()) } });
+  const panel = (id: string) => document.getElementById(`view-panel-${id}`)!;
+  document.getElementById("view-tab-windows")!.click();
+  flushSync();
+  expect([panel("macos").hidden, panel("windows").hidden]).toEqual([true, false]);
+  document.querySelector<HTMLButtonElement>('[aria-label="Copy install command"]')!.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(copied).toEqual([serveCopy.systems[2].command]);
+  unmount(page);
+  target.remove();
 });

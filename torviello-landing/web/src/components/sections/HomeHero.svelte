@@ -6,7 +6,12 @@
   import type { Component } from "svelte";
 
   import { facts, heroCopy } from "../../content/home";
+  import { serveCopy } from "../../content/serve";
   import Button from "@torviello/design/src/ui/atoms/Button.svelte";
+
+  /** Whether the newest release holds Torviello Serve (TD-10). */
+  let { serve = false }: { serve?: boolean } = $props();
+  const primary = $derived(serve ? serveCopy.action : heroCopy.primary);
 
   let Engine = $state<Component | null>(null);
 
@@ -19,12 +24,12 @@
 
 <div>
   <div class="tv-wrap">
-  <header class="tv-hero">
+  <header class="tv-hero" class:tv-hero--serve={serve}>
     <div>
       <Heading variant="display" lines={heroCopy.lines} />
       <p class="tv-hero__body tv-type-muted">{heroCopy.body}</p>
       <div class="tv-hero__actions">
-        <Button label={heroCopy.primary.label} href={heroCopy.primary.href} />
+        <Button label={primary.label} href={primary.href} />
         <a class="tv-hero__secondary" href={heroCopy.secondary.href}>{heroCopy.secondary.label}</a>
       </div>
     </div>
@@ -111,6 +116,23 @@
 
     .tv-facts {
       grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* Below this width the longer main action puts the second link on a line of
+     its own. The room under the drawing gives up that line (a row of 44px and
+     its gap), so nothing below the hero moves. */
+  @media (max-width: 466px) {
+    .tv-hero--serve {
+      padding-bottom: calc(var(--tv-space-12) - 44px);
+    }
+
+    .tv-hero--serve .tv-hero__actions {
+      row-gap: var(--tv-space-4);
+    }
+
+    .tv-hero--serve .tv-hero__visual {
+      margin-top: 0;
     }
   }
 </style>

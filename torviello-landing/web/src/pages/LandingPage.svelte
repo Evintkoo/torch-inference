@@ -8,18 +8,22 @@
   import OperationsSection from "../components/sections/OperationsSection.svelte";
   import ReleaseLog from "../components/sections/ReleaseLog.svelte";
   import ResultsSection from "../components/sections/ResultsSection.svelte";
+  import TrySection from "../components/sections/TrySection.svelte";
   import WorkloadSection from "../components/sections/WorkloadSection.svelte";
   import LandingTemplate from "@torviello/design/src/layout/LandingTemplate.svelte";
   import NavBar from "@torviello/design/src/ui/organisms/NavBar.svelte";
   import SiteFooter from "@torviello/design/src/ui/organisms/SiteFooter.svelte";
   import { proofSummary } from "../content/benchmark-derive";
   import type { BenchmarkReport } from "../content/benchmark-report";
+  import { releaseEntries, type ReleaseEntry } from "../content/releases";
   import { siteNav } from "../content/home";
   import { footer as footerContent } from "../content/landing";
   import { links } from "../content/site";
 
   /** The validated benchmark report; absent only where no data is built in (tests). */
-  let { benchmark = null }: { benchmark?: BenchmarkReport | null } = $props();
+  let { benchmark = null, releases = releaseEntries }: { benchmark?: BenchmarkReport | null; releases?: readonly ReleaseEntry[] } = $props();
+  // The download links lead to the newest release, so only that one counts.
+  const serve = $derived(releases[0]?.serve === true);
   const summary = $derived(benchmark ? proofSummary(benchmark) : null);
 </script>
 
@@ -29,12 +33,13 @@
   {/snippet}
 
   {#snippet children()}
-    <HomeHero />
+    <HomeHero {serve} />
+    {#if serve}<TrySection />{/if}
     <WorkloadSection />
     <ResultsSection {summary} />
     <FirstRunSection />
     <OperationsSection />
-    <ReleaseLog />
+    <ReleaseLog {releases} />
     <CommercialTeaser />
   {/snippet}
 

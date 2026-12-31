@@ -9,7 +9,7 @@ supersedes LP-01 (sticky pill nav) and house rule 10 (icon on every action)
 where the design differs.
 
 - **TD-01** The home page MUST read: hero, fact strip, engine workloads
-  (`#product`), performance on paper (`#performance`), first run (`#install`),
+  (`#product`; `#try` before it, TD-10), performance on paper (`#performance`), first run (`#install`),
   operations (`#operations`), release log (`#releases`), commercial (`#commercial`), footer (`#community`).
   `#download` MUST keep resolving.
 - **TD-02** The hero MUST show one `h1` "Run inference on your own hardware." and
@@ -48,3 +48,8 @@ where the design differs.
   scrolls into view, when the tab changes and when the pointer enters it. It rests
   in between, and under reduced motion both sides stand still. (Added 2026-12-28,
   owner direction.)
+- **TD-10** While the newest release holds the Torviello Serve download of all three systems, the hero's main action MUST
+  be "Try it on your computer" and lead to `#try`, right after the fact strip: a screenshot of the real app, three steps,
+  the install command for each system (equal to the install guide's) and what the version does not do. Otherwise the page
+  MUST NOT mention Serve. The state comes from the release data the page is built from. Between the two states nothing
+  in or above the hero and the fact strip may move at 1440 or 390 px. (Added 2026-12-31.)

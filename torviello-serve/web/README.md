@@ -2,7 +2,7 @@
 
 The page of Torviello Serve: try image models on your own computer. A Svelte 5 app built with Vite and Bun, with the
 design unit's parts and tokens. It is static files; the Serve program sends them and answers the calls in
-[`../contracts/serve-api.md`](../contracts/serve-api.md). That program does not exist yet.
+[`../contracts/serve-api.md`](../contracts/serve-api.md). The build puts the files into that program.
 
 ## The frame
 
@@ -41,6 +41,9 @@ Run them in this folder, after `bun install --frozen-lockfile`.
 | `bun run build` | static files in `dist/`, with relative asset paths |
 
 The test server is `tests/server.ts`. It answers with the documented shapes; it is not the engine.
+
+`scripts/picture.ts` takes the pictures of the app that the site shows
+([how](../../torviello-media/assets/landing/README.md#torviello-serve-screenshots-2026-12-31)).
 
 ## What the server must do
 
