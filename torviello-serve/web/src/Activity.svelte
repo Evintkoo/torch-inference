@@ -161,7 +161,11 @@
           { key: "p99", label: "Slowest 1%", numeric: true },
         ]} />
     {:else if !failed}
-      <Waiting label="Fetching the last hour…" />
+      {#if paused}
+        <p class="tv-type-muted">Paused before the last hour was loaded. Continue to load it.</p>
+      {:else}
+        <Waiting label="Fetching the last hour…" />
+      {/if}
     {/if}
     <div class="latest">
       <!-- the table's caption is the heading; without a table it is written here -->
@@ -169,7 +173,11 @@
         <h2 class="tv-size-md tv-semibold">Latest requests</h2>
       {/if}
       {#if listed === null && !listError}
-        <Waiting label="Fetching the latest requests…" />
+        {#if paused}
+          <p class="tv-type-muted">Paused before the latest requests were loaded.</p>
+        {:else}
+          <Waiting label="Fetching the latest requests…" />
+        {/if}
       {:else if requestRows.length || !listError}
         <DataTable caption="Latest requests" rowKey="id" rows={requestRows} cell={requestCell} empty="No requests to list."
           columns={[

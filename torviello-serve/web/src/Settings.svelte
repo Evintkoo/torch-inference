@@ -23,7 +23,8 @@
     dirty?: boolean;
     /** The engine is on its way up. */
     starting: boolean;
-    onrestart: () => Promise<void>;
+    /** Gives why the restart failed, or "". */
+    onrestart: () => Promise<string>;
     onsearch: () => void;
   }
 
@@ -42,6 +43,8 @@
   /** The saves that went through: a question asked before one is out of date. */
   let writes = 0;
   let restarting = $state(false);
+  /** Why the last restart failed, and what was in use when it was asked for. */
+  let unrestarted = $state.raw<{ inUse: string; why: string } | null>(null);
   let poller: ReturnType<typeof poll> | undefined;
 
   const changed = $derived(!!got && !!draft && differs(draft as Settings, got.settings).length > 0);
@@ -135,9 +138,12 @@
   }
 
   async function restart(): Promise<void> {
-    if (restarting) return;
+    if (restarting || !got) return;
     restarting = true;
-    await onrestart();
+    unrestarted = null;
+    const inUse = JSON.stringify(got.active);
+    const why = await onrestart();
+    unrestarted = { inUse, why };
     await poller?.now();
     restarting = false;
   }
@@ -174,6 +180,8 @@
             Restarting stops the engine for a moment. {interrupted}
           </p>
           <span><Button label="Restart the engine" size="compact" disabled={restarting || starting} onclick={restart} /></span>
+          <!-- once other values are in use, the restart has happened after all -->
+          <p class="tv-alert" role="alert">{unrestarted?.inUse === JSON.stringify(got.active) ? unrestarted.why : ""}</p>
         </div>
       {/if}
       <form bind:this={form} novalidate onsubmit={save}>

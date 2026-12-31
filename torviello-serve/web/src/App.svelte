@@ -97,7 +97,8 @@
   const trouble = $derived.by(() => {
     if (unreachable) return "Torviello Serve is not answering. Start it again; this page reconnects by itself.";
     const engine = status?.engine;
-    if (restartError) return restartError;
+    // a late answer is about an engine that may have moved on: its state wins
+    if (restartError && engine?.state === "stopped") return restartError;
     if (engine?.state === "stopped") return `The engine is stopped. ${engine.reason ?? ""}`;
     if (engine?.state === "starting") return "The engine is starting.";
     if (engine?.state === "restarting") return "The engine stopped and is starting again.";
@@ -293,8 +294,9 @@
     sending.delete(same);
   }
 
-  async function restart(): Promise<void> {
-    if (restarting) return;
+  /** Gives why the restart was refused or left unanswered, or "". */
+  async function restart(): Promise<string> {
+    if (restarting) return "";
     restarting = true;
     restartError = "";
     try {
@@ -304,6 +306,7 @@
     }
     await poller?.now();
     restarting = false;
+    return restartError;
   }
 
   const controls: Controls = {

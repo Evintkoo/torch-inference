@@ -5,7 +5,7 @@ import { jpeg, open, until } from "./page";
 
 import { afterEach, expect, test } from "bun:test";
 
-import { engine, model, points, serve, type State, type TestServer } from "../server";
+import { engine, model, points, serve, settings, type State, type TestServer } from "../server";
 
 let server: TestServer;
 let page: ReturnType<typeof open>;
@@ -41,11 +41,13 @@ test("Pause before the lists have arrived holds what is shown", async () => {
   server.note("mobilenet", "classification");
   await page.press("Pause");
   await Bun.sleep(700);
-  await page.shows("Fetching the latest requests…");
-  expect(page.text()).toContain("Fetching the last hour…");
+  // nothing is being fetched for this screen, so it does not say so
+  await page.shows("Paused before the latest requests were loaded.");
+  expect(page.text()).toContain("Paused before the last hour was loaded.");
+  expect(page.text()).not.toContain("Fetching");
   expect(page.target.querySelector(".tv-strip__empty")?.textContent ?? "").toBe("");
   await page.press("Continue");
-  await until(() => !page.text().includes("Fetching"), "the lists");
+  await until(() => !/Fetching|were loaded|was loaded/.test(page.text()), "the lists");
 });
 
 test("a question that is not answered in time is not worded as an action", async () => {
@@ -94,6 +96,7 @@ test("a photo the model gave no answer for says so", async () => {
   start({ models: loaded(), garbled: { "POST /engine/classify": '{"data":[],"meta":{"latency_ms":9,"request_id":"r1"}}' } }, "#/playground");
   await page.choose(jpeg());
   await page.shows("The model gave no answer for this photo.");
+  expect(announced()).toContain("The model gave no answer for this photo.");
   expect(page.text()).not.toContain("Best matches");
 });
 
@@ -106,3 +109,69 @@ test("Serve not answering is said once on Activity", async () => {
   await Bun.sleep(300);
   expect(page.text().split(away).length - 1).toBe(1);
 });
+
+const notice = () => page.target.querySelector(".tv-app__notice")?.textContent ?? "";
+const SILENT = "Serve did not answer in time";
+
+for (const [what, patience, refusal] of [
+  ["a timeout", 400, undefined],
+  ["a 409", 5000, { status: 409, detail: REFUSED }],
+] as const) {
+  test(`${what} that comes after the engine is running again says nothing`, async () => {
+    start({
+      engine: stopped(),
+      // an answer that is given up on must not arrive and restart the engine here
+      slow: { "POST /api/engine/restart": refusal ? 700 : 5000 },
+      refuse: refusal ? { "POST /api/engine/restart": refusal } : {},
+    }, "#/models", patience);
+    await page.press("Start the engine again");
+    server.state.engine = engine();
+    await page.shows("The engine is running");
+    await Bun.sleep(1000);
+    expect(notice()).not.toContain(refusal ? REFUSED : SILENT);
+    expect(announced()).not.toContain(refusal ? REFUSED : SILENT);
+    // and it does not come back when the engine stops for another reason
+    server.state.engine = engine({ state: "stopped", reason: "Out of memory." });
+    await page.shows("Out of memory.");
+  });
+}
+
+test("a refusal while the engine stays stopped is read and stays", async () => {
+  start({ engine: stopped(), refuse: { "POST /api/engine/restart": { status: 409, detail: REFUSED } } });
+  await page.press("Start the engine again");
+  await until(() => announced().includes(REFUSED), "the announcement");
+  await Bun.sleep(200);
+  expect(notice()).toContain(REFUSED);
+});
+
+const waiting = () => page.target.querySelector(".later");
+
+test("a restart refused in Settings says so beside its button until the next press", async () => {
+  start({ settings: settings({ port: 8430 }), refuse: { "POST /api/engine/restart": { status: 409, detail: REFUSED } } }, "#/settings");
+  await page.press("Restart the engine");
+  await until(() => waiting()?.querySelector('[role="alert"]')?.textContent === REFUSED, "the refusal");
+  await Bun.sleep(200);
+  expect(waiting()!.textContent).toContain(REFUSED);
+  expect(notice()).not.toContain(REFUSED);
+  server.state.slow["POST /api/engine/restart"] = 300;
+  await page.press("Restart the engine");
+  expect(waiting()!.textContent).not.toContain(REFUSED);
+});
+
+for (const [when, delay] of [["before", 700], ["after", 0]] as const) {
+  test(`a restart seen to have happened ${when} its late answer leaves no error in Settings`, async () => {
+    start({
+      settings: settings({ port: 8430 }),
+      slow: { "POST /api/engine/restart": delay },
+      refuse: { "POST /api/engine/restart": { status: 409, detail: REFUSED } },
+    }, "#/settings", 5000);
+    await page.press("Restart the engine");
+    if (!delay) await page.shows(REFUSED);
+    server.state.active = server.state.settings;
+    await until(() => !waiting(), "the restart to be seen");
+    await Bun.sleep(1000);
+    server.state.settings = settings({ port: 8500 });
+    await until(waiting, "a new change that waits");
+    expect(page.text()).not.toContain(REFUSED);
+  });
+}
