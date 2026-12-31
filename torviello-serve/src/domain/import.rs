@@ -148,11 +148,20 @@ pub fn free_id(name: &str, taken: &BTreeSet<String>) -> String {
     let mut free = id.to_owned();
     let mut number = 1_u32;
     // `import` is the engine's folder.
-    while free == "import" || taken.contains(&free) {
+    while free == "import" || device_name(&free) || taken.contains(&free) {
         number += 1;
         free = format!("{id}-{number}");
     }
     free
+}
+
+/// Windows keeps these names for its devices; the engine refuses them.
+fn device_name(id: &str) -> bool {
+    let numbered = id
+        .strip_prefix("com")
+        .or_else(|| id.strip_prefix("lpt"))
+        .is_some_and(|number| number.len() == 1 && number.bytes().all(|b| b.is_ascii_digit()));
+    numbered || matches!(id, "con" | "prn" | "aux" | "nul")
 }
 
 /// Whether `id` is one [`free_id`] can have made.

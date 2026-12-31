@@ -67,3 +67,19 @@ async fn an_upload_that_would_fill_the_disk_does_not_fit() {
     assert!(fits(folder.path(), 1).await);
     assert!(cfg!(windows) || !fits(folder.path(), u64::MAX / 2).await);
 }
+
+/// Windows gives these names to devices: no folder can have one.
+#[test]
+fn a_device_name_is_not_made_into_an_id() {
+    use torviello_serve::domain::import::free_id;
+    let none = std::collections::BTreeSet::new();
+    for name in [
+        "con", "CON", "prn", "aux", "nul", "com1", "com9", "lpt1", "lpt9",
+    ] {
+        let id = free_id(name, &none);
+        assert_eq!(id, format!("{}-2", name.to_ascii_lowercase()), "{name}");
+    }
+    for name in ["console", "com10", "lpt0x", "my-con"] {
+        assert_eq!(free_id(name, &none), name);
+    }
+}
