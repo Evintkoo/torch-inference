@@ -354,3 +354,28 @@ fn the_events_name_the_model_and_never_a_file() {
     assert!(!log.contains(&engine.dir.display().to_string()), "{log}");
     engine.clean();
 }
+
+/// A mounted model folder may take no new files. Only an import needs one.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_engine_starts_on_a_model_folder_that_takes_no_new_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let engine = Engine::new("refuse-read-only");
+    let (dir, root) = (engine.dir.clone(), engine.root());
+    drop(engine);
+    let _ = std::fs::remove_dir(root.join("import"));
+    let mode = |mode| std::fs::set_permissions(&root, std::fs::Permissions::from_mode(mode));
+    mode(0o555).expect("read only");
+    let (state, events) = capture(|| build_state(config_in(&dir)));
+    mode(0o755).expect("writable");
+    state.expect("starts");
+    let warned: Vec<_> = events
+        .iter()
+        .filter(|line| line["fields"]["event"] == "import_folder_unavailable")
+        .collect();
+    assert_eq!(warned.len(), 1, "{events:?}");
+    assert_eq!(warned[0]["level"], "WARN");
+    let logged = warned[0].to_string();
+    assert!(!logged.contains(&root.display().to_string()), "{logged}");
+    let _ = std::fs::remove_dir_all(dir);
+}

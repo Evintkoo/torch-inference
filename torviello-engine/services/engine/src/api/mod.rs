@@ -85,7 +85,13 @@ pub fn build_state(config: Config) -> AppResult<AppState> {
         config.max_model_bytes,
     )?);
     // The folder first: a start may have a file to give back to it.
-    assets.prepare_import_dir()?;
+    // A mounted folder may take no new files; only an import needs this one.
+    if assets.prepare_import_dir().is_err() {
+        tracing::warn!(
+            event = "import_folder_unavailable",
+            "the import folder of the model folder cannot be made: adding a file will not work"
+        );
+    }
     assets.claim_staging();
     let registry = Arc::new(SharedRegistry::open(
         std::path::Path::new(&config.model_registry),
