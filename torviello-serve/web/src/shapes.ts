@@ -71,6 +71,7 @@ export const settings = shape({
   settings: values,
   active: values,
   port_given: (v) => v === undefined || bool(v),
+  port_taken: (v) => v === undefined || orNull(num)(v),
   limits: (v) => typeof v === "object" && v !== null && Object.values(v).every(shape({ min: num, max: num })),
 });
 

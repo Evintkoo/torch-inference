@@ -211,3 +211,12 @@ test("an hour partly before Serve started speaks of the time since it did", asyn
   // the list of latest requests has its own words for being empty
   expect(about()).not.toMatch(/No requests (since|in this hour|to Mobile)/);
 });
+
+// Serve could not have the saved port and took the next one. Nothing waits for
+// a restart, and the saved port's address belongs to another program.
+test("a port another program has is said, not waited for", async () => {
+  start({ portTaken: 8421, settings: settings({ port: 8421 }), active: settings({ port: 8422 }) }, "#/settings");
+  await page.shows("Port 8421 was taken by another program, so this page is at 8422.");
+  expect(page.text()).not.toContain("Waiting for a restart");
+  expect(page.text()).not.toContain("127.0.0.1:8421");
+});

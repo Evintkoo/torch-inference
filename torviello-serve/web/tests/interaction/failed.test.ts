@@ -68,3 +68,11 @@ test("at the loaded limit the page says what to do, never the engine's words", a
   await page.shows("as many models as the limit allows are loaded already. Unload one, then load it.");
   expect(page.text()).not.toContain("capacity exceeded");
 });
+
+test("a model of one's own says how large its file is, not what to download", async () => {
+  start({ models: [model({ state: "ready", source: "user" })] }, "#/models/mobilenet");
+  await until(() => !!button("Load"), "the details");
+  const names = [...details().querySelectorAll("dt")].map((d) => d.textContent);
+  expect(names).toContain("File size");
+  expect(names).not.toContain("Download");
+});

@@ -75,6 +75,8 @@ export interface State {
   settings: Settings;
   /** Started with `--port`; left out, the answer lacks `port_given`, as an older Serve's does. */
   portGiven?: boolean;
+  /** The saved port another program had at the start. */
+  portTaken?: number;
   /** The settings in use; a restart takes the saved ones. */
   active: Settings;
   /** Answer every "METHOD /path" with this text, as it is, until it is taken away. */
@@ -151,7 +153,7 @@ export function serve(start: Partial<State> = {}, files?: string, port = 0) {
       return Response.json({ lines, next: state.logs.at(-1)?.seq ?? 0 });
     }
     if (call === "GET /api/settings" || call === "PUT /api/settings") {
-      const answered = () => ({ settings: state.settings, active: state.active, limits: LIMITS, port_given: state.portGiven });
+      const answered = () => ({ settings: state.settings, active: state.active, limits: LIMITS, port_given: state.portGiven, port_taken: state.portTaken ?? null });
       if (method === "GET") return Response.json(answered());
       const next = JSON.parse(sent.body) as Settings;
       const errors = Object.fromEntries(Object.entries(LIMITS).flatMap(([name, { min, max }]) => {

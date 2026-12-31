@@ -118,6 +118,8 @@ export type SettingName = keyof Settings;
 export interface SettingsAnswer {
   /** Serve was started with `--port`, which stands in place of the saved one; an older Serve does not say. */
   port_given?: boolean;
+  /** The saved port another program had at the start, so that this page is at `active.port`. */
+  port_taken?: number | null;
   settings: Settings;
   /** What is in use; a difference means a restart is needed. */
   active: Settings;

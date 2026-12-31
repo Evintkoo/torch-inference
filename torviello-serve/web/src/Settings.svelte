@@ -55,8 +55,9 @@
   const tell = (words: string, done = false, lost = false, saved = false) => (told = { about: JSON.stringify(draft), words, done, lost, saved });
 
   /** Saved, and not yet in use. */
-  // a port given at the start differs from the saved one for no reason to act on
-  const later = $derived(got ? differs(got.settings, got.active).filter((name) => !(name === "port" && got!.port_given)) : []);
+  // a port given at the start, or one another program had, differs from the
+  // saved one for no reason to act on
+  const later = $derived(got ? differs(got.settings, got.active).filter((name) => !(name === "port" && (got!.port_given || got!.port_taken))) : []);
   // the engine's restart applies everything but the port, which Serve holds
   const engineLater = $derived(later.filter((name) => name !== "port"));
   const portLater = $derived(later.includes("port"));
@@ -85,13 +86,16 @@
   const aboutOf = (field: (typeof FIELDS)[number]) =>
     field.name === "port" && got?.port_given
       ? `The number at the end of this page's address. This start was given a port with --port, and uses ${got.active.port}; the saved port is used at the next start without --port.`
-      : field.about;
+      : field.name === "port" && got?.port_taken
+        ? `Port ${got.port_taken} was taken by another program, so this page is at ${got.active.port}. ${field.about}`
+        : field.about;
   // a port outside the range leads nowhere, so no address is named for it
   const moved = $derived.by(() => {
     const port = draft?.port;
     const limit = got?.limits.port;
     const usable = typeof port === "number" && (!limit || (port >= limit.min && port <= limit.max));
-    return usable && got && !got.port_given && port !== got.active.port ? addressOf(port) : "";
+    // the address of a taken port is another program's
+    return usable && got && !got.port_given && port !== got.active.port && port !== got.port_taken ? addressOf(port) : "";
   });
 
   /** Takes a new answer. A field still holding `before` follows it; one that was typed in stays. */
