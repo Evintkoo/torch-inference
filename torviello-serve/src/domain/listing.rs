@@ -48,8 +48,13 @@ struct Now {
     error: Option<&'static str>,
 }
 
-fn now(summary: &Value, job: Option<&Value>) -> Now {
-    let state = state(summary);
+fn now(summary: &Value, job: Option<&Value>, on_disk: impl Fn() -> bool) -> Now {
+    let mut state = state(summary);
+    // A download that ends while the engine puts its list together reads as
+    // neither there nor under way. The disk says which it is.
+    if state == "absent" && summary["download_state"] == "ready" && on_disk() {
+        state = "ready";
+    }
     let downloading = state == "downloading";
     Now {
         state,
@@ -83,8 +88,8 @@ fn user_model(summary: &Value, id: &str, now: &Now) -> Value {
 }
 
 /// The catalog's models in its order, then the person's. `summaries` is what
-/// the engine lists and `jobs` its download status by id; without the engine,
-/// `installed` says which catalog files are on disk.
+/// the engine lists and `jobs` its download status by id; `installed` says which
+/// files are on disk, for the catalog models the engine does not speak of.
 #[must_use]
 pub fn models(
     catalog: &Catalog,
@@ -103,7 +108,7 @@ pub fn models(
             let id = entry.id.as_str();
             let unasked = json!({"locally_available": installed(id)});
             let summary = listed.get(id).copied().unwrap_or(&unasked);
-            catalog_model(entry, &now(summary, jobs.get(id)))
+            catalog_model(entry, &now(summary, jobs.get(id), || installed(id)))
         })
         .collect();
     all.extend(summaries.iter().filter_map(|summary| {
@@ -111,7 +116,7 @@ pub fn models(
         catalog
             .find(id)
             .is_none()
-            .then(|| user_model(summary, id, &now(summary, jobs.get(id))))
+            .then(|| user_model(summary, id, &now(summary, jobs.get(id), || installed(id))))
     }));
     all
 }

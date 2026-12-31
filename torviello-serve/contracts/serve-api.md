@@ -8,7 +8,7 @@ Errors: `application/problem+json` as the engine sends them (`title`, `status`, 
 |---|---|
 | `GET /api/status` | `{serve_version, port, serve_started_at, engine: {state: "starting"\|"running"\|"restarting"\|"stopped", version, device, memory_bytes, started_at, reason}}`; `reason` is plain text when stopped |
 | `POST /api/engine/restart` | 202 |
-| `GET /api/models` | `{models: [Model], disk_free_bytes, computer_memory_bytes, available_memory_bytes}`; `available_memory_bytes` is what the system says can be used now |
+| `GET /api/models` | `{models: [Model], disk_free_bytes, computer_memory_bytes, available_memory_bytes}`; `available_memory_bytes` is what the system says can be used now. While the engine does not answer, the person's own models stay listed: as last heard if it is running, else from disk, `ready` when the file is there |
 | `POST /api/models/import` | multipart `file`, `name`, `task` ("classification"\|"detection"), `size` (input side), `preparation` (JSON: `resize_shorter, resize_filter, image_mean, image_std, detector_output`), `labels` (one per line); 201 with a `Model`; 422 with the reason and nothing kept |
 | `GET /api/activity?minutes=60&model=` | `{now, points: [{at, rps, p50_ms, p99_ms, errors, memory_bytes, queue}], models: [{id, requests, errors, p50_ms, p99_ms}]}`; `model` empty = all |
 | `GET /api/logs?after=<seq>&level=&model=` | `{lines: [{seq, at, level: "error"\|"warn"\|"info"\|"debug", event, model, text}], next}`; `seq` is unique and rises; `level` means this level and worse |

@@ -118,7 +118,13 @@ impl Catalog {
     /// When the file is not a catalog, or an entry has other than one file,
     /// which is what the engine can hold.
     pub fn load() -> Result<Self, String> {
-        let catalog: Self = toml::from_str(CATALOG).map_err(|error| error.to_string())?;
+        Self::parse(CATALOG)
+    }
+
+    /// # Errors
+    /// As [`Self::load`].
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let catalog: Self = toml::from_str(text).map_err(|error| error.to_string())?;
         match catalog.models.iter().find(|model| model.files.len() != 1) {
             None => Ok(catalog),
             Some(model) => Err(format!("{} must have one file", model.id)),

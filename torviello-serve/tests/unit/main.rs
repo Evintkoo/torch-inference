@@ -4,6 +4,7 @@
 mod browser;
 mod catalog;
 mod engine_log;
+mod files;
 mod headers;
 mod history;
 mod instance;

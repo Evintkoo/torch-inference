@@ -2,8 +2,14 @@
 //! How much memory and disk there is, asked of the system.
 
 use std::path::Path;
+use std::time::Duration;
 
 use tokio::process::Command;
+use tokio::sync::OnceCell;
+use tokio::time::timeout;
+
+/// How long a program of the system may take; a mount that hangs stops `df`.
+const ANSWER_LIMIT: Duration = Duration::from_secs(2);
 
 /// `None` where it cannot be told.
 pub async fn resident_bytes(pid: u32) -> Option<u64> {
@@ -26,7 +32,18 @@ pub async fn resident_bytes(pid: u32) -> Option<u64> {
     }
 }
 
-/// The memory the computer has, and what of it can be used now.
+/// The memory the computer has, asked once: it does not change while Serve runs.
+async fn total_bytes() -> Option<u64> {
+    static TOTAL: OnceCell<u64> = OnceCell::const_new();
+    let asked = TOTAL.get_or_try_init(|| async {
+        let shown = run("sysctl", &["-n", "hw.memsize"]).await;
+        shown.and_then(|total| total.trim().parse().ok()).ok_or(())
+    });
+    asked.await.ok().copied()
+}
+
+/// The memory the computer has, and what of it can be used now. Not known on
+/// Windows.
 pub async fn computer_bytes() -> (Option<u64>, Option<u64>) {
     if cfg!(target_os = "linux") {
         let Ok(all) = tokio::fs::read_to_string("/proc/meminfo").await else {
@@ -38,12 +55,8 @@ pub async fn computer_bytes() -> (Option<u64>, Option<u64>) {
             of("MemAvailable:").and_then(kilobytes),
         )
     } else if cfg!(target_os = "macos") {
-        let total = run("sysctl", &["-n", "hw.memsize"]).await;
-        let free = run("vm_stat", &[]).await;
-        (
-            total.and_then(|total| total.trim().parse().ok()),
-            free.as_deref().and_then(reclaimable),
-        )
+        let (total, free) = tokio::join!(total_bytes(), run("vm_stat", &[]));
+        (total, free.as_deref().and_then(reclaimable))
     } else {
         (None, None)
     }
@@ -78,8 +91,11 @@ pub async fn disk_free_bytes(folder: &Path) -> Option<u64> {
 
 async fn run(program: &str, arguments: &[&str]) -> Option<String> {
     let mut command = Command::new(program);
-    command.args(arguments).stdin(std::process::Stdio::null());
-    let output = command.output().await.ok()?;
+    command
+        .args(arguments)
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true);
+    let output = timeout(ANSWER_LIMIT, command.output()).await.ok()?.ok()?;
     output
         .status
         .success()

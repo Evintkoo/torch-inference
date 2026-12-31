@@ -16,6 +16,7 @@ use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::http::{App, listen, router, stop_asked};
 use torviello_serve::infrastructure::instance::{self, Instance};
+use torviello_serve::infrastructure::inventory::Inventory;
 use torviello_serve::infrastructure::log::{FILE_LIMIT, Log, now_ms};
 use torviello_serve::infrastructure::{browser, paths, proxy, web};
 
@@ -151,7 +152,7 @@ async fn run(options: Options) -> Result<(), String> {
         history,
         client: proxy::client(),
         catalog,
-        data,
+        inventory: Inventory::new(data),
     };
     let open = options.open;
     // Opening waits for the system's command, so it must not hold up answers.

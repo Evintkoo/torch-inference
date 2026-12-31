@@ -53,18 +53,24 @@ fn the_catalog_and_the_persons_models_are_listed() {
         model(&serve.fetch("/api/models"), "tiny")["state"],
         "loaded"
     );
-    assert!(
-        list["computer_memory_bytes"].as_u64().unwrap() > 1 << 30,
-        "{list}"
-    );
-    assert!(
-        list["available_memory_bytes"].as_u64().unwrap() > 0,
-        "{list}"
-    );
-    assert!(
-        list["disk_free_bytes"].as_u64().unwrap() > 1 << 20,
-        "{list}"
-    );
+    counts_are_given(&list);
+}
+
+/// Windows has no program of its own that Serve asks for these.
+fn counts_are_given(list: &Value) {
+    let computer = &list["computer_memory_bytes"];
+    let available = &list["available_memory_bytes"];
+    let disk = &list["disk_free_bytes"];
+    if cfg!(windows) {
+        assert!(
+            computer.is_null() && available.is_null() && disk.is_null(),
+            "{list}"
+        );
+        return;
+    }
+    assert!(computer.as_u64().unwrap() > 1 << 30, "{list}");
+    assert!(available.as_u64().unwrap() > 0, "{list}");
+    assert!(disk.as_u64().unwrap() > 1 << 20, "{list}");
 }
 
 #[cfg(unix)]

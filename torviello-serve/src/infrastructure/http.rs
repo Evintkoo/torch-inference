@@ -3,7 +3,6 @@
 
 use std::io;
 use std::net::Ipv4Addr;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,6 +15,7 @@ use axum::routing::{MethodRouter, get, post};
 use serde_json::json;
 use tokio::net::{TcpListener, TcpStream};
 
+use super::inventory::Inventory;
 use super::log::Log;
 use super::web::{self, Asset};
 use super::{api, proxy};
@@ -38,8 +38,7 @@ pub struct App {
     pub history: Arc<History>,
     pub client: proxy::Client,
     pub catalog: Catalog,
-    /// Serve's data folder.
-    pub data: PathBuf,
+    pub inventory: Inventory,
 }
 
 /// Serve can be ended with this; the engine is ended first.

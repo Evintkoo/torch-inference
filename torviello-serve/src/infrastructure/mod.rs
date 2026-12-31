@@ -5,6 +5,7 @@ mod api;
 pub mod browser;
 pub mod http;
 pub mod instance;
+pub mod inventory;
 pub mod log;
 pub mod memory;
 pub mod paths;

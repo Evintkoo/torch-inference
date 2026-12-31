@@ -11,6 +11,7 @@ use torviello_serve::domain::catalog::Catalog;
 use torviello_serve::domain::health::HealthRule;
 use torviello_serve::domain::history::History;
 use torviello_serve::infrastructure::http::{App, api_paths, listen, router};
+use torviello_serve::infrastructure::inventory::Inventory;
 use torviello_serve::infrastructure::log::Log;
 use torviello_serve::infrastructure::proxy;
 use torviello_serve::infrastructure::web::Asset;
@@ -68,7 +69,7 @@ impl Server {
             history,
             client: proxy::client(),
             catalog: Catalog::load().unwrap(),
-            data: folder.path().to_path_buf(),
+            inventory: Inventory::new(folder.path().to_path_buf()),
         };
         tokio::spawn(async move { axum::serve(listener, router(Arc::new(app))).await.unwrap() });
         Self { port, log: folder }
