@@ -281,8 +281,29 @@ fn decode_as_pillow(_bytes: &[u8]) -> AppResult<image::DynamicImage> {
     Err(AppError::BackendUnavailable)
 }
 
+/// Refuse a picture past the side limit, saying the limit: its sender can act on
+/// that. Read from the header, before anything is decoded.
+fn within_the_side_limit(bytes: &[u8]) -> AppResult<()> {
+    let sides = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| AppError::InvalidInput)?
+        .into_dimensions()
+        .map_err(|_| AppError::InvalidInput)?;
+    if sides.0.max(sides.1) > MAX_DECODE_DIMENSION {
+        return Err(past_the_side_limit());
+    }
+    Ok(())
+}
+
+fn past_the_side_limit() -> AppError {
+    AppError::Refused(format!(
+        "the picture is larger than {MAX_DECODE_DIMENSION} pixels on one side"
+    ))
+}
+
 /// Decode an image under the shared dimension and allocation limits.
 pub fn decode_image(bytes: &[u8]) -> AppResult<image::DynamicImage> {
+    within_the_side_limit(bytes)?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_DECODE_DIMENSION);
     limits.max_image_height = Some(MAX_DECODE_DIMENSION);
@@ -313,6 +334,31 @@ mod tests {
             .write_to(&mut bytes, ImageFormat::Png)
             .expect("png");
         bytes.into_inner()
+    }
+
+    /// The one who sent the picture can act on the limit, not on "invalid".
+    #[test]
+    fn a_picture_past_the_side_limit_is_refused_with_the_limit() {
+        use image::{ImageFormat, RgbImage};
+        let wide = image::DynamicImage::ImageRgb8(RgbImage::new(MAX_DECODE_DIMENSION + 1, 1));
+        for format in [ImageFormat::Png, ImageFormat::Jpeg] {
+            let mut bytes = Cursor::new(Vec::new());
+            wide.write_to(&mut bytes, format).expect("picture");
+            let mut ways = vec![decode_image(bytes.get_ref())];
+            if cfg!(feature = "turbojpeg") {
+                let prep = prep::ImagePrep {
+                    resample: Some(prep::Resample::Pillow),
+                    ..prep::ImagePrep::default()
+                };
+                ways.push(decode_for(&prep, bytes.get_ref()));
+            }
+            for answer in ways {
+                let Err(AppError::Refused(why)) = answer else {
+                    panic!("{format:?}: {:?}", answer.map(|_| ()));
+                };
+                assert_eq!(why, "the picture is larger than 8192 pixels on one side");
+            }
+        }
     }
 
     #[test]

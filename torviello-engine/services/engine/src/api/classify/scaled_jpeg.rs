@@ -14,7 +14,7 @@
 use image::{DynamicImage, RgbImage};
 use turbojpeg::{Colorspace, DecompressHeader, Decompressor, Image, PixelFormat, ScalingFactor};
 
-use super::{MAX_DECODE_ALLOC_BYTES, MAX_DECODE_DIMENSION};
+use super::{MAX_DECODE_ALLOC_BYTES, MAX_DECODE_DIMENSION, past_the_side_limit};
 use crate::error::{AppError, AppResult};
 use crate::runtime::ImageSpec;
 
@@ -72,7 +72,9 @@ pub(super) fn decode_full(bytes: &[u8]) -> Option<AppResult<DynamicImage>> {
         return Some(Err(refused("damaged")));
     }
     if !within_limits(header.width, header.height) {
-        return Some(Err(refused("too_large")));
+        let side = header.width.max(header.height) > MAX_DECODE_DIMENSION as usize;
+        let error = refused("too_large");
+        return Some(Err(if side { past_the_side_limit() } else { error }));
     }
     if left_to_the_regular_decoder(&header) {
         return None;

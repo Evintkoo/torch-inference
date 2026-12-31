@@ -170,11 +170,16 @@ fn a_damaged_or_oversized_jpeg_is_refused() {
             "damaged",
         ),
         ("no picture at all", &[0xFF, 0xD8, 0xFF, 0xD9], "header"),
-        ("65,000 pixels a side", &oversized, "too_large"),
     ] {
         let expected = ("invalid input".to_owned(), reason.to_owned());
         assert_eq!(refusal(bytes), expected, "{name}");
     }
+    // A side past the limit is told the limit.
+    let expected = (
+        "the picture is larger than 8192 pixels on one side".to_owned(),
+        "too_large".to_owned(),
+    );
+    assert_eq!(refusal(&oversized), expected, "65,000 pixels a side");
 }
 
 /// The largest picture the shared limits let through, in the form that needs the
