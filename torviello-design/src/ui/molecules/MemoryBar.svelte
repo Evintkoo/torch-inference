@@ -8,33 +8,48 @@
     name: string;
     bytes: number | null;
     kind: "engine" | "loaded" | "add";
+    /** The room it takes in the bar, where that is not its own figure. */
+    drawn?: number;
+    /** Said after the figure, such as when it was measured. */
+    note?: string;
+    /** Said where there is no figure; "not known" without it. */
+    missing?: string;
   }
 
   interface Props {
     /** The computer's memory; null when it is not known. */
     total: number | null;
     parts: readonly Part[];
+    /** What is used now, as measured; left out, it is the sum of the parts. */
+    used?: number | null;
     format: (bytes: number) => string;
   }
 
-  let { total, parts, format }: Props = $props();
+  let { total, parts, used, format }: Props = $props();
 
   const known = $derived(parts.filter((p): p is Part & { bytes: number } => p.bytes !== null));
-  const sum = $derived(known.reduce((all, p) => all + p.bytes, 0));
+  const room = (p: Part & { bytes: number }) => p.drawn ?? p.bytes;
+  const sum = $derived(known.reduce((all, p) => all + room(p), 0));
   const divisor = $derived.by(() => {
     let by = 1;
     if (total !== null && sum > 0 && sum < total / 4) while (by < 64 && total / (by * 2) >= sum) by *= 2;
     return by;
   });
-  const used = $derived.by(() => {
+  const summed = $derived.by(() => {
     const now = parts.filter((p) => p.kind !== "add");
     return now.every((p) => p.bytes !== null) ? now.reduce((all, p) => all + p.bytes!, 0) : null;
   });
-  const words = (p: Part) => `${p.name} ${p.kind === "add" ? "would add " : ""}${p.bytes === null ? "not known" : format(p.bytes)}`;
-  const summary = $derived(
-    total === null ? "This computer's memory: not known"
-      : used === null ? `This computer has ${format(total)}` : `${format(used)} of ${format(total)} used by Torviello`,
-  );
+  const words = (p: Part) =>
+    `${p.name} ${p.kind === "add" ? "would add " : ""}${p.bytes === null ? (p.missing ?? "not known") : `${format(p.bytes)}${p.note ? ` ${p.note}` : ""}`}`;
+  const summary = $derived.by(() => {
+    const now = used === undefined ? summed : used;
+    const unused = used === null ? "What Torviello uses is not known. " : "";
+    if (total === null) {
+      const known = used !== undefined && used !== null ? `${format(used)} used by Torviello. ` : unused;
+      return `${known}This computer's memory: not known`;
+    }
+    return now === null ? `${unused}This computer has ${format(total)}${unused ? "." : ""}` : `${format(now)} of ${format(total)} used by Torviello`;
+  });
 </script>
 
 <div class="tv-memory">
@@ -45,7 +60,7 @@
   <div class="tv-memory__bar" role="img" aria-label="{summary}. {parts.map(words).join(', ')}">
     {#if total !== null}
       {#each known as p (p.id)}
-        <div data-part={p.name} data-kind={p.kind} style:flex-basis="{(p.bytes / (total / divisor)) * 100}%" title={words(p)}></div>
+        <div data-part={p.name} data-kind={p.kind} style:flex-basis="{(room(p) / (total / divisor)) * 100}%" title={words(p)}></div>
       {/each}
     {/if}
   </div>

@@ -294,7 +294,7 @@ test("T-APP-6: the memory bar's parts equal the numbers beside it", async () => 
     server.state.engine = engine({ memory_bytes: null });
     await page.getByText("This computer's memory: not known").waitFor({ timeout: 20_000 });
     expect(await page.locator("[data-part]").count()).toBe(0);
-    expect((await page.locator(".tv-memory__legend").textContent())!).toContain("not known");
+    expect((await page.locator(".tv-memory").textContent())!).toContain("What Torviello uses is not known.");
     expect((await page.locator(".tv-memory").textContent())!).not.toMatch(/\b0 (KB|MB|GB)/);
   }, { hash: "/#/models" });
 }, SLOW);

@@ -136,7 +136,7 @@
 
 <AppScreen label="Models" workLabel="Models list" {bar} details={models?.length || adding ? details : undefined}>
   <div class="list">
-    {#if models}<MemoryBar total={computerMemory} {parts} format={memory} />{/if}
+    {#if models}<MemoryBar total={computerMemory} {parts} used={engineMemory} format={memory} />{/if}
     <DataTable caption="Catalog and your own models" {columns} {rows} rowKey="id" {cell} compact selected={selected?.id}
       onrow={(row) => pick(row.id as string)} empty={models ? "There are no models yet. Add your own." : waited ? "Looking for models…" : ""} />
     {#if diskFree !== null}<p class="tv-type-muted">{bytes(diskFree)} free on this computer's disk.</p>{/if}
