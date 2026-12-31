@@ -192,6 +192,64 @@ async fn a_foreign_origin_is_refused_on_every_route_and_method() {
     }
 }
 
+/// A browser does not send `Origin` with every request of a page, but says in
+/// `Sec-Fetch-Site` where it came from. Only a link may bring another page here.
+#[tokio::test]
+async fn what_another_page_asks_for_is_refused_on_every_route_and_method() {
+    let server = Server::start().await;
+    let own = server.own();
+    const LINK: [&str; 2] = ["Sec-Fetch-Mode: navigate", "Sec-Fetch-Dest: document"];
+    for method in METHODS {
+        for path in paths() {
+            let line = format!("{method} {path} HTTP/1.1");
+            let call = path.starts_with("/api/") || path.starts_with("/engine/");
+            for site in ["cross-site", "same-site", "elsewhere"] {
+                let site = format!("Sec-Fetch-Site: {site}");
+                let answer = server.send(&line, &[&own, &site]).await;
+                assert_eq!(answer.status, 403, "{line} {site}");
+                answer.assert_guarded();
+                let answer = server.send(&line, &[&own, &site, LINK[0], LINK[1]]).await;
+                let link = method == "GET" && !call;
+                assert_eq!(answer.status != 403, link, "{line} {site} link");
+            }
+            for site in ["same-origin", "none"] {
+                let site = format!("Sec-Fetch-Site: {site}");
+                let answer = server.send(&line, &[&own, &site]).await;
+                assert_ne!(answer.status, 403, "{line} {site}");
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_repeated_fetch_header_is_refused_and_a_body_is_not_waited_for() {
+    let server = Server::start().await;
+    let own = server.own();
+    let line = "GET / HTTP/1.1";
+    let own_page = "Sec-Fetch-Site: same-origin";
+    for name in ["Sec-Fetch-Site", "Sec-Fetch-Mode", "Sec-Fetch-Dest"] {
+        let header = format!("{name}: same-origin");
+        let answer = server.send(line, &[&own, &header, &header]).await;
+        assert_eq!(answer.status, 403, "{name}");
+    }
+    assert_eq!(server.send(line, &[&own, own_page]).await.status, 200);
+    // Answered at once: nothing of the body this announces is ever sent.
+    let mut stream = TcpStream::connect(("127.0.0.1", server.port))
+        .await
+        .unwrap();
+    let request = format!(
+        "POST /api/models/import HTTP/1.1\r\n{own}\r\nSec-Fetch-Site: cross-site\r\n\
+         Content-Length: 1000000\r\n\r\n"
+    );
+    stream.write_all(request.as_bytes()).await.unwrap();
+    let mut first = [0_u8; 12];
+    let read = tokio::time::timeout(Duration::from_secs(5), stream.read_exact(&mut first));
+    read.await.expect("an answer without the body").unwrap();
+    assert_eq!(&first, b"HTTP/1.1 403");
+    let log = std::fs::read_to_string(server.log.path().join("serve.log")).unwrap();
+    assert!(log.contains(r#""reason":"origin""#), "{log}");
+}
+
 #[tokio::test]
 async fn doubled_missing_and_unreadable_headers_are_refused() {
     let server = Server::start().await;

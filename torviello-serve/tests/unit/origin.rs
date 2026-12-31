@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Torviello.
 
-use torviello_serve::domain::origin::{Refused, allowed};
+use torviello_serve::domain::origin::{Fetch, Refused, allowed, fetched};
 
 const PORT: u16 = 8421;
 
@@ -86,5 +86,61 @@ fn any_other_origin_is_refused() {
     for origin in origins {
         let answer = allowed(Some("127.0.0.1:8421"), Some(origin), PORT);
         assert_eq!(answer, Err(Refused::Origin), "{origin:?}");
+    }
+}
+
+#[test]
+fn where_a_browser_says_a_request_came_from_decides_it() {
+    let (nav, doc) = (Some("navigate"), Some("document"));
+    let cases = [
+        // method, path, site, mode, dest, passes
+        ("GET", "/api/models", None, None, None, true),
+        ("POST", "/engine/classify", None, None, None, true),
+        ("GET", "/api/models", Some("same-origin"), None, None, true),
+        (
+            "DELETE",
+            "/engine/api/v1/models/x",
+            Some("same-origin"),
+            None,
+            None,
+            true,
+        ),
+        ("GET", "/api/settings", Some("none"), nav, doc, true),
+        ("GET", "/", Some("cross-site"), nav, doc, true),
+        ("GET", "/models", Some("same-site"), nav, doc, true),
+        // A name that only begins like the calls is a file of the page.
+        ("GET", "/apis", Some("cross-site"), nav, doc, true),
+        ("GET", "/api/models", Some("cross-site"), nav, doc, false),
+        ("GET", "/api", Some("cross-site"), nav, doc, false),
+        ("GET", "/engine/models", Some("same-site"), nav, doc, false),
+        (
+            "GET",
+            "/api/models",
+            Some("cross-site"),
+            Some("no-cors"),
+            Some("image"),
+            false,
+        ),
+        ("GET", "/api/models", Some("same-site"), None, None, false),
+        ("GET", "/", Some("cross-site"), nav, Some("iframe"), false),
+        ("GET", "/", Some("cross-site"), Some("no-cors"), doc, false),
+        ("GET", "/", Some("cross-site"), nav, None, false),
+        ("GET", "/", Some("cross-site"), None, doc, false),
+        ("HEAD", "/", Some("cross-site"), nav, doc, false),
+        ("POST", "/", Some("cross-site"), nav, doc, false),
+        ("GET", "/", Some("Same-Origin"), None, None, false),
+        ("GET", "/", Some("elsewhere"), None, None, false),
+        ("GET", "/", Some(""), nav, doc, false),
+        ("GET", "/", Some("same-origin"), Some(""), None, false),
+        ("GET", "/", Some("same-origin"), None, Some(""), false),
+    ];
+    for (method, path, site, mode, dest, passes) in cases {
+        let expected = if passes { Ok(()) } else { Err(Refused::Origin) };
+        let fetch = Fetch { site, mode, dest };
+        assert_eq!(
+            fetched(method, path, fetch),
+            expected,
+            "{method} {path} {fetch:?}"
+        );
     }
 }

@@ -60,7 +60,8 @@ Run this unit's test categories from `tests/`, then record evaluation evidence i
 ## Local app
 
 A Rust program that shows Serve's page on `127.0.0.1` and answers only that
-page. It runs `torviello-engine` as a child, passes the listed calls to it under
+page: a request of another web page is refused, and a link to Serve still opens
+it. Programs on this computer may call it. It runs `torviello-engine` as a child, passes the listed calls to it under
 `/engine/` and keeps the last hour of requests in memory. The build puts the page from
 `web/dist` into the program; `TORVIELLO_SERVE_WEB_DIST` names another folder
 with an `index.html`, such as the one of the tests. Set it for one command at a

@@ -8,6 +8,13 @@ Security fixes are provided for the current minor release and the previous
 minor release. End-of-life dates are recorded in
 [docs/SUPPORTED_PLATFORMS.md](torviello-docs/docs/SUPPORTED_PLATFORMS.md).
 
+## The local app
+
+Torviello Serve listens on `127.0.0.1` only. It refuses a request that names
+another host, and one that another web page made (`Origin`, `Sec-Fetch-Site`);
+a link to it still opens its page. It asks for no password: every program on the
+computer may call it.
+
 ## Reporting a vulnerability
 
 Do not open a public bug for a suspected vulnerability. Send a private report

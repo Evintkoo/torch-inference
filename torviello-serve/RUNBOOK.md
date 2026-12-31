@@ -181,7 +181,7 @@ needs to be removed after a crash. `RUST_LOG=debug` adds a line per step.
 | Line or message | Meaning | Do |
 | --- | --- | --- |
 | `request_refused`, `host` | a request used another name than `127.0.0.1` or `localhost` | open the printed address |
-| `request_refused`, `origin` | another web page called Serve | close that page |
+| `request_refused`, `origin` | another web page asked Serve for something (`Origin` or `Sec-Fetch-Site`) | close that page |
 | `request_refused`, `route` | a call under `/engine/` that Serve does not pass on | use a listed call |
 | `engine_exited` with `restarting: true` | the engine ended and is started again | read the Logs screen for its last lines |
 | `engine_unresponsive` | the engine ran but gave no answer to six health checks in a row (about half a minute); it is ended and treated as a crash | read the Logs screen for its last lines |

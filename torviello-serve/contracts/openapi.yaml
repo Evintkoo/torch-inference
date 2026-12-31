@@ -1,6 +1,10 @@
 # Copyright (c) 2026 Torviello.
 # What the local app's server answers. Every request must name Serve's own
 # address in `Host`, and in `Origin` when it carries one, else it gets a 403.
+# A browser's `Sec-Fetch-Site` on `/api` and `/engine` must be `same-origin` or
+# `none`; a program sends none. On the page's own addresses a request from
+# another page passes only as a link that is followed (`Sec-Fetch-Mode:
+# navigate`, `Sec-Fetch-Dest: document`).
 openapi: 3.1.0
 info:
   title: Torviello Serve
@@ -13,7 +17,8 @@ servers:
     variables:
       port:
         default: "8421"
-# No token: the listener is on the loopback address and checks `Host` and `Origin`.
+# No token: the listener is on the loopback address and checks `Host`, `Origin`
+# and `Sec-Fetch-Site`.
 security: []
 paths:
   /api/status:
@@ -279,7 +284,7 @@ components:
         `not_found` for a call that is not listed, and 413 `payload_too_large`
         for a body over the size Serve gives the engine.
     Refused:
-      description: Another `Host` or `Origin`.
+      description: Another `Host` or `Origin`, or a request another web page made.
       content:
         application/problem+json:
           schema:

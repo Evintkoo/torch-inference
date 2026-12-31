@@ -2,6 +2,8 @@
 All under `http://127.0.0.1:<port>`. JSON, `snake_case`, times in ms since 1970, sizes in bytes, durations in ms. `null` means "not known", never 0.
 Errors: `application/problem+json` as the engine sends them (`title`, `status`, `code`, `detail`); the page shows `detail` as text.
 
+Serve answers its own page and programs on this computer. 403 `forbidden`: a `Host` or `Origin` that is not Serve's own; on `/api` and `/engine`, a `Sec-Fetch-Site` other than `same-origin` or `none` (another port of 127.0.0.1 is `same-site`); on the page's addresses, such a request unless it is a link being followed (`GET`, `Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`). One of these headers sent twice is refused.
+
 `/engine/<route>` forwards to the engine's listed routes unchanged: `POST /engine/classify`, `POST /engine/detect`, `POST /engine/models/{id}/download`, `DELETE /engine/models/{id}/download`, `POST /engine/models/{id}/load`, `POST /engine/models/{id}/unload`, `DELETE /engine/api/v1/models/{id}`. Bodies and answers: `torviello-engine/contracts/openapi.yaml`. One exception: `POST /engine/models/{id}/download` takes no body from the page; Serve writes the engine's `DownloadRequest` itself from the catalog entry (address, revision, sha256). A body that is sent is not used. An id that is not in the catalog answers 404.
 
 | Call | Answer |

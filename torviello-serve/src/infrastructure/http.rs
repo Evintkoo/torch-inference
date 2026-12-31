@@ -24,7 +24,7 @@ use super::{api, proxy};
 use crate::application::engine_process::EngineProcess;
 use crate::domain::catalog::Catalog;
 use crate::domain::history::History;
-use crate::domain::origin::{Refused, allowed};
+use crate::domain::origin::{Fetch, Refused, allowed, fetched};
 use crate::domain::settings::browser_opens;
 
 /// How many ports after the first one are tried (FR-1: 8421 up to 8431).
@@ -159,6 +159,14 @@ async fn guard(State(app): State<Arc<App>>, request: Request, next: Next) -> Res
             .authority()
             .map_or(Ok(()), |name| allowed(Some(name.as_str()), None, app.port))
     });
+    let said = |name| only(headers, &HeaderName::from_static(name));
+    let fetch = Fetch {
+        site: said("sec-fetch-site"),
+        mode: said("sec-fetch-mode"),
+        dest: said("sec-fetch-dest"),
+    };
+    let method = request.method().as_str();
+    let verdict = verdict.and_then(|()| fetched(method, request.uri().path(), fetch));
     match verdict {
         Ok(()) => next.run(request).await,
         Err(reason) => {
