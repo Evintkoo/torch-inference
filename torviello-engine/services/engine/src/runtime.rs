@@ -118,6 +118,15 @@ impl Slot {
 
     fn fail(&self, code: &'static str) {
         let mut inner = self.lock();
+        // Once per failure: an unload of a failed slot sets the code again.
+        if inner.state != LoadState::Failed {
+            tracing::warn!(
+                event = "model_load_failed",
+                model_id = %self.model_id,
+                error_code = code,
+                "the model could not be loaded"
+            );
+        }
         inner.state = LoadState::Failed;
         inner.runtime = None;
         inner.error_code = Some(code);

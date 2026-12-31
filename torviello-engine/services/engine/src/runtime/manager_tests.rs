@@ -158,3 +158,34 @@ async fn a_pillow_model_loads_only_where_libjpeg_turbo_is_built_in() {
     assert!(reason.contains("turbojpeg"), "{reason}");
     assert!(manager.acquire(ID).is_err());
 }
+
+/// Why a load failed is on record: the caller is told less, and may remove the
+/// model before anybody asks it again.
+#[test]
+fn a_failed_load_is_logged_once_with_its_code() {
+    let (manager, _store) = manager(
+        vec![(
+            record(ID, REFERENCE_FORMAT, "classification", &["a", "b"]),
+            b"not a model".to_vec(),
+        )],
+        |_| {},
+    );
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .expect("runtime");
+    let (code, events) = capture(|| {
+        runtime.block_on(async {
+            let error = manager.load(ID).await.expect_err("load");
+            manager.unload(ID).await.expect("unload");
+            error.code()
+        })
+    });
+    let failed: Vec<_> = events
+        .iter()
+        .filter(|line| line["fields"]["event"] == "model_load_failed")
+        .collect();
+    assert_eq!(failed.len(), 1, "{events:?}");
+    assert_eq!(failed[0]["fields"]["model_id"], ID);
+    assert_eq!(failed[0]["fields"]["error_code"], code);
+}
