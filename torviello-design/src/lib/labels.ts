@@ -14,13 +14,15 @@ export const overlaps = (a: Rect, b: Rect): boolean =>
 
 /** The places beside `box`, best first: a top corner, the other one, inside the
     bottom, below, above. A box in the right half starts at its right corner, so
-    that the label grows away from the picture's edge. */
+    that the label grows away from the picture's edge. Last, for a label too long
+    for either corner, the same rows slid along until they are inside. */
 function places(box: Rect, width: number, height: number, picture: number): Rect[] {
   const left = box.x;
   const right = box.x + box.width - width;
   const sides = box.x + box.width / 2 > picture / 2 ? [right, left] : [left, right];
   const rows = [box.y, box.y + box.height - height, box.y + box.height, box.y - height];
-  return rows.flatMap((y) => sides.map((x) => ({ x, y, width, height })));
+  const slid = Math.max(0, Math.min(sides[0]!, picture - width));
+  return [...rows.flatMap((y) => sides.map((x) => ({ x, y, width, height }))), ...rows.map((y) => ({ x: slid, y, width, height }))];
 }
 
 /** Scaling can leave a box that ends at the picture's edge a hair outside it. */
@@ -51,4 +53,20 @@ export function anyPlace(box: Rect, width: number, height: number, picture: { wi
   const first = places(box, width, height, picture.width)[0]!;
   const held = (at: number, size: number, whole: number) => Math.max(0, Math.min(at, whole - size));
   return { ...first, x: held(first.x, width, picture.width), y: held(first.y, height, picture.height) };
+}
+
+/** `label` cut down until it fits, keeping `tail`, its last part, whole. */
+export function shorten(label: string, tail: string, fits: (words: string) => boolean): string {
+  if (fits(label)) return label;
+  const kept = tail && label.endsWith(tail) ? tail : "";
+  // by code points, so that no character is cut in two
+  const name = Array.from(label.slice(0, label.length - kept.length).trimEnd());
+  const cut = (length: number) => `${name.slice(0, length).join("").trimEnd()}…${kept ? ` ${kept}` : ""}`;
+  let [low, high] = [0, name.length];
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (fits(cut(middle))) low = middle;
+    else high = middle - 1;
+  }
+  return cut(low);
 }

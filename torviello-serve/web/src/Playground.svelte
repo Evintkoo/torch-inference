@@ -118,7 +118,7 @@
   const found = $derived(
     (shown?.detections ?? []).filter((d) => Math.round(d.confidence * 100) >= limit).toSorted((a, b) => b.confidence - a.confidence),
   );
-  const boxes = $derived(found.map((d) => ({ ...d.box, label: `${d.label} ${percent(d.confidence)}` })));
+  const boxes = $derived(found.map((d) => ({ ...d.box, label: `${d.label} ${percent(d.confidence)}`, tail: percent(d.confidence) })));
   const stands = $derived(
     !photo ? "The answer appears here. Add a photo to see it."
       : model?.state === "loading" ? "The model is loading."

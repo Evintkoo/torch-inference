@@ -2,12 +2,13 @@
 <!-- A picture shown pixel for pixel as stored, with labelled boxes over it. The
      boxes are given in the picture's own pixels. -->
 <script lang="ts">
-  import { anyPlace, overlaps, placeLabels, type Rect } from "../../lib/labels";
+  import { anyPlace, overlaps, placeLabels, shorten, type Rect } from "../../lib/labels";
 
   interface Props {
     src: string;
     alt: string;
-    boxes: readonly { x: number; y: number; width: number; height: number; label: string }[];
+    /** `tail` is the end of a label that is kept when the name has to be shortened. */
+    boxes: readonly { x: number; y: number; width: number; height: number; label: string; tail?: string }[];
     /** As large as the surrounding area allows, instead of its own size. */
     fit?: boolean;
     /** The box marked elsewhere, by its place; the others step back. */
@@ -30,13 +31,15 @@
   let frameWidth = $state(0);
   let frameHeight = $state(0);
   let probe = $state<HTMLElement>();
+  let probeHeight = $state(0);
   let type = $state.raw<{ font: string; height: number; padding: number } | null>(null);
   /** The box pointed at here, where nobody else is told. */
   let over = $state<number | null>(null);
   const on = $derived(marked ?? over);
 
   function readType(): void {
-    if (!probe) return;
+    // nothing has a size while the picture is not on view
+    if (!probe?.offsetHeight) return;
     const style = getComputedStyle(probe);
     type = {
       font: `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
@@ -45,8 +48,9 @@
     };
   }
 
+  // read again each time the probe gets a size: the photo may arrive unseen
   $effect(() => {
-    if (!probe) return;
+    if (!probeHeight) return;
     readType();
     // a font that arrives later is wider or narrower than the one it replaces
     void document.fonts?.ready.then(readType);
@@ -72,9 +76,11 @@
     if (!known || !type || !frameWidth || !frameHeight) return null;
     const scale = { x: frameWidth / size.width, y: frameHeight / size.height };
     const drawn: Rect[] = shown.map((b) => ({ x: b.x * scale.x, y: b.y * scale.y, width: b.width * scale.x, height: b.height * scale.y }));
-    const widths = shown.map((b) => widthOf(b.label, type!.font, type!.padding));
+    const measure = (words: string) => widthOf(words, type!.font, type!.padding);
+    const words = shown.map((b) => shorten(b.label, b.tail ?? "", (w) => measure(w) <= frameWidth));
+    const widths = words.map(measure);
     const picture = { width: frameWidth, height: frameHeight };
-    return { drawn, widths, picture, places: placeLabels(drawn, widths, type.height, picture) };
+    return { drawn, words, widths, picture, places: placeLabels(drawn, widths, type.height, picture) };
   });
 
   /** The label of the box asked for, always whole; what it lies over gives way. */
@@ -106,25 +112,29 @@
   <div class="tv-picture__frame" data-known={known || undefined} data-marking={(marked !== null && !!boxes[marked]) || undefined}
     style:--tv-ratio={known ? size.width / size.height : undefined} bind:clientWidth={frameWidth} bind:clientHeight={frameHeight}>
     <img {src} {alt} {onload} />
-    {#each shown as box, i (i)}
-      <svelte:element this={onmark ? "button" : "div"} type={onmark ? "button" : undefined} role={onmark ? "button" : undefined}
-        class="tv-picture__box" aria-label={onmark ? box.label : undefined} data-marked={marked === i || undefined}
-        style:left={share(box.x, size.width)} style:top={share(box.y, size.height)}
-        style:width={share(box.width, size.width)} style:height={share(box.height, size.height)} style:z-index={rank[i]}
-        onpointerenter={() => point(i)} onpointerleave={() => point(null)} onfocus={() => point(i)} onblur={() => point(null)}></svelte:element>
-    {/each}
-    <!-- over every box, so that no line crosses a label -->
-    {#each shown as box, i (i)}
-      {@const { at, hidden } = labels[i]!}
-      {@const end = box.x + box.width / 2 > size.width / 2}
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <span class="tv-picture__label tv-size-xs tv-semibold" data-box={i} data-marked={marked === i || undefined} {hidden} aria-hidden={onmark ? "true" : undefined}
-        style:left={at ? `${at.x}px` : share(box.x + (end ? box.width : 0), size.width)}
-        style:top={at ? `${at.y}px` : share(box.y, size.height)} style:width={at ? `${at.width}px` : undefined}
-        style:translate={!at && end ? "-100%" : undefined}
-        onpointerenter={() => point(i)} onpointerleave={() => point(null)}>{box.label}</span>
-    {/each}
-    <span class="tv-picture__probe tv-size-xs tv-semibold" bind:this={probe} aria-hidden="true">Ag</span>
+    <!-- two layers, so that every label is over every box, however many -->
+    <div class="tv-picture__boxes">
+      {#each shown as box, i (i)}
+        <svelte:element this={onmark ? "button" : "div"} type={onmark ? "button" : undefined} role={onmark ? "button" : undefined}
+          class="tv-picture__box" aria-label={onmark ? box.label : undefined} data-marked={marked === i || undefined}
+          style:left={share(box.x, size.width)} style:top={share(box.y, size.height)}
+          style:width={share(box.width, size.width)} style:height={share(box.height, size.height)} style:z-index={rank[i]}
+          onpointerenter={() => point(i)} onpointerleave={() => point(null)} onfocus={() => point(i)} onblur={() => point(null)}></svelte:element>
+      {/each}
+    </div>
+    <div class="tv-picture__labels">
+      {#each shown as box, i (i)}
+        {@const { at, hidden } = labels[i]!}
+        {@const end = box.x + box.width / 2 > size.width / 2}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <span class="tv-picture__label tv-size-xs tv-semibold" data-box={i} data-marked={marked === i || undefined} {hidden} aria-hidden={onmark ? "true" : undefined}
+          style:left={at ? `${at.x}px` : share(box.x + (end ? box.width : 0), size.width)}
+          style:top={at ? `${at.y}px` : share(box.y, size.height)} style:width={at ? `${at.width}px` : undefined}
+          style:translate={!at && end ? "-100%" : undefined}
+          onpointerenter={() => point(i)} onpointerleave={() => point(null)}>{layout?.words[i] ?? box.label}</span>
+      {/each}
+    </div>
+    <span class="tv-picture__probe tv-size-xs tv-semibold" bind:this={probe} bind:offsetHeight={probeHeight} aria-hidden="true">Ag</span>
   </div>
 </div>
 
@@ -177,6 +187,29 @@
     max-height: none;
   }
 
+  /* each layer keeps its own stacking to itself; the photo is pointed at
+     through the empty parts */
+  .tv-picture__boxes,
+  .tv-picture__labels {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    pointer-events: none;
+  }
+
+  .tv-picture__boxes {
+    z-index: 1;
+  }
+
+  .tv-picture__labels {
+    z-index: 2;
+  }
+
+  .tv-picture__box,
+  .tv-picture__label {
+    pointer-events: auto;
+  }
+
   /* a light line with a dark line on both sides shows on any photo */
   .tv-picture__box {
     position: absolute;
@@ -202,7 +235,6 @@
   }
 
   .tv-picture__label {
-    z-index: 101;
     background: var(--tv-surface-base);
     color: var(--tv-text-primary);
     font-family: var(--tv-font-sans);
@@ -220,8 +252,9 @@
     opacity: 0.3;
   }
 
+  /* over the other boxes, whatever their number; the labels' layer is above */
   .tv-picture__box[data-marked] {
-    z-index: 100 !important;
+    z-index: 2147483647 !important;
     border: 3px solid var(--tv-action-primary);
     box-shadow: 0 0 0 1px var(--tv-surface-base), inset 0 0 0 1px var(--tv-surface-base),
       0 0 0 2000px color-mix(in srgb, var(--tv-surface-base) 55%, transparent);
@@ -232,7 +265,7 @@
   }
 
   .tv-picture__label[data-marked] {
-    z-index: 102;
+    z-index: 1;
     background: var(--tv-action-primary);
     color: var(--tv-action-label);
   }

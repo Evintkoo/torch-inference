@@ -8,7 +8,7 @@
 
   interface Props {
     photo: { file: File; url: string; note: string } | null;
-    boxes: readonly { x: number; y: number; width: number; height: number; label: string }[];
+    boxes: readonly { x: number; y: number; width: number; height: number; label: string; tail: string }[];
     marked: number | null;
     onmark: (box: number | null) => void;
     /** The answer has taken long enough to say that it is being read. */

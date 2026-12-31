@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Torviello.
 import { expect, test } from "bun:test";
 
-import { anyPlace, overlaps, placeLabels } from "../../../../torviello-design/src/lib/labels";
+import { anyPlace, overlaps, placeLabels, shorten } from "../../../../torviello-design/src/lib/labels";
 
 const picture = { width: 400, height: 300 };
 const box = (x: number, y: number, width = 100, height = 80) => ({ x, y, width, height });
@@ -37,4 +37,18 @@ test("a box that ends at the picture's edge keeps its label, whatever the roundi
   expect(placeLabels([edge], [107], 20, { width: 856, height: 428 })[0]).not.toBeNull();
   const past = { width: 856, height: 428 };
   expect(placeLabels([{ x: 0.1 * 3 - 0.3, y: 0.3 - 0.1 * 3, width: 50, height: 40 }], [60], 20, past)[0]).not.toBeNull();
+});
+
+test("a label too long is cut in its name, never in what follows it", () => {
+  const fits = (words: string) => Array.from(words).length <= 12;
+  expect(shorten("cat 90%", "90%", fits)).toBe("cat 90%");
+  expect(shorten("very long name of a class under 1%", "under 1%", fits)).toBe("ve… under 1%");
+  expect(shorten("abcdefghijklmnop", "", fits)).toBe("abcdefghijk…");
+  expect(shorten("🐈🐈🐈🐈🐈🐈🐈🐈🐈🐈 90%", "90%", fits)).toBe("🐈🐈🐈🐈🐈🐈🐈… 90%");
+  expect(shorten("anything 90%", "90%", () => false)).toBe("… 90%");
+});
+
+test("a label too long for either corner slides along its box until it is inside", () => {
+  expect(placeLabels([box(150, 100)], [380], 16, picture)).toEqual([{ x: 20, y: 100, width: 380, height: 16 }]);
+  expect(placeLabels([box(250, 100)], [400], 16, picture)).toEqual([{ x: 0, y: 100, width: 400, height: 16 }]);
 });

@@ -110,3 +110,71 @@ for (const width of [390, 1440]) {
     });
   }, SLOW);
 }
+
+/** Many boxes of many sizes, every one above the threshold. */
+const many = (n: number) =>
+  Array.from({ length: n }, (_, i) => found(["person", "bicycle", "car", "dog"][i % 4]!, 0.99 - i / 800, 300 + ((i * 37) % 300), 250 + ((i * 53) % 200), 60 + (i % 5) * 20, 50 + (i % 4) * 25));
+
+for (const n of [120, 300]) {
+  test(`with ${n} boxes no label lies under a box, and the marked box's line is over the others`, async () => {
+    await at(1440, many(n), async (page) => {
+      const got = await measured(page);
+      expect(got.words.length).toBeGreaterThan(10);
+      expect(got.wrong).toEqual([]);
+      // a large box, so that smaller ones cross its line
+      const large = many(n).findIndex((d) => d.box.width === 140 && d.box.height === 125);
+      await page.locator(".tv-picture__box").nth(large).focus();
+      const under = await page.locator(".tv-picture__box").nth(large).evaluate((box) => {
+        const r = box.getBoundingClientRect();
+        return Array.from({ length: 20 }, (_, i) => document.elementFromPoint(r.left + 1, r.top + 1 + ((r.height - 2) * i) / 19)!)
+          .filter((e) => e !== box && !e.classList.contains("tv-picture__label")).length;
+      });
+      expect(under).toBe(0);
+      expect((await measured(page)).wrong).toEqual([]);
+    });
+  }, SLOW);
+}
+
+test("a long name is shortened to fit the picture, the percentage kept and the whole name still said", async () => {
+  const spaced = "very long name of a person's own class ".repeat(6).slice(0, 200);
+  const names = [spaced, spaced.replaceAll(" ", "_")];
+  await at(390, names.map((name, i) => found(name, 0.9 - i / 10, 100 + i * 500, 100 + i * 300, 300, 200)), async (page) => {
+    await page.locator(".tv-picture").scrollIntoViewIfNeeded();
+    const got = await measured(page);
+    expect(got.wrong).toEqual([]);
+    expect(got.words).toHaveLength(2);
+    expect(got.words[0]).toMatch(/^very long name of .*… 90%$/);
+    expect(got.words[1]).toMatch(/^very_long_name_of_.*… 80%$/);
+    expect(await page.locator(".tv-picture__box").first().getAttribute("aria-label")).toBe(`${names[0]} 90%`);
+    expect(await page.locator(".tv-share__row").first().textContent()).toContain(names[0]!.trim());
+  });
+}, SLOW);
+
+test("labels are placed also when the photo arrived while another screen was on view", async () => {
+  const server = serve({ models: [detector({ state: "loaded" })], detections: [found("bicycle", 0.9, 30, 30, 200, 150), found("person", 0.8, 34, 33, 200, 150)] }, built.folder);
+  const { page, wrong } = await watched(browser, server.url, 1440);
+  try {
+    page.setDefaultTimeout(30_000);
+    let release!: () => void;
+    const held = new Promise<void>((done) => (release = done));
+    await page.route(/\.jpg$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(server.url);
+    await page.getByRole("button", { name: "Try a sample photo" }).click();
+    await page.getByRole("link", { name: "Models" }).click();
+    release();
+    await page.waitForTimeout(1500);
+    await page.getByRole("link", { name: "Playground" }).click();
+    await page.locator(".tv-picture__label").first().waitFor();
+    await page.waitForTimeout(500);
+    const got = await measured(page);
+    expect(got.words).toHaveLength(2);
+    expect(got.wrong).toEqual([]);
+    expect(wrong).toEqual([]);
+  } finally {
+    await page.close();
+    server.stop();
+  }
+}, SLOW);
