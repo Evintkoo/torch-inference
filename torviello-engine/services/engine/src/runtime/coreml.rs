@@ -64,32 +64,46 @@ pub(super) fn session(
     request: &Request,
     image: ImageSpec,
 ) -> Result<Session, &'static str> {
-    let started = Instant::now();
-    let ImageSpec {
-        channels,
-        height,
-        width,
-    } = image;
-    remove_old_entries(model_id, &request.cache_dir);
-    cache::sweep(&request.cache_dir);
-    // The compiled graph holds these sizes, and ONNX Runtime's cache key does not.
-    let cache_dir = request
-        .cache_dir
-        .join(format!("static-{channels}x{height}x{width}"));
-    let pins = pins(environment, asset, [1, channels, height, width]);
-    #[cfg(test)]
-    let pins = if request.unpinned {
-        Some(Vec::new())
-    } else {
-        pins
-    };
     let compile = |dir: &Path| {
-        let pins = pins.as_deref().ok_or("input_shape_open")?;
-        build(environment, Some(dir), pins, |mut builder| {
+        let ImageSpec {
+            channels,
+            height,
+            width,
+        } = image;
+        let pins = pins(environment, asset, [1, channels, height, width]);
+        #[cfg(test)]
+        let pins = if request.unpinned {
+            Some(Vec::new())
+        } else {
+            pins
+        };
+        let pins = pins.ok_or("input_shape_open")?;
+        build(environment, Some(dir), &pins, |mut builder| {
             builder.commit_from_file(asset)
         })
         .ok_or("provider_rejected")
     };
+    obtain(environment, model_id, asset, request, image, &compile)
+}
+
+/// All but the compiling, which only macOS can do: what is kept, what was
+/// judged, and the comparison with the processor.
+fn obtain(
+    environment: &Environment,
+    model_id: &str,
+    asset: &Path,
+    request: &Request,
+    image: ImageSpec,
+    compile: &impl Fn(&Path) -> Result<Session, &'static str>,
+) -> Result<Session, &'static str> {
+    let started = Instant::now();
+    remove_old_entries(model_id, &request.cache_dir);
+    cache::sweep(&request.cache_dir);
+    // The compiled graph holds these sizes, and ONNX Runtime's cache key does not.
+    let cache_dir = request.cache_dir.join(format!(
+        "static-{}x{}x{}",
+        image.channels, image.height, image.width
+    ));
     let graphs = cache::entries(&cache_dir);
     let known = cache::verdict(&cache_dir);
     let mut cache_hit = false;
@@ -101,10 +115,10 @@ pub(super) fn session(
             if cache_hit {
                 Ok(session)
             } else {
-                anew(environment, model_id, asset, image, &cache_dir, &compile)
+                anew(environment, model_id, asset, image, &cache_dir, compile)
             }
         }),
-        None => anew(environment, model_id, asset, image, &cache_dir, &compile),
+        None => anew(environment, model_id, asset, image, &cache_dir, compile),
     };
     match &built {
         Ok(_) => tracing::info!(
@@ -325,6 +339,10 @@ pub(super) fn probe() -> Result<ProbeInfo, ProbeError> {
 #[cfg(test)]
 #[path = "coreml_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "coreml_flow_tests.rs"]
+mod flow_tests;
 
 #[cfg(all(test, target_os = "macos"))]
 #[path = "coreml_cache_tests.rs"]

@@ -73,7 +73,7 @@ fn whatever_the_verdict_was_reached_with_changing_compares_again() {
     let dir = Dir::new();
     let path = dir.model("tiny-conv-open");
     assert_eq!(compared(&path), 1);
-    for name in ["engine", "onnxruntime", "macos", "chip", "entries"] {
+    for name in ["engine", "onnxruntime", "system", "chip", "entries"] {
         let text = std::fs::read_to_string(marker(&dir.0)).expect("marker");
         std::fs::write(marker(&dir.0), changed(&text, name)).expect("marker");
         assert_eq!(compared(&path), 1, "{name}");
@@ -107,7 +107,7 @@ fn a_refusal_is_asked_again_when_the_system_changes() {
     assert_eq!(refused.backend(), "cpu");
     let text = std::fs::read_to_string(marker(&dir.0)).expect("marker");
     assert!(text.starts_with("differs"), "{text}");
-    std::fs::write(marker(&dir.0), changed(&text, "macos")).expect("marker");
+    std::fs::write(marker(&dir.0), changed(&text, "system")).expect("marker");
     assert_eq!(compared(&path), 1);
 }
 
@@ -157,56 +157,6 @@ fn a_comparison_that_fails_leaves_no_graph_behind() {
         .map(|entry| entry.file_name())
         .collect();
     assert!(left.is_empty(), "{left:?}");
-}
-
-/// What a killed load was building is removed once nothing can be at work on it.
-#[test]
-fn an_abandoned_build_is_swept_away() {
-    let dir = Dir::new();
-    let path = dir.model("tiny-conv-open");
-    let old = dir.0.join(".coreml-open/static-3x16x16.new-old");
-    let young = dir.0.join(".coreml-open/static-3x16x16.new-young");
-    for work in [&old, &young] {
-        std::fs::create_dir_all(work).expect("work");
-    }
-    age(&old);
-    assert_eq!(compared(&path), 1);
-    assert!(!old.exists() && young.is_dir());
-}
-
-/// Also by a load that only takes what was judged. A link is not a folder of
-/// this engine's and nothing behind it is touched.
-#[test]
-fn every_load_sweeps_what_a_killed_one_left() {
-    let dir = Dir::new();
-    let path = dir.model("tiny-conv-open");
-    assert_eq!(compared(&path), 1);
-    let cache = dir.0.join(".coreml-open");
-    let old = cache.join("static-3x32x32.new-old");
-    let elsewhere = dir.0.join("elsewhere");
-    for folder in [&old, &elsewhere] {
-        std::fs::create_dir_all(folder.join("key/part")).expect("folder");
-        age(folder);
-    }
-    let link = cache.join("static-3x16x16.new-link");
-    std::os::unix::fs::symlink(&elsewhere, &link).expect("link");
-    // The link itself as old as the folders: only `touch -h` can say so.
-    let aged = std::process::Command::new("touch")
-        .args(["-h", "-t", "202001010000"])
-        .arg(&link)
-        .status()
-        .expect("touch");
-    assert!(aged.success());
-    assert_eq!(compared(&path), 0);
-    assert!(!old.exists(), "swept");
-    assert!(link.exists() && elsewhere.join("key/part").is_dir());
-}
-
-fn age(folder: &Path) {
-    let past = std::time::SystemTime::now() - std::time::Duration::from_hours(2);
-    std::fs::File::open(folder)
-        .and_then(|folder| folder.set_modified(past))
-        .expect("age");
 }
 
 /// A disk image of its own, so that filling it touches nothing else.

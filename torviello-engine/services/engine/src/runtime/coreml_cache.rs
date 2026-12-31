@@ -17,20 +17,29 @@ pub(super) enum Verdict {
     Differs,
 }
 
-/// The macOS build and the chip, or `None` when the system does not say.
+/// The system's build and the chip, or `None` when it does not say: on macOS
+/// what a compiled graph depends on. Elsewhere there is no Neural Engine, and the
+/// marker keeps its form.
 fn host() -> Option<&'static str> {
     static HOST: OnceLock<Option<String>> = OnceLock::new();
     HOST.get_or_init(|| {
-        let ask = |name| {
-            let output = std::process::Command::new("/usr/sbin/sysctl")
-                .args(["-n", name])
+        let ask = |command: &[&str]| {
+            let output = std::process::Command::new(command[0])
+                .args(&command[1..])
                 .output()
                 .ok()?;
             let said = String::from_utf8(output.stdout).ok()?;
             Some(said.trim().to_owned()).filter(|said| !said.is_empty())
         };
-        let (build, chip) = (ask("kern.osversion")?, ask("machdep.cpu.brand_string")?);
-        Some(format!("macos {build}\nchip {chip}\n"))
+        let (build, chip): (&[&str], &[&str]) = if cfg!(target_os = "macos") {
+            (
+                &["/usr/sbin/sysctl", "-n", "kern.osversion"],
+                &["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"],
+            )
+        } else {
+            (&["uname", "-r"], &["uname", "-m"])
+        };
+        Some(format!("system {}\nchip {}\n", ask(build)?, ask(chip)?))
     })
     .as_deref()
 }
