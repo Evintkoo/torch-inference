@@ -1,10 +1,14 @@
 // Copyright (c) 2026 Torviello.
 // A Chrome that dies under a test fails it within seconds and says how it died,
 // also when no pending call is ever rejected. The test kills its own Chrome.
+// These tests run in a process of their own: Chrome has at times failed to start
+// under Bun ("connect ENOENT", thrown by spawn) in a suite that had killed one.
+// The cause is not proven; a guess is that file descriptor numbers of a dead
+// browser's pipes are used again.
 import { afterAll, expect, test } from "bun:test";
 import type { Browser } from "playwright-core";
 
-import { alive, allow, CALL_LIMIT, chromePid, launch } from "./built";
+import { alive, allow, CALL_LIMIT, chromePid, launch } from "../browser/built";
 
 const SLOW = 60_000;
 let browser: Browser | undefined;

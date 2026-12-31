@@ -36,7 +36,7 @@ Run them in this folder, after `bun install --frozen-lockfile`.
 | `bun run typecheck` | `tsc --noEmit` |
 | `bun run test` | logic, and the shown calls run by a real shell, Bun and Python |
 | `bun run test:interaction` | the whole app in a DOM, against a real HTTP server on localhost |
-| `bun run test:browser` | the built app in Chrome (installed): pictures, policy, frame, strip, search, target sizes, contrast |
+| `bun run test:browser` | the built app in Chrome (installed): pictures, policy, frame, strip, search, target sizes, contrast; then, in a process of their own, the tests that kill their Chrome |
 | `bun run build` | static files in `dist/`, with relative asset paths |
 
 The test server is `tests/server.ts`. It answers with the documented shapes; it is not the engine.

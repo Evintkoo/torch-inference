@@ -9,7 +9,7 @@
     "typecheck": "bunx --bun tsc --noEmit",
     "test": "bun test tests/unit",
     "test:interaction": "SVELTE_COMPILE_MODE=client bun test tests/interaction",
-    "test:browser": "bun test tests/browser"
+    "test:browser": "bun test tests/browser && bun test tests/dies"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
