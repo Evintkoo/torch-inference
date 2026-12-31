@@ -121,8 +121,8 @@ A debug build of Serve takes another catalog file with `--catalog <file>`.
 ## Status
 
 Self-hosted deployment support and the local app (images only); no managed
-service. The local app is not released; what stage 1 has proven and what is open
-is in the [stage 1 plan](evaluations/2026-12-30-stage-1-plan.md#proof-log). The image and the
+service. The local app is part of the releases from version 1.4.0 on; what stage 1
+has proven and what is open is in the [stage 1 plan](evaluations/2026-12-30-stage-1-plan.md#proof-log). The image and the
 manifests exist and the manifest tests pass. The image was built and run
 locally on arm64 (ticket 0083). Nothing has been deployed to a cloud VM or a
 Kubernetes cluster, the amd64 image was not built, no image is published, and

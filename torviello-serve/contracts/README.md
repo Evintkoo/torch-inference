@@ -16,7 +16,9 @@ Schemas lint or validate in required checks; contract tests verify both sides.
 
 ## Status
 
-[serve-api.md](serve-api.md) is the interface between the page and the Serve program. The page follows it; the program is not
-built, so nothing verifies the server side yet.
+[openapi.yaml](openapi.yaml) says what the Serve program answers, and [serve-api.md](serve-api.md) explains it for the
+page. The program and the page are built. The program's contract tests (`../tests/contract/`) hold its refusals and what
+it passes on to the engine. No check compares the answers with `openapi.yaml`; one test holds its version to the
+engine's.
 
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

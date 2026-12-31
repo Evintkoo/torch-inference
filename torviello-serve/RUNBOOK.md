@@ -151,7 +151,7 @@ curl http://127.0.0.1:8000/health/ready   # 200
 
 ## Local app
 
-From version 1.4.0, which is not released yet. To install, update and remove it,
+From version 1.4.0. To install, update and remove it,
 see the [install guide](../torviello-docs/docs/INSTALL.md#torviello-serve).
 
 `torviello-serve [--no-open] [--data-dir <folder>] [--port <first port>]
