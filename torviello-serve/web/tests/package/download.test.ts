@@ -13,10 +13,15 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Browser, Page } from "playwright-core";
 
-import { addPhoto, launch, picture, test, watched } from "../browser/built";
+import { addPhoto, launch, test, watched } from "../browser/built";
 
 const SLOW = 600_000;
 const MODEL = "mobilenetv4-small";
+// A photo of the repository, and what the model names first for it (0.52; the
+// next answer has 0.23).
+const PHOTO = join(import.meta.dir, "../../../../torviello-media/assets/landing/teams.jpg");
+const TOP = "notebook";
+const LAUNCH_LIMIT = 60_000;
 const archive = process.env.TORVIELLO_SERVE_PACKAGE;
 const models = process.env.TORVIELLO_E2E_MODELS;
 const windows = process.platform === "win32";
@@ -34,7 +39,10 @@ beforeAll(async () => {
   const unpacked = spawnSync(tar, ["-xf", resolve(archive), "-C", folder]);
   if (unpacked.status !== 0) throw new Error(`cannot unpack: ${unpacked.stderr}`);
   program = join(folder, "torviello-serve", windows ? "torviello-serve.exe" : "torviello-serve");
-  browser = await launch();
+  const late = Bun.sleep(LAUNCH_LIMIT).then(() => {
+    throw new Error(`Chrome did not start within ${LAUNCH_LIMIT / 1000} s: Playwright's launch from Bun may hang here`);
+  });
+  browser = await Promise.race([launch(), late]);
 }, SLOW);
 
 afterAll(async () => {
@@ -115,12 +123,10 @@ test("T-E2E-1: the first start of the download leads to a first answer", async (
   await until("the model can be loaded", async () => (await stateOf(address)) === "loaded" || (await load.isEnabled().catch(() => false)));
   if ((await stateOf(address)) !== "loaded") await load.click();
   await until("the model is loaded", async () => (await stateOf(address)) === "loaded");
-  const photo = models ? readFileSync(join(models, "photos", "cat.jpg")) : await picture(page, "image/jpeg", 640, 480);
-  await addPhoto(page, "photo.jpg", new Uint8Array(photo));
+  await addPhoto(page, "photo.jpg", new Uint8Array(readFileSync(PHOTO)));
   const first = page.locator(".tv-share__row").first();
   await first.waitFor();
-  // ImageNet names a house cat by its coat
-  if (models) expect((await first.innerText()).toLowerCase()).toMatch(/tabby|cat/);
+  expect(await first.innerText()).toStartWith(`${TOP}\n`);
   expect(wrong).toEqual([]);
   await page.close();
 }, SLOW);

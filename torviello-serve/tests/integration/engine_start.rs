@@ -210,3 +210,16 @@ fn an_engine_older_than_serve_is_not_used() {
     assert_eq!(starts, 1, "it is not started again: {log}");
     assert!(log.contains(r#""reason":"too_old""#), "{log}");
 }
+
+#[test]
+fn an_engine_that_says_no_version_is_not_used() {
+    let (root, data) = folder();
+    let engine = crate::support::broken_engine(root.path(), "nameless", &root.path().join("no"));
+    let serve = serve_with(&data, &engine);
+    serve.wait_for("stopped");
+    let status = serve.fetch("/api/status");
+    let reason = status["engine"]["reason"].as_str().unwrap();
+    assert!(reason.contains("version"), "{reason}");
+    let log = std::fs::read_to_string(data.join("serve.log")).unwrap();
+    assert!(log.contains(r#""reason":"no_version""#), "{log}");
+}

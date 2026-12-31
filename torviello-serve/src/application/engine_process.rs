@@ -22,18 +22,9 @@ use crate::domain::engine_log::{Level, Line};
 use crate::domain::health::{HealthRule, PROBE_LIMIT};
 use crate::domain::history::History;
 use crate::domain::restart::{Restarts, give_up};
-use crate::domain::version;
 use crate::infrastructure::log::{Log, now_ms};
 use crate::infrastructure::memory;
 use crate::infrastructure::settings::Store;
-
-/// The version of the engine that was built with this program.
-const ENGINE_VERSION: &str = env!("TORVIELLO_ENGINE_VERSION");
-const TOO_OLD: &str = concat!(
-    "The engine is older than version ",
-    env!("TORVIELLO_ENGINE_VERSION"),
-    ", which this Serve needs. Download Torviello Serve again."
-);
 
 pub struct Settings {
     /// The engine's program.
@@ -168,7 +159,8 @@ enum End {
         hung: bool,
     },
     CannotRun,
-    TooOld,
+    /// Not the engine Serve needs: the log's word and the person's reason.
+    Refused(&'static str, &'static str),
     Asked(Order),
 }
 
@@ -240,10 +232,10 @@ impl Supervisor {
                     self.shared
                         .set(Phase::Stopped, Some("The engine could not be started."));
                 }
-                End::TooOld => {
+                End::Refused(word, reason) => {
                     go = false;
-                    self.settings.log.engine_start_failed("too_old");
-                    self.shared.set(Phase::Stopped, Some(TOO_OLD));
+                    self.settings.log.engine_start_failed(word);
+                    self.shared.set(Phase::Stopped, Some(reason));
                 }
                 End::Asked(Order::Restart) => {
                     restarts.reset();
@@ -306,24 +298,23 @@ impl Supervisor {
         let upstream = Upstream { port, token, gone };
         // The end of the child is watched while it is asked what it is, and
         // nobody is told the address of one that is gone.
+        let (client, limit) = (self.client.clone(), self.settings.start_limit);
         let asked = async {
-            let described = engine_probe::describe(&self.client, &upstream, PROBE_LIMIT).await;
+            let described = engine_probe::describe_at_start(&client, &upstream, begun, limit).await;
             (described, memory::resident_bytes(pid).await)
         };
         let (described, memory) = tokio::select! {
             biased;
             status = child.wait() => return exited(status, false),
+            order = self.order() => return ended(child, input, order).await,
             found = asked => found,
         };
         if let Ok(Some(status)) = child.try_wait() {
             return exited(Ok(status), false);
         }
-        // One that does not say its version was too busy to be asked.
-        if let Some(found) = &described.0
-            && version::older(found, ENGINE_VERSION)
-        {
+        if let Some((word, reason)) = engine_probe::refusal(described.0.as_deref()) {
             ended(child, input, Order::Stop).await;
-            return End::TooOld;
+            return End::Refused(word, reason);
         }
         // Before anyone can call it: its settings are the ones in use.
         self.settings.kept.in_use();
@@ -396,11 +387,12 @@ impl Supervisor {
         let answered = engine_probe::health(&self.client, upstream.port, limit)
             .await
             .is_some();
-        let (version, device) = if answered {
+        let described = if answered {
             engine_probe::describe(&self.client, upstream, limit).await
         } else {
-            (None, None)
+            None
         };
+        let (version, device) = described.unwrap_or_default();
         let memory = memory::resident_bytes(pid).await;
         let history = &self.settings.history;
         history.gauge(now_ms(), memory, history.queue());

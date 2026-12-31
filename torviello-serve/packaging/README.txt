@@ -17,5 +17,17 @@ No model is in this download. The page offers some and fetches the one you
 choose from its maker. After that, everything except downloading works
 without a network.
 
+If your computer refuses to start them
+---------------------------------------
+
+A release that is not signed, loaded with a web browser, is marked by the
+system as coming from the internet. macOS then says that it cannot check the
+program for malicious software and does not start it. Windows shows
+"Windows protected your PC" instead of starting it.
+
+The install command in the project's instructions fetches the download with
+curl, which sets no such mark:
+https://github.com/Evintkoo/torch-inference/blob/main/torviello-serve/README.md#install
+
 Licences: LICENSE, NOTICE, COMMERCIAL_LICENSE.md and, for the work of others
 that is built into the programs, THIRD_PARTY_LICENSES.txt.

@@ -22,16 +22,16 @@ folder of the Python wheel of the version `notices.py` names. From the
 repository root:
 
 ```sh
-python torviello-serve/packaging/package_serve.py page-notices --out page-notices.txt
+python torviello-serve/packaging/package_serve.py page-notices --out dist/page-notices.txt
 python torviello-engine/packaging/torviello_package.py build --profile serve --offline
 python torviello-serve/packaging/package_serve.py build \
   --engine-manifest dist/torviello-engine-*-serve-*.manifest.json \
-  --page-notices page-notices.txt --onnxruntime <folder>
+  --page-notices dist/page-notices.txt --onnxruntime <folder>
 ```
 
 Tests: `uv run --directory torviello-serve --locked pytest`; with
 `TORVIELLO_SERVE_PACKAGE=<archive>` they also check a built one. The browser
-test of a built download is `bun run test:e2e` in `../web`.
+test of a built download is `bun run test:package` in `../web`.
 
 Releases are built by `.github/workflows/release.yml`; a run started by hand
 builds and tests the three downloads and publishes nothing.

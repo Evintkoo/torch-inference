@@ -150,7 +150,9 @@ def pack(args: argparse.Namespace) -> int:
 
 
 def page_notices(args: argparse.Namespace) -> int:
-    Path(args.out).write_text(notices.page(Path(args.web)), encoding="utf-8")
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(notices.page(Path(args.web)), encoding="utf-8")
     return 0
 
 

@@ -20,3 +20,22 @@ fn what_cannot_be_read_counts_as_older() {
     assert!(older("dev", "1.4.0"));
     assert!(older("1.4", "1.4.0"));
 }
+
+/// A release candidate comes before its release.
+#[test]
+fn a_pre_release_is_compared_and_not_given_up_on() {
+    assert!(older("1.3.0", "1.4.0-rc.1"));
+    assert!(older("1.4.0-rc.1", "1.4.0"));
+    assert!(older("1.4.0-rc.2", "1.4.0-rc.10"));
+    assert!(!older("1.4.0-rc.1", "1.4.0-rc.1"));
+    assert!(!older("1.4.0", "1.4.0-rc.1"));
+    assert!(!older("1.5.0-rc.1", "1.4.0"));
+    assert!(!older("1.4.0+build.7", "1.4.0"));
+}
+
+#[test]
+fn an_unreadable_version_on_either_side_refuses() {
+    assert!(older("9.9.9", "dev"));
+    assert!(older("9.9.9", ""));
+    assert!(older("dev", "dev"));
+}
