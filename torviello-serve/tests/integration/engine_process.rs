@@ -79,6 +79,17 @@ mod signals {
         u32::try_from(line["pid"].as_u64().unwrap()).unwrap()
     }
 
+    /// A new engine can be up between two questions, so `restarting` itself
+    /// may never be seen here.
+    fn wait_for_another(serve: &Serve, data: &Path, than: u32) {
+        let asked = Instant::now();
+        while engine_pid(data) == than {
+            assert!(asked.elapsed() < Duration::from_secs(20), "no new engine");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        serve.wait_for("running");
+    }
+
     fn end_serve(how: &str, busy: bool) {
         let (_root, data) = folder();
         let mut serve = Serve::with_engine(&data);
@@ -136,8 +147,7 @@ mod signals {
         let first = engine_pid(&data);
         let killed = Instant::now();
         signal(first, "KILL");
-        serve.wait_for("restarting");
-        serve.wait_for("running");
+        wait_for_another(&serve, &data, first);
         say(&format!("F1: running again after {:?}", killed.elapsed()));
         let second = engine_pid(&data);
         assert_ne!(first, second);
@@ -162,9 +172,9 @@ mod signals {
         assert_eq!(answer.status, 202);
         serve.wait_for("running");
         // The count starts again.
-        signal(engine_pid(&data), "KILL");
-        serve.wait_for("restarting");
-        serve.wait_for("running");
+        let third = engine_pid(&data);
+        signal(third, "KILL");
+        wait_for_another(&serve, &data, third);
     }
 
     #[test]
