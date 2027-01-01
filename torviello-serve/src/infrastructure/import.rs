@@ -40,7 +40,7 @@ pub struct Imports {
     /// The largest model file taken.
     most: u64,
     /// The longest wait for the next byte.
-    idle: Duration,
+    pub(super) idle: Duration,
     /// One import at a time.
     busy: Arc<Mutex<()>>,
 }
@@ -198,7 +198,8 @@ async fn drain(form: &mut Multipart, idle: Duration) {
     }
 }
 
-async fn discard(mut body: Body, idle: Duration) {
+/// As [`drain`], for a body that is not read as a form.
+pub(super) async fn discard<B: HttpBody + Unpin>(mut body: B, idle: Duration) {
     while let Ok(Some(Ok(_))) = timeout(idle, body.frame()).await {}
 }
 

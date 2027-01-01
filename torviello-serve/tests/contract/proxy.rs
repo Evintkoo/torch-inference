@@ -198,18 +198,26 @@ fn a_body_larger_than_the_engine_takes_is_refused_as_too_large() {
         chunked.extend(b"\r\n");
     }
     chunked.extend(b"0\r\n\r\n");
-    let mut stream = TcpStream::connect(("127.0.0.1", serve.port)).unwrap();
-    stream.set_read_timeout(Some(PATIENCE)).unwrap();
-    let head = format!(
-        "POST /engine/classify HTTP/1.1\r\nhost: localhost:{}\r\nconnection: close\r\n\
-         content-type: {FORM}\r\ntransfer-encoding: chunked\r\n\r\n",
-        serve.port
-    );
-    stream.write_all(head.as_bytes()).unwrap();
-    let _ = stream.write_all(&chunked);
-    let mut answer = [0; 12];
-    stream.read_exact(&mut answer).unwrap();
-    assert_eq!(&answer, b"HTTP/1.1 413");
+    let length = format!("content-length: {}", large.len());
+    for (framing, body) in [
+        (length.as_str(), &large),
+        ("transfer-encoding: chunked", &chunked),
+    ] {
+        let mut stream = TcpStream::connect(("127.0.0.1", serve.port)).unwrap();
+        stream.set_read_timeout(Some(PATIENCE)).unwrap();
+        let head = format!(
+            "POST /engine/classify HTTP/1.1\r\nhost: localhost:{}\r\nconnection: close\r\n\
+             content-type: {FORM}\r\n{framing}\r\n\r\n",
+            serve.port
+        );
+        stream.write_all(head.as_bytes()).unwrap();
+        // Hanging up on a caller that still sends can lose the answer, as
+        // Windows does, so the whole body has to be taken.
+        stream.write_all(body).expect(framing);
+        let mut answer = [0; 12];
+        stream.read_exact(&mut answer).expect(framing);
+        assert_eq!(&answer, b"HTTP/1.1 413", "{framing}");
+    }
 }
 
 #[test]

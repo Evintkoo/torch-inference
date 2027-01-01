@@ -3,8 +3,10 @@
 //! whatever the caller sent. Bodies stream both ways.
 
 use std::error::Error;
-use std::sync::Arc;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::task::{Context, Poll};
 use std::time::Instant;
 
 use axum::body::{Body, HttpBody};
@@ -13,13 +15,14 @@ use axum::http::response::Parts;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
 use http_body_util::{BodyExt, LengthLimitError, Limited};
-use hyper::body::Incoming;
+use hyper::body::{Frame, Incoming, SizeHint};
 use hyper_util::client::legacy::Client as HyperClient;
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::TokioExecutor;
 use serde_json::Value;
 
 use super::http::{App, problem};
+use super::import::discard;
 use super::log::now_ms;
 use crate::application::engine_process::Upstream;
 use crate::domain::catalog::Catalog;
@@ -95,6 +98,37 @@ pub fn answer_headers(headers: &HeaderMap) -> HeaderMap {
     })
 }
 
+/// The caller's body, of which the rest can still be read once the call to the
+/// engine has ended.
+#[derive(Clone)]
+struct Shared(Arc<Mutex<Body>>);
+
+impl Shared {
+    fn with<T>(&self, act: impl FnOnce(&mut Body) -> T) -> T {
+        act(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+impl HttpBody for Shared {
+    type Data = <Body as HttpBody>::Data;
+    type Error = <Body as HttpBody>::Error;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Self::Data>, Self::Error>>> {
+        self.with(|body| Pin::new(body).poll_frame(context))
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.with(|body| body.is_end_stream())
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.with(|body| body.size_hint())
+    }
+}
+
 /// Why a call got no answer from the engine.
 enum Failed {
     TooLarge,
@@ -159,9 +193,10 @@ async fn send(
     let url = format!("http://127.0.0.1:{}{path}{query}", engine.port);
     let method = request.method().clone();
     let (parts, body) = request.into_parts();
+    let whole = Shared(Arc::new(Mutex::new(body)));
     let caller_left = Arc::new(AtomicBool::new(false));
     let left = Arc::clone(&caller_left);
-    let body = Limited::new(body, app.engine.max_body_bytes()).map_err(move |error| {
+    let body = Limited::new(whole.clone(), app.engine.max_body_bytes()).map_err(move |error| {
         if !error.is::<LengthLimitError>() {
             left.store(true, Ordering::Relaxed);
         }
@@ -178,7 +213,7 @@ async fn send(
         // The engine hangs up on a larger body while it is still being sent,
         // and its refusal is then lost. So Serve stops at the same size itself.
         .body(Body::new(body));
-    match onward {
+    let sent = match onward {
         Ok(onward) => {
             let mut gone = engine.gone.clone();
             tokio::select! {
@@ -192,7 +227,16 @@ async fn send(
             }
         }
         Err(_) => Err(Failed::Engine),
+    };
+    let too_large = match &sent {
+        Ok(answer) => answer.status() == StatusCode::PAYLOAD_TOO_LARGE,
+        Err(failed) => matches!(failed, Failed::TooLarge),
+    };
+    if too_large {
+        // The refusal is lost on a caller that is hung up on while it sends.
+        discard(whole, app.imports.idle).await;
     }
+    sent
 }
 
 /// The engine's answer as it goes back, and the reason of its refusal.
