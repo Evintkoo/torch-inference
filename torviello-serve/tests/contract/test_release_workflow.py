@@ -37,7 +37,8 @@ def test_serve_jobs_leave_the_checkout_clean():
         written += re.findall(r"-m zipfile -e \S+ (\S+)", run)
     assert written
     for path in written:
-        path = path.strip("\"'")
+        # the slash says it is a folder: git cannot see that of one not made yet
+        path = path.strip("\"'").rstrip("/") + "/"
         assert path.startswith("$RUNNER_TEMP") or ignored(path), path
 
 
