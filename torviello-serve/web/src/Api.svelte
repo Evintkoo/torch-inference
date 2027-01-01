@@ -5,21 +5,27 @@
   import AppScreen from "@torviello/design/src/layout/AppScreen.svelte";
   import Waiting from "@torviello/design/src/ui/atoms/Waiting.svelte";
   import CopyText from "@torviello/design/src/ui/molecules/CopyText.svelte";
+  import Button from "@torviello/design/src/ui/atoms/Button.svelte";
   import SelectField from "@torviello/design/src/ui/molecules/SelectField.svelte";
 
   import type { Model, Status, Task } from "./api";
   import CodeCall from "./CodeCall.svelte";
-  import { onDisk } from "./models";
+  import type { Controls } from "./controls";
+  import { actionsFor, onDisk } from "./models";
   import { address } from "./route";
   import SearchButton from "./SearchButton.svelte";
+  import TakingLong from "./TakingLong.svelte";
 
   interface Props {
     status: Status | null;
     models: readonly Model[] | null;
+    controls: Controls;
+    /** The address of the sample photo, or "". */
+    sample: string;
     onsearch: () => void;
   }
 
-  let { status, models, onsearch }: Props = $props();
+  let { status, models, controls, sample, onsearch }: Props = $props();
 
   const TASKS: [Task, string][] = [
     ["classification", "Name what is in a photo"],
@@ -41,7 +47,7 @@
   const rows = (list: [string, string][]) => list.map(([name, what]) => ({ name, what }));
   const SENT = rows([
     ["images or image", "The photo, a JPEG or PNG file. Classify calls it images, detect calls it image."],
-    ["model_id", "Which model answers. It has to be loaded."],
+    ["model_id", "Which model answers. It has to be loaded, and again after Serve was stopped."],
     ["top_k", "Classify only, optional: how many best matches, 1 to 1000. Without it, 5."],
     ["confidence_threshold", "Detect only, optional: the lowest confidence kept, 0 to 1. Without it, 0.25."],
     ["iou_threshold", "Detect only, optional: how much two boxes of one kind may overlap, 0 to 1. Without it, 0.45."],
@@ -56,7 +62,8 @@
   ]);
   const REFUSED = rows([
     ["429 Too many requests", "The engine is busy with all the requests it can take. Wait a moment, then send again."],
-    ["503 Unavailable", "The model or the engine is not ready. Look at the engine's state and load the model, then send again."],
+    ["409 Model not ready", "The model is not loaded. Load it, then send again."],
+    ["503 Unavailable", "The engine is not running. Look at its state, then send again."],
     ["Other errors", "The answer says why in words, in its field detail."],
   ]);
 </script>
@@ -110,9 +117,17 @@
                   onchange={(id) => (picked[section.task] = id)} />
               {/if}
               {#if section.model.state !== "loaded"}
-                <p>{section.model.name} is not loaded, so a call is refused. <a class="tv-text-link" href={address("models", section.model.id)}>Load it on the Models screen</a></p>
+                <div class="load">
+                  <p data-next tabindex="-1">{section.model.state === "loading" ? `${section.model.name} is loading.` : `${section.model.name} is not loaded, so a call is refused.`}</p>
+                  {#if actionsFor(section.model).includes("load")}
+                    <Button label="Load" variant="quiet" size="compact" disabled={!controls.up || !!controls.pending[section.model.id]}
+                      onclick={() => controls.run(section.model!.id, "load")} />
+                  {/if}
+                  {#if controls.slow[section.model.id]}<TakingLong onstop={() => controls.stop(section.model!.id)} />{/if}
+                </div>
               {/if}
-              <CodeCall task={section.task} model={section.model.id} file="photo.jpg" {origin} scope="api-{section.task}-" headed={false} />
+              <p class="tv-alert" role="alert">{controls.errors[section.model.id] || (section.model.state === "failed" ? section.model.error : "")}</p>
+              <CodeCall task={section.task} model={section.model.id} file={null} {sample} {origin} scope="api-{section.task}-" headed={false} />
             {:else}
               <p class="tv-type-muted">No model for this is on this computer. <a class="tv-text-link" href={address("models")}>Get one on the Models screen</a></p>
             {/if}
@@ -147,6 +162,17 @@
   .part {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--tv-space-3);
+  }
+
+  p:empty {
+    display: none;
+  }
+
+  .load {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--tv-space-3);
   }
 

@@ -34,6 +34,7 @@
 
   import { ApiError, type Api, type Model, type Task } from "./api";
   import type { Controls } from "./controls";
+  import { SAMPLE } from "./calls";
   import Details from "./Details.svelte";
   import { bytes, percent } from "./format";
   import { actionsFor, firstOffer, onDisk, recommended } from "./models";
@@ -221,7 +222,7 @@
     if (!sample || !controls.up || !model) return;
     try {
       const data = await (await fetch(sample)).blob();
-      await take(new File([data], "sample-team.jpg", { type: "image/jpeg" }), false);
+      await take(new File([data], SAMPLE, { type: "image/jpeg" }), false);
     } catch {
       refusal = "The sample photo could not be read. Add a photo of your own.";
     }
@@ -320,7 +321,7 @@
 
 {#snippet details()}
   {#if model}
-    <Details {model} answer={shown} {found} all={shown?.detections.length ?? 0} bind:limit {marked} onmark={(i) => (marked = i)}
+    <Details {model} {sample} answer={shown} {found} all={shown?.detections.length ?? 0} bind:limit {marked} onmark={(i) => (marked = i)}
       waiting={slow ? "Reading the photo…" : stands} onstop={long && !shown && !failed ? () => inFlight?.abort() : undefined} {failed} onretry={retry} photo={photo && { name: photo.file.name, url: photo.url, own: photo.own }} {origin} {engineDevice} />
   {/if}
   {#each offers as offer (offer.model.id)}

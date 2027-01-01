@@ -464,7 +464,7 @@
   {:else if route.tab === "logs"}
     <Logs {api} {models} {started} every={pace.busy} onsearch={() => (searching = true)} />
   {:else if route.tab === "api"}
-    <ApiScreen {status} {models} onsearch={() => (searching = true)} />
+    <ApiScreen {status} {models} {controls} {sample} onsearch={() => (searching = true)} />
   {:else if route.tab === "settings"}
     <Settings {api} {models} every={pace.idle} bind:dirty onrestart={() => restart()}
       starting={restarting || status?.engine.state === "starting" || status?.engine.state === "restarting"} onsearch={() => (searching = true)} />

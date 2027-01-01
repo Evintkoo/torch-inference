@@ -11,9 +11,9 @@ import { detector, model, serve, type State, type TestServer } from "../server";
 
 let server: TestServer;
 let page: ReturnType<typeof open>;
-const start = (state: Partial<State> = {}) => {
+const start = (state: Partial<State> = {}, sample = "") => {
   server = serve(state);
-  page = open(server.url, "#/api");
+  page = open(server.url, "#/api", sample);
 };
 afterEach(() => {
   page.close();
@@ -70,10 +70,36 @@ test("the fields, the refusals and who can call are said in words", async () => 
   start({ models: [model({ state: "ready" })] });
   await until(() => screen() && blocks().length === 1, "one call");
   const words = screen().textContent!.replace(/\s+/g, " ");
-  for (const part of ["model_id", "top_k", "429 Too many requests", "503 Unavailable", "Only programs on this computer can use it",
+  for (const part of ["model_id", "top_k", "429 Too many requests", "409 Model not ready", "503 Unavailable", "Only programs on this computer can use it",
     "MobileNetV4 small is not loaded", "No model for this is on this computer."]) {
     expect(words).toContain(part);
   }
   const ids = [...page.target.querySelectorAll("[id]")].map((e) => e.id);
   expect(new Set(ids).size).toBe(ids.length);
+});
+
+test("the curl call runs in an empty folder: it fetches the sample photo it sends", async () => {
+  const photos = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("sample pixels") });
+  const folder = mkdtempSync(join(tmpdir(), "api-empty-"));
+  try {
+    start({ models: [model({ state: "loaded" })] }, `http://127.0.0.1:${photos.port}/assets/team.jpg`);
+    await until(() => screen() && blocks().length === 1, "one call");
+    const run = Bun.spawn(["sh", "-c", blocks()[0]!.textContent!], { cwd: folder, stdout: "pipe", stderr: "pipe" });
+    expect([await run.exited, run.exitCode ? await new Response(run.stderr).text() : ""]).toEqual([0, ""]);
+    const sent = server.sent("POST /engine/classify").at(-1)!.form.images as { name: string; bytes: Uint8Array };
+    expect([sent.name, new TextDecoder().decode(sent.bytes)]).toEqual(["sample-team.jpg", "sample pixels"]);
+    await page.press("Python", screen());
+    await until(() => screen().textContent!.includes("Run it in the folder that holds sample-team.jpg."), "where to run it");
+    expect(screen().querySelector(`a[href="http://127.0.0.1:${photos.port}/assets/team.jpg"]`)!.textContent).toBe("Save the sample photo");
+  } finally {
+    void photos.stop(true);
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("a model that is not loaded is loaded from the API screen", async () => {
+  start({ models: [model({ state: "ready" })] });
+  await until(() => screen()?.textContent!.includes("MobileNetV4 small is not loaded"), "what is not loaded");
+  await page.press("Load", screen());
+  await until(() => server.sent("POST /engine/models/mobilenet/load").length === 1, "a load");
 });

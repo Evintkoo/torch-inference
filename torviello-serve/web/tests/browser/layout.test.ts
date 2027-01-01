@@ -95,7 +95,7 @@ test("Pause and Continue are one width, and the code scrolls inside its block", 
       font: getComputedStyle(pre.querySelector("code")!).fontFamily === getComputedStyle(pre).fontFamily,
       stop: pre.tabIndex,
     }));
-    expect(code).toEqual({ lines: 3, rows: 3, font: true, stop: 0 });
+    expect(code).toEqual({ lines: 4, rows: 4, font: true, stop: 0 });
   });
 }, SLOW);
 
