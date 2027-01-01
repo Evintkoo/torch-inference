@@ -40,7 +40,7 @@ test("API opens the reference page of this site (LP-11, LP-24)", () => {
 test("the footer carries no decorative wordmark; the legal bar closes it (LP-20)", () => {
   const html = render(SiteFooter, { props: { content: footer } }).html;
   expect(html).not.toContain("tv-footer__mega");
-  expect(html).toContain("© 2026 Torviello");
+  expect(html).toContain(`© ${new Date().getFullYear()} Torviello`);
   expect(html).toContain("Source-available");
 });
 
