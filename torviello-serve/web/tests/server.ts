@@ -124,7 +124,8 @@ export function serve(start: Partial<State> = {}, files?: string, port = 0) {
     const sent: Sent = { method: request.method, path, query: new URL(request.url).search, form: {}, body: "" };
     if (request.headers.get("content-type")?.startsWith("multipart/")) {
       for (const [key, value] of await request.formData()) {
-        sent.form[key] = typeof value === "string" ? value : { name: value.name, bytes: await value.bytes() };
+        // a form ends its lines with CR LF, in browsers and in newer Buns; Serve reads both
+        sent.form[key] = typeof value === "string" ? value.replaceAll("\r\n", "\n") : { name: value.name, bytes: await value.bytes() };
       }
     } else sent.body = await request.text();
     return sent;
