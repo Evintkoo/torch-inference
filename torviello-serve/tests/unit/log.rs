@@ -128,12 +128,16 @@ fn the_log_is_readable_by_its_user_only() {
     assert_eq!(mode & 0o777, 0o600);
 }
 
-/// Takes its time, as a pipe read slowly does.
+/// Takes its time, as a pipe read slowly does. It waits once only: a wait for
+/// each line can add up to more than the log's own limit on a slow computer.
 struct Slow(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
 
 impl std::io::Write for Slow {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        sleep(Duration::from_millis(2));
+        let first = self.0.lock().unwrap().is_empty();
+        if first {
+            sleep(Duration::from_millis(20));
+        }
         self.0.lock().unwrap().extend_from_slice(bytes);
         Ok(bytes.len())
     }
