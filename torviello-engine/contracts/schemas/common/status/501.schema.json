@@ -37,7 +37,7 @@
   "$ref": "../ErrorEnvelope.schema.json",
   "examples": [
     {
-      "type": "https://torviello.local/problems/not_implemented",
+      "type": "https://torviello.local/problems/not-implemented",
       "title": "Not Implemented",
       "status": 501,
       "code": "not_implemented",

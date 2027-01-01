@@ -13,12 +13,14 @@ use ort::session::Session;
 use ort::value::TensorRef;
 
 use super::coreml;
+use super::detr;
 use super::head::Head;
 use super::sessions::Pool;
 use super::{
-    AppError, AppResult, ImageSpec, MAX_CLASSES, ModelRecord, ONNX_FORMAT, Runtime, TensorInput,
-    TensorOutput,
+    AppError, AppResult, DetectorOutput, ImageSpec, MAX_CLASSES, ModelRecord, ONNX_FORMAT, Runtime,
+    TensorInput, TensorOutput,
 };
+use crate::api::classify::prep::ImagePrep;
 use crate::config::OnnxSessions;
 
 const MAX_IMAGE_DIM: u32 = 4_096;
@@ -30,6 +32,9 @@ struct OnnxModel {
     head: Head,
     labels: Vec<String>,
     image_spec: ImageSpec,
+    prep: ImagePrep,
+    /// A detector that answers with `logits` and `pred_boxes`.
+    detr: bool,
     /// The session runs on `CoreML`, whose graph is fixed to one image.
     coreml: bool,
 }
@@ -99,7 +104,7 @@ pub(super) fn load_on(
     let environment = environment()?;
     let accelerated = match request.filter(|_| head == Head::Classifier) {
         Some(request) => match (0..sessions.coreml)
-            .map(|_| coreml::session(&environment, &record.id, path, request))
+            .map(|_| coreml::session(&environment, &record.id, path, request, image_spec))
             .collect::<Result<Vec<_>, _>>()
         {
             Ok(built) => Some(built),
@@ -120,6 +125,27 @@ pub(super) fn load_on(
         .and_then(|session| session.inputs().first())
         .map(|input| input.name().to_owned())
         .ok_or(AppError::BackendUnavailable)?;
+    let detr = record.detector_output == Some(DetectorOutput::Detr);
+    let named = |name| {
+        built
+            .iter()
+            .all(|session| session.outputs().iter().any(|output| output.name() == name))
+    };
+    if detr {
+        let missing: Vec<&str> = [detr::LOGITS, detr::BOXES]
+            .into_iter()
+            .filter(|name| !named(*name))
+            .collect();
+        if !missing.is_empty() {
+            tracing::error!(
+                event = "detector_output_missing",
+                model_id = %record.id,
+                output = %missing.join(", "),
+                "the model lacks an output a detr detector needs"
+            );
+            return Err(AppError::BackendUnavailable);
+        }
+    }
     tracing::info!(
         event = "onnx_sessions_ready",
         model_id = %record.id,
@@ -134,24 +160,40 @@ pub(super) fn load_on(
         head,
         labels: record.labels.clone(),
         image_spec,
+        prep: ImagePrep::of(record),
+        detr,
         coreml,
     }))
 }
 
 fn cpu_session(environment: &Environment, path: &Path, intra_threads: usize) -> AppResult<Session> {
-    let mut builder = Session::builder(environment).map_err(|_| AppError::BackendUnavailable)?;
+    let mut builder =
+        Session::builder(environment).map_err(|error| session_failed("builder", error.code()))?;
     if intra_threads > 0 {
         builder = builder
             .with_intra_threads(intra_threads)
-            .map_err(|_| AppError::BackendUnavailable)?;
+            .map_err(|error| session_failed("threads", error.code()))?;
     }
     builder
         .commit_from_file(path)
-        .map_err(|_| AppError::BackendUnavailable)
+        .map_err(|error| session_failed("commit", error.code()))
+}
+
+/// ONNX Runtime's code says what kind of failure it was; its message can hold a
+/// path and is not logged.
+fn session_failed(stage: &'static str, code: ort::ErrorCode) -> AppError {
+    tracing::warn!(
+        event = "onnx_session_failed",
+        stage,
+        ort_code = ?code,
+        "ONNX Runtime could not build a session"
+    );
+    AppError::BackendUnavailable
 }
 
 impl OnnxModel {
-    /// One session run; returns the first output's values and shape.
+    /// One session run; returns the first output's values and shape, or for a
+    /// `detr` model the rows made from its two outputs.
     fn forward(&self, data: &[f32], shape: &[i64]) -> AppResult<(Vec<f32>, Vec<i64>)> {
         let tensor =
             TensorRef::from_array_view((shape.to_vec(), data)).map_err(|_| AppError::Internal)?;
@@ -159,10 +201,25 @@ impl OnnxModel {
         let outputs = session
             .run(ort::inputs![self.input_name.as_str() => tensor])
             .map_err(|_| AppError::Internal)?;
-        let (shape, values) = outputs[0]
-            .try_extract_tensor::<f32>()
-            .map_err(|_| AppError::Internal)?;
-        Ok((values.to_vec(), shape.iter().copied().collect()))
+        let extract = |value: &ort::value::DynValue| {
+            let (shape, values) = value
+                .try_extract_tensor::<f32>()
+                .map_err(|_| AppError::Internal)?;
+            Ok::<_, AppError>((shape.iter().copied().collect::<Vec<i64>>(), values.to_vec()))
+        };
+        if self.detr {
+            let named = |name| extract(outputs.get(name).ok_or(AppError::Internal)?);
+            let (logit_shape, logits) = named(detr::LOGITS)?;
+            let (box_shape, boxes) = named(detr::BOXES)?;
+            return detr::rows(
+                (&logit_shape, &logits),
+                (&box_shape, &boxes),
+                self.labels.len(),
+                self.image_spec,
+            );
+        }
+        let (shape, values) = extract(&outputs[0])?;
+        Ok((values, shape))
     }
 
     /// One run per image, joined into the rows a batch run would give.
@@ -203,6 +260,14 @@ impl Runtime for OnnxModel {
 
     fn image_spec(&self) -> Option<ImageSpec> {
         self.head.reads_image().then_some(self.image_spec)
+    }
+
+    fn image_prep(&self) -> &ImagePrep {
+        &self.prep
+    }
+
+    fn suppresses_overlaps(&self) -> bool {
+        !self.detr
     }
 
     fn sample_rate(&self) -> Option<u32> {

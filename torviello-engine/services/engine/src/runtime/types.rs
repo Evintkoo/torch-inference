@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Torviello.
 //! Runtime-facing types: the adapter trait, its tensors and the slot snapshot.
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::LoadState;
 use super::layout::InputLayout;
+use crate::api::classify::prep::{AS_TODAY, ImagePrep};
 use crate::error::AppResult;
 
 /// Reference adapter format. It is a small linear classifier, not `TorchScript`.
@@ -18,6 +19,17 @@ pub const TASK_DETECTION: &str = "detection";
 pub const TASK_TRANSCRIPTION: &str = "stt";
 pub const TASK_TENSOR: &str = "tensor";
 pub const TASK_SYNTHESIS: &str = "tts";
+
+/// What a detection model answers with (registry key `detector_output`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DetectorOutput {
+    /// One tensor of `5 + classes` rows that overlap and need removal.
+    Rows,
+    /// `logits` and `pred_boxes`, one box per object (D-FINE, RT-DETR).
+    Detr,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct ModelSlot {
     pub model_id: String,
@@ -100,6 +112,16 @@ pub trait Runtime: Send + Sync {
 
     fn image_spec(&self) -> Option<ImageSpec> {
         None
+    }
+
+    /// How the picture is prepared for this model.
+    fn image_prep(&self) -> &ImagePrep {
+        &AS_TODAY
+    }
+
+    /// Whether a detector's boxes still need overlap removal.
+    fn suppresses_overlaps(&self) -> bool {
+        true
     }
 
     /// Sample rate in Hz for audio models.

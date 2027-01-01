@@ -49,6 +49,15 @@ impl DownloadState {
     }
 }
 
+/// What a failed job says; a full disk is named.
+pub(super) fn safe_message(code: &str) -> &'static str {
+    if code == crate::error::AppError::StorageFull.code() {
+        "not enough disk space"
+    } else {
+        "model acquisition failed"
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct DownloadJob {
     pub task_id: String,

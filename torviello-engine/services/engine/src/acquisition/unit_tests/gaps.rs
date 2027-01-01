@@ -139,8 +139,7 @@ fn acquisition_allowing(hosts: &[&str]) -> (Acquisition, std::path::PathBuf) {
     let mut cfg = config(root.to_str().expect("utf8"), 1024);
     cfg.model_source_allowlist = hosts.iter().map(|host| (*host).to_owned()).collect();
     let store = Arc::new(AssetStore::new(&root, 1024).expect("store"));
-    let acquisition =
-        Acquisition::new(&cfg, store, Arc::new(ModelRegistry::default())).expect("acq");
+    let acquisition = Acquisition::new(&cfg, store, Arc::default()).expect("acq");
     (acquisition, root)
 }
 

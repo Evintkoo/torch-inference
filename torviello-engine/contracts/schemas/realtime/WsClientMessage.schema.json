@@ -79,7 +79,7 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "/ws/detect only."
+          "description": "/ws/detect only. Ignored, with a warning, by a model whose detector_output is detr."
         },
         "max_detections": {
           "type": "integer",

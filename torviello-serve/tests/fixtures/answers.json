@@ -1,0 +1,366 @@
+{
+  "activity": [
+    {
+      "models": [
+        {
+          "errors": 0,
+          "id": "tiny",
+          "p50_ms": 1.186416,
+          "p99_ms": 1.186416,
+          "requests": 1
+        }
+      ],
+      "now": 1798744652065,
+      "points": [
+        {
+          "at": 1798741112065,
+          "errors": null,
+          "memory_bytes": null,
+          "p50_ms": null,
+          "p99_ms": null,
+          "queue": null,
+          "rps": null
+        },
+        {
+          "at": 1798744652065,
+          "errors": 3,
+          "memory_bytes": 21676032,
+          "p50_ms": 0.557042,
+          "p99_ms": 12.2055,
+          "queue": 0,
+          "rps": 0.06666666666666667
+        }
+      ]
+    }
+  ],
+  "logs": [
+    {
+      "lines": [
+        {
+          "at": 1798744651968,
+          "event": "accelerator_selected",
+          "level": "info",
+          "model": null,
+          "seq": 1,
+          "text": "a line of the engine"
+        },
+        {
+          "at": 1798744652041,
+          "event": "onnx_sessions_ready",
+          "level": "info",
+          "model": "tiny",
+          "seq": 7,
+          "text": "a line of the engine"
+        }
+      ],
+      "next": 9
+    },
+    {
+      "lines": [],
+      "next": 0
+    }
+  ],
+  "models": [
+    {
+      "available_memory_bytes": 9962831872,
+      "computer_memory_bytes": 25769803776,
+      "disk_free_bytes": 12364869632,
+      "models": [
+        {
+          "description": "Names what is in a photo. Small and quick.",
+          "downloaded_bytes": null,
+          "error": null,
+          "failure": null,
+          "id": "mobilenetv4-small",
+          "licence": {
+            "name": "Apache-2.0",
+            "note": "The model learned from ImageNet, whose terms allow research use only.",
+            "url": "https://huggingface.co/timm/mobilenetv4_conv_small.e2400_r224_in1k"
+          },
+          "measured_on": "Apple M4, 24 GB, macOS 26.6.2",
+          "memory_bytes": 59293696,
+          "name": "MobileNetV4 small",
+          "recommended": true,
+          "runs_on": null,
+          "size_bytes": 15086122,
+          "source": "catalog",
+          "speed_ms": 13.0,
+          "state": "absent",
+          "task": "classification"
+        },
+        {
+          "description": "Finds objects in a photo and draws a box around each.",
+          "downloaded_bytes": null,
+          "error": null,
+          "failure": null,
+          "id": "dfine-small",
+          "licence": {
+            "name": "Apache-2.0",
+            "note": null,
+            "url": "https://github.com/Peterande/D-FINE/blob/master/LICENSE"
+          },
+          "measured_on": "Apple M4, 24 GB, macOS 26.6.2",
+          "memory_bytes": 225083392,
+          "name": "D-FINE small",
+          "recommended": true,
+          "runs_on": null,
+          "size_bytes": 41535197,
+          "source": "catalog",
+          "speed_ms": 61.0,
+          "state": "absent",
+          "task": "detection"
+        },
+        {
+          "description": "",
+          "downloaded_bytes": null,
+          "error": null,
+          "failure": null,
+          "id": "tiny",
+          "licence": null,
+          "measured_on": null,
+          "memory_bytes": null,
+          "name": "tiny",
+          "recommended": false,
+          "runs_on": "cpu",
+          "size_bytes": 812,
+          "source": "user",
+          "speed_ms": null,
+          "state": "loaded",
+          "task": "classification"
+        }
+      ]
+    },
+    {
+      "available_memory_bytes": 10004922368,
+      "computer_memory_bytes": 25769803776,
+      "disk_free_bytes": 12364795904,
+      "models": [
+        {
+          "description": "Names what is in a photo. Small and quick.",
+          "downloaded_bytes": null,
+          "error": null,
+          "failure": null,
+          "id": "mobilenetv4-small",
+          "licence": {
+            "name": "Apache-2.0",
+            "note": "The model learned from ImageNet, whose terms allow research use only.",
+            "url": "https://huggingface.co/timm/mobilenetv4_conv_small.e2400_r224_in1k"
+          },
+          "measured_on": "Apple M4, 24 GB, macOS 26.6.2",
+          "memory_bytes": 59293696,
+          "name": "MobileNetV4 small",
+          "recommended": true,
+          "runs_on": null,
+          "size_bytes": 15086122,
+          "source": "catalog",
+          "speed_ms": 13.0,
+          "state": "absent",
+          "task": "classification"
+        },
+        {
+          "description": "Finds objects in a photo and draws a box around each.",
+          "downloaded_bytes": null,
+          "error": null,
+          "failure": null,
+          "id": "dfine-small",
+          "licence": {
+            "name": "Apache-2.0",
+            "note": null,
+            "url": "https://github.com/Peterande/D-FINE/blob/master/LICENSE"
+          },
+          "measured_on": "Apple M4, 24 GB, macOS 26.6.2",
+          "memory_bytes": 225083392,
+          "name": "D-FINE small",
+          "recommended": true,
+          "runs_on": null,
+          "size_bytes": 41535197,
+          "source": "catalog",
+          "speed_ms": 61.0,
+          "state": "absent",
+          "task": "detection"
+        },
+        {
+          "description": "",
+          "downloaded_bytes": null,
+          "error": "The model was not loaded: its file is missing or not whole.",
+          "failure": "file",
+          "id": "tiny",
+          "licence": null,
+          "measured_on": null,
+          "memory_bytes": null,
+          "name": "tiny",
+          "recommended": false,
+          "runs_on": null,
+          "size_bytes": null,
+          "source": "user",
+          "speed_ms": null,
+          "state": "failed",
+          "task": "classification"
+        }
+      ]
+    },
+    {
+      "available_memory_bytes": 10007183360,
+      "computer_memory_bytes": 25769803776,
+      "disk_free_bytes": null,
+      "models": [
+        {
+          "description": "Names what is in a photo. Small and quick.",
+          "downloaded_bytes": null,
+          "error": null,
+          "failure": null,
+          "id": "mobilenetv4-small",
+          "licence": {
+            "name": "Apache-2.0",
+            "note": "The model learned from ImageNet, whose terms allow research use only.",
+            "url": "https://huggingface.co/timm/mobilenetv4_conv_small.e2400_r224_in1k"
+          },
+          "measured_on": "Apple M4, 24 GB, macOS 26.6.2",
+          "memory_bytes": 59293696,
+          "name": "MobileNetV4 small",
+          "recommended": true,
+          "runs_on": null,
+          "size_bytes": 15086122,
+          "source": "catalog",
+          "speed_ms": 13.0,
+          "state": "absent",
+          "task": "classification"
+        },
+        {
+          "description": "Finds objects in a photo and draws a box around each.",
+          "downloaded_bytes": null,
+          "error": null,
+          "failure": null,
+          "id": "dfine-small",
+          "licence": {
+            "name": "Apache-2.0",
+            "note": null,
+            "url": "https://github.com/Peterande/D-FINE/blob/master/LICENSE"
+          },
+          "measured_on": "Apple M4, 24 GB, macOS 26.6.2",
+          "memory_bytes": 225083392,
+          "name": "D-FINE small",
+          "recommended": true,
+          "runs_on": null,
+          "size_bytes": 41535197,
+          "source": "catalog",
+          "speed_ms": 61.0,
+          "state": "absent",
+          "task": "detection"
+        }
+      ]
+    }
+  ],
+  "requests": [
+    {
+      "next": 4,
+      "requests": [
+        {
+          "at": 1798744652043,
+          "error": null,
+          "model": "tiny",
+          "ms": 1.186416,
+          "request_id": "d453612d-3cb0-4927-9941-1cc094494722",
+          "seq": 1,
+          "task": "classification"
+        },
+        {
+          "at": 1798744652044,
+          "error": "invalid model name",
+          "model": null,
+          "ms": 0.477625,
+          "request_id": "e7e16448-3978-410e-a7ef-727e6b3b8bb0",
+          "seq": 2,
+          "task": "classification"
+        },
+        {
+          "at": 1798744652057,
+          "error": "The request is larger than the engine takes.",
+          "model": null,
+          "ms": 12.2055,
+          "request_id": null,
+          "seq": 4,
+          "task": "classification"
+        }
+      ]
+    },
+    {
+      "next": 0,
+      "requests": []
+    }
+  ],
+  "settings": [
+    {
+      "active": {
+        "max_loaded_models": 4,
+        "max_upload_mb": 32,
+        "model_dir": "/models",
+        "neural_engine": false,
+        "port": 49895,
+        "sessions": 0,
+        "threads": 0
+      },
+      "limits": {
+        "max_loaded_models": {
+          "max": 64,
+          "min": 0
+        },
+        "max_upload_mb": {
+          "max": 512,
+          "min": 1
+        },
+        "port": {
+          "max": 65535,
+          "min": 1024
+        },
+        "sessions": {
+          "max": 16,
+          "min": 0
+        },
+        "threads": {
+          "max": 1024,
+          "min": 0
+        }
+      },
+      "port_given": true,
+      "port_taken": null,
+      "settings": {
+        "max_loaded_models": 4,
+        "max_upload_mb": 32,
+        "model_dir": "/models",
+        "neural_engine": false,
+        "port": 49895,
+        "sessions": 0,
+        "threads": 0
+      }
+    }
+  ],
+  "status": [
+    {
+      "engine": {
+        "device": "cpu",
+        "memory_bytes": 21676032,
+        "reason": null,
+        "started_at": 1798744652011,
+        "state": "running",
+        "version": "1.4.0"
+      },
+      "port": 49895,
+      "serve_started_at": 1798744651953,
+      "serve_version": "1.4.0"
+    },
+    {
+      "engine": {
+        "device": null,
+        "memory_bytes": null,
+        "reason": "The engine program is missing.",
+        "started_at": null,
+        "state": "stopped",
+        "version": null
+      },
+      "port": 49928,
+      "serve_started_at": 1798744652162,
+      "serve_version": "1.4.0"
+    }
+  ]
+}

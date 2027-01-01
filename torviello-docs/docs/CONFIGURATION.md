@@ -56,8 +56,9 @@ plain HTTP is accepted for exact loopback hosts during testing.
 
 Tokens may carry `roles` and a space-delimited `scope`. Inference routes accept
 role `inference` or scope `engine.inference`; lifecycle mutations require
-`operator` or `engine.models.write`; `/system` requires `admin` or
-`engine.admin`. `admin` and `engine.admin` pass every check.
+`operator` or `engine.models.write`; `/system`, `POST /api/v1/models` and
+`DELETE /api/v1/models/{modelId}` require `admin` or `engine.admin`. `admin`
+and `engine.admin` pass every check.
 
 ## Local persistence
 
@@ -85,6 +86,9 @@ Model asset settings:
 - `max_loaded_models` is the capacity policy. A positive value rejects a load
   that would exceed it; `0` disables the limit explicitly.
 - `download_concurrency` and `download_timeout_ms` bound acquisition work.
+  `download_timeout_ms` covers a whole download. `download_idle_timeout_ms` ends
+  one whose source sends nothing for that long, with `model.source_timeout`; `0`,
+  the default, sets no such limit.
 - `model_source_allowlist` restricts remote acquisition to those hosts. `local`
   sources are relative to `model_root`; `file://` URLs are rejected.
 
@@ -117,8 +121,16 @@ private_routes = []
 
 `private_routes` wins over `public_routes`, which wins over `default_public`.
 Use the exact Axum matched template (for example `/models/{modelId}`), not a
-concrete URL. Setting `default_public = true` opens the local instance; keep it
-false when the bind address is not loopback.
+concrete URL. Setting `default_public = true` makes every unlisted route public,
+except the changes that need the admin role (below); keep it false when the bind
+address is not loopback.
+
+The lists name paths, not methods. A change that needs the admin role (`POST` and
+`DELETE` on the model registry, `DELETE /system/logs`) still needs an
+administrator's token when its path is public.
+
+Cancelling a download (`DELETE /models/{modelId}/download`) needs a token too,
+with the operator role that starting one needs.
 
 ## Rate limiting
 
@@ -168,15 +180,64 @@ feature or provider exists, so enabling one fails startup with
 Set `coreml = true` under `[accelerators]` to run ONNX image classifiers on the
 Neural Engine. It needs a macOS build with the `onnx` feature, which the
 downloadable engine has. It is off by default because it computes in fp16:
-scores differ slightly from the CPU (at most 0.004 on a log scale in our
-ResNet-18 test, with the same top class). Check your own model before you rely on it.
+on the classifiers of our catalog, scores differ from the CPU by a few hundredths
+at most (a head with very large outputs can differ more), and two classes that the
+CPU scores almost alike can change places. Check your own model before you rely on it.
 
+**Version 1.3.0 gave wrong answers here.** With `coreml = true` on macOS, an
+ONNX classifier whose input has an open height and width (as both models of the
+catalog do) could answer from one pixel of its last layer instead of all of
+them: wrong classes, with no error and no log line. It did so for models that end
+in a global average pool, as most image classifiers do. The ResNet-18 of our
+benchmarks, whose sizes are fixed, was measured and answered correctly; no other
+model with fixed sizes was measured. With `coreml` off every model was answered
+correctly. Until you have updated, leave `accelerators.coreml` off.
+
+- The image sizes are fixed from the registry entry before CoreML compiles the
+  model. An input axis that stays open (no name, or one name for two sizes)
+  keeps the model off CoreML (`input_shape_open`).
+- What CoreML compiled is compared with the CPU before it is first used: a few
+  fixed pictures go through both, and the scores are compared as you get them
+  (after softmax; a model that answers in probabilities, by those). A score more
+  than 0.1 apart keeps the model off CoreML (`answers_differ`). With three
+  classes or more the outputs behind the scores are compared too: always for a
+  model that gives raw outputs, and for one that answers in probabilities when
+  its scores hardly move (the CPU's top score is below 0.5 on every picture).
+  This finds most gross faults, such as a graph that pools one pixel or swaps
+  colour channels. What stays hidden: a head whose confident answer to the three
+  pictures does not change can hide a fault. That is so for a head of two
+  classes, for one that answers in probabilities, with any number of classes,
+  and, rarely, for swapped colour channels with more classes. It does not find
+  small losses of precision, and does not show that the two agree on your
+  pictures.
+- A comparison that cannot be made (the CPU gives a value that is not a number,
+  or either side cannot run the pictures) is `check_failed`: the model does not
+  use CoreML this time, nothing is kept, and the next load tries again. When the
+  disk takes no more, the reason is `disk_full`.
+- The result is kept beside the compiled model with what it was reached with: the
+  engine version, ONNX Runtime, the macOS build, the chip and the names of the
+  compiled graphs. Later loads do not repeat the comparison unless one of these
+  changes or another graph appears (a model folder that moved gets one). Without
+  a verdict that holds, the model is compiled in a new folder beside the old one,
+  compared, and only then put in its place, so a verdict never covers a graph
+  that was not compared. The event is
+  `coreml_answers_checked` (`difference`, the largest difference of a score;
+  `logit_difference`, of an output against the spread of all of them;
+  `top_score`, the CPU's highest score on the pictures; `agrees`; `check_ms`).
 - The first load compiles the model and keeps the result next to the asset, in a
-  folder named `.coreml-` plus the asset's digest. Later loads reuse it. You can
-  delete the folder; the next load builds it again.
+  folder named `.coreml-` plus the asset's digest, under the input size. Later
+  loads reuse it. You can delete the folder; the next load builds it again. What
+  version 1.3.0 compiled there is removed when the model is loaded.
+- Leave room on the disk: what is compiled takes about twice the model's size
+  (204 MB for our ResNet-50), and while a model is compiled anew the old copy is
+  still there. What a killed load left behind is removed by the next load of the
+  model once it is an hour old.
 - If CoreML cannot run the whole model, the engine logs `coreml_session_failed`
   with a reason. With `accelerator_fallback = "cpu"` the model then runs on the
-  CPU and its slot reports `cpu`; with `fail` the load is refused.
+  CPU, and its slot and its answers report `cpu`; with `fail` the load is
+  refused. Models need not share a device: `GET /models` gives the `backend` of
+  each loaded one, and the `device` of `GET /system` is what the engine would
+  choose.
 - Detection, speech and tensor models stay on the CPU.
 
 ## Telemetry export
@@ -245,6 +306,187 @@ Events: `stage_config` (info, once at startup), `batch_formed` (debug: `size`,
 second, field `queue_len`); the `batch_size` histogram counts rows per
 forward. A rising `batch_shed` means raising `inference_batch_queue`.
 
+## Models added while the engine runs
+
+From 1.4.0, as is everything in this section.
+
+`POST /api/v1/models` adds a model and `DELETE /api/v1/models/{modelId}` removes
+one. Both take effect at once and need no restart. Added models are kept in
+`<model_root>/user-models.toml`, which the engine writes; the registry file is
+never changed.
+
+A model folder that takes no new files, such as a read-only mount, does not stop
+the engine: it warns `import_folder_unavailable` and adding a model with its file
+does not work.
+
+To add a model with its file, put the file in `<model_root>/import/` and name it
+in `import_file`. The engine checks its size against `max_model_bytes` and its
+sha256 against `asset_digest`, then moves it into the model's folder. A refused
+registration leaves the file where it was, unless a newer file has taken its name
+by then: both stay, the refused one as `recovered-<id>.<extension>`
+(`import_renamed`). Registering the same descriptor again
+for a model that already has its files changes nothing: `import_file` is ignored
+and the file stays in `import/`. Registering does not load the model:
+load it to see that it works, and delete it if it does not.
+
+If the engine or the computer stops while a model is being added, the file can
+be left in `<model_root>/<id>/` as `asset.bin` or `asset.bin.tmp`, and the model
+is not listed. Move that file back to `<model_root>/import/` before you add the
+same id again: adding it writes over the file.
+
+Deleting a model you added removes its files and its entry. Deleting a model of
+the registry file removes its files only, so it is listed as not downloaded. A
+model that is loaded, loading or downloading is not deleted (409).
+
+At start the engine deletes the unfinished downloads that an earlier run left in
+`<model_root>/.staging/`. A file it was still checking when it stopped is not
+deleted but moved back to `<model_root>/import/`, under its own name, or as
+`recovered-<id>.<extension>` when that name is taken or too long to have been
+kept. If it cannot be moved it stays in `.staging/` and the next start tries
+again. Nothing is touched while another engine runs on the same folder
+(`staging_leftover_removed`, `staging_import_returned`, `staging_import_kept`,
+`staging_not_claimed`).
+
+`DELETE /models/{modelId}/download` cancels a running download (202, the job as
+`cancelled`; 409 `model.no_download` when none is running). The partial file is
+removed and the model can be downloaded again at once. A download that finds the
+disk full fails with `model.storage_full` (status 507); one that cannot reach the server with
+`model.source_unreachable`, and one the server answers with an error with
+`model.source_unavailable`. A failed download logs `download_failed` (warn:
+`model_id`, `reason`).
+
+Responses of `/classify`, `/detect`, `/infer`, `/tts` and `/stt` name the model
+in the `x-model-id` header, errors included once the model was found loaded.
+
+## Running under a parent process
+
+From 1.4.0.
+
+Once bound, the engine logs `listening` with `address` and `port`. With
+`TORCH_PORT=0` the system picks a free port, and a parent reads it from that line
+on the engine's standard output; no other program can have taken it in between.
+
+With `TORCH_EXIT_ON_STDIN_CLOSE=true` (default `false`) the engine stops when its
+standard input ends, the way it stops on SIGTERM, so it does not outlive the
+process that started it. What arrives on standard input is ignored. The graceful
+stop is then limited to 3 s, whatever `shutdown_timeout_ms` says beyond that, and
+the process ends within 5 s. When the engine is too busy to run that stop, it
+ends itself 4.5 s after the end of input (`forced_stop`, exit status 1). Do not set it when standard input is `/dev/null`:
+the engine would stop at once. Any value but `true` or `false` is refused at
+start.
+
+The engine does not start when `user-models.toml` cannot be read
+(`registry_unreadable`). If a later registry file defines an id that you had
+added, the registry file's entry is served (`registry_entry_shadowed`, warn).
+The other events are `model.registered`, `model.registration_denied` and
+`model_deleted`; a save or removal that fails is `user_registry_unwritable` or
+`model_files_not_removed`.
+
+## Image preparation per model
+
+From 1.4.0.
+
+A model registry entry says how its pictures are prepared. With none of these
+five keys, the picture is stretched to `input_width` by `input_height` and
+scaled to 0..1.
+
+| Registry key | Default | Meaning |
+| --- | --- | --- |
+| `resize_shorter` | `0` | Resize the shorter side to this many pixels, keep the shape, then crop the centre to the input size. `0` stretches instead. |
+| `resize_filter` | `"triangle"` | `"triangle"` or `"bicubic"`, for either kind of resize. |
+| `resample` | left out | `"pillow"` prepares the picture as Pillow does; see below. |
+| `image_mean` | `[]` | Subtracted from each channel after scaling to 0..1. |
+| `image_std` | `[]` | Each channel is then divided by this. |
+
+A typical public classifier with a 224 by 224 input:
+
+```toml
+resize_shorter = 256
+resize_filter = "bicubic"
+image_mean = [0.485, 0.456, 0.406]
+image_std = [0.229, 0.224, 0.225]
+```
+
+The longer side of the resized picture is rounded down, and so is the crop
+offset. The engine does not start when `resize_shorter` is smaller than the
+larger input side or larger than 4096, when it is set on a detection model (a
+crop would move the boxes), when only one of `image_mean` and `image_std` is
+given, when either does not have one value per input channel, or when a value
+is not finite or a deviation is not above zero. It logs
+`registry_entry_refused` (error: `model_id`, `reason`), where `reason` names
+the key. A registry that does not parse, such as a `resize_filter` other than
+the two above or a negative `resize_shorter`, also stops the engine and logs
+`registry_unreadable` (error: `reason` from the TOML reader, `line`). A picture
+so long and thin that the resize would pass the 256 MiB decode limit is refused
+as invalid input.
+
+### The same pixels as Pillow (opt-in)
+
+Most public models were trained and measured on pictures prepared with Pillow.
+The engine's own decoder and resize differ from it by a few grey levels, which
+can move a score by more than 0.1. A model that has to answer as its maker's
+code does takes `resample = "pillow"`:
+
+- a JPEG is read by libjpeg-turbo at full size, never reduced, also on
+  `/detect`, whatever `inference_scaled_jpeg` says;
+- the resize is Pillow 13.0.0's, byte for byte, bilinear (`"triangle"`) or
+  `"bicubic"`, and a colour picture for a one-channel model turns grey as
+  `convert("L")` does. The crop offset stays rounded down.
+
+This holds for JPEG and 8-bit PNG. A CMYK, YCCK or lossless JPEG is read by the
+engine's own decoder, so its pixels can differ from Pillow's. A 16-bit PNG can
+differ too. EXIF orientation is not applied, as without the key.
+
+Some cameras write small flaws into files whose picture is whole. Such a file is
+read as Pillow reads it when libjpeg-turbo's first warning is one of these:
+stray bytes before a marker, "Invalid SOS parameters for sequential JPEG" (a
+scan header that names no last coefficient), an unknown JFIF version, or a
+broken ICC colour profile (no profile is applied either way). Any other warning
+refuses the file, though the engine's own decoder takes some of those files.
+
+A file that ends early is refused with "This JPEG file is cut off.": one that
+never reaches its end marker before the file ends or another picture begins, and
+one whose picture data the library says runs
+out before the picture is complete, as when a trailer with a marker of its own
+follows the cut. Other refusals answer invalid input, also for a cut file whose
+following bytes the library takes for damaged data or a damaged header. The library tells only its first warning, so
+damage behind a harmless flaw is read as Pillow reads it, not refused. Each
+refusal logs `jpeg_refused` (warn: `reason`, one of `cut_off`, `damaged`,
+`header`, `too_large`).
+
+The limits on size stay. libjpeg-turbo may hold at most 512 MiB while it works,
+which covers a progressive picture of 8,192 a side without colour subsampling
+(384 MiB of coefficients), and reads at most 100 progressive scans.
+
+The key needs `input_channels` 1 or 3 (`registry_entry_refused` otherwise), and
+a build with `--features turbojpeg`, which needs cmake, and nasm on x86. In a
+build without it the model does not load: the answer is
+`model.backend_unavailable` with the reason in `detail`, and the event is
+`resample_unavailable` (`model_id`, `reason`). libjpeg-turbo is C code
+that reads the uploaded bytes
+([ADR 0010](adr/0010-libjpeg-turbo-for-large-photos.md)).
+
+## Detector output per model
+
+From 1.4.0.
+
+The registry key `detector_output` says what a detection model answers with.
+
+| Value | The model answers with | Overlapping boxes |
+| --- | --- | --- |
+| `"rows"` (default) | One `[1, N, 5 + classes]` tensor of `cx, cy, w, h, objectness, class probabilities`, boxes in input pixels. | Removed above `iou_threshold`. |
+| `"detr"` | Two outputs, `logits` `[1, N, classes]` and `pred_boxes` `[1, N, 4]` (centre and size, 0 to 1), as D-FINE and RT-DETR do. | All kept. |
+
+A `detr` model needs `format = "onnx"`. A class score is the sigmoid of its
+logit, and each box takes its best class; `confidence_threshold` and
+`max_detections` apply as usual. A request that names `iou_threshold` for it is
+answered, with a warning that the value was ignored (`meta.warnings`, or
+`warnings` on the WebSocket). A model without both outputs fails to load, with
+`detector_output_missing` (error: `model_id`, `output`). The
+engine does not start when the key is set on a model that is not a detector, or
+`"detr"` on a format other than ONNX (`registry_entry_refused`), or when the
+value is neither of the two (`registry_unreadable`).
+
 ## Asset variants and input layout (opt-in)
 
 Both are off by default (ticket 0065, C1 and C6), and neither claims a speedup.
@@ -281,6 +523,8 @@ applies to `TorchScript` classifiers only. Scores agree with the default within
 a relative 5e-5, and `nchw` is the original code path, bit for bit.
 
 ## Several requests at once on an ONNX model
+
+From 1.4.0.
 
 `inference_onnx_sessions` (`TORCH_ONNX_SESSIONS`, default `0`, at most 16) is the
 number of ONNX Runtime sessions one model keeps, which is how many requests that

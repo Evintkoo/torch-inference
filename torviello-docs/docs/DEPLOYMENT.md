@@ -66,6 +66,9 @@ set `TORCH_HOST=0.0.0.0` only for that OIDC profile and restrict the published
 port at the proxy or host firewall. In that profile the OIDC token check is the
 network boundary, so never combine `0.0.0.0` with local HS256.
 
+A release is made only from a commit that is on `main`: the `Release` workflow
+stops a tag anywhere else.
+
 Release images are signed keyless with cosign and pushed by digest. Verify the
 signature against the release workflow identity before deploying:
 
@@ -109,6 +112,9 @@ interface or move `/metrics` to `private_routes`. Do not expose an open metrics
 endpoint to the internet. For the exported series, alert rules, and local run
 command, see
 [monitoring/README.md](../../torviello-serve/monitoring/README.md).
+
+A release is cut from `main` only: a version tag on a commit that is not on
+`main` releases nothing, the engine-only downloads and the image included.
 
 ## Rollback
 

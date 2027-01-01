@@ -28,7 +28,9 @@
       "data"
     ],
     "error_codes": [
-      "model.source_unavailable"
+      "model.source_unavailable",
+      "model.source_unreachable",
+      "model.source_timeout"
     ],
     "error_category": "upstream",
     "retryable": true,
@@ -37,7 +39,7 @@
   "$ref": "../ErrorEnvelope.schema.json",
   "examples": [
     {
-      "type": "https://torviello.local/problems/model-source_unavailable",
+      "type": "https://torviello.local/problems/model-source-unavailable",
       "title": "Bad Gateway",
       "status": 502,
       "code": "model.source_unavailable",

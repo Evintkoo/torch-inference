@@ -285,4 +285,49 @@ mod tests {
             Err(AppError::Timeout)
         ));
     }
+    /// Answers in the order given. One function, so that each policy is followed
+    /// through every branch by one instantiation, which is what coverage counts.
+    fn scripted(
+        answers: Vec<AppResult<u32>>,
+    ) -> impl FnMut() -> std::future::Ready<AppResult<u32>> {
+        let mut answers = answers.into_iter();
+        move || std::future::ready(answers.next().unwrap_or(Err(AppError::Internal)))
+    }
+
+    async fn after(millis: u64) -> AppResult<()> {
+        tokio::time::sleep(Duration::from_millis(millis)).await;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn each_policy_is_followed_from_success_to_giving_up() {
+        let down = || Err(AppError::Timeout);
+        let mut source = scripted(vec![down(), Ok(1), down(), down(), Ok(2)]);
+        let mut breaker = CircuitBreaker::new(2);
+        let mut seen = Vec::new();
+        for _ in 0..5 {
+            seen.push(
+                breaker
+                    .call(&mut source)
+                    .await
+                    .map_err(|error| error.code()),
+            );
+        }
+        let timeout = AppError::Timeout.code();
+        let open = AppError::Unavailable.code();
+        assert_eq!(
+            seen,
+            [Err(timeout), Ok(1), Err(timeout), Err(timeout), Err(open)]
+        );
+
+        let policy = RetryPolicy::new(2);
+        let found = policy.run(scripted(vec![down(), Ok(3)])).await;
+        assert!(matches!(found, Ok(3)));
+        let given_up = policy.run(scripted(vec![down(), down()])).await;
+        assert!(matches!(given_up, Err(AppError::Timeout)));
+
+        assert!(with_timeout(after(0), 1_000).await.is_ok());
+        let late = with_timeout(after(100), 1).await;
+        assert!(matches!(late, Err(AppError::Timeout)));
+    }
 }

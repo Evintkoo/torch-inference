@@ -3,6 +3,10 @@
 use std::io::Cursor;
 use std::time::Instant;
 
+#[cfg(all(test, feature = "turbojpeg"))]
+mod full_jpeg_tests;
+mod pillow;
+pub mod prep;
 pub mod prepared;
 pub mod preprocess;
 #[cfg(feature = "turbojpeg")]
@@ -10,14 +14,14 @@ mod scaled_jpeg;
 
 use prepared::run_inference;
 pub use prepared::{Prepared, infer_prepared, prepare_images, rank_rows};
-pub use preprocess::normalize;
+pub use preprocess::{normalize, normalize_as};
 
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::multipart::MultipartRejection;
 use axum::extract::{Extension, FromRequest, Multipart, Request, State};
 use axum::response::{IntoResponse, Response};
-use image::{ImageReader, Limits};
+use image::{ImageDecoder, ImageReader, Limits};
 use serde::Serialize;
 
 use crate::api::wire::{self, Wire, pb};
@@ -158,6 +162,7 @@ pub async fn classify(
     } = input?;
 
     let guard = state.models.acquire(&model_id)?;
+    context.model.set(&model_id);
     guard.require_task(crate::runtime::TASK_CLASSIFICATION)?;
     let backend = crate::api::backend_of(&guard);
     let (audit_id, result) =
@@ -256,20 +261,66 @@ fn top_predictions(
         .collect()
 }
 
+/// The pixels of `bytes` as `prep` asks: with `resample = "pillow"` a JPEG is read
+/// by libjpeg-turbo at full size, everything else by [`decode_image`].
+pub(crate) fn decode_for(prep: &prep::ImagePrep, bytes: &[u8]) -> AppResult<image::DynamicImage> {
+    match prep.resample {
+        Some(prep::Resample::Pillow) => decode_as_pillow(bytes),
+        None => decode_image(bytes),
+    }
+}
+
+#[cfg(feature = "turbojpeg")]
+fn decode_as_pillow(bytes: &[u8]) -> AppResult<image::DynamicImage> {
+    scaled_jpeg::decode_full(bytes).unwrap_or_else(|| decode_image(bytes))
+}
+
+/// Such a model does not load in this build, so this is never reached by a request.
+#[cfg(not(feature = "turbojpeg"))]
+fn decode_as_pillow(_bytes: &[u8]) -> AppResult<image::DynamicImage> {
+    Err(AppError::BackendUnavailable)
+}
+
+fn past_the_side_limit() -> AppError {
+    AppError::Refused(format!(
+        "the picture is larger than {MAX_DECODE_DIMENSION} pixels on one side"
+    ))
+}
+
+fn decode_limits() -> Limits {
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
+    limits
+}
+
+/// The one decoder of a picture: its size is judged and its pixels are read
+/// through it. What its header may inflate (a colour profile) is under the same
+/// limit as the pixels. No side limit here, so that a picture past it can be told.
+fn opened(bytes: &[u8]) -> AppResult<impl ImageDecoder + '_> {
+    let mut reader = ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| AppError::InvalidInput)?;
+    reader.limits(decode_limits());
+    reader.into_decoder().map_err(|_| AppError::InvalidInput)
+}
+
 /// Decode an image under the shared dimension and allocation limits.
 pub fn decode_image(bytes: &[u8]) -> AppResult<image::DynamicImage> {
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(MAX_DECODE_DIMENSION);
-    limits.max_image_height = Some(MAX_DECODE_DIMENSION);
-    limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
-    let mut reader = ImageReader::new(Cursor::new(bytes));
-    reader.limits(limits);
-    reader
-        .with_guessed_format()
-        .map_err(|_| AppError::InvalidInput)?
-        .decode()
+    let mut decoder = opened(bytes)?;
+    let (width, height) = decoder.dimensions();
+    if width.max(height) > MAX_DECODE_DIMENSION {
+        return Err(past_the_side_limit());
+    }
+    let mut limits = decode_limits();
+    limits
+        .reserve(decoder.total_bytes())
+        .and_then(|()| decoder.set_limits(limits))
+        .and_then(|()| image::DynamicImage::from_decoder(decoder))
         .map_err(|_| AppError::InvalidInput)
 }
+
+#[cfg(test)]
+mod limits_tests;
 
 #[cfg(test)]
 mod tests {
@@ -288,6 +339,31 @@ mod tests {
             .write_to(&mut bytes, ImageFormat::Png)
             .expect("png");
         bytes.into_inner()
+    }
+
+    /// The one who sent the picture can act on the limit, not on "invalid".
+    #[test]
+    fn a_picture_past_the_side_limit_is_refused_with_the_limit() {
+        use image::{ImageFormat, RgbImage};
+        let wide = image::DynamicImage::ImageRgb8(RgbImage::new(MAX_DECODE_DIMENSION + 1, 1));
+        for format in [ImageFormat::Png, ImageFormat::Jpeg] {
+            let mut bytes = Cursor::new(Vec::new());
+            wide.write_to(&mut bytes, format).expect("picture");
+            let mut ways = vec![decode_image(bytes.get_ref())];
+            if cfg!(feature = "turbojpeg") {
+                let prep = prep::ImagePrep {
+                    resample: Some(prep::Resample::Pillow),
+                    ..prep::ImagePrep::default()
+                };
+                ways.push(decode_for(&prep, bytes.get_ref()));
+            }
+            for answer in ways {
+                let Err(AppError::Refused(why)) = answer else {
+                    panic!("{format:?}: {:?}", answer.map(|_| ()));
+                };
+                assert_eq!(why, "the picture is larger than 8192 pixels on one side");
+            }
+        }
     }
 
     #[test]

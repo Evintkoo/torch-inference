@@ -38,7 +38,7 @@
   "$ref": "../ErrorEnvelope.schema.json",
   "examples": [
     {
-      "type": "https://torviello.local/problems/not_found",
+      "type": "https://torviello.local/problems/not-found",
       "title": "Not Found",
       "status": 404,
       "code": "not_found",

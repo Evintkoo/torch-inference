@@ -106,7 +106,7 @@ async fn remote_job_activates_on_the_honest_digest_and_quarantines_a_tampered_bo
             store: Arc::clone(&store),
             permits: Arc::new(tokio::sync::Semaphore::new(1)),
             client: redirecting_client(&["127.0.0.1"]),
-            timeout: std::time::Duration::from_secs(2),
+            limits: std::time::Duration::from_secs(2).into(),
             history: crate::acquisition::History::default(),
         };
         let request = crate::acquisition::JobRequest {

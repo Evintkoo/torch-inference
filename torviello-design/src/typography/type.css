@@ -153,3 +153,16 @@
 .tv-tracking-display {
   letter-spacing: var(--tv-tracking-display);
 }
+
+/* What went wrong, or what to watch for, in a tool; nothing while there is
+   nothing to say. */
+.tv-alert {
+  margin: 0;
+  min-width: 0;
+  color: var(--tv-accent-orange-light);
+  overflow-wrap: anywhere;
+}
+
+.tv-alert:empty {
+  display: none;
+}

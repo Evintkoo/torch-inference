@@ -4,19 +4,24 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use crate::api::classify::prep::ImagePrep;
 use crate::asset::AssetStore;
 use crate::asset::variant::ModelVariant;
 use crate::config::{Config, OnnxSessions};
 use crate::error::{AppError, AppResult};
-use crate::model::{ModelRecord, ModelRegistry};
+use crate::model::ModelRecord;
+use crate::registration::SharedRegistry;
 use device::DeviceDecision;
 use layout::InputLayout;
 use plan::log_decision;
 pub use plan::{log_refusal, plan_device};
 
 pub mod batch;
+mod claim;
 #[cfg(feature = "onnx")]
 mod coreml;
+#[cfg(feature = "onnx")]
+mod detr;
 pub mod device;
 mod freeze;
 #[cfg(feature = "onnx")]
@@ -39,11 +44,12 @@ mod torchscript;
 mod types;
 mod variant;
 
+pub use claim::SlotClaim;
 pub use state::LoadState;
 pub use types::{
-    ImageSpec, ModelSlot, ONNX_FORMAT, REFERENCE_FORMAT, Runtime, TASK_CLASSIFICATION,
-    TASK_DETECTION, TASK_SYNTHESIS, TASK_TENSOR, TASK_TRANSCRIPTION, TORCHSCRIPT_FORMAT,
-    TensorInput, TensorOutput,
+    DetectorOutput, ImageSpec, ModelSlot, ONNX_FORMAT, REFERENCE_FORMAT, Runtime,
+    TASK_CLASSIFICATION, TASK_DETECTION, TASK_SYNTHESIS, TASK_TENSOR, TASK_TRANSCRIPTION,
+    TORCHSCRIPT_FORMAT, TensorInput, TensorOutput,
 };
 
 const MAX_INPUT_DIM: usize = 4_096;
@@ -61,7 +67,8 @@ struct SlotInner {
 struct Slot {
     model_id: String,
     inner: Mutex<SlotInner>,
-    load_lock: tokio::sync::Mutex<()>,
+    /// Held by a load, an unload or a deletion; true once the model is deleted.
+    load_lock: Arc<tokio::sync::Mutex<bool>>,
 }
 
 impl Slot {
@@ -75,7 +82,7 @@ impl Slot {
                 loaded_at: None,
                 error_code: None,
             }),
-            load_lock: tokio::sync::Mutex::new(()),
+            load_lock: Arc::default(),
         }
     }
 
@@ -98,7 +105,11 @@ impl Slot {
             state: inner.state,
             backend,
             device,
-            precision: inner.runtime.as_ref().map(|_| "f32".to_owned()),
+            precision: inner.runtime.as_ref().map(|runtime| {
+                // CoreML computes in half precision.
+                let coreml = runtime.backend() == "coreml";
+                if coreml { "f16" } else { "f32" }.to_owned()
+            }),
             references: inner.references,
             loaded_at: inner.loaded_at.clone(),
             error_code: inner.error_code,
@@ -109,8 +120,34 @@ impl Slot {
         self.lock().state
     }
 
-    fn fail(&self, code: &'static str) {
+    /// What the load's task brought back; a panic in it is a failure like any other.
+    fn settle(
+        &self,
+        joined: Result<AppResult<Arc<dyn Runtime>>, tokio::task::JoinError>,
+    ) -> AppResult<ModelSlot> {
+        let runtime = joined
+            .unwrap_or(Err(AppError::Internal))
+            .inspect_err(|error| self.fail("open", error.code()))?;
         let mut inner = self.lock();
+        inner.state = LoadState::Ready;
+        inner.runtime = Some(runtime);
+        inner.loaded_at = Some(now_rfc3339());
+        drop(inner);
+        Ok(self.snapshot())
+    }
+
+    fn fail(&self, stage: &'static str, code: &'static str) {
+        let mut inner = self.lock();
+        // Once per failure: an unload of a failed slot sets the code again.
+        if inner.state != LoadState::Failed {
+            tracing::warn!(
+                event = "model_load_failed",
+                model_id = %self.model_id,
+                stage,
+                error_code = code,
+                "the model could not be loaded"
+            );
+        }
         inner.state = LoadState::Failed;
         inner.runtime = None;
         inner.error_code = Some(code);
@@ -152,6 +189,16 @@ impl ModelGuard {
     #[must_use]
     pub fn image_spec(&self) -> Option<ImageSpec> {
         self.runtime.image_spec()
+    }
+
+    #[must_use]
+    pub fn image_prep(&self) -> &ImagePrep {
+        self.runtime.image_prep()
+    }
+
+    #[must_use]
+    pub fn suppresses_overlaps(&self) -> bool {
+        self.runtime.suppresses_overlaps()
     }
 
     #[must_use]
@@ -197,7 +244,7 @@ impl Drop for ModelGuard {
 pub struct ModelManager {
     slots: Mutex<HashMap<String, Arc<Slot>>>,
     assets: Arc<AssetStore>,
-    registry: Arc<ModelRegistry>,
+    registry: Arc<SharedRegistry>,
     max_loaded: usize,
     drain_timeout: Duration,
     decision: DeviceDecision,
@@ -219,7 +266,7 @@ impl ModelManager {
     pub fn new(
         config: &Config,
         assets: Arc<AssetStore>,
-        registry: Arc<ModelRegistry>,
+        registry: Arc<SharedRegistry>,
     ) -> AppResult<Self> {
         tracing::debug!(step = "plan.decide", "planning the accelerator");
         let decision = match plan_device(config) {
@@ -231,6 +278,7 @@ impl ModelManager {
         };
         log_decision(&decision);
         let slots = registry
+            .snapshot()
             .all()
             .iter()
             .map(|record| (record.id.clone(), Arc::new(Slot::new(&record.id))))
@@ -240,7 +288,8 @@ impl ModelManager {
             assets,
             registry,
             max_loaded: config.max_loaded_models,
-            drain_timeout: Duration::from_millis(config.download_timeout_ms),
+            // Unload waits for requests in flight, which end by this limit.
+            drain_timeout: Duration::from_millis(config.timeout_ms),
             decision,
             onnx_threads: (config.inference_intra_threads, config.onnx_sessions()),
             variant: config.model_variant,
@@ -303,27 +352,44 @@ impl ModelManager {
                 inner.state = LoadState::Queued;
             }
         }
-        let _load = slot.load_lock.lock().await;
+        let deleted = slot.load_lock.lock().await;
+        if *deleted {
+            return Err(AppError::ModelNotFound);
+        }
         if slot.state() == LoadState::Ready {
             return Ok(slot.snapshot());
         }
         if self.max_loaded > 0 && self.loaded_models() >= self.max_loaded {
-            slot.fail("model.capacity_exceeded");
+            slot.fail("capacity", "model.capacity_exceeded");
             return Err(AppError::CapacityExceeded);
         }
         let (path, manifest, served) =
             match self.assets.ready_variant(model_id, self.variant.as_str()) {
                 Ok(asset) => asset,
                 Err(error) => {
-                    slot.fail(error.code());
+                    slot.fail("asset", error.code());
                     return Err(error);
                 }
             };
         let record = self
             .registry
+            .snapshot()
             .find(model_id)
             .ok_or(AppError::ModelNotFound)?
             .clone();
+        #[cfg(not(feature = "turbojpeg"))]
+        if record.resample.is_some() {
+            let reason = "resample = \"pillow\" needs a build with the turbojpeg feature";
+            tracing::error!(
+                event = "resample_unavailable",
+                model_id = %record.id,
+                reason,
+                "this build cannot prepare pictures as the model asks"
+            );
+            let error = AppError::BackendRefused(reason);
+            slot.fail("options", error.code());
+            return Err(error);
+        }
         {
             let mut inner = slot.lock();
             inner.state = LoadState::Loading;
@@ -351,32 +417,23 @@ impl ModelManager {
                 &digest,
             )
         })
-        .await
-        .map_err(|_| AppError::Internal)?;
-        match loaded {
-            Ok(runtime) => {
-                let mut inner = slot.lock();
-                inner.state = LoadState::Ready;
-                inner.runtime = Some(runtime);
-                inner.loaded_at = Some(now_rfc3339());
-                drop(inner);
-                Ok(slot.snapshot())
-            }
-            Err(error) => {
-                slot.fail(error.code());
-                Err(error)
-            }
-        }
+        .await;
+        slot.settle(loaded)
     }
 
     pub async fn unload(&self, model_id: &str) -> AppResult<ModelSlot> {
         let slot = self.slot(model_id)?;
-        let _load = slot.load_lock.lock().await;
+        let deleted = slot.load_lock.lock().await;
+        if *deleted {
+            return Err(AppError::ModelNotFound);
+        }
         match slot.state() {
             LoadState::Unloaded => return Ok(slot.snapshot()),
             LoadState::Ready => {}
             LoadState::Failed => {
-                slot.fail(slot.snapshot().error_code.unwrap_or("model.not_ready"));
+                // Sets the code again; a failed slot writes no second line.
+                let code = slot.snapshot().error_code.unwrap_or("model.not_ready");
+                slot.fail("unload", code);
                 return Ok(slot.snapshot());
             }
             LoadState::Queued | LoadState::Loading | LoadState::Draining => {
@@ -426,6 +483,9 @@ fn now_rfc3339() -> String {
         .unwrap_or_else(|_| "1970-01-01T00:00:00Z".to_owned())
 }
 
+#[cfg(test)]
+#[path = "runtime/claim_tests.rs"]
+mod claim_tests;
 #[cfg(test)]
 #[path = "runtime/manager_tests.rs"]
 mod manager_tests;

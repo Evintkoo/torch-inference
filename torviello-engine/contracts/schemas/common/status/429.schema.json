@@ -49,7 +49,7 @@
   },
   "examples": [
     {
-      "type": "https://torviello.local/problems/rate_limited",
+      "type": "https://torviello.local/problems/rate-limited",
       "title": "Too Many Requests",
       "status": 429,
       "code": "rate_limited",

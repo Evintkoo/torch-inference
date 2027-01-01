@@ -10,9 +10,11 @@
     active: string;
     label: string;
     onselect: (id: string) => void;
+    /** Small and neutral, for a panel inside a tool. */
+    quiet?: boolean;
   }
 
-  let { views, active, label, onselect }: Props = $props();
+  let { views, active, label, onselect, quiet = false }: Props = $props();
 
   function onkeydown(event: KeyboardEvent): void {
     const next = nextView(views.map((v) => v.id), active, event.key);
@@ -23,7 +25,7 @@
   }
 </script>
 
-<div class="tv-tabs" role="tablist" aria-label={label}>
+<div class="tv-tabs" data-quiet={quiet || undefined} role="tablist" aria-label={label}>
   {#each views as view (view.id)}
     <button
       type="button"
@@ -73,6 +75,32 @@
   .tv-tabs__tab[aria-selected="false"]:hover {
     background: var(--tv-surface-raised);
     color: var(--tv-text-primary);
+  }
+
+  .tv-tabs[data-quiet] {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  [data-quiet] .tv-tabs__tab {
+    min-height: 32px;
+    padding: 0 var(--tv-space-3);
+    border-radius: var(--tv-radius-control);
+    font-size: var(--tv-size-sm);
+    font-weight: var(--tv-weight-regular);
+  }
+
+  [data-quiet] .tv-tabs__tab[aria-selected="true"] {
+    background: var(--tv-surface-raised);
+    box-shadow: inset 0 -2px var(--tv-action-primary);
+    color: var(--tv-text-primary);
+  }
+
+  @media (max-width: 820px) {
+    [data-quiet] .tv-tabs__tab {
+      min-height: 44px;
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {

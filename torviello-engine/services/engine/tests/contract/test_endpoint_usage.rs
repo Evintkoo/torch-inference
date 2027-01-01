@@ -46,6 +46,7 @@ fn config() -> Config {
         max_loaded_models: 2,
         download_concurrency: 2,
         download_timeout_ms: 300_000,
+        download_idle_timeout_ms: 0,
         model_source_allowlist: vec!["models.torviello.local".to_owned()],
         max_frame_bytes: 262_144,
         shutdown_timeout_ms: 15_000,
@@ -250,7 +251,7 @@ async fn every_openapi_operation_is_routed_and_matches_its_declared_statuses() {
     }
 
     assert_eq!(
-        checked, 41,
+        checked, 42,
         "expected every OpenAPI operation to be exercised"
     );
 }

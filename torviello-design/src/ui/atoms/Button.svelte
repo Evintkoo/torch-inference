@@ -8,7 +8,7 @@
   import type { IconName } from "../../../brand/icons";
   import Icon from "./Icon.svelte";
 
-  export type ButtonVariant = "primary" | "ghost" | "inverse";
+  export type ButtonVariant = "primary" | "ghost" | "inverse" | "quiet";
   export type ButtonState = "idle" | "loading" | "error" | "empty";
 
   interface Props {
@@ -21,9 +21,14 @@
     /** The link leaves the site: new tab, no opener. */
     external?: boolean;
     onclick?: () => void;
+    disabled?: boolean;
+    /** "submit" sends the form the button stands in. */
+    type?: "button" | "submit";
+    /** "compact" for a tool's bars: smaller, with no arrow. */
+    size?: "regular" | "compact";
   }
 
-  let { label, variant = "primary", state = "idle", icon, href, external, onclick }: Props = $props();
+  let { label, variant = "primary", state = "idle", icon, href, external, onclick, disabled = false, type = "button", size = "regular" }: Props = $props();
 </script>
 
 {#if href}
@@ -32,8 +37,10 @@
   </a>
 {:else}
   <button
-    type="button"
+    {type}
+    {disabled}
     class="tv-button tv-button--{variant}"
+    class:tv-button--compact={size === "compact"}
     aria-busy={state === "loading"}
     aria-disabled={state === "loading" ? "true" : "false"}
     data-state={state}
@@ -88,7 +95,7 @@
     text-indent: 4px;
   }
 
-  .tv-button:active:not([aria-disabled="true"]) {
+  .tv-button:active:not([aria-disabled="true"], :disabled) {
     transform: scale(0.98);
   }
 
@@ -123,7 +130,8 @@
     }
   }
 
-  .tv-button[aria-disabled="true"] {
+  .tv-button[aria-disabled="true"],
+  .tv-button:disabled {
     cursor: default;
   }
 
@@ -162,7 +170,37 @@
     box-shadow: 0 16px 44px color-mix(in srgb, var(--tv-color-canvas) 55%, transparent);
   }
 
+  .tv-button--quiet {
+    background: var(--tv-surface-raised);
+    color: var(--tv-text-primary);
+  }
+
+  .tv-button--quiet:hover:not([aria-disabled="true"]) {
+    background: var(--tv-border-glass);
+  }
+
+  .tv-button.tv-button--compact {
+    min-height: 36px;
+    padding: 0 var(--tv-space-3);
+    border-radius: var(--tv-radius-control);
+    font-size: var(--tv-size-sm);
+    font-weight: var(--tv-weight-semibold);
+    transition: none;
+  }
+
+  .tv-button.tv-button--compact::after {
+    content: none;
+  }
+
+  @media (max-width: 820px) {
+    .tv-button.tv-button--compact {
+      min-height: 44px;
+    }
+  }
+
   .tv-button[aria-disabled="true"],
+  .tv-button:disabled,
+  .tv-button:disabled:hover,
   .tv-button[data-state="loading"] {
     background: var(--tv-surface-raised);
     border-color: var(--tv-border-glass);

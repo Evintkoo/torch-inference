@@ -69,7 +69,7 @@ story deck (default, a pitch-deck-style sequence of full-viewport slides built b
 `content/benchmark-story.ts`) and the technical report. The home page's proof band links to it and shows a tally strip (one cell per test) and a headline derived
 from the data.
 
-The release log and `/releases/` read the published GitHub releases. The deploy
+The release log, `/releases/` and the section about Torviello Serve (TD-10) read the published GitHub releases. The deploy
 refreshes them before each build; `bun run sync:releases` updates the committed
 copy that local builds and tests use.
 
@@ -130,7 +130,7 @@ From `web/`:
 From the unit root:
 
 - `bun test tests/integration` — hermetic deployment suite (contract validation plus deploy/rollback behavior against stubbed `ssh`/`rsync`/`bun`; no network) and the SEO suite, which builds into an isolated `dist-seo` and asserts the static head tags, `robots.txt`, `sitemap.xml`, JSON-LD, and byte-level sync of the published og/favicon assets with the owning units (ticket 0045, SEO-01…08).
-- `bun run test:interaction` — DOM interaction category (landing and the benchmark view tabs); requires the dev
+- `bun run test:interaction` — DOM interaction category (landing, the benchmark view tabs and the design unit's app parts); requires the dev
   dependencies of the stack only, runs with `SVELTE_COMPILE_MODE=client`.
 - `bun run typecheck` — `tsc --noEmit` over the app sources.
 - `bun run build` — Vite production build.

@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Torviello.
 //! Model slot lifecycle and trait defaults, against real files and the real
 //! reference adapter (no stand-ins for the manager or the store).
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::test_support::{LINEAR_BODY, capture, config, manager, record};
-use super::{AppError, LoadState, ModelManager, REFERENCE_FORMAT};
+use super::{AppError, AppResult, LoadState, ModelManager, REFERENCE_FORMAT, Runtime};
+use crate::api::classify::prep::Resample;
 use crate::runtime::layout::InputLayout;
 
 const ID: &str = "linear";
@@ -52,7 +54,7 @@ async fn unloading_a_failed_slot_keeps_its_error_code() {
     manager
         .slot(ID)
         .expect("slot")
-        .fail("model.digest_mismatch");
+        .fail("open", "model.digest_mismatch");
     let slot = manager.unload(ID).await.expect("unload");
     assert_eq!(slot.state, LoadState::Failed);
     assert_eq!(slot.error_code, Some("model.digest_mismatch"));
@@ -90,7 +92,7 @@ fn a_refused_accelerator_stops_startup_and_logs_it() {
     refused.accelerator_fallback = "fail".to_owned();
     let dir = super::test_support::scratch("refused");
     let store = std::sync::Arc::new(crate::asset::AssetStore::new(&dir, 1024).expect("store"));
-    let registry = std::sync::Arc::new(crate::model::ModelRegistry::default());
+    let registry = std::sync::Arc::default();
     let (result, events) = capture(|| ModelManager::new(&refused, store, registry));
     assert!(matches!(result, Err(AppError::BackendUnavailable)));
     let event = events
@@ -129,4 +131,106 @@ async fn an_unknown_format_is_refused_at_the_loader() {
     let slot = manager.slot_state("odd").expect("state");
     assert_eq!(slot.state, LoadState::Failed);
     assert_eq!(slot.error_code, Some("model.backend_unavailable"));
+}
+
+/// A build without libjpeg-turbo cannot decode as Pillow does, so it says so
+/// instead of answering from other pixels.
+#[tokio::test]
+async fn a_pillow_model_loads_only_where_libjpeg_turbo_is_built_in() {
+    let mut model = record(ID, REFERENCE_FORMAT, "classification", &["a", "b"]);
+    model.resample = Some(Resample::Pillow);
+    let (manager, _store) = manager(vec![(model, LINEAR_BODY.as_bytes().to_vec())], |_| {});
+    let (loaded, events) = capture(|| futures_util::FutureExt::now_or_never(manager.load(ID)));
+    let refusal = events
+        .iter()
+        .find(|event| event["fields"]["event"] == "resample_unavailable");
+    if cfg!(feature = "turbojpeg") {
+        assert!(refusal.is_none(), "{events:?}");
+        manager.load(ID).await.expect("load");
+        return;
+    }
+    let answer = loaded.expect("answered").expect_err("refused");
+    assert_eq!(answer.code(), "model.backend_unavailable");
+    assert!(answer.to_string().contains("turbojpeg"), "{answer}");
+    let refusal = refusal.expect("the reason is logged");
+    assert_eq!(refusal["level"], "ERROR");
+    assert_eq!(refusal["fields"]["model_id"], ID);
+    let reason = refusal["fields"]["reason"].as_str().expect("reason");
+    assert!(reason.contains("turbojpeg"), "{reason}");
+    assert!(manager.acquire(ID).is_err());
+}
+
+/// Why a load failed is on record: the caller is told less, and may remove the
+/// model before anybody asks it again.
+#[test]
+fn a_failed_load_is_logged_once_with_its_code() {
+    let (manager, _store) = manager(
+        vec![(
+            record(ID, REFERENCE_FORMAT, "classification", &["a", "b"]),
+            b"not a model".to_vec(),
+        )],
+        |_| {},
+    );
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .expect("runtime");
+    let (code, events) = capture(|| {
+        runtime.block_on(async {
+            let error = manager.load(ID).await.expect_err("load");
+            manager.unload(ID).await.expect("unload");
+            error.code()
+        })
+    });
+    let failed: Vec<_> = events
+        .iter()
+        .filter(|line| line["fields"]["event"] == "model_load_failed")
+        .collect();
+    assert_eq!(failed.len(), 1, "{events:?}");
+    assert_eq!(failed[0]["fields"]["model_id"], ID);
+    assert_eq!(failed[0]["fields"]["error_code"], code);
+    assert_eq!(failed[0]["fields"]["stage"], "open");
+}
+
+/// A panic in the load must not leave the model "loading" for ever.
+#[tokio::test]
+async fn a_load_that_panics_fails_the_slot_and_says_so() {
+    let (manager, _store) = linear();
+    let slot = manager.slot(ID).expect("slot");
+    let joined = tokio::task::spawn_blocking(|| -> AppResult<Arc<dyn Runtime>> {
+        panic!("in the load");
+    })
+    .await;
+    let (ended, events) = capture(|| slot.settle(joined));
+    assert!(matches!(ended, Err(AppError::Internal)), "{ended:?}");
+    let now = manager.slot_state(ID).expect("slot");
+    assert_eq!(
+        (now.state, now.error_code),
+        (LoadState::Failed, Some("internal"))
+    );
+    let failed = &events[0]["fields"];
+    assert_eq!(failed["event"], "model_load_failed", "{events:?}");
+    assert_eq!(failed["error_code"], "internal");
+}
+
+/// Unload waits for the requests in flight, which end by their own limit and
+/// not by the one a download has.
+#[tokio::test]
+async fn unload_does_not_wait_as_long_as_a_download_may_take() {
+    let (manager, _store) = manager(
+        vec![(
+            record(ID, REFERENCE_FORMAT, "classification", &["a", "b"]),
+            LINEAR_BODY.as_bytes().to_vec(),
+        )],
+        |config| {
+            config.timeout_ms = 100;
+            config.download_timeout_ms = 600_000;
+        },
+    );
+    manager.load(ID).await.expect("load");
+    let _held = manager.acquire(ID).expect("acquire");
+    let ended = tokio::time::timeout(std::time::Duration::from_secs(5), manager.unload(ID))
+        .await
+        .expect("bounded");
+    assert!(matches!(ended, Err(AppError::ModelBusy)), "{ended:?}");
 }

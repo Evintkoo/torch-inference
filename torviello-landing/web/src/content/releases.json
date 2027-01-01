@@ -5,7 +5,8 @@
     "title": "Faster image classification on Apple silicon",
     "summary": "Torviello can now run ONNX image classifiers on the Neural Engine of an Apple silicon Mac.",
     "highlights": [],
-    "changes": 8
+    "changes": 8,
+    "serve": false
   },
   {
     "version": "1.2.0",
@@ -16,7 +17,8 @@
       "Self-hosted deployment, and fix the engine container image",
       "Built-in web UI at /ui"
     ],
-    "changes": 5
+    "changes": 5,
+    "serve": false
   },
   {
     "version": "1.1.0",
@@ -27,7 +29,8 @@
       "One self-contained engine with ONNX Runtime; macOS and Windows links; allocator decided",
       "The ONNX adapter serves every task, so one file runs all five heads"
     ],
-    "changes": 18
+    "changes": 18,
+    "serve": false
   },
   {
     "version": "1.0.0",
@@ -35,6 +38,7 @@
     "title": "",
     "summary": "",
     "highlights": [],
-    "changes": 17
+    "changes": 17,
+    "serve": false
   }
 ]

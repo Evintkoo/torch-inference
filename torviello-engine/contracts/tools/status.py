@@ -26,7 +26,7 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 def _problem_example(code: int, entry: dict[str, Any]) -> dict[str, Any]:
     codes = entry["error_codes"]
     example: dict[str, Any] = {
-        "type": f"https://torviello.local/problems/{codes[0].replace('.', '-')}"
+        "type": f"https://torviello.local/problems/{codes[0].replace('.', '-').replace('_', '-')}"
         if codes
         else f"https://torviello.local/problems/status-{code}",
         "title": entry["name"],

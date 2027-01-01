@@ -29,6 +29,14 @@ mod durable {
             }
         }
 
+        /// Drop every job of a model. A failing store must not stop a deletion.
+        pub async fn forget(&self, model_id: &str) {
+            let Some(store) = &self.store else { return };
+            if let Err(error) = store.delete_jobs(model_id).await {
+                tracing::warn!(%error, event = "job_history_failed", "job history not removed");
+            }
+        }
+
         /// Last known job for a model, from before this process started.
         pub async fn latest(&self, model_id: &str) -> Option<DownloadJob> {
             let store = self.store.as_ref()?;
@@ -54,11 +62,15 @@ mod durable {
         }
     }
 
-    const KNOWN_CODES: [&str; 8] = [
+    const KNOWN_CODES: [&str; 12] = [
         INTERRUPTED_CODE,
         "model.digest_mismatch",
         "model.source_unavailable",
+        "model.source_unreachable",
+        "model.source_timeout",
+        "timeout",
         "model.too_large",
+        "model.storage_full",
         "model.invalid_source",
         "model.path_outside_root",
         "model.not_found",
@@ -91,7 +103,7 @@ mod durable {
             bytes_total: total,
             percent,
             error_code,
-            safe_message: error_code.map(|_| "model acquisition failed"),
+            safe_message: error_code.map(crate::acquisition::types::safe_message),
             started_at: record.started_at,
             finished_at: record.finished_at,
         })
@@ -104,8 +116,10 @@ impl History {
     pub async fn save(&self, _job: &DownloadJob) {}
 
     #[cfg_attr(not(feature = "persistence"), allow(clippy::unused_async))]
+    pub async fn forget(&self, _model_id: &str) {}
+
     pub async fn latest(&self, _model_id: &str) -> Option<DownloadJob> {
-        None
+        std::future::ready(None).await
     }
 }
 

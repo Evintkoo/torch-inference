@@ -74,7 +74,7 @@ message DetectRequest {
   bytes image = 2;
   // [0, 1]; absent means 0.25.
   optional float confidence_threshold = 3;
-  // [0, 1]; absent means 0.45.
+  // [0, 1]; absent means 0.45. Ignored, with a warning, by a detr model.
   optional float iou_threshold = 4;
   // 1..=1000; absent means 300.
   optional uint32 max_detections = 5;

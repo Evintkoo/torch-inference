@@ -38,7 +38,7 @@
   "$ref": "../ErrorEnvelope.schema.json",
   "examples": [
     {
-      "type": "https://torviello.local/problems/payload_too_large",
+      "type": "https://torviello.local/problems/payload-too-large",
       "title": "Content Too Large",
       "status": 413,
       "code": "payload_too_large",

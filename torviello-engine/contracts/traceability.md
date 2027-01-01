@@ -9,7 +9,7 @@ Every engine feature specification maps to machine-readable contract elements. T
 | `startup-lifecycle` | ENG-002 | AC-ENG-08 | `getLiveness`, `getReadiness` | `engine.starting`, `engine.ready`, `engine.degraded`, `engine.stopping`, `engine.stopped` | `Liveness`, `Readiness` |
 | `backend-selection` | ENG-003 | AC-ENG-09 | `getHealth`, `getReadiness` | `backend.selected`, `backend.unavailable` | `HealthSnapshot`, `Readiness` |
 | `model-catalog` | ENG-004 | AC-ENG-10 | `listModels`, `getModel` | `model.activated` | `ModelSummary`, `ModelDetail` |
-| `model-acquisition` | ENG-005 | AC-ENG-11 | `downloadModel`, `getDownloadStatus`, `streamDownloadProgress` | `model.download_queued`, `model.download_progress`, `model.download_verified`, `model.download_failed`, `model.activated` | `DownloadRequest`, `DownloadJob`, `DownloadProgressEvent` |
+| `model-acquisition` | ENG-005 | AC-ENG-11 | `downloadModel`, `cancelDownload`, `getDownloadStatus`, `streamDownloadProgress` | `model.download_queued`, `model.download_progress`, `model.download_verified`, `model.download_failed`, `model.activated` | `DownloadRequest`, `DownloadJob`, `DownloadProgressEvent` |
 | `model-loading` | ENG-006 | AC-ENG-12 | `loadModel`, `unloadModel` | `model.loaded`, `model.load_failed`, `model.unloaded`, `model.evicted` | `ModelSlot` |
 | `inference-envelope` | ENG-007 | AC-ENG-13 | capability operations | `inference.completed`, `inference.failed` | `Envelope`, `Meta` |
 | `text-to-speech` | ENG-008 | AC-ENG-14 | `synthesizeSpeech`, `streamSpeech` | `stream.opened`, `stream.completed`, `stream.failed` | `TtsRequest`, AsyncAPI `ttsStream` |

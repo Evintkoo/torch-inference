@@ -1,0 +1,452 @@
+# Copyright (c) 2026 Torviello.
+# What the local app's server answers. Every request must name Serve's own
+# address in `Host`, and in `Origin` when it carries one, else it gets a 403.
+# A browser's `Sec-Fetch-Site` on `/api` and `/engine` must be `same-origin` or
+# `none`; a program sends none. On the page's own addresses a request from
+# another page passes only as a link that is followed (`Sec-Fetch-Mode:
+# navigate`, `Sec-Fetch-Dest: document`).
+openapi: 3.1.0
+info:
+  title: Torviello Serve
+  version: 1.4.0
+  license:
+    name: Torviello License
+    identifier: LicenseRef-Torviello
+servers:
+  - url: http://127.0.0.1:{port}
+    variables:
+      port:
+        default: "8421"
+# No token: the listener is on the loopback address and checks `Host`, `Origin`
+# and `Sec-Fetch-Site`.
+security: []
+paths:
+  /api/status:
+    get:
+      operationId: getStatus
+      summary: What runs.
+      responses:
+        "200":
+          description: Serve and its engine.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/engine/restart:
+    post:
+      operationId: restartEngine
+      summary: Start the engine anew, whether it runs or not.
+      responses:
+        "202":
+          description: The restart was asked for.
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/activity:
+    get:
+      operationId: getActivity
+      summary: Sixty points over the last minutes, and each model's part of them.
+      parameters:
+        - { name: minutes, in: query, schema: { type: integer, minimum: 1, maximum: 60, default: 60 } }
+        - { name: model, in: query, description: Narrows the points., schema: { type: string } }
+      responses:
+        "200":
+          description: Times in ms since 1970, durations in ms.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/logs:
+    get:
+      operationId: getLogs
+      summary: What the engine wrote, at most 1,000 lines of the 5,000 kept.
+      parameters:
+        - { name: after, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: level, in: query, description: This level and worse., schema: { type: string, enum: [error, warn, info, debug] } }
+        - { name: model, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Lines, oldest first, and the number to ask with next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Logs"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/requests:
+    get:
+      operationId: getRequests
+      summary: The answered classify and detect calls, of the newest 1,000. Never their content.
+      parameters:
+        - { name: after, in: query, description: "Left out, the newest ones are given.", schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 0, maximum: 1000, default: 200 } }
+      responses:
+        "200":
+          description: Requests, oldest first, and the number to ask with next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Requests"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/models:
+    get:
+      operationId: getModels
+      summary: The catalog's models, the person's own, and the room there is.
+      responses:
+        "200":
+          description: Sizes in bytes; null means not known.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Models"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/models/import:
+    post:
+      operationId: importModel
+      summary: Add a person's own ONNX file. It is copied, loaded and run once before it is kept.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, name, task, size, preparation, labels]
+              properties:
+                file: { type: string, format: binary, description: At most 1 GiB. }
+                name: { type: string, minLength: 1, maxLength: 100, description: "Without /, \\, .. or control characters. The id is made from it." }
+                task: { type: string, enum: [classification, detection] }
+                size: { type: integer, description: The side of the square picture the model reads. }
+                preparation: { type: string, description: "JSON with resize_shorter, resize_filter, image_mean, image_std and detector_output, and nothing else." }
+                labels: { type: string, description: "One per line. Empty: Class 1 to Class N, as many as the file says it gives." }
+      responses:
+        "201":
+          description: The model, kept and not loaded. An id that is taken gets a number.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Model"
+        "409":
+          description: Another model is being added.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Refused, with the reason in `detail`; nothing is kept.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: No engine runs.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /api/settings:
+    get:
+      operationId: getSettings
+      summary: The saved settings, those in use and their ranges.
+      responses:
+        "200":
+          description: A difference between the two means a restart is needed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsAnswer"
+        "403":
+          $ref: "#/components/responses/Refused"
+    put:
+      operationId: saveSettings
+      summary: Save all settings, or none.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Settings"
+      responses:
+        "200":
+          description: Saved. A port is used when Serve next starts, the others when the engine next starts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsAnswer"
+        "422":
+          description: "Nothing changed; `errors` says what is wrong with each field."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: The file could not be written; nothing changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/classify:
+    post:
+      operationId: forwardClassify
+      summary: The engine's `POST /classify`.
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/detect:
+    post:
+      operationId: forwardDetect
+      summary: The engine's `POST /detect`.
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/models/{id}/download:
+    post:
+      operationId: forwardDownload
+      summary: The engine's download of a catalog model. Serve writes the request; a body sent is not used.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
+      responses:
+        "404":
+          description: The id is not in the catalog.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+    delete:
+      operationId: forwardCancelDownload
+      summary: The engine's cancel of a download.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/models/{id}/load:
+    post:
+      operationId: forwardLoad
+      summary: The engine's load of a model.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/models/{id}/unload:
+    post:
+      operationId: forwardUnload
+      summary: The engine's unload of a model.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+  /engine/api/v1/models/{id}:
+    delete:
+      operationId: forwardDelete
+      summary: The engine's deletion of a model.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ModelId" } }
+      responses:
+        default:
+          $ref: "#/components/responses/Engine"
+        "403":
+          $ref: "#/components/responses/Refused"
+components:
+  responses:
+    Engine:
+      description: >
+        The engine's own status, headers and body, unchanged but for connection
+        and CORS headers; bodies are in torviello-engine/contracts/openapi.yaml.
+        The caller's `Authorization`, `Cookie` and forwarding headers do not
+        reach the engine. A problem document with 503 `engine_unavailable` when
+        no engine runs, 502 `engine_failed` when it does not answer, 404
+        `not_found` for a call that is not listed, and 413 `payload_too_large`
+        for a body over the size Serve gives the engine.
+    Refused:
+      description: Another `Host` or `Origin`, or a request another web page made.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Status:
+      type: object
+      additionalProperties: false
+      required: [serve_version, port, serve_started_at, engine]
+      properties:
+        serve_version: { type: string }
+        port: { type: integer }
+        serve_started_at: { type: integer, description: Milliseconds since 1970. }
+        engine:
+          $ref: "#/components/schemas/Engine"
+    Engine:
+      type: object
+      additionalProperties: false
+      required: [state, version, device, memory_bytes, started_at, reason]
+      properties:
+        state: { type: string, enum: [starting, running, restarting, stopped] }
+        version: { type: [string, "null"] }
+        device: { type: [string, "null"] }
+        memory_bytes: { type: [integer, "null"] }
+        started_at: { type: [integer, "null"], description: Milliseconds since 1970. }
+        reason: { type: [string, "null"], description: Plain text when stopped. }
+    Problem:
+      type: object
+      required: [title, status, code, detail]
+      properties:
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+    ModelId: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" }
+    Model:
+      type: object
+      required: [id, name, task, description, source, size_bytes, licence, memory_bytes, speed_ms, measured_on, recommended, state, downloaded_bytes, error, failure, runs_on]
+      properties:
+        id: { $ref: "#/components/schemas/ModelId" }
+        name: { type: string }
+        task: { type: string }
+        description: { type: string }
+        source: { type: string, enum: [catalog, user] }
+        size_bytes: { type: [integer, "null"] }
+        licence:
+          type: [object, "null"]
+          required: [name, url, note]
+          properties:
+            name: { type: string }
+            url: { type: string }
+            note: { type: [string, "null"] }
+        memory_bytes: { type: [integer, "null"] }
+        speed_ms: { type: [number, "null"] }
+        measured_on: { type: [string, "null"] }
+        recommended: { type: boolean }
+        state: { type: string, enum: [absent, downloading, ready, loading, loaded, failed] }
+        downloaded_bytes: { type: [integer, "null"] }
+        error: { type: [string, "null"], description: "Why a failed model failed and what to do, as whole sentences the page shows as they are; a download says whether no server was reached, the server fell silent or the engine ended; a model that could not be loaded says why. Null unless `state` is failed." }
+        failure: { type: [string, "null"], enum: [download, load, file, null], description: "What kind of failure it was, null unless `state` is failed: `download`, download it again; `load`, the file is there and the load can be tried again; `file`, the file is damaged or missing." }
+        runs_on: { type: [string, "null"], description: "What a loaded model runs on, as the engine names it (cpu, coreml, ...); null when it is not loaded." }
+    Models:
+      type: object
+      required: [models, disk_free_bytes, computer_memory_bytes, available_memory_bytes]
+      properties:
+        disk_free_bytes: { type: [integer, "null"] }
+        computer_memory_bytes: { type: [integer, "null"] }
+        available_memory_bytes: { type: [integer, "null"] }
+        models:
+          type: array
+          items:
+            $ref: "#/components/schemas/Model"
+    Activity:
+      type: object
+      required: [now, points, models]
+      properties:
+        now: { type: integer }
+        points:
+          type: array
+          items:
+            type: object
+            required: [at, rps, p50_ms, p99_ms, errors, memory_bytes, queue]
+            properties:
+              at: { type: integer, description: The end of the span the point covers. }
+              rps: { type: [number, "null"], description: Null before Serve started. }
+              p50_ms: { type: [number, "null"] }
+              p99_ms: { type: [number, "null"] }
+              errors: { type: [integer, "null"], description: Null before Serve started. }
+              memory_bytes: { type: [integer, "null"] }
+              queue: { type: [integer, "null"] }
+        models:
+          type: array
+          items:
+            type: object
+            required: [id, requests, errors, p50_ms, p99_ms]
+            properties:
+              id: { type: string }
+              requests: { type: integer }
+              errors: { type: integer }
+              p50_ms: { type: [number, "null"] }
+              p99_ms: { type: [number, "null"] }
+    Logs:
+      type: object
+      required: [lines, next]
+      properties:
+        next: { type: integer }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [seq, at, level, event, model, text]
+            properties:
+              seq: { type: integer }
+              at: { type: integer }
+              level: { type: string, enum: [error, warn, info, debug] }
+              event: { type: [string, "null"] }
+              model: { type: [string, "null"] }
+              text: { type: string, description: "Plain text, at most 4 KB." }
+    Requests:
+      type: object
+      required: [requests, next]
+      properties:
+        next: { type: integer }
+        requests:
+          type: array
+          items:
+            type: object
+            required: [seq, at, request_id, model, task, ms, error]
+            properties:
+              seq: { type: integer }
+              at: { type: integer }
+              request_id: { type: [string, "null"] }
+              model: { type: [string, "null"] }
+              task: { type: string, enum: [classification, detection] }
+              ms: { type: number }
+              error: { type: [string, "null"], maxLength: 200, description: The plain reason. }
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [model_dir, port, neural_engine, sessions, threads, max_upload_mb, max_loaded_models]
+      properties:
+        model_dir: { type: string, description: A whole path. Changing it moves no files. }
+        port: { type: integer, minimum: 1024, maximum: 65535 }
+        neural_engine: { type: [boolean, "null"], description: Null where the computer has none. }
+        sessions: { type: integer, minimum: 0, maximum: 16 }
+        threads: { type: integer, minimum: 0, maximum: 1024 }
+        max_upload_mb: { type: integer, minimum: 1, maximum: 512, description: The largest request for the engine. }
+        max_loaded_models: { type: integer, minimum: 0, maximum: 64 }
+    SettingsAnswer:
+      type: object
+      additionalProperties: false
+      required: [settings, active, limits, port_given, port_taken]
+      properties:
+        port_given: { type: boolean, description: Serve was started with --port, which stands in place of the saved port. }
+        port_taken: { type: [integer, "null"], description: "The saved port, when another program had it at the start and Serve listens on the next free one instead (`active.port`). Null otherwise, and once another port is saved." }
+        settings: { $ref: "#/components/schemas/Settings" }
+        active: { $ref: "#/components/schemas/Settings" }
+        limits:
+          type: object
+          additionalProperties:
+            type: object
+            required: [min, max]
+            properties:
+              min: { type: integer }
+              max: { type: integer }

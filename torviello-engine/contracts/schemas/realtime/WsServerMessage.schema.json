@@ -55,6 +55,13 @@
       "minimum": 0,
       "description": "transcript only."
     },
+    "warnings": {
+      "type": "array",
+      "description": "detections only; present when an option of the frame was ignored.",
+      "items": {
+        "type": "string"
+      }
+    },
     "predictions": {
       "type": "array",
       "description": "classification only.",

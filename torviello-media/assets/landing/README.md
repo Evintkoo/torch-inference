@@ -123,4 +123,19 @@ Crops (WxH+X+Y on the 1920px rendition) and outputs: hero 1920x740+0+340 ->
 1000x333. Transfer weight on the page (webp, one width chosen by the browser):
 about 505 KB at desktop, about 152 KB on a phone for all five.
 
+## Torviello Serve screenshots (2026-12-31)
+
+`serve-playground.jpg` (1280x760) and `serve-playground-phone.jpg` (390x760 at twice the size) show the real app finding
+objects in a CC0 photo. Take them again from `torviello-serve/web/` with built programs, the D-FINE small file and the
+photo `snow-cyclist.jpg` of `torviello-serve/catalog/photos.txt`:
+
+```sh
+bun run scripts/picture.ts --serve <torviello-serve> --engine <torviello-engine> \
+  --model <dfine-small/model.onnx> --photo <snow-cyclist.jpg> --out ../../torviello-media/assets/landing
+```
+
+Use release builds, the engine with `--features onnx,turbojpeg`. The script asks for the photo a few times first, so the
+time shown is not the first answer of a fresh engine. It takes a port from 18700 and a data folder of its own, which it
+removes.
+
 Design ownership (GOV-12.09): all reusable design (UI components, layout, styles, tokens, brand assets, icons) goes in `torviello-design/`; other units import it and never keep their own copy.

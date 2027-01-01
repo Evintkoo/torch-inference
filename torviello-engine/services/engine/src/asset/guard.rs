@@ -63,12 +63,36 @@ pub(super) fn reject_symlink_components(root: &Path, relative: &Path) -> AppResu
     Ok(())
 }
 
-pub(super) fn write_bounded(
+/// A disk that takes no more, or a quota that is used up.
+pub(crate) fn is_full(error: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{QuotaExceeded, StorageFull};
+    matches!(error.kind(), StorageFull | QuotaExceeded)
+}
+
+/// What a failed write means: a full disk is named, so the user can act on it.
+pub(crate) fn write_failed(error: &std::io::Error) -> AppError {
+    if is_full(error) {
+        AppError::StorageFull
+    } else {
+        AppError::Internal
+    }
+}
+
+/// A new file at a name that is known in advance. What stands there is removed
+/// first, so that a link planted in a shared folder is never written through.
+pub(crate) fn create_anew(path: &Path) -> std::io::Result<File> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => File::create_new(path),
+    }
+}
+
+pub(crate) fn write_bounded(
     reader: &mut File,
     destination: &Path,
     max_bytes: u64,
 ) -> AppResult<()> {
-    let mut writer = File::create(destination).map_err(|_| AppError::Internal)?;
+    let mut writer = File::create(destination).map_err(|error| write_failed(&error))?;
     let mut buffer = vec![0_u8; COPY_BUFFER_BYTES];
     let mut written: u64 = 0;
     loop {
@@ -85,8 +109,8 @@ pub(super) fn write_bounded(
         }
         writer
             .write_all(&buffer[..read])
-            .map_err(|_| AppError::Internal)?;
+            .map_err(|error| write_failed(&error))?;
     }
-    writer.flush().map_err(|_| AppError::Internal)?;
+    writer.flush().map_err(|error| write_failed(&error))?;
     Ok(())
 }

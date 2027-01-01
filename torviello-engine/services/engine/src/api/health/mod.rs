@@ -78,14 +78,14 @@ async fn readiness_state(state: &AppState) -> (bool, Vec<&'static str>, Vec<&'st
     {
         return (false, Vec::new(), vec!["audit_store"]);
     }
-    if state.registry.is_empty() {
+    let registry = state.registry.snapshot();
+    if registry.is_empty() {
         return (false, vec!["model_catalog"], Vec::new());
     }
     if state.models.loaded_models() > 0 {
         return (true, Vec::new(), Vec::new());
     }
-    let has_asset = state
-        .registry
+    let has_asset = registry
         .all()
         .iter()
         .any(|record| state.assets.is_ready(&record.id));

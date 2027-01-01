@@ -53,6 +53,36 @@ async fn a_saved_job_comes_back_with_its_progress_and_error_code() {
 }
 
 #[tokio::test]
+async fn a_download_that_ran_out_of_time_keeps_its_reason() {
+    let (store, root) = open().await;
+    let history = History::durable(store);
+    let mut failed = job("task-1", DownloadState::Failed, 5, 10);
+    failed.error_code = Some("timeout");
+    history.save(&failed).await;
+    let back = history.latest("demo").await.expect("saved job");
+    assert_eq!(back.error_code, Some("timeout"));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn a_forgotten_model_has_no_job_left() {
+    let (store, root) = open().await;
+    let history = History::durable(store);
+    history
+        .save(&job("t-old", DownloadState::Ready, 7, 7))
+        .await;
+    history.forget("other").await;
+    assert!(history.latest("demo").await.is_some());
+    history.forget("demo").await;
+    assert!(history.latest("demo").await.is_none());
+    History::default().forget("demo").await;
+    // A store that cannot be used only warns.
+    let closed = AuditStore::new("sqlite:///nowhere/engine.db".to_owned(), 7);
+    History::durable(closed).forget("demo").await;
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
 async fn percent_is_zero_without_a_total_and_full_when_ready() {
     let (store, root) = open().await;
     let history = History::durable(store);
@@ -135,7 +165,7 @@ async fn a_settled_job_is_durable_before_any_reader_can_see_it() {
             store: assets,
             permits: Arc::new(tokio::sync::Semaphore::new(1)),
             client: reqwest::Client::new(),
-            timeout: std::time::Duration::from_secs(2),
+            limits: std::time::Duration::from_secs(2).into(),
             history: history.clone(),
         };
         let request = crate::acquisition::JobRequest {

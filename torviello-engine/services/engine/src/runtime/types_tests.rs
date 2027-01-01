@@ -48,7 +48,9 @@ fn moved_runtime_types_keep_their_public_paths() {
     assert_eq!(Bare.backend(), "cpu");
     assert_eq!(Bare.device(), "cpu");
     assert_eq!(Bare.task(), "classification");
+    assert_eq!(Bare.image_prep(), &crate::api::classify::prep::AS_TODAY);
     assert_eq!(Bare.input_layout(), InputLayout::Nchw);
+    assert!(Bare.suppresses_overlaps());
     assert!(Bare.image_spec().is_none() && Bare.sample_rate().is_none());
     assert!(Bare.language().is_none());
     let _: Option<ModelSlot> = None;

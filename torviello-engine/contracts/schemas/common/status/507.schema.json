@@ -27,19 +27,21 @@
     "forbidden_body_fields": [
       "data"
     ],
-    "error_codes": [],
-    "error_category": null,
+    "error_codes": [
+      "model.storage_full"
+    ],
+    "error_category": "unavailable",
     "retryable": false,
     "trigger": "The managed asset store cannot accept the write because storage is exhausted."
   },
   "$ref": "../ErrorEnvelope.schema.json",
   "examples": [
     {
-      "type": "https://torviello.local/problems/status-507",
+      "type": "https://torviello.local/problems/model-storage-full",
       "title": "Insufficient Storage",
       "status": 507,
-      "code": "framework_error",
-      "category": "internal",
+      "code": "model.storage_full",
+      "category": "unavailable",
       "detail": "The managed asset store cannot accept the write because storage is exhausted.",
       "instance": "urn:torviello:request:00000000-0000-4000-8000-000000000000",
       "request_id": "00000000-0000-4000-8000-000000000000",

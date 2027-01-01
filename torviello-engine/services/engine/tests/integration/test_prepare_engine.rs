@@ -161,7 +161,13 @@ async fn t_prep_1_the_split_functions_match_the_reference_tensor() {
 /// `tensor_len` and micros, and carries nothing from the image.
 #[tokio::test]
 async fn t_log_2_prepare_done_is_a_debug_event_with_its_fields() {
-    let lines = Lines::install();
+    let lines = Lines::default();
+    // For this thread only: the tests beside this one prepare images too.
+    let subscriber = tracing_subscriber::fmt()
+        .json()
+        .with_max_level(tracing::Level::DEBUG)
+        .with_writer(lines.clone())
+        .finish();
     let (state, app) = state(0, 4, 0);
     engine_load::load(&app, engine_classify::CLASSIFIER).await;
     let guard = state
@@ -169,7 +175,9 @@ async fn t_log_2_prepare_done_is_a_debug_event_with_its_fields() {
         .acquire(engine_classify::CLASSIFIER)
         .expect("guard");
     let image = Bytes::from(fixtures::png(16, 16));
-    let (_guard, prepared) = prepare_owned(guard, std::slice::from_ref(&image)).expect("prepare");
+    let (_guard, prepared) = tracing::subscriber::with_default(subscriber, || {
+        prepare_owned(guard, std::slice::from_ref(&image)).expect("prepare")
+    });
     let events: Vec<serde_json::Value> = lines
         .0
         .lock()
@@ -189,24 +197,6 @@ async fn t_log_2_prepare_done_is_a_debug_event_with_its_fields() {
 
 #[derive(Clone, Default)]
 struct Lines(Arc<Mutex<Vec<String>>>);
-
-impl Lines {
-    fn install() -> &'static Self {
-        static LINES: std::sync::OnceLock<Lines> = std::sync::OnceLock::new();
-        LINES.get_or_init(|| {
-            let lines = Lines::default();
-            tracing::subscriber::set_global_default(
-                tracing_subscriber::fmt()
-                    .json()
-                    .with_max_level(tracing::Level::DEBUG)
-                    .with_writer(lines.clone())
-                    .finish(),
-            )
-            .expect("one global subscriber per test binary");
-            lines
-        })
-    }
-}
 
 impl std::io::Write for Lines {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {

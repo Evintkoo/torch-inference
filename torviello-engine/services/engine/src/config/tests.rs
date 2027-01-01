@@ -42,6 +42,7 @@ fn valid_config() -> Config {
         max_loaded_models: 2,
         download_concurrency: 2,
         download_timeout_ms: 1000,
+        download_idle_timeout_ms: 0,
         model_source_allowlist: vec!["models.example".to_owned()],
         max_frame_bytes: 1024,
         shutdown_timeout_ms: 1000,
@@ -93,6 +94,7 @@ fn rejects_empty_limits() {
         max_loaded_models: 0,
         download_concurrency: 0,
         download_timeout_ms: 0,
+        download_idle_timeout_ms: 0,
         model_source_allowlist: Vec::new(),
         max_frame_bytes: 0,
         shutdown_timeout_ms: 0,
@@ -338,6 +340,7 @@ fn assembly_defaults_and_disabled_auth_are_checked() {
     assert_eq!(config.max_loaded_models, 2);
     assert_eq!(config.download_concurrency, 2);
     assert_eq!(config.download_timeout_ms, 300_000);
+    assert_eq!(config.download_idle_timeout_ms, 0);
     assert_eq!(config.model_source_allowlist.len(), 4);
     assert_eq!(config.max_frame_bytes, 262_144);
     assert_eq!(config.shutdown_timeout_ms, 15_000);

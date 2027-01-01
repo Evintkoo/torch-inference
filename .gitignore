@@ -5,6 +5,7 @@ __pycache__/
 /torviello-engine/target/
 node_modules/
 /torviello-landing/web/dist/
+/torviello-serve/web/dist/
 coverage/
 *.pyc
 .DS_Store
@@ -38,3 +39,9 @@ coverage/
 /torviello-bench/benchmarks/fixtures/models/resnet18/*.pt
 /torviello-bench/benchmarks/fixtures/models/resnet18/*.onnx
 /torviello-landing/web/docs/
+
+# The lock a running engine holds on its model folder
+**/models/.staging/
+
+# The local app's server build
+/torviello-serve/target/

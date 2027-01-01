@@ -142,6 +142,7 @@ pub async fn infer(
     let TensorRequest { model_id, input } = request;
 
     let guard = state.models.acquire(&model_id)?;
+    context.model.set(&model_id);
     guard.require_task(TASK_TENSOR)?;
     let backend = crate::api::backend_of(&guard);
     let audit_id = crate::api::begin_audit(&state, &context, "inference", &model_id).await?;

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::{Head, OnnxModel, Pool, cpu_session, environment, load, load_on};
+use crate::api::classify::prep::{ImagePrep, ResizeFilter};
 use crate::config::OnnxSessions;
 use crate::error::AppError;
 use crate::runtime::test_support::record;
@@ -134,6 +135,28 @@ fn load_demo(name: &str, task: &str, labels: &[&str], dims: (u32, u32, u32)) -> 
 }
 
 #[test]
+fn a_loaded_model_carries_its_image_preparation() {
+    let plain = load(&spec(&LABELS), &demo(), size(), 1).expect("load");
+    assert_eq!(*plain.image_prep(), ImagePrep::default());
+    let mut model = spec(&LABELS);
+    model.resize_shorter = 36;
+    model.resize_filter = ResizeFilter::Bicubic;
+    model.image_mean = vec![0.1, 0.2, 0.3];
+    model.image_std = vec![0.4, 0.5, 0.6];
+    let runtime = load(&model, &demo(), size(), 1).expect("load");
+    assert_eq!(
+        *runtime.image_prep(),
+        ImagePrep {
+            resize_shorter: 36,
+            filter: ResizeFilter::Bicubic,
+            resample: None,
+            mean: vec![0.1, 0.2, 0.3],
+            std: vec![0.4, 0.5, 0.6],
+        }
+    );
+}
+
+#[test]
 fn a_tensor_model_applies_its_graph_to_any_shape() {
     let runtime = load_demo("engine-demo-affine", "tensor", &[], (3, 1, 1));
     assert_eq!(runtime.task(), "tensor");
@@ -247,6 +270,8 @@ fn running_images_one_at_a_time_gives_the_rows_of_a_batch() {
             width: 32,
         },
         coreml: true,
+        prep: ImagePrep::default(),
+        detr: false,
     };
     assert_eq!(
         (one_by_one.backend(), one_by_one.device()),
@@ -303,4 +328,26 @@ fn every_session_gives_the_same_answer() {
             });
         }
     });
+}
+
+/// ONNX Runtime's message can hold a path, so only its code is kept.
+#[test]
+fn a_session_that_cannot_be_built_is_logged_with_the_runtimes_code() {
+    let folder = crate::runtime::test_support::scratch("onnx-broken");
+    let path = folder.join("broken.onnx");
+    std::fs::write(&path, b"not a model").expect("file");
+    let (loaded, events) =
+        crate::runtime::test_support::capture(|| load(&spec(&LABELS), &path, 1 << 20, 0));
+    assert!(matches!(
+        loaded.map(|_| ()),
+        Err(AppError::BackendUnavailable)
+    ));
+    let failed = events
+        .iter()
+        .find(|line| line["fields"]["event"] == "onnx_session_failed")
+        .unwrap_or_else(|| panic!("{events:?}"));
+    assert_eq!(failed["fields"]["stage"], "commit");
+    assert_eq!(failed["fields"]["ort_code"], "InvalidProtobuf");
+    assert!(!failed.to_string().contains("broken.onnx"), "{failed}");
+    let _ = std::fs::remove_dir_all(folder);
 }

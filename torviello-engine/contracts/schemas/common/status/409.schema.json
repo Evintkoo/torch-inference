@@ -32,8 +32,10 @@
       "model.not_ready",
       "model.task_mismatch",
       "model.busy",
+      "model.exists",
       "model.capacity_exceeded",
-      "model.download_in_progress"
+      "model.download_in_progress",
+      "model.no_download"
     ],
     "error_category": "conflict",
     "retryable": false,
@@ -42,7 +44,7 @@
   "$ref": "../ErrorEnvelope.schema.json",
   "examples": [
     {
-      "type": "https://torviello.local/problems/model-digest_mismatch",
+      "type": "https://torviello.local/problems/model-digest-mismatch",
       "title": "Conflict",
       "status": 409,
       "code": "model.digest_mismatch",

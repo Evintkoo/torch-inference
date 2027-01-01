@@ -323,4 +323,18 @@ mod tests {
     fn the_vulkan_proof_sums_to_four_on_the_host() {
         assert_eq!(sum_on_host(tch::Device::Cpu).ok(), Some(4.0));
     }
+
+    /// A backend that is said to be compiled in and is not still has no probe.
+    #[test]
+    fn a_backend_without_its_code_has_no_probe() {
+        for backend in [Backend::Metal, Backend::Vulkan, Backend::Coreml] {
+            let answer = probe_exec_with(true, backend);
+            if !backend.compiled() {
+                assert!(
+                    matches!(answer, Err(ProbeError::NotCompiled)),
+                    "{backend:?}"
+                );
+            }
+        }
+    }
 }

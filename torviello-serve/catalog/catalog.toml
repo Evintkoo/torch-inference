@@ -1,0 +1,99 @@
+# Copyright (c) 2026 Torviello.
+# The models Serve offers. Each file is a converted copy of its maker's model,
+# fetched from Hugging Face at a pinned revision and checked against its sha256. `memory_bytes`, `speed_ms` and
+# `measured_on` are written by check.py from a measurement; an absent value means
+# not known.
+# Serve offers an entry only with `passed = true`, which `check.py --record` writes.
+
+[[model]]
+id = "mobilenetv4-small"
+name = "MobileNetV4 small"
+task = "classification"
+description = "Names what is in a photo. Small and quick."
+recommended = true
+repository = "onnx-community/mobilenetv4_conv_small.e2400_r224_in1k"
+revision = "3ba07f12712fa58fd6b3d661f9909c9e332c5005"
+labels = "imagenet-1k"
+passed = true
+memory_bytes = 59293696
+speed_ms = 13.0
+measured_on = "Apple M4, 24 GB, macOS 26.6.2"
+
+[model.licence]
+name = "Apache-2.0"
+url = "https://huggingface.co/timm/mobilenetv4_conv_small.e2400_r224_in1k"
+note = "The model learned from ImageNet, whose terms allow research use only."
+
+[model.input]
+size = 224
+resize_shorter = 256
+resize_filter = "bicubic"
+resample = "pillow"
+image_mean = [0.485, 0.456, 0.406]
+image_std = [0.229, 0.224, 0.225]
+
+[[model.files]]
+path = "onnx/model.onnx"
+sha256 = "ca5b8dbf490f54e83c5d72f787821565447ea94347935f6b834cf0a4af0e8d37"
+size_bytes = 15086122
+
+[[model]]
+id = "resnet-50"
+name = "ResNet-50"
+task = "classification"
+description = "Names what is in a photo. A well-known model, larger and slower than MobileNetV4."
+recommended = false
+repository = "onnx-community/resnet-50-ONNX"
+revision = "b6ef686fe842388c9449c7acb7269d02c69bacfb"
+labels = "imagenet-1k"
+passed = true
+memory_bytes = 168476672
+speed_ms = 39.0
+measured_on = "Apple M4, 24 GB, macOS 26.6.2"
+
+[model.licence]
+name = "Apache-2.0"
+url = "https://huggingface.co/microsoft/resnet-50"
+note = "The model learned from ImageNet, whose terms allow research use only."
+
+[model.input]
+size = 224
+resize_shorter = 256
+resize_filter = "bicubic"
+resample = "pillow"
+image_mean = [0.485, 0.456, 0.406]
+image_std = [0.229, 0.224, 0.225]
+
+[[model.files]]
+path = "onnx/model.onnx"
+sha256 = "de5d34d98e29c8f436264685f0b0e6a83b0d023516e40df0f96e02d5dd8e4c50"
+size_bytes = 102182062
+
+[[model]]
+id = "dfine-small"
+name = "D-FINE small"
+task = "detection"
+description = "Finds objects in a photo and draws a box around each."
+recommended = true
+repository = "onnx-community/dfine_s_coco-ONNX"
+revision = "a3cf03147a9b86c78475139115c8ac142577352d"
+labels = "coco-80"
+passed = true
+memory_bytes = 225083392
+speed_ms = 61.0
+measured_on = "Apple M4, 24 GB, macOS 26.6.2"
+
+[model.licence]
+name = "Apache-2.0"
+url = "https://github.com/Peterande/D-FINE/blob/master/LICENSE"
+
+[model.input]
+size = 640
+resize_filter = "triangle"
+resample = "pillow"
+detector_output = "detr"
+
+[[model.files]]
+path = "onnx/model.onnx"
+sha256 = "cd8a49a945feda6d28c6304ae8ae85c2759ba1d78a5a83a22c5ce8db82ef7238"
+size_bytes = 41535197

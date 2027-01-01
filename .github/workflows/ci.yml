@@ -111,6 +111,52 @@ jobs:
       - run: cargo build --locked --features full
         working-directory: torviello-engine
 
+  # The local app's server. It builds without the page: the small folder of the
+  # tests stands in for torviello-serve/web/dist.
+  serve:
+    name: serve-${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      TORVIELLO_SERVE_WEB_DIST: tests/fixtures/page
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: serve-${{ matrix.os }}
+          workspaces: |
+            torviello-serve
+            torviello-engine
+      - run: cargo fmt --all --check
+        working-directory: torviello-serve
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: torviello-serve
+      # The turbojpeg feature builds libjpeg-turbo from source; its x86 SIMD code
+      # needs nasm. The macOS runner is arm64 and needs none.
+      - name: Install nasm
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm
+      - name: Install nasm (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install nasm --no-progress -y
+          "C:\Program Files\NASM" | Out-File -FilePath $env:GITHUB_PATH -Append
+      # The tests run the real engine. Each system needs its own build, which
+      # this job makes once and keeps in the cache.
+      - run: cargo build --locked -p torviello-engine --features onnx,turbojpeg
+        working-directory: torviello-engine
+      - run: cargo test --locked
+        working-directory: torviello-serve
+
   # Accelerator feature builds. Compile-only: hosted runners have no Metal or
   # Vulkan device, so this proves the feature builds, not device behavior.
   # Device evidence needs isolated self-hosted runners (ticket 0003, BLOCKED).
@@ -310,6 +356,21 @@ jobs:
       - run: cd torviello-landing/web && bun run test:interaction
       - run: cd torviello-landing/web && bun run build
 
+  serve-web:
+    name: serve-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: cd torviello-serve/web && bun install --frozen-lockfile
+      - run: cd torviello-serve/web && bun run typecheck
+      - run: cd torviello-serve/web && bun run test
+      - run: cd torviello-serve/web && bun run test:interaction
+      # the browser tests use the Chrome the runner image carries
+      - run: cd torviello-serve/web && bun run test:browser
+      - run: cd torviello-serve/web && bun run build
+
   python:
     name: python
     runs-on: ubuntu-latest
@@ -370,6 +431,8 @@ jobs:
       # engine unit (ticket 0051, GOV-12.08).
       - run: cargo audit
         working-directory: torviello-engine
+      - run: cargo audit
+        working-directory: torviello-serve
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
